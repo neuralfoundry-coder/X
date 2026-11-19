@@ -36,6 +36,7 @@ final class PaletteRowView: NSView {
         texts.orientation = .vertical
         texts.alignment = .leading
         texts.spacing = 0
+        texts.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let row = NSStackView(views: [icon, texts, accessory])
         row.spacing = Tokens.space3
         row.edgeInsets = NSEdgeInsets(top: 0, left: Tokens.space3, bottom: 0, right: Tokens.space3)
@@ -94,6 +95,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
     private let footer = NSTextField(labelWithString: "")
     private let preview = NSTextField(wrappingLabelWithString: "")
     private var rowViews: [PaletteRowView] = []
+    private var widths: [ObjectIdentifier: NSLayoutConstraint] = [:]
     private var vm: PaletteVm?
     private var generation: UInt64 = 0
     private var previousApp: NSRunningApplication?
@@ -151,6 +153,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         let body = NSStackView(views: [list, preview])
         body.alignment = .top
         body.distribution = .fill
+        // 결과 목록이 남는 폭을 모두 차지한다.
+        list.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
+        list.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        preview.setContentHuggingPriority(.required, for: .horizontal)
         let v = NSStackView(views: [top, sep, message, body, footer])
         v.orientation = .vertical
         v.alignment = .width
@@ -204,6 +210,16 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
             view.apply(r)
             view.selected = UInt32(i) == vm.selected
             list.addArrangedSubview(view)
+            // 행 폭을 명시한다 (스택 뷰의 폭 정렬만으로는 첫 행이 줄어드는 경우가 있었다).
+            let rowWidth = (vm.preview != nil && vm.actions == nil) ? Tokens.paletteWidth * 0.58 : Tokens.paletteWidth
+            if let c = widths[ObjectIdentifier(view)] {
+                c.constant = rowWidth
+            } else {
+                view.translatesAutoresizingMaskIntoConstraints = false
+                let c = view.widthAnchor.constraint(equalToConstant: rowWidth)
+                c.isActive = true
+                widths[ObjectIdentifier(view)] = c
+            }
         }
         message.stringValue = vm.message ?? ""
         message.isHidden = vm.message == nil

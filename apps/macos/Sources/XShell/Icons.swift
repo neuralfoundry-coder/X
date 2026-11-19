@@ -50,16 +50,17 @@ enum Icons {
         "icon.info": "info.circle",
     ]
 
+    private static var cache: [String: NSImage] = [:]
+
     static func image(_ name: String, size: CGFloat = 16) -> NSImage? {
-        if name.hasPrefix("app:") {
-            let path = String(name.dropFirst(4))
+        if name.hasPrefix("app:") || name.hasPrefix("file:") {
+            let key = "\(name)@\(size)"
+            if let c = cache[key] { return c }
+            let path = String(name.drop(while: { $0 != ":" }).dropFirst())
             let img = NSWorkspace.shared.icon(forFile: path)
             img.size = NSSize(width: size, height: size)
-            return img
-        }
-        if name.hasPrefix("file:") {
-            let img = NSWorkspace.shared.icon(forFile: String(name.dropFirst(5)))
-            img.size = NSSize(width: size, height: size)
+            if cache.count > 500 { cache.removeAll() }
+            cache[key] = img
             return img
         }
         var symbol = map[name]

@@ -344,7 +344,7 @@ impl Engine {
                         source: Source::App,
                         title: display,
                         subtitle: String::new(),
-                        icon: "icon.launcher.app".into(),
+                        icon: if a.path.is_empty() { "icon.launcher.app".into() } else { format!("app:{}", a.path) },
                         shortcut: String::new(),
                         target: Target::App { id: a.id.clone(), path: a.path.clone() },
                     }),
@@ -395,7 +395,7 @@ impl Engine {
                     source: Source::File,
                     title: f.name.clone(),
                     subtitle: abbreviate_home(&f.path),
-                    icon: if f.is_dir { "icon.launcher.folder".into() } else { "icon.launcher.file".into() },
+                    icon: format!("file:{}", f.path),
                     shortcut: String::new(),
                     target: Target::File { path: f.path.clone(), is_dir: f.is_dir },
                 });

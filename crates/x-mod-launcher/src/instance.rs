@@ -277,6 +277,12 @@ impl Shared {
         let s = self.clone();
         self.ctx.tasks.spawn(async move {
             // OS 색인에는 원문과 한/영 변환 형태만 보낸다 (§8.3).
+            // 자음만 있는 질의(초성 검색)는 파일 색인에 보내지 않는다: 원문은 맞을 리 없고
+            // 영문 변환("ㅋㅋㅇ" → "zzd")은 엉뚱한 파일을 끌어온다.
+            let consonants_only = q.chars().filter(|c| !c.is_whitespace()).all(x_hangul::is_consonant);
+            if consonants_only {
+                return;
+            }
             let mut queries = vec![q.clone()];
             if layout {
                 if let Some(en) = x_hangul::hangul_to_qwerty(&q) {
