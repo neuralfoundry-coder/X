@@ -1,0 +1,142 @@
+# 내장 기본값 (09 §3 최하위 층). 각 모듈 명세 §6이 원본이다.
+schema = 1
+
+[settings]
+language = "system"           # "system" | "ko" | "en"
+theme = "system"
+autostart = true
+show_config_keys = true
+
+[settings.backup]
+history_count = 30            # 10–200
+history_days = 90             # 7–365
+
+[settings.diagnostics]
+log_level = "info"
+
+[command]
+key_mode = "physical"
+chord_timeout_ms = 1500       # 500–5000
+pause_in_fullscreen = false
+activity_retention_days = 30  # 1–365
+
+[command.panel]
+tiles = ["power.awake", "power.battery", "monitor.overview", "input.transform", "window.layout", "launcher.clipboard"]
+
+[launcher]
+enabled = true
+
+[launcher.palette]
+display = "active-window"     # "active-window" | "pointer"
+close_on_blur = true
+restore_within = "90s"
+show_preview = true
+
+[launcher.search]
+frecency_half_life_days = 14  # 1–90
+layout_correction = true
+choseong = true
+transliteration_aliases = false
+
+[launcher.clipboard]
+enabled = true
+retention_days = 90           # 1–90 (0 = 무제한, Pro)
+max_text_kb = 1024
+max_image_mb = 20
+max_total_mb = 1024           # 100–20480
+default_action = "paste"      # "paste" | "copy"
+exclude_apps = []
+
+[launcher.calculator]
+currency = false
+decimal_places = 6            # 0–12
+
+[launcher.files]
+include = ["~"]
+exclude = []
+hidden = false
+
+[window]
+enabled = true
+gap = 0                       # 0–64
+gap_outer = 0                 # 0–64
+ignore = []
+
+[window.snap]
+cycle = ["1/2", "2/3", "1/3"]
+almost_maximize = "90%"
+cross_display = false
+
+[power]
+enabled = true
+
+[power.awake]
+default_duration = "0s"
+presets = ["15m", "30m", "1h", "2h", "5h"]
+allow_display_sleep = false
+prevent_screensaver = true
+end_below_battery = 20        # 0–100
+end_on_battery = false
+end_on_lid_close = true
+show_remaining = false
+
+[power.charge]
+enabled = false
+limit = 80                    # 80–100
+
+[input]
+enabled = true
+fullscreen = "keep"           # "keep" | "off"
+builtin_exceptions = true
+
+[input.safety]
+bypass = "both-shift-esc"     # "both-shift-esc" | "esc-x5"
+trip_count = 3                # 2–10
+trip_window_s = 60            # 10–600
+
+[input.default.scroll]
+direction = "system"          # "system" | "natural" | "standard"
+direction_horizontal = "system"
+speed = 1.0                   # 0.1–10
+smooth = false
+step = 40                     # 10–200
+gain = 2.5                    # 1.0–10
+duration_ms = 300             # 80–1000
+easing = "expo-out"
+
+[input.default.pointer]
+speed = "system"              # "system" | 0.0–1.0
+acceleration = "system"       # "system" | "on" | "off"
+
+[monitor]
+enabled = true
+interval = "2s"               # "1s" | "2s" | "5s" | "10s"
+panel_interval = "1s"
+battery_factor = 2            # 1–5
+top_processes = 5             # 1–20
+group_by_app = true
+
+[monitor.widgets]
+layout = "separate"           # "separate" | "combined"
+order = ["cpu", "memory", "network"]
+
+[monitor.widgets.cpu]
+enabled = true
+style = "sparkline"           # "text" | "bar" | "sparkline"
+warn = 70
+critical = 90
+
+[monitor.widgets.memory]
+enabled = false
+style = "bar"
+warn = 80
+critical = 95
+
+[monitor.widgets.network]
+enabled = false
+style = "text"
+warn = 0
+critical = 0
+
+[monitor.network]
+exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]

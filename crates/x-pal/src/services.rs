@@ -1,0 +1,345 @@
+//! PAL 서비스 트레이트 (08 §2.3). 모든 메서드는 동기이며 코어가 블로킹 풀에서 부른다.
+//! 변화 통지 콜백은 임의 스레드에서 올 수 있다.
+
+use serde::{Deserialize, Serialize};
+
+use crate::capability::{Capability, PalResult, Permission};
+use crate::geom::{Display, Rect, WindowId, WindowInfo};
+
+/// 변화 통지 콜백.
+pub type Listener<E> = Box<dyn Fn(E) + Send + Sync>;
+
+// ───────────────────────────── 디스플레이·창 ─────────────────────────────
+
+pub trait Displays: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn displays(&self) -> PalResult<Vec<Display>>;
+    /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
+    fn watch(&self, listener: Listener<()>);
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum WindowEvent {
+    Focused(WindowId),
+    Moved(WindowId),
+    Closed(WindowId),
+    Created(WindowId),
+    /// 활성 앱이 바뀜 (앱 식별자).
+    AppActivated(String),
+}
+
+pub trait Windows: Send + Sync {
+    /// 다른 앱 창을 옮길 수 있는가(접근성 권한, 컴포지터).
+    fn capabilities(&self) -> Capability;
+    fn focused(&self) -> PalResult<Option<WindowInfo>>;
+    fn get(&self, id: WindowId) -> PalResult<WindowInfo>;
+    fn list(&self) -> PalResult<Vec<WindowInfo>>;
+    /// 위치와 크기를 요청한다. 실제 결과는 [`Windows::get`]으로 다시 읽어 검증한다.
+    fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
+    fn focus(&self, id: WindowId) -> PalResult<()>;
+    fn watch(&self, listener: Listener<WindowEvent>);
+}
+
+// ───────────────────────────── 전원 ─────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct AssertionId(pub u64);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AwakeKind {
+    /// 시스템 잠자기 방지.
+    pub system: bool,
+    /// 디스플레이 잠자기 방지.
+    pub display: bool,
+}
+
+pub trait PowerAssertions: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    /// `reason`은 OS 진단 도구에 보이는 사람이 읽을 이유다 (FR-PWR-012).
+    fn acquire(&self, kind: AwakeKind, reason: &str) -> PalResult<AssertionId>;
+    fn release(&self, id: AssertionId) -> PalResult<()>;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct BatteryState {
+    pub present: bool,
+    pub percent: Option<f32>,
+    pub charging: Option<bool>,
+    pub on_ac: Option<bool>,
+    pub time_to_empty_min: Option<u32>,
+    pub time_to_full_min: Option<u32>,
+    pub cycle_count: Option<u32>,
+    /// 설계 용량 대비 현재 최대 용량.
+    pub health_percent: Option<f32>,
+    pub temperature_c: Option<f32>,
+    pub power_watts: Option<f32>,
+}
+
+pub trait Battery: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn read(&self) -> PalResult<BatteryState>;
+}
+
+// ───────────────────────────── 센서·프로세스 ─────────────────────────────
+
+/// 누적 CPU 틱. 값은 단조 증가하며 비율은 두 표본의 차이로 계산한다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CpuTicks {
+    pub user: u64,
+    pub system: u64,
+    pub idle: u64,
+    pub nice: u64,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CpuSample {
+    pub total: CpuTicks,
+    pub per_core: Vec<CpuTicks>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MemoryPressure {
+    Normal,
+    Warning,
+    Critical,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct MemorySample {
+    pub total_bytes: u64,
+    pub used_bytes: u64,
+    /// OS 분류 (앱, 고정, 압축, 캐시 …). 이름은 OS마다 다르다.
+    pub categories: Vec<(String, u64)>,
+    pub swap_used_bytes: Option<u64>,
+    pub pressure: Option<MemoryPressure>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct VolumeSample {
+    pub id: String,
+    pub name: String,
+    pub total_bytes: u64,
+    pub free_bytes: u64,
+    pub removable: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct DiskIoCounters {
+    pub read_bytes: u64,
+    pub write_bytes: u64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NetCounters {
+    pub interface: String,
+    pub rx_bytes: u64,
+    pub tx_bytes: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SensorGroup {
+    Cpu,
+    Memory,
+    Disk,
+    Network,
+    Gpu,
+    Temperature,
+    Fan,
+}
+
+pub trait Sensors: Send + Sync {
+    fn capabilities(&self, group: SensorGroup) -> Capability;
+    fn cpu(&self) -> PalResult<CpuSample>;
+    fn memory(&self) -> PalResult<MemorySample>;
+    fn volumes(&self) -> PalResult<Vec<VolumeSample>>;
+    fn disk_io(&self) -> PalResult<DiskIoCounters>;
+    fn network(&self) -> PalResult<Vec<NetCounters>>;
+    /// (센서 이름, 섭씨)
+    fn temperatures(&self) -> PalResult<Vec<(String, f32)>>;
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProcessSample {
+    pub pid: i32,
+    pub name: String,
+    /// 앱으로 묶을 때 쓰는 식별자.
+    pub app_id: Option<String>,
+    /// 누적 CPU 시간 (나노초).
+    pub cpu_time_ns: u64,
+    pub resident_bytes: u64,
+}
+
+pub trait Processes: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn list(&self) -> PalResult<Vec<ProcessSample>>;
+    fn terminate(&self, pid: i32, force: bool) -> PalResult<()>;
+}
+
+// ───────────────────────────── 입력 장치·포인터 ─────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum DeviceClass {
+    Mouse,
+    Trackpad,
+    Trackball,
+    Keyboard,
+    #[default]
+    Unknown,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct InputDevice {
+    pub id: String,
+    pub class: DeviceClass,
+    pub vendor_id: Option<u16>,
+    pub product_id: Option<u16>,
+    pub name: String,
+    pub builtin: bool,
+}
+
+pub trait Devices: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn list(&self) -> PalResult<Vec<InputDevice>>;
+    fn watch(&self, listener: Listener<()>);
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PointerValues {
+    /// 0.0–1.0으로 정규화한 속도.
+    pub speed: Option<f64>,
+    pub acceleration: Option<bool>,
+}
+
+pub trait PointerSettings: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn get(&self) -> PalResult<PointerValues>;
+    /// 바꾸기 전에 호출 쪽이 원래 값을 복구 장부에 적는다 (18 §4 규칙 5).
+    fn set(&self, values: PointerValues) -> PalResult<()>;
+}
+
+// ───────────────────────────── 런처 관련 ─────────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AppEntry {
+    /// 번들 ID, AppUserModelID, .desktop ID.
+    pub id: String,
+    pub name: String,
+    /// (언어 코드, 표시 이름). 한국어·영어 이름 모두 검색한다 (FR-LAU-034).
+    pub localized_names: Vec<(String, String)>,
+    pub path: String,
+    pub running: bool,
+}
+
+pub trait Apps: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn list(&self) -> PalResult<Vec<AppEntry>>;
+    /// 실행 중이면 앞으로 가져온다 (FR-LAU-041).
+    fn launch(&self, id: &str) -> PalResult<()>;
+    /// 설치·삭제 감시.
+    fn watch(&self, listener: Listener<()>);
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct FileHit {
+    pub path: String,
+    pub name: String,
+    pub is_dir: bool,
+}
+
+pub trait FileSearch: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
+    fn open(&self, path: &str) -> PalResult<()>;
+    fn reveal(&self, path: &str) -> PalResult<()>;
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ClipContent {
+    pub text: Option<String>,
+    pub image_png: Option<Vec<u8>>,
+    pub files: Vec<String>,
+    pub color: Option<String>,
+    /// 암호 관리자 등이 표시한 숨김 항목 (FR-LAU-074).
+    pub concealed: bool,
+    /// 임시 항목.
+    pub transient: bool,
+    /// X 자신이 쓴 항목.
+    pub from_self: bool,
+    pub source_app: Option<String>,
+}
+
+pub trait Clipboard: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    /// 변경 횟수. 알림이 없는 OS에서는 스케줄러 주기로 이 값만 확인한다.
+    fn change_count(&self) -> PalResult<u64>;
+    fn read(&self) -> PalResult<ClipContent>;
+    fn write(&self, content: &ClipContent) -> PalResult<()>;
+}
+
+pub trait TextInjection: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    /// 활성 앱에 붙여넣기 단축키를 합성한다.
+    fn paste(&self) -> PalResult<()>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum SystemAction {
+    Lock,
+    Sleep,
+    Mute,
+    Restart,
+    Shutdown,
+    Logout,
+    EmptyTrash,
+}
+
+pub trait SystemActions: Send + Sync {
+    fn capabilities(&self, action: SystemAction) -> Capability;
+    fn perform(&self, action: SystemAction) -> PalResult<()>;
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub enum SystemEvent {
+    PowerSourceChanged { on_ac: bool },
+    LidChanged { closed: bool },
+    WillSleep,
+    DidWake,
+    ScreenLocked(bool),
+    DisplaysAsleep(bool),
+}
+
+pub trait SystemState: Send + Sync {
+    fn capabilities(&self) -> Capability;
+    fn idle_seconds(&self) -> PalResult<f64>;
+    fn lid_closed(&self) -> PalResult<Option<bool>>;
+    fn on_ac_power(&self) -> PalResult<Option<bool>>;
+    fn watch(&self, listener: Listener<SystemEvent>);
+}
+
+pub trait Secrets: Send + Sync {
+    fn get(&self, key: &str) -> PalResult<Option<Vec<u8>>>;
+    fn set(&self, key: &str, value: &[u8]) -> PalResult<()>;
+    fn delete(&self, key: &str) -> PalResult<()>;
+}
+
+// ───────────────────────────── 셸이 구현하는 서비스 ─────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PermissionState {
+    Granted,
+    Denied,
+    NotDetermined,
+    Unknown,
+}
+
+/// 셸(Swift·C#)이 공식 조회 API로 구현해 코어에 주입한다.
+pub trait Permissions: Send + Sync {
+    fn status(&self, permission: Permission) -> PermissionState;
+    fn request(&self, permission: Permission);
+    fn open_settings(&self, permission: Permission);
+}

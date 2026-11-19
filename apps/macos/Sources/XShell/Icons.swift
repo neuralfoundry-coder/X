@@ -1,0 +1,77 @@
+// 의미 아이콘 이름 → SF Symbols (05 §2 아이콘).
+import AppKit
+
+enum Icons {
+    static let map: [String: String] = [
+        "icon.app": "app",
+        "icon.x": "xmark.square",
+        "icon.command": "command",
+        "icon.command.undo": "arrow.uturn.backward",
+        "icon.window": "macwindow",
+        "icon.window.snap-left": "rectangle.lefthalf.filled",
+        "icon.window.snap-right": "rectangle.righthalf.filled",
+        "icon.window.snap-top": "rectangle.tophalf.filled",
+        "icon.window.snap-bottom": "rectangle.bottomhalf.filled",
+        "icon.window.maximize": "arrow.up.left.and.arrow.down.right",
+        "icon.window.center": "rectangle.center.inset.filled",
+        "icon.window.restore": "arrow.uturn.backward.square",
+        "icon.window.display": "display.2",
+        "icon.window.quarter": "square.grid.2x2",
+        "icon.window.third": "rectangle.split.3x1",
+        "icon.power": "bolt",
+        "icon.power.awake": "cup.and.saucer.fill",
+        "icon.power.battery": "battery.75percent",
+        "icon.power.charge": "bolt.batteryblock",
+        "icon.input": "computermouse",
+        "icon.input.scroll": "scroll",
+        "icon.input.pointer": "cursorarrow.motionlines",
+        "icon.monitor": "gauge.with.dots.needle.33percent",
+        "icon.monitor.cpu": "cpu",
+        "icon.monitor.memory": "memorychip",
+        "icon.monitor.network": "network",
+        "icon.monitor.disk": "internaldrive",
+        "icon.launcher": "magnifyingglass",
+        "icon.launcher.clipboard": "doc.on.clipboard",
+        "icon.launcher.calculator": "function",
+        "icon.launcher.file": "doc",
+        "icon.launcher.folder": "folder",
+        "icon.launcher.web": "globe",
+        "icon.settings": "gearshape",
+        "icon.system.lock": "lock",
+        "icon.system.sleep": "moon",
+        "icon.system.mute": "speaker.slash",
+        "icon.system.restart": "arrow.clockwise",
+        "icon.system.shutdown": "power",
+        "icon.system.logout": "rectangle.portrait.and.arrow.right",
+        "icon.system.trash": "trash",
+        "icon.warning": "exclamationmark.triangle",
+        "icon.error": "xmark.octagon",
+        "icon.success": "checkmark.circle",
+        "icon.info": "info.circle",
+    ]
+
+    static func image(_ name: String, size: CGFloat = 16) -> NSImage? {
+        if name.hasPrefix("app:") {
+            let path = String(name.dropFirst(4))
+            let img = NSWorkspace.shared.icon(forFile: path)
+            img.size = NSSize(width: size, height: size)
+            return img
+        }
+        if name.hasPrefix("file:") {
+            let img = NSWorkspace.shared.icon(forFile: String(name.dropFirst(5)))
+            img.size = NSSize(width: size, height: size)
+            return img
+        }
+        var symbol = map[name]
+        if symbol == nil {
+            // 접두어 단위로 가장 가까운 것
+            var parts = name.split(separator: ".").map(String.init)
+            while symbol == nil && parts.count > 1 {
+                parts.removeLast()
+                symbol = map[parts.joined(separator: ".")]
+            }
+        }
+        let cfg = NSImage.SymbolConfiguration(pointSize: size * 0.8, weight: .regular)
+        return NSImage(systemSymbolName: symbol ?? "circle", accessibilityDescription: nil)?.withSymbolConfiguration(cfg)
+    }
+}

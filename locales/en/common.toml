@@ -1,0 +1,39 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "Command {id} not found"
+needs_confirmation = "This action needs confirmation"
+pro_required = "Available in Pro"
+cancelled = "Cancelled"
+ignored = "Already running"
+
+[error.module]
+disabled = "The {module} module is turned off"
+faulted = "The {module} module hit a problem and was paused"
+system = "System modules can't be turned off"
+
+[error.pal]
+not_found = "Target not found"
+timeout = "Stopped because there was no response"
+os = "The operating system couldn't handle the request"
+
+[error.arg]
+unknown = "Unknown argument"
+missing = "A required argument is missing"
+type = "The argument has the wrong format"
+range = "The argument is out of range"
+
+[pal.windows]
+wayland_unsupported = "Windows of other apps can't be moved on this compositor"
+not_movable = "This window can't be moved"
+accessibility = "Moving windows needs Accessibility permission"
+
+[pal.input]
+permission = "Shortcuts and input transforms need Input Monitoring and Accessibility permission"
+
+[pal.sensors]
+unsupported = "This sensor can't be read on this device"
+
+[pal.common]
+unsupported = "Not supported on this operating system"

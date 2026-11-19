@@ -1,0 +1,40 @@
+[package]
+name = "x-agent-core"
+description = "x-agent 조립: 런타임, 모듈 등록, 디스패처, 제어 API, 셸 연결 (FFI와 Linux 셸이 공유)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-core.workspace = true
+x-command.workspace = true
+x-config.workspace = true
+x-store.workspace = true
+x-control.workspace = true
+x-pal.workspace = true
+x-i18n.workspace = true
+x-hangul.workspace = true
+x-viewmodel.workspace = true
+x-mod-window.workspace = true
+x-mod-launcher.workspace = true
+x-mod-power.workspace = true
+x-mod-input.workspace = true
+x-mod-monitor.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+anyhow.workspace = true
+
+[dev-dependencies]
+x-pal-fake.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

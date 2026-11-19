@@ -1,0 +1,30 @@
+[package]
+name = "x-pal-macos"
+description = "macOS PAL 구현 (08 §5.1)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-pal.workspace = true
+x-i18n.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+parking_lot.workspace = true
+libc.workspace = true
+notify.workspace = true
+tracing.workspace = true
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = "0.3"
+block2 = "0.6"
+security-framework = "3"
+
+[dev-dependencies]
+rtrb.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,545 @@
+//! x-agent 조립 (07 §2–3). 셸(Swift·C#·GTK)이 이 크레이트의 [`Agent`] 하나를 띄운다.
+//!
+//! 시작 순서:
+//! 1. 디렉터리, 시작 표식(연속 크래시 → 안전 모드)
+//! 2. 설정, 저장소(state.db), 사전
+//! 3. 입력 허브 서비스, 모듈 관리자, 디스패처
+//! 4. 크래시 재시작이면 복구 장부로 원상 복구 (모듈 로드 전)
+//! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
+#![forbid(unsafe_code)]
+
+mod control;
+mod core_cmds;
+mod hud;
+pub mod launch;
+pub mod manifests;
+mod palette;
+mod settings_ui;
+mod status;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use anyhow::{Context, Result};
+use parking_lot::{Mutex, RwLock};
+use x_command::{Dispatcher, Keymap, LateInvoker, Registry};
+use x_config::{ConfigStore, Dirs};
+use x_core::accounting::Accounting;
+use x_core::bus::{CoreEvent, SignalBus};
+use x_core::manager::{InputService, ModuleManager};
+use x_core::scheduler::Scheduler;
+use x_core::*;
+use x_i18n::{Catalog, Lang, LocalizedText};
+use x_pal::input::HookMsg;
+use x_pal::{Permissions, Platform};
+use x_store::StateDb;
+use x_viewmodel::ShellSink;
+
+pub use x_viewmodel;
+
+/// 셸이 넘기는 시작 옵션.
+pub struct AgentOptions {
+    pub platform: Platform,
+    pub permissions: Option<Arc<dyn Permissions>>,
+    pub shell: Arc<dyn ShellSink>,
+    /// OS 선호 언어 (`ko-KR` 등).
+    pub system_lang: String,
+    /// 테스트용 디렉터리. 없으면 OS 기본.
+    pub dirs: Option<Dirs>,
+    /// 제어 API 서버를 띄울지 (테스트에서 끔).
+    pub control_api: bool,
+    /// 감시 스레드 (테스트에서 끔).
+    pub watchdog: bool,
+}
+
+pub struct Agent {
+    pub(crate) runtime: Option<tokio::runtime::Runtime>,
+    pub(crate) handle: tokio::runtime::Handle,
+    pub(crate) dirs: Dirs,
+    pub(crate) config: Arc<ConfigStore>,
+    pub(crate) db: Arc<StateDb>,
+    pub(crate) manager: Arc<ModuleManager>,
+    pub(crate) dispatcher: Arc<Dispatcher>,
+    pub(crate) keymap: RwLock<Keymap>,
+    pub(crate) hotkey_slots: RwLock<Vec<CommandId>>,
+    pub(crate) shell: Arc<dyn ShellSink>,
+    pub(crate) localizer: Arc<Localizer>,
+    pub(crate) input: Arc<InputService>,
+    pub(crate) permissions: Option<Arc<dyn Permissions>>,
+    pub(crate) palette: palette::MinimalPalette,
+    pub(crate) status: status::StatusComposer,
+    pub(crate) settings: settings_ui::SettingsUi,
+    pub(crate) safe_mode: AtomicBool,
+    pub(crate) launch: Mutex<launch::LaunchInfo>,
+    pub(crate) system_lang: String,
+    pub(crate) watchers: Mutex<Vec<Box<dyn std::any::Any + Send>>>,
+    pub(crate) hud: Arc<hud::HudRouter>,
+}
+
+impl std::fmt::Debug for Agent {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Agent").finish_non_exhaustive()
+    }
+}
+
+/// 모듈 팩토리 목록. 새 모듈은 여기에 더한다.
+pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
+    vec![
+        Arc::new(x_mod_launcher::LauncherModule),
+        Arc::new(x_mod_window::WindowModule),
+        Arc::new(x_mod_power::PowerModule),
+        Arc::new(x_mod_input::InputModule),
+        Arc::new(x_mod_monitor::MonitorModule),
+    ]
+}
+
+pub fn default_config() -> toml::Table {
+    toml::from_str(include_str!("defaults.toml")).expect("내장 기본값은 유효해야 한다")
+}
+
+/// 숫자 범위 (각 명세 §6).
+pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
+    [
+        ("settings.backup.history_count", (10.0, 200.0)),
+        ("settings.backup.history_days", (7.0, 365.0)),
+        ("command.chord_timeout_ms", (500.0, 5000.0)),
+        ("command.activity_retention_days", (1.0, 365.0)),
+        ("launcher.search.frecency_half_life_days", (1.0, 90.0)),
+        ("launcher.clipboard.retention_days", (0.0, 90.0)),
+        ("launcher.clipboard.max_total_mb", (100.0, 20480.0)),
+        ("launcher.calculator.decimal_places", (0.0, 12.0)),
+        ("window.gap", (0.0, 64.0)),
+        ("window.gap_outer", (0.0, 64.0)),
+        ("power.awake.end_below_battery", (0.0, 100.0)),
+        ("power.charge.limit", (80.0, 100.0)),
+        ("input.safety.trip_count", (2.0, 10.0)),
+        ("input.safety.trip_window_s", (10.0, 600.0)),
+        ("input.default.scroll.speed", (0.1, 10.0)),
+        ("input.default.scroll.step", (10.0, 200.0)),
+        ("input.default.scroll.gain", (1.0, 10.0)),
+        ("input.default.scroll.duration_ms", (80.0, 1000.0)),
+        ("monitor.battery_factor", (1.0, 5.0)),
+        ("monitor.top_processes", (1.0, 20.0)),
+    ]
+    .into_iter()
+    .map(|(k, v)| (k.to_string(), v))
+    .collect()
+}
+
+fn resolve_lang(setting: &str, system: &str) -> Lang {
+    match setting {
+        "ko" => Lang::Ko,
+        "en" => Lang::En,
+        _ => Lang::from_code(system).unwrap_or(Lang::En),
+    }
+}
+
+impl Agent {
+    /// 에이전트를 띄운다. 자체 tokio 런타임을 만든다.
+    pub fn start(opts: AgentOptions) -> Result<Arc<Agent>> {
+        let runtime = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .thread_name("x-core")
+            .enable_all()
+            .build()
+            .context("런타임")?;
+        let handle = runtime.handle().clone();
+        let agent = Self::build(opts, Some(runtime), handle.clone())?;
+        let a = agent.clone();
+        handle.block_on(async move { a.boot().await });
+        Ok(agent)
+    }
+
+    /// 이미 있는 런타임 위에서 띄운다 (테스트).
+    pub async fn start_in(opts: AgentOptions) -> Result<Arc<Agent>> {
+        let handle = tokio::runtime::Handle::current();
+        let agent = Self::build(opts, None, handle)?;
+        agent.clone().boot().await;
+        Ok(agent)
+    }
+
+    fn build(opts: AgentOptions, runtime: Option<tokio::runtime::Runtime>, handle: tokio::runtime::Handle) -> Result<Arc<Agent>> {
+        let dirs = opts.dirs.unwrap_or_else(Dirs::resolve);
+        dirs.ensure().context("디렉터리")?;
+        let launch = launch::on_start(&dirs.data, &dirs.safe_mode_marker());
+        let os = opts.platform.os;
+
+        let config = Arc::new(
+            ConfigStore::new(dirs.clone(), default_config(), os.config_key())
+                .with_ranges(config_ranges())
+                .with_open_prefixes(&["input.scheme", "window.quirk", "window.zone_set", "window.rule", "monitor.alerts"]),
+        );
+        config.reload();
+        let lang_setting =
+            config.get("settings.language").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+        let localizer = Arc::new(Localizer::new(Catalog::builtin(), resolve_lang(&lang_setting, &opts.system_lang)));
+
+        let db = Arc::new(StateDb::open(dirs.state_db()).context("state.db")?);
+        let input = InputService::new(opts.platform.input.clone());
+        if x_core::store::StateStore::get(db.as_ref(), "input", "bypassed").is_some() {
+            input.force_bypass();
+        }
+        let _ = input.set_emergency_combo(
+            match config.get("input.safety.bypass").and_then(|v| v.as_str().map(String::from)).as_deref() {
+                Some("esc-x5") => x_pal::input::EmergencyCombo::EscFive,
+                _ => x_pal::input::EmergencyCombo::BothShiftEsc,
+            },
+        );
+
+        let bus = SignalBus::new();
+        let scheduler = Scheduler::start(&handle);
+        let late = Arc::new(LateInvoker::default());
+        let catalog = Arc::new(status::LateCatalog::default());
+        let env = ModuleEnv {
+            platform: opts.platform.clone(),
+            bus: bus.clone(),
+            scheduler,
+            ledger: db.clone(),
+            state: db.clone(),
+            shell: opts.shell.clone(),
+            localizer: localizer.clone(),
+            input: input.clone(),
+            data_dir: dirs.data.clone(),
+            cache_dir: dirs.cache.clone(),
+            accounting: Accounting::new(),
+            invoker: late.clone(),
+            commands: catalog.clone(),
+            runtime: handle.clone(),
+        };
+        let cfg = config.clone();
+        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories());
+        manager.set_safe_mode(launch.safe_mode);
+
+        let mut manifests = manager.manifests();
+        manifests.push(manifests::command_manifest());
+        manifests.push(manifests::settings_manifest());
+        let registry = Registry::from_manifests(&manifests);
+        let dispatcher = Dispatcher::new(os, registry, manager.clone());
+        late.bind(&dispatcher);
+
+        let hud = Arc::new(hud::HudRouter { shell: opts.shell.clone(), localizer: localizer.clone() });
+        dispatcher.set_feedback(hud.clone());
+        let dbc = db.clone();
+        dispatcher.set_activity(Arc::new(move |e| {
+            use x_store::ActivityLog;
+            let _ = dbc.record(x_store::ActivityRecord {
+                ts: unix_now(),
+                command: e.command,
+                origin: e.origin,
+                status: if e.ok { "done".into() } else { "failed".into() },
+                message: e.error,
+            });
+        }));
+        let launcher_enabled = manager.is_enabled("launcher");
+        let keymap = Keymap::build(&config.keymap(), os, launcher_enabled);
+
+        let agent = Arc::new(Agent {
+            runtime,
+            handle,
+            dirs,
+            config,
+            db,
+            manager,
+            dispatcher,
+            keymap: RwLock::new(keymap),
+            hotkey_slots: RwLock::new(Vec::new()),
+            shell: opts.shell,
+            localizer,
+            input,
+            permissions: opts.permissions,
+            palette: palette::MinimalPalette::default(),
+            status: status::StatusComposer::default(),
+            settings: settings_ui::SettingsUi::default(),
+            safe_mode: AtomicBool::new(launch.safe_mode),
+            launch: Mutex::new(launch),
+            system_lang: opts.system_lang,
+            watchers: Mutex::new(Vec::new()),
+            hud,
+        });
+        catalog.bind(&agent);
+        let a = agent.clone();
+        let d = agent.dispatcher.clone();
+        d.register_core("command", Arc::new(core_cmds::CommandHandler(Arc::downgrade(&a))));
+        d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
+
+        if opts.control_api {
+            control::start(&agent)?;
+        }
+        if opts.watchdog {
+            let input = agent.input.clone();
+            let db = agent.db.clone();
+            launch::spawn_watchdog(&agent.handle, move || {
+                input.emergency_uninstall();
+                x_core::store::StateStore::set(db.as_ref(), "input", "bypassed", serde_json::json!("watchdog"));
+            });
+        }
+        Ok(agent)
+    }
+
+    async fn boot(self: Arc<Self>) {
+        let (crashed, safe) = {
+            let l = self.launch.lock();
+            (l.crashed, l.safe_mode)
+        };
+        // 4. 크래시 재시작이면 모듈 로드 전에 복구 (07 §5.1)
+        let mut reverted = Vec::new();
+        if crashed || safe {
+            let reason = if safe { RecoveryReason::SafeMode } else { RecoveryReason::CrashRestart };
+            reverted = self.manager.recover_all(reason).await;
+        }
+        // 훅 메시지 → 단축키 실행, 비상 해제
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HookMsg>();
+        self.input.subscribe(Arc::new(move |m| {
+            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::Bypassed) {
+                let _ = tx.send(m);
+            }
+        }));
+        let me = Arc::downgrade(&self);
+        self.handle.spawn(async move {
+            while let Some(m) = rx.recv().await {
+                let Some(a) = me.upgrade() else { break };
+                match m {
+                    HookMsg::Hotkey { slot, repeat } => a.on_hotkey(slot, repeat),
+                    HookMsg::Bypassed => a.on_bypassed(),
+                    _ => {}
+                }
+            }
+        });
+        self.apply_keymap();
+        self.watch_bus();
+        self.watch_config();
+        self.manager.start_eager().await;
+        // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
+        let m = self.manager.clone();
+        self.handle.spawn(async move {
+            let _ = m.ensure_loaded("launcher").await;
+        });
+        self.status.publish(&self);
+        if safe {
+            settings_ui::show_safe_mode(&self, reverted);
+        } else if crashed && !reverted.is_empty() {
+            self.hud.show(&Feedback::warning("icon.warning", LocalizedText::new("safe_mode.recovered")));
+        }
+        if self.input.bypassed() {
+            self.status.publish(&self);
+        }
+        tracing::info!(safe_mode = safe, crashed, "에이전트 시작");
+    }
+
+    fn on_hotkey(self: &Arc<Self>, slot: u32, repeat: bool) {
+        let Some(cmd) = self.hotkey_slots.read().get(slot as usize).cloned() else { return };
+        let me = self.clone();
+        self.handle.spawn(async move {
+            let mut inv = Invocation::new(cmd, Origin::Hotkey);
+            inv.context.repeat = repeat;
+            let _ = me.dispatcher.run(inv).await;
+        });
+    }
+
+    fn on_bypassed(self: &Arc<Self>) {
+        x_core::store::StateStore::set(self.db.as_ref(), "input", "bypassed", serde_json::json!("combo"));
+        self.manager.env().bus.emit(CoreEvent::InputBypassed);
+        self.manager.env().bus.set("input.transform.state", serde_json::json!("bypassed"));
+        self.hud.show(
+            &Feedback::warning("icon.input", LocalizedText::new("input.bypass.hud"))
+                .with_action(LocalizedText::new("input.bypass.resume"), "input.transform.resume"),
+        );
+        self.status.publish(self);
+    }
+
+    /// 비상 해제를 푼다 (input 모듈이 꺼져 있어도 동작해야 한다).
+    pub(crate) fn resume_input(&self) {
+        self.input.resume();
+        x_core::store::StateStore::remove(self.db.as_ref(), "input", "bypassed");
+        self.manager.env().bus.emit(CoreEvent::InputResumed);
+    }
+
+    /// 단축키 표를 훅에 반영한다.
+    pub(crate) fn apply_keymap(&self) {
+        let launcher = self.manager.is_enabled("launcher");
+        let km = Keymap::build(&self.config.keymap(), self.manager.env().platform.os, launcher);
+        let (mut map, slots) = km.hook_map();
+        // 꺼진 모듈이나 등록되지 않은 커맨드의 단축키는 가로채지 않는다.
+        let reg = self.dispatcher.registry();
+        map.retain(|_, slot| {
+            let id = &slots[*slot as usize];
+            reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
+        });
+        drop(reg);
+        let pass = km.passthrough();
+        *self.hotkey_slots.write() = slots;
+        *self.keymap.write() = km;
+        if let Err(e) = self.input.set_hotkeys(map, pass) {
+            tracing::warn!(error = %e, "단축키 훅 설치 실패 (권한 확인 필요)");
+        }
+    }
+
+    fn watch_bus(self: &Arc<Self>) {
+        let mut rx = self.manager.env().bus.subscribe();
+        let me = Arc::downgrade(self);
+        self.handle.spawn(async move {
+            loop {
+                let ev = match rx.recv().await {
+                    Ok(e) => e,
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(_) => break,
+                };
+                let Some(a) = me.upgrade() else { break };
+                match ev {
+                    CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
+                        a.status.publish(&a)
+                    }
+                    CoreEvent::ModuleState { .. } => {
+                        a.status.publish(&a);
+                        a.settings.refresh(&a);
+                    }
+                    CoreEvent::InputResumed => a.status.publish(&a),
+                    _ => {}
+                }
+            }
+        });
+    }
+
+    fn watch_config(self: &Arc<Self>) {
+        let me = Arc::downgrade(self);
+        let handle = self.handle.clone();
+        match self.config.watch(move |change| {
+            let Some(a) = me.upgrade() else { return };
+            handle.spawn(async move { a.on_config_change(change).await });
+        }) {
+            Ok(w) => self.watchers.lock().push(Box::new(w)),
+            Err(e) => tracing::warn!(error = %e, "설정 감시 실패"),
+        }
+    }
+
+    pub(crate) async fn on_config_change(self: &Arc<Self>, change: x_config::ConfigChange) {
+        for s in &change.sections {
+            match s.as_str() {
+                x_config::KEYMAP_SECTION => self.apply_keymap(),
+                "settings" => {
+                    let l = self.config.get("settings.language").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+                    self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
+                }
+                "input" => {
+                    let _ = self.input.set_emergency_combo(
+                        match self.config.get("input.safety.bypass").and_then(|v| v.as_str().map(String::from)).as_deref() {
+                            Some("esc-x5") => x_pal::input::EmergencyCombo::EscFive,
+                            _ => x_pal::input::EmergencyCombo::BothShiftEsc,
+                        },
+                    );
+                    self.manager.config_changed(s).await;
+                }
+                other => self.manager.config_changed(other).await,
+            }
+        }
+        let errors: Vec<_> = change.errors.iter().filter(|e| e.is_error()).collect();
+        if let Some(e) = errors.first() {
+            self.hud.show(&Feedback::warning("icon.warning", e.message.clone()));
+        }
+        self.settings.refresh(self);
+    }
+
+    // ───────────────────────────── 셸 의도 ─────────────────────────────
+
+    /// 커맨드 실행 (셸·URL). 즉시 반환한다.
+    pub fn invoke(self: &Arc<Self>, command: &str, args: serde_json::Value, origin: Origin, confirmed: bool) {
+        let me = self.clone();
+        let command = command.to_string();
+        self.handle.spawn(async move {
+            let _ = me.invoke_async(&command, args, origin, confirmed).await;
+        });
+    }
+
+    pub async fn invoke_async(
+        self: &Arc<Self>,
+        command: &str,
+        args: serde_json::Value,
+        origin: Origin,
+        mut confirmed: bool,
+    ) -> Result<Outcome, CommandError> {
+        let id = CommandId::new(command);
+        let specs = self.dispatcher.registry().get(&id).map(|e| e.spec.args.clone()).unwrap_or_default();
+        let mut inv = Invocation::new(id, origin);
+        if let serde_json::Value::Object(m) = args {
+            for (k, v) in m {
+                if k == "__confirmed" {
+                    confirmed |= v.as_bool().unwrap_or(false);
+                    continue;
+                }
+                let val = specs
+                    .iter()
+                    .find(|s| s.name == k)
+                    .and_then(|s| x_core::args::from_json(&s.kind, &v))
+                    .or_else(|| serde_json::from_value::<ArgValue>(v).ok());
+                if let Some(val) = val {
+                    inv.args.insert(k, val);
+                }
+            }
+        }
+        inv.context.confirmed = confirmed;
+        self.dispatcher.run(inv).await
+    }
+
+    /// 팔레트 의도. 런처가 켜져 있으면 런처로, 아니면 최소 팔레트로.
+    pub fn palette_intent(self: &Arc<Self>, json: serde_json::Value) {
+        let me = self.clone();
+        self.handle.spawn(async move {
+            if me.manager.is_enabled("launcher")
+                && !me.safe_mode.load(Ordering::SeqCst)
+                && me.manager.intent("launcher", "palette", json.clone()).await.is_ok()
+            {
+                return;
+            }
+            me.palette.intent(&me, json).await;
+        });
+    }
+
+    pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
+        let me = self.clone();
+        self.handle.spawn(async move { me.settings.intent(&me, json).await });
+    }
+
+    pub fn panel(self: &Arc<Self>, visible: bool) {
+        self.status.set_panel(self, visible);
+    }
+
+    pub fn status_json(&self) -> serde_json::Value {
+        control::app_status(self)
+    }
+
+    pub fn localizer(&self) -> &Arc<Localizer> {
+        &self.localizer
+    }
+
+    pub fn dispatcher(&self) -> &Arc<Dispatcher> {
+        &self.dispatcher
+    }
+
+    pub fn manager(&self) -> &Arc<ModuleManager> {
+        &self.manager
+    }
+
+    pub fn config(&self) -> &Arc<ConfigStore> {
+        &self.config
+    }
+
+    pub fn handle(&self) -> &tokio::runtime::Handle {
+        &self.handle
+    }
+
+    /// 정상 종료: 모듈 언로드, 훅 제거, 시작 표식 삭제.
+    pub fn shutdown(&self) {
+        let m = self.manager.clone();
+        let input = self.input.clone();
+        let fut = async move {
+            m.shutdown().await;
+            input.emergency_uninstall();
+        };
+        if self.runtime.is_some() {
+            self.handle.block_on(fut);
+        } else {
+            self.handle.spawn(fut);
+        }
+        launch::on_clean_exit(&self.dirs.data);
+    }
+}

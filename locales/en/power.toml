@@ -1,0 +1,125 @@
+# 전원 모듈 (specs/06)
+[module.power]
+title = "Power"
+
+[power]
+reason = "{product} keep awake — {detail}"
+
+[power.desc]
+app = "while {apps} runs"
+until = "until {time}"
+charging = "while charging"
+rule = "rule {rule}"
+indefinite = "indefinitely"
+
+[power.left]
+hm = "{h}h {m}m left"
+h = "{h}h left"
+m = "{m}m left"
+
+[power.dur]
+hm = "{h}h {m}m"
+h = "{h}h"
+m = "{m}m"
+
+[power.ended]
+expired = "Keep awake ended at the set time"
+apps_quit = "Keep awake ended because the apps quit"
+unplugged = "Keep awake ended because the power adapter was disconnected"
+on_battery = "Keep awake ended because the Mac switched to battery power"
+battery_low = "Keep awake ended because the battery dropped to {percent}%"
+lid_closed = "Keep awake ended because the lid was closed"
+
+[power.awake]
+held = "On hold: battery low"
+off_state = "Off"
+on = "Keep awake on · {detail}"
+on_note = "Keep awake on · {detail} ({note})"
+off = "Keep awake off"
+extended = "Keep awake · {detail}"
+no_session = "There is no keep-awake session"
+extend_indefinite = "An indefinite session cannot be shortened"
+negative_duration = "The duration must be greater than zero"
+app_not_running = "{apps} is not running, so keep awake did not start"
+not_charging = "No power adapter is connected, so the charging session did not start"
+closed_lid_unavailable = "Closed-lid mode needs the helper and was not applied"
+closed_lid_not_allowed = "Closed-lid mode must be allowed in settings and was not applied"
+
+[power.tile]
+awake = "Keep Awake"
+battery = "Battery"
+
+[power.status]
+tooltip = "Keep awake · {detail}"
+
+[power.undo]
+start = "Undo start keep awake"
+extend = "Undo extend keep awake"
+
+[power.charge]
+pending = "Charge management needs the helper and is not ready yet. Keep awake still works"
+
+[power.battery]
+none = "This device has no battery"
+
+[power.battery.summary]
+charging = "Battery {percent}% · charging"
+full = "Battery {percent}% · full"
+ac = "Battery {percent}% · on power adapter"
+discharging = "Battery {percent}% · on battery"
+unknown = "Battery {percent}%"
+
+[arg]
+"duration" = "Duration"
+"until" = "Until"
+"while-app" = "While app runs"
+"while-charging" = "While charging"
+"awake-display" = "Keep display on"
+"closed-lid" = "Closed-lid mode"
+"min-battery" = "Minimum battery"
+"limit" = "Limit"
+"to" = "Target level"
+
+[cmd."power.awake.toggle"]
+title = "Toggle Keep Awake"
+desc = "Turn keep-awake on or off"
+
+[cmd."power.awake.start"]
+title = "Start Keep Awake"
+desc = "Start keep-awake for a duration, until a time, while an app runs, or while charging"
+
+[cmd."power.awake.stop"]
+title = "Stop Keep Awake"
+desc = "End all keep-awake requests"
+
+[cmd."power.awake.extend"]
+title = "Extend Keep Awake"
+desc = "Lengthen or shorten the current session"
+
+[cmd."power.charge.set-limit"]
+title = "Set Charge Limit"
+desc = "Set the battery charge limit"
+
+[cmd."power.charge.top-up"]
+title = "Top Up Now"
+desc = "Temporarily raise the limit to 100%"
+
+[cmd."power.charge.resume-limit"]
+title = "Resume Charge Limit"
+desc = "Cancel top-up and return to the limit"
+
+[cmd."power.charge.restore-default"]
+title = "Restore Charge Default"
+desc = "Return charging settings to the OS default"
+
+[cmd."power.charge.discharge"]
+title = "Discharge To"
+desc = "Use the battery down to a level while plugged in"
+
+[cmd."power.charge.calibrate"]
+title = "Calibrate Battery"
+desc = "Start the battery calibration steps"
+
+[cmd."power.battery.show"]
+title = "Show Battery Info"
+desc = "Show charge level, charging state, and health"

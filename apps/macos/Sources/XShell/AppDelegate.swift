@@ -1,0 +1,93 @@
+import AppKit
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let bridge = CoreBridge()
+    lazy var palette = PaletteController(bridge: bridge)
+    lazy var hud = HudController(bridge: bridge)
+    lazy var status = StatusBarController(bridge: bridge)
+    lazy var panel = PanelController(bridge: bridge)
+    lazy var settings = SettingsController(bridge: bridge)
+    lazy var safeMode = SafeModeController(bridge: bridge)
+
+    private var termSource: DispatchSourceSignal?
+
+    func applicationDidFinishLaunching(_ n: Notification) {
+        bridge.router = self
+        // SIGTERM(로그아웃, 설치 프로그램, pkill)은 정상 종료로 처리한다. 크래시로 세지 않는다.
+        signal(SIGTERM, SIG_IGN)
+        let src = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
+        src.setEventHandler { [weak self] in
+            self?.bridge.shutdown()
+            exit(0)
+        }
+        src.resume()
+        termSource = src
+        _ = status
+        bridge.start()
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
+    }
+
+    func applicationWillTerminate(_ n: Notification) {
+        bridge.shutdown()
+    }
+
+    /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052)
+    @objc func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URLComponents(string: s) else { return }
+        switch url.host {
+        case "run":
+            let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            var args: [String: Any] = [:]
+            for q in url.queryItems ?? [] { args[q.name] = q.value ?? "" }
+            bridge.invoke(id, args: args, origin: "url:" + (url.scheme ?? "x"))
+        case "settings":
+            bridge.invoke("settings.window.open", args: ["path": url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))], origin: "settings")
+        default: break
+        }
+    }
+}
+
+extension AppDelegate: ViewRouter {
+    func route(kind: String, json: String) {
+        switch kind {
+        case "palette": if let vm = VM.decode(PaletteVm.self, json) { palette.apply(vm) }
+        case "hud": if let vm = VM.decode(HudVm.self, json) { hud.show(vm) }
+        case "status_items": if let vm = VM.decode(StatusItemsVm.self, json) { status.apply(vm) }
+        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
+        case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
+        case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
+        case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        default: NSLog("X: 알 수 없는 뷰 \(kind)")
+        }
+    }
+
+    private func handle(_ r: ShellRequest) {
+        switch r.request {
+        case "open_url": if let u = r.url, let url = URL(string: u) { NSWorkspace.shared.open(url) }
+        case "reveal_file": if let p = r.path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }
+        case "open_permission_settings", "request_permission":
+            let anchor: String
+            switch r.permission {
+            case "input-monitoring": anchor = "Privacy_ListenEvent"
+            case "screen-recording": anchor = "Privacy_ScreenCapture"
+            default: anchor = "Privacy_Accessibility"
+            }
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
+        case "quit": NSApp.terminate(nil)
+        case "restart":
+            bridge.shutdown()
+            if launchedByLaunchd {
+                // launchd가 곧바로 다시 띄운다 (KeepAlive: 비정상 종료 시 재시작).
+                exit(75)
+            }
+            let task = Process()
+            task.executableURL = URL(fileURLWithPath: "/bin/sh")
+            task.arguments = ["-c", "sleep 0.5; open -b \(bundleID)"]
+            try? task.run()
+            NSApp.terminate(nil)
+        default: break
+        }
+    }
+}

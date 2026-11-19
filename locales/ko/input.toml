@@ -1,0 +1,74 @@
+[module.input]
+title = "입력"
+
+[cmd."input.transform.toggle"]
+title = "입력 변환 켜기/끄기"
+desc = "스크롤·포인터 변환 전체를 켜거나 끕니다. 설정 파일은 바꾸지 않습니다"
+
+[cmd."input.transform.resume"]
+title = "입력 변환 다시 켜기"
+desc = "비상 해제나 자동 차단 뒤에 입력 변환을 다시 켭니다"
+
+[cmd."input.smooth.toggle"]
+title = "부드러운 스크롤 켜기/끄기"
+desc = "휠 마우스의 스크롤을 부드럽게 보간합니다"
+
+[cmd."input.direction.set"]
+title = "스크롤 방향 정하기"
+desc = "시스템, 자연스러운 방향, 표준 방향 중에서 고릅니다"
+
+[cmd."input.pointer.set"]
+title = "포인터 속도·가속 정하기"
+desc = "포인터 속도와 가속을 바꿉니다. 원래 값은 보관했다가 되돌립니다"
+
+[cmd."input.scheme.toggle"]
+title = "입력 스킴 켜기/끄기"
+desc = "이름으로 고른 스킴을 켜거나 끕니다"
+
+[cmd."input.scheme.show"]
+title = "적용 중인 입력 스킴 보기"
+desc = "지금 맞는 스킴과 항목마다 어느 스킴에서 온 값인지 보입니다"
+
+[cmd."input.exception.toggle"]
+title = "스크롤 예외 앱 넣기/빼기"
+desc = "현재 앱에서 스크롤 변환을 끄거나 다시 켭니다"
+
+[cmd."input.device.list"]
+title = "입력 장치 목록"
+desc = "연결된 마우스·트랙패드 목록을 보입니다"
+
+[input.arg]
+on = "켜기"
+scheme = "스킴"
+direction = "방향"
+speed = "속도"
+acceleration = "가속"
+name = "이름"
+app = "앱"
+
+[input.feedback]
+transform_on = "입력 변환을 켰습니다"
+transform_off = "입력 변환을 껐습니다"
+resumed = "입력 변환을 다시 켰습니다"
+smooth_on = "부드러운 스크롤을 켰습니다"
+smooth_off = "부드러운 스크롤을 껐습니다"
+direction_set = "스크롤 방향을 바꿨습니다"
+pointer_set = "포인터 설정을 바꿨습니다"
+scheme_on = "{name} 스킴을 켰습니다"
+scheme_off = "{name} 스킴을 껐습니다"
+exception_added = "{app}에서 스크롤 변환을 끕니다"
+exception_removed = "{app}에서 스크롤 변환을 다시 씁니다"
+
+[input.undo]
+transform = "입력 변환 상태 되돌리기"
+settings = "입력 설정 되돌리기"
+
+[input.hud]
+bypassed = "입력 변환을 껐습니다"
+tripped = "입력 훅이 반복해서 끊겨 입력 변환을 멈췄습니다"
+resume = "다시 켜기"
+
+[input.error]
+unknown_scheme = "그런 이름의 스킴이 없습니다"
+no_app = "대상 앱을 알 수 없습니다. 앱을 지정하세요"
+nothing_to_set = "바꿀 값을 하나 이상 지정하세요"

@@ -1,0 +1,12 @@
+{
+  "$comment": "컴포넌트 토큰 (05 §3, 06 와이어프레임).",
+  "palette": {
+    "width": 720, "max_height": 480, "top_ratio": 0.25,
+    "row.height": 44, "row.height_two_line": 52, "icon.size": 28,
+    "input.height": 52, "radius": 14, "visible_rows": 8
+  },
+  "hud": { "radius": 12, "height": 40, "min_width": 180, "bottom_offset": 120, "duration_ms": 1500 },
+  "panel": { "width": 340, "tile.size": 76, "tile.gap": 8 },
+  "settings": { "width": 820, "height": 580, "sidebar.width": 200 },
+  "widget": { "sparkline.width": 32, "bar.width": 8 }
+}

@@ -1,0 +1,567 @@
+//! 설정 창 뷰 모델 (specs/11 §7). 스키마(기본값 + 범위)에서 자동으로 만든다 (FR-SET-054).
+
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+
+use parking_lot::Mutex;
+use x_config::{Source, Target};
+use x_core::CommandId;
+use x_i18n::LocalizedText;
+use x_pal::{Permission, PermissionState};
+use x_viewmodel::*;
+
+use crate::Agent;
+
+/// 사이드바 순서 (06 설정 창): 8개 모듈 | 자동화, 단축키, 확장 | 일반.
+const NAV: &[(&str, &str, bool)] = &[
+    ("launcher", "icon.launcher", false),
+    ("window", "icon.window", false),
+    ("menubar", "icon.x", false),
+    ("archive", "icon.launcher.folder", false),
+    ("monitor", "icon.monitor", false),
+    ("power", "icon.power", false),
+    ("input", "icon.input", false),
+    ("capture", "icon.app", false),
+    ("automation", "icon.command", true),
+    ("keymap", "icon.command", false),
+    ("extensions", "icon.app", false),
+    ("general", "icon.settings", true),
+    ("permissions", "icon.settings", false),
+];
+
+/// M1에 없는 모듈.
+const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+
+/// 문자열 값의 선택지 (각 명세 §6).
+fn options(key: &str) -> Option<&'static [&'static str]> {
+    Some(match key {
+        "settings.language" => &["system", "ko", "en"],
+        "settings.theme" => &["system", "light", "dark"],
+        "settings.diagnostics.log_level" => &["error", "warn", "info", "debug"],
+        "command.key_mode" => &["physical", "character"],
+        "launcher.palette.display" => &["active-window", "pointer"],
+        "launcher.clipboard.default_action" => &["paste", "copy"],
+        "input.fullscreen" => &["keep", "off"],
+        "input.safety.bypass" => &["both-shift-esc", "esc-x5"],
+        "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => &["system", "natural", "standard"],
+        "input.default.scroll.easing" => &["expo-out", "linear"],
+        "input.default.pointer.acceleration" => &["system", "on", "off"],
+        "monitor.interval" => &["1s", "2s", "5s", "10s"],
+        "monitor.panel_interval" => &["1s", "2s"],
+        "monitor.widgets.layout" => &["separate", "combined"],
+        k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
+        _ => return None,
+    })
+}
+
+#[derive(Default)]
+pub struct SettingsUi {
+    st: Mutex<St>,
+}
+
+#[derive(Default)]
+struct St {
+    visible: bool,
+    page: String,
+    search: String,
+}
+
+fn flatten(prefix: &str, v: &toml::Value, out: &mut Vec<(String, toml::Value)>) {
+    match v {
+        toml::Value::Table(t) => {
+            for (k, v) in t {
+                let key = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
+                flatten(&key, v, out);
+            }
+        }
+        toml::Value::Array(a) if a.iter().any(|x| x.is_table()) => {}
+        _ => out.push((prefix.to_string(), v.clone())),
+    }
+}
+
+impl SettingsUi {
+    pub fn open(&self, a: &Arc<Agent>, path: Option<&str>) {
+        {
+            let mut s = self.st.lock();
+            s.visible = true;
+            if let Some(p) = path.filter(|p| !p.is_empty()) {
+                s.page = p.split(['/', '.']).next().unwrap_or("general").to_string();
+            }
+            if s.page.is_empty() {
+                s.page = "general".into();
+            }
+        }
+        self.push(a);
+    }
+
+    pub fn refresh(&self, a: &Arc<Agent>) {
+        if self.st.lock().visible {
+            self.push(a);
+        }
+    }
+
+    pub async fn intent(&self, a: &Arc<Agent>, json: serde_json::Value) {
+        let Ok(intent) = serde_json::from_value::<SettingsIntent>(json) else { return };
+        match intent {
+            SettingsIntent::Navigate { page } => {
+                let mut s = self.st.lock();
+                s.page = page.split('.').next().unwrap_or(&page).to_string();
+                s.search.clear();
+            }
+            SettingsIntent::Search { text } => self.st.lock().search = text,
+            SettingsIntent::SetValue { key, toml_value } => {
+                if let Some(cmd) = key.strip_prefix("keymap.") {
+                    let v = toml_value.trim().trim_matches('"').to_string();
+                    if let Err(e) = write_binding(a, cmd, &v) {
+                        tracing::warn!(error = %e, "단축키 저장 실패");
+                    }
+                    a.apply_keymap();
+                } else {
+                    match a.config.set(&key, &toml_value, Target::Config) {
+                        Ok(change) => a.on_config_change(change).await,
+                        Err(e) => a.hud.show(&x_core::Feedback::warning("icon.warning", e.message())),
+                    }
+                }
+            }
+            SettingsIntent::ResetKey { key } => {
+                if let Some(cmd) = key.strip_prefix("keymap.") {
+                    let _ = remove_binding(a, cmd);
+                    a.apply_keymap();
+                } else if let Ok(change) = a.config.reset_key(&key, Target::Config) {
+                    a.on_config_change(change).await;
+                }
+            }
+            SettingsIntent::ResetSection { section } => {
+                if let Ok(change) = a.config.reset_section(&section, Target::Config) {
+                    a.on_config_change(change).await;
+                }
+            }
+            SettingsIntent::SetModuleEnabled { module, enabled } => {
+                set_module_enabled(a, &module, enabled).await;
+            }
+            SettingsIntent::RevealConfig => {
+                a.shell.request(ShellRequest::RevealFile {
+                    path: a.config.file_path(x_config::ConfigFile::Config).display().to_string(),
+                });
+            }
+            SettingsIntent::Close => {
+                self.st.lock().visible = false;
+                return;
+            }
+        }
+        self.push(a);
+    }
+
+    fn label(a: &Agent, key: &str) -> String {
+        let lk = format!("settings.key.{key}");
+        let t = a.localizer.text(&lk);
+        if t != lk {
+            return t;
+        }
+        // 사전에 없으면 키 마지막 마디를 읽기 좋게 (문자열을 지어내지 않고 키를 보여준다).
+        key.rsplit('.').next().unwrap_or(key).replace('_', " ")
+    }
+
+    fn source_label(a: &Agent, s: Source) -> String {
+        a.localizer.text(match s {
+            Source::Default => "settings.source.default",
+            Source::File => "settings.source.file",
+            Source::OsOverride => "settings.source.os",
+            Source::Local => "settings.source.local",
+            Source::Session => "settings.source.session",
+        })
+    }
+
+    fn row(a: &Agent, key: &str, value: &toml::Value) -> SettingRowVm {
+        let explain = a.config.get_explain(key);
+        let default = explain.as_ref().and_then(|e| e.default.clone());
+        let source = explain.as_ref().map(|e| e.source).unwrap_or(Source::Default);
+        let range = crate::config_ranges().get(key).copied();
+        let control = match (value, options(key)) {
+            (toml::Value::Boolean(b), _) => ControlVm::Toggle { on: *b },
+            (toml::Value::Integer(i), _) => ControlVm::Number {
+                value: *i as f64,
+                min: range.map(|r| r.0).unwrap_or(0.0),
+                max: range.map(|r| r.1).unwrap_or(100_000.0),
+                step: 1.0,
+                unit: String::new(),
+            },
+            (toml::Value::Float(f), _) => ControlVm::Number {
+                value: *f,
+                min: range.map(|r| r.0).unwrap_or(0.0),
+                max: range.map(|r| r.1).unwrap_or(100_000.0),
+                step: 0.1,
+                unit: String::new(),
+            },
+            (toml::Value::String(s), Some(opts)) => ControlVm::Choice {
+                value: s.clone(),
+                options: opts
+                    .iter()
+                    .map(|o| {
+                        let k = format!("settings.option.{o}");
+                        let t = a.localizer.text(&k);
+                        (o.to_string(), if t == k { o.to_string() } else { t })
+                    })
+                    .collect(),
+            },
+            (toml::Value::String(s), None) => ControlVm::Text { value: s.clone() },
+            (toml::Value::Array(arr), _) => {
+                ControlVm::List { values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect() }
+            }
+            (other, _) => ControlVm::Info { value: other.to_string() },
+        };
+        let dk = format!("settings.desc.{key}");
+        let d = a.localizer.text(&dk);
+        SettingRowVm {
+            key: key.to_string(),
+            label: Self::label(a, key),
+            description: if d == dk { String::new() } else { d },
+            control,
+            modified: source != Source::Default && default.as_ref() != Some(value),
+            source: Self::source_label(a, source),
+            disabled_reason: None,
+            pro: false,
+        }
+    }
+
+    fn module_page(a: &Arc<Agent>, id: &str) -> SettingsPageVm {
+        let title = a.localizer.render(&LocalizedText::new(format!("module.{id}.title")));
+        if LATER.contains(&id) {
+            return SettingsPageVm {
+                id: id.into(),
+                title,
+                module_enabled: None,
+                usage: String::new(),
+                sections: vec![],
+                availability: vec![AvailabilityVm {
+                    status: a.localizer.text("settings.status.later"),
+                    reason: a.localizer.text("settings.status.later_reason"),
+                    remedy_label: None,
+                    remedy_command: None,
+                }],
+                errors: vec![],
+            };
+        }
+        let section_keys: Vec<&str> = match id {
+            "general" => vec!["settings", "command"],
+            other => vec![other],
+        };
+        let mut sections = Vec::new();
+        for sk in &section_keys {
+            let eff = a.config.effective(sk);
+            let mut leaves = Vec::new();
+            flatten(sk, &eff, &mut leaves);
+            // 하위 표 단위로 구획을 나눈다.
+            let mut groups: Vec<(String, Vec<SettingRowVm>)> = Vec::new();
+            for (k, v) in leaves {
+                if k == format!("{sk}.enabled") {
+                    continue;
+                }
+                let rest = &k[sk.len() + 1..];
+                let group = if rest.contains('.') { rest.rsplit_once('.').unwrap().0.to_string() } else { String::new() };
+                let row = Self::row(a, &k, &v);
+                match groups.iter_mut().find(|(g, _)| *g == group) {
+                    Some((_, rows)) => rows.push(row),
+                    None => groups.push((group, vec![row])),
+                }
+            }
+            for (g, rows) in groups {
+                let key = if g.is_empty() { format!("settings.section.{sk}") } else { format!("settings.section.{sk}.{g}") };
+                let t = a.localizer.text(&key);
+                let title = if t == key { if g.is_empty() { a.localizer.render(&LocalizedText::new(format!("module.{sk}.title"))) } else { g.replace('.', " · ") } } else { t };
+                sections.push(SettingSectionVm { title, rows });
+            }
+        }
+        let state = a.manager.state(id);
+        let usage = a.manager.env().accounting.get(id);
+        let usage_line = state
+            .map(|s| {
+                a.localizer.render(
+                    &LocalizedText::new("settings.usage")
+                        .arg("state", a.localizer.text(&format!("settings.state.{}", s.as_str())))
+                        .arg("calls", usage.invocations)
+                        .arg("wakeups", usage.wakeups),
+                )
+            })
+            .unwrap_or_default();
+        let mut availability = Vec::new();
+        if id == "window" {
+            availability.push(cap_vm(a, a.manager.env().platform.windows.capabilities(), Permission::Accessibility));
+        }
+        if id == "input" {
+            availability.push(cap_vm(a, a.input.capabilities(), Permission::InputMonitoring));
+            if a.input.bypassed() {
+                availability.push(AvailabilityVm {
+                    status: a.localizer.text("input.bypass.badge"),
+                    reason: a.localizer.text("input.bypass.hud"),
+                    remedy_label: Some(a.localizer.text("input.bypass.resume")),
+                    remedy_command: Some("input.transform.resume".into()),
+                });
+            }
+        }
+        let errors: Vec<String> = a
+            .config
+            .issues()
+            .into_iter()
+            .filter(|i| i.key.as_deref().is_some_and(|k| section_keys.iter().any(|s| k.starts_with(s))))
+            .map(|i| {
+                let mut s = a.localizer.render(&i.message);
+                if let Some(l) = i.line {
+                    s = format!("{s} ({}:{l})", i.key.clone().unwrap_or_default());
+                }
+                s
+            })
+            .collect();
+        let is_module = !matches!(id, "general");
+        SettingsPageVm {
+            id: id.into(),
+            title,
+            module_enabled: is_module.then(|| a.manager.is_enabled(id)),
+            usage: usage_line,
+            sections,
+            availability,
+            errors,
+        }
+    }
+
+    fn keymap_page(a: &Arc<Agent>) -> SettingsPageVm {
+        let os = a.manager.env().platform.os;
+        let km = a.keymap.read();
+        let reg = a.dispatcher.registry();
+        let mut by_module: Vec<(String, Vec<SettingRowVm>)> = Vec::new();
+        for e in reg.visible(os) {
+            let id = &e.spec.id;
+            let value = km.bindings.get(id).and_then(|c| c.first()).map(x_command::format_chord_config).unwrap_or_default();
+            let conflict = km.bindings.get(id).and_then(|c| c.first()).and_then(|c| km.conflict(c, id)).map(|other| {
+                a.localizer.render(&LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()))
+            });
+            let default = x_command::DEFAULT_BINDINGS.iter().find(|(c, _)| *c == id.as_str()).map(|(_, k)| *k);
+            let row = SettingRowVm {
+                key: format!("keymap.{id}"),
+                label: a.localizer.render(&e.spec.title),
+                description: km.display_for(id, os).unwrap_or_default(),
+                control: ControlVm::Shortcut { value: value.clone(), conflict },
+                modified: default.map(|d| x_command::parse_chord(d, os).map(|c| x_command::format_chord_config(&c))) != Some(Some(value.clone()))
+                    && !(default.is_none() && value.is_empty()),
+                source: a.localizer.text("settings.source.keymap"),
+                disabled_reason: None,
+                pro: false,
+            };
+            let m = e.module.to_string();
+            match by_module.iter_mut().find(|(k, _)| *k == m) {
+                Some((_, v)) => v.push(row),
+                None => by_module.push((m, vec![row])),
+            }
+        }
+        let errors = km
+            .issues
+            .iter()
+            .map(|i| match i {
+                x_command::KeymapIssue::Duplicate { chord, commands } => a.localizer.render(
+                    &LocalizedText::new("settings.keymap.duplicate").arg("chord", chord).arg("commands", commands.join(", ")),
+                ),
+                x_command::KeymapIssue::Unparsable { command, value } => a.localizer.render(
+                    &LocalizedText::new("settings.keymap.unparsable").arg("command", command).arg("value", value),
+                ),
+                x_command::KeymapIssue::Reserved { command, value } => a.localizer.render(
+                    &LocalizedText::new("settings.keymap.reserved").arg("command", command).arg("value", value),
+                ),
+            })
+            .collect();
+        SettingsPageVm {
+            id: "keymap".into(),
+            title: a.localizer.text("module.keymap.title"),
+            module_enabled: None,
+            usage: a.localizer.text("settings.keymap.emergency"),
+            sections: by_module
+                .into_iter()
+                .map(|(m, rows)| SettingSectionVm {
+                    title: a.localizer.render(&LocalizedText::new(format!("module.{m}.title"))),
+                    rows,
+                })
+                .collect(),
+            availability: vec![],
+            errors,
+        }
+    }
+
+    fn permissions_page(a: &Arc<Agent>) -> SettingsPageVm {
+        let mut availability = Vec::new();
+        if let Some(p) = &a.permissions {
+            for perm in [Permission::Accessibility, Permission::InputMonitoring] {
+                let st = p.status(perm);
+                availability.push(AvailabilityVm {
+                    status: a.localizer.text(&format!("settings.permission.{}", perm.id())),
+                    reason: a.localizer.text(match st {
+                        PermissionState::Granted => "settings.permission.granted",
+                        PermissionState::Denied => "settings.permission.denied",
+                        PermissionState::NotDetermined => "settings.permission.not_determined",
+                        PermissionState::Unknown => "settings.permission.unknown",
+                    }),
+                    remedy_label: (st != PermissionState::Granted).then(|| a.localizer.text("settings.permissions.open")),
+                    remedy_command: (st != PermissionState::Granted).then(|| "settings.permissions.show".to_string()),
+                });
+            }
+        }
+        SettingsPageVm {
+            id: "permissions".into(),
+            title: a.localizer.text("module.permissions.title"),
+            module_enabled: None,
+            usage: String::new(),
+            sections: vec![],
+            availability,
+            errors: vec![],
+        }
+    }
+
+    fn push(&self, a: &Arc<Agent>) {
+        let (visible, page, search) = {
+            let s = self.st.lock();
+            (s.visible, s.page.clone(), s.search.clone())
+        };
+        let nav = NAV
+            .iter()
+            .map(|(id, icon, group)| NavItemVm {
+                id: (*id).into(),
+                title: a.localizer.render(&LocalizedText::new(format!("module.{id}.title"))),
+                icon: (*icon).into(),
+                badge: if LATER.contains(id) { a.localizer.text("settings.badge.later") } else { String::new() },
+                group_start: *group,
+            })
+            .collect();
+        let page_vm = match page.as_str() {
+            "keymap" => Self::keymap_page(a),
+            "permissions" => Self::permissions_page(a),
+            other => Self::module_page(a, other),
+        };
+        let search_results = if search.trim().is_empty() { vec![] } else { self.search(a, &search) };
+        a.shell.settings(SettingsVm { visible, nav, page: page_vm, search, search_results });
+    }
+
+    /// 설정 검색 (FR-SET-051): 런처와 같은 한글 규칙.
+    fn search(&self, a: &Arc<Agent>, q: &str) -> Vec<RowVm> {
+        let forms = x_hangul::query_forms(q, true, true);
+        let all = a.config.effective_all();
+        let mut leaves = Vec::new();
+        flatten("", &toml::Value::Table(all), &mut leaves);
+        let mut out = Vec::new();
+        for (k, _) in leaves {
+            let label = Self::label(a, &k);
+            let keys = [x_hangul::SearchKeys::new(&label), x_hangul::SearchKeys::new(&k)];
+            let hit = forms.iter().any(|f| {
+                keys.iter().any(|sk| {
+                    let hay = match f.kind {
+                        x_hangul::FormKind::Text => &sk.text,
+                        x_hangul::FormKind::Jamo => &sk.jamo,
+                        x_hangul::FormKind::Choseong => &sk.choseong,
+                    };
+                    !hay.is_empty() && hay.contains(&f.text)
+                })
+            });
+            if hit {
+                out.push(RowVm { id: k.clone(), title: label, subtitle: k, icon: "icon.settings".into(), ..Default::default() });
+            }
+            if out.len() >= 30 {
+                break;
+            }
+        }
+        out
+    }
+}
+
+fn cap_vm(a: &Agent, cap: x_pal::Capability, _perm: Permission) -> AvailabilityVm {
+    match cap {
+        x_pal::Capability::Available(()) => AvailabilityVm {
+            status: a.localizer.text("settings.status.available"),
+            reason: String::new(),
+            remedy_label: None,
+            remedy_command: None,
+        },
+        x_pal::Capability::Blocked { reason, .. } => AvailabilityVm {
+            status: a.localizer.text("settings.status.permission"),
+            reason: a.localizer.render(&reason),
+            remedy_label: Some(a.localizer.text("settings.permissions.open")),
+            remedy_command: Some("settings.permissions.show".to_string()),
+        },
+        x_pal::Capability::Unsupported { reason } => AvailabilityVm {
+            status: a.localizer.text("settings.status.unsupported"),
+            reason: a.localizer.render(&reason),
+            remedy_label: None,
+            remedy_command: None,
+        },
+    }
+}
+
+pub async fn set_module_enabled(a: &Arc<Agent>, module: &str, enabled: bool) {
+    let _ = a.config.set(&format!("{module}.enabled"), if enabled { "true" } else { "false" }, Target::Config);
+    if let Err(e) = a.manager.set_enabled(module, enabled).await {
+        a.hud.show(&x_core::Feedback::warning("icon.warning", e.message()));
+    }
+    a.apply_keymap();
+    a.settings.refresh(a);
+}
+
+fn keymap_doc(a: &Agent) -> anyhow::Result<(std::path::PathBuf, toml_edit::DocumentMut)> {
+    let path = a.config.file_path(x_config::ConfigFile::Keymap);
+    let src = std::fs::read_to_string(&path).unwrap_or_else(|_| "schema = 1\n".into());
+    Ok((path, src.parse::<toml_edit::DocumentMut>()?))
+}
+
+fn write_binding(a: &Agent, cmd: &str, chord: &str) -> anyhow::Result<()> {
+    let os = a.manager.env().platform.os;
+    if !chord.is_empty() {
+        let c = x_command::parse_chord(chord, os).ok_or_else(|| anyhow::anyhow!("단축키 형식"))?;
+        // FR-CMD-021: 내부 중복은 저장을 막는다.
+        if let Some(other) = a.keymap.read().conflict(&c, &CommandId::new(cmd)) {
+            a.hud.show(&x_core::Feedback::warning(
+                "icon.warning",
+                LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()),
+            ));
+            anyhow::bail!("중복");
+        }
+    }
+    let (path, mut doc) = keymap_doc(a)?;
+    if doc.get("bindings").is_none() {
+        doc["bindings"] = toml_edit::table();
+    }
+    doc["bindings"][cmd] = toml_edit::value(chord);
+    x_config::atomic_write(&path, doc.to_string().as_bytes())?;
+    a.config.reload();
+    Ok(())
+}
+
+fn remove_binding(a: &Agent, cmd: &str) -> anyhow::Result<()> {
+    let (path, mut doc) = keymap_doc(a)?;
+    if let Some(t) = doc.get_mut("bindings").and_then(|t| t.as_table_like_mut()) {
+        t.remove(cmd);
+    }
+    x_config::atomic_write(&path, doc.to_string().as_bytes())?;
+    a.config.reload();
+    Ok(())
+}
+
+pub fn show_safe_mode(a: &Arc<Agent>, reverted: Vec<String>) {
+    let (reason, suspect) = {
+        let l = a.launch.lock();
+        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone())
+    };
+    let modules = a
+        .manager
+        .manifests()
+        .into_iter()
+        .filter(|m| !m.system)
+        .map(|m| SafeModeModuleVm {
+            id: m.id.into(),
+            title: a.localizer.render(&m.title),
+            suspect: suspect.as_deref() == Some(m.id),
+            enabled: a.manager.is_enabled(m.id) && !a.safe_mode.load(Ordering::SeqCst),
+        })
+        .collect();
+    a.shell.safe_mode(SafeModeVm {
+        visible: true,
+        title: a.localizer.text("safe_mode.title"),
+        reason: a.localizer.text(&reason),
+        reverted: reverted.into_iter().map(|m| a.localizer.render(&LocalizedText::new(format!("module.{m}.title")))).collect(),
+        modules,
+    });
+}

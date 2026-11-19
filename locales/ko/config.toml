@@ -1,0 +1,32 @@
+# x-config, xctl (09-data-config, specs/10 §8.8)
+
+[config.issue]
+syntax = "{file} {line}번째 줄에 문법 오류가 있습니다: {detail}"
+syntax_last_good = "{file} {line}번째 줄에 문법 오류가 있어 마지막 정상본으로 동작합니다: {detail}"
+type = "{key} 값의 형식이 맞지 않아 기본값을 씁니다 (필요: {expected}, 실제: {found})"
+range = "{key} 값이 허용 범위({min}–{max})를 벗어나 기본값을 씁니다"
+unknown = "알 수 없는 설정 키입니다: {key}"
+unknown_suggest = "알 수 없는 설정 키입니다: {key}. 혹시 {suggestion}인가요?"
+newer_schema = "{file}은(는) 더 새 버전의 {product}가 쓴 파일이라 읽기 전용으로 엽니다"
+
+[config.error]
+edit = "{file}을(를) 고칠 수 없습니다"
+io = "설정 파일을 읽거나 쓰지 못했습니다"
+watch = "설정 파일 변경을 감시하지 못했습니다"
+
+[xctl]
+not_running = "{product}가 실행 중이 아닙니다"
+starting = "{product}를 시작하는 중입니다…"
+start_failed = "{product}를 시작하지 못했습니다"
+safe_mode_set = "다음 시작은 안전 모드로 합니다"
+check_ok = "설정에 문제가 없습니다"
+stdin_failed = "표준 입력을 읽지 못했습니다"
+bad_arg = "인자는 이름=값 형식으로 씁니다: {arg}"
+io_error = "제어 소켓과 통신하지 못했습니다: {detail}"
+rpc_error = "요청이 실패했습니다: {message}"
+store_error = "상태 데이터베이스를 열지 못했습니다: {detail}"
+
+[xctl.recover]
+none = "복구할 항목이 없습니다"
+listed = "복구 장부에 {count}개 항목이 있습니다. {product}를 --recover로 시작하면 원래대로 되돌립니다"
+done = "원래대로 되돌렸습니다"

@@ -1,0 +1,414 @@
+//! `xctl`: X 제어 API 클라이언트 (specs/10 §8.8, 09 §10).
+//!
+//! 종료 코드: 0 성공, 69 에이전트 미실행, 커맨드 실패는 서버가 준 `error.data.exit_code`
+//! (`CommandError::exit_code`, sysexits 관례), 그 밖의 실패 1.
+#![forbid(unsafe_code)]
+
+use std::io::Read;
+use std::process::ExitCode;
+use std::time::{Duration, Instant};
+
+use clap::{Args, Parser, Subcommand};
+use serde_json::{Map, Value, json};
+use x_config::Dirs;
+use x_control::{ClientError, ControlClient, RpcError};
+use x_i18n::{Catalog, Lang, LocalizedText};
+
+const EXIT_NOT_RUNNING: u8 = 69;
+const START_WAIT: Duration = Duration::from_secs(3);
+
+#[derive(Parser, Debug)]
+#[command(name = "xctl", version, about = "X control CLI")]
+struct Cli {
+    /// 결과를 한 줄 JSON으로 출력
+    #[arg(long, global = true)]
+    json: bool,
+    #[command(subcommand)]
+    cmd: Cmd,
+}
+
+#[derive(Subcommand, Debug)]
+enum Cmd {
+    /// 커맨드 실행
+    Run(RunArgs),
+    /// 커맨드 목록
+    List {
+        #[arg(long)]
+        module: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+    },
+    /// 커맨드 설명 (인자, 위험도, 가용 상태)
+    Describe { id: String },
+    /// 설정
+    #[command(subcommand)]
+    Config(ConfigCmd),
+    /// 신호
+    #[command(subcommand)]
+    Signal(SignalCmd),
+    /// 버전, 모듈 상태, 안전 모드 여부
+    Status,
+    /// 다음 시작을 안전 모드로
+    SafeMode,
+    /// 복구 장부로 원상 복구 (에이전트 없이도 장부를 보여 준다)
+    Recover,
+}
+
+#[derive(Args, Debug)]
+struct RunArgs {
+    id: String,
+    /// 인자 `이름=값` (여러 번)
+    #[arg(long = "arg", value_name = "K=V")]
+    args: Vec<String>,
+    /// 표준 입력 전체를 이 인자의 값으로 (암호 등)
+    #[arg(long = "arg-stdin", value_name = "K")]
+    arg_stdin: Option<String>,
+    /// 실행 중이 아니면 X를 시작하고 기다린다
+    #[arg(long)]
+    start: bool,
+}
+
+#[derive(Subcommand, Debug)]
+enum ConfigCmd {
+    Get {
+        key: String,
+        #[arg(long)]
+        explain: bool,
+    },
+    Set {
+        key: String,
+        value: String,
+        /// 이 기기에만 (local.toml)
+        #[arg(long)]
+        local: bool,
+    },
+    Check,
+    Path,
+    Schema,
+}
+
+#[derive(Subcommand, Debug)]
+enum SignalCmd {
+    Get { id: String },
+    List { prefix: Option<String> },
+    Watch {
+        #[arg(required = true)]
+        ids: Vec<String>,
+    },
+}
+
+struct Ui {
+    catalog: Catalog,
+    lang: Lang,
+    json: bool,
+}
+
+impl Ui {
+    fn text(&self, t: &LocalizedText) -> String {
+        self.catalog.render(self.lang, t)
+    }
+    fn err(&self, t: LocalizedText) {
+        eprintln!("{}", self.text(&t));
+    }
+    fn print(&self, v: &Value) {
+        if self.json {
+            println!("{v}");
+        } else {
+            println!("{}", serde_json::to_string_pretty(v).unwrap_or_default());
+        }
+    }
+}
+
+fn detect_lang() -> Lang {
+    ["LC_ALL", "LC_MESSAGES", "LANG"]
+        .iter()
+        .filter_map(|k| std::env::var(k).ok())
+        .find(|v| !v.is_empty())
+        .and_then(|v| Lang::from_code(&v))
+        .unwrap_or(Lang::En)
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    let ui = Ui { catalog: Catalog::builtin(), lang: detect_lang(), json: cli.json };
+    let dirs = Dirs::resolve();
+    match run(cli.cmd, &ui, &dirs) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(code) => ExitCode::from(code),
+    }
+}
+
+fn connect(ui: &Ui, dirs: &Dirs, start: bool) -> Result<ControlClient, u8> {
+    let sock = dirs.control_socket();
+    match ControlClient::connect(&sock) {
+        Ok(c) => Ok(c),
+        Err(ClientError::NotRunning(_)) if start => {
+            ui.err(LocalizedText::new("xctl.starting"));
+            if !launch_agent() {
+                ui.err(LocalizedText::new("xctl.start_failed"));
+                return Err(EXIT_NOT_RUNNING);
+            }
+            let deadline = Instant::now() + START_WAIT;
+            loop {
+                match ControlClient::connect(&sock) {
+                    Ok(c) => return Ok(c),
+                    Err(_) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
+                    Err(_) => {
+                        ui.err(LocalizedText::new("xctl.not_running"));
+                        return Err(EXIT_NOT_RUNNING);
+                    }
+                }
+            }
+        }
+        Err(e) => Err(client_error(ui, e)),
+    }
+}
+
+/// macOS: `open -b <번들 ID>`.
+fn launch_agent() -> bool {
+    if cfg!(target_os = "macos") {
+        std::process::Command::new("open")
+            .args(["-b", x_i18n::BUNDLE_ID])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false)
+    } else {
+        false
+    }
+}
+
+/// 오류를 알리고 종료 코드를 돌려준다.
+fn client_error(ui: &Ui, e: ClientError) -> u8 {
+    match e {
+        ClientError::NotRunning(_) => {
+            ui.err(LocalizedText::new("xctl.not_running"));
+            EXIT_NOT_RUNNING
+        }
+        ClientError::Rpc(r) => rpc_error(ui, &r),
+        ClientError::Io(e) => {
+            ui.err(LocalizedText::new("xctl.io_error").arg("detail", e));
+            1
+        }
+        ClientError::Protocol(m) => {
+            ui.err(LocalizedText::new("xctl.io_error").arg("detail", m));
+            1
+        }
+    }
+}
+
+fn rpc_error(ui: &Ui, r: &RpcError) -> u8 {
+    if ui.json {
+        println!("{}", json!({ "error": r }));
+    } else {
+        // 서버가 사전 키를 주면(`data.message`) 지역화해 보여 준다.
+        let msg = r
+            .data
+            .as_ref()
+            .and_then(|d| d.get("message"))
+            .and_then(|m| serde_json::from_value::<LocalizedText>(m.clone()).ok())
+            .map(|t| ui.text(&t))
+            .unwrap_or_else(|| r.message.clone());
+        ui.err(LocalizedText::new("xctl.rpc_error").arg("message", msg));
+    }
+    r.exit_code().and_then(|c| u8::try_from(c).ok()).filter(|c| *c != 0).unwrap_or(1)
+}
+
+fn call(ui: &Ui, c: &mut ControlClient, method: &str, params: Value) -> Result<Value, u8> {
+    c.call(method, params).map_err(|e| client_error(ui, e))
+}
+
+fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
+    match cmd {
+        Cmd::Run(a) => {
+            let mut args = Map::new();
+            for kv in &a.args {
+                let Some((k, v)) = kv.split_once('=') else {
+                    ui.err(LocalizedText::new("xctl.bad_arg").arg("arg", kv));
+                    return Err(64);
+                };
+                args.insert(k.to_string(), Value::String(v.to_string()));
+            }
+            if let Some(k) = &a.arg_stdin {
+                let mut s = String::new();
+                if std::io::stdin().read_to_string(&mut s).is_err() {
+                    ui.err(LocalizedText::new("xctl.stdin_failed"));
+                    return Err(66);
+                }
+                let s = s.strip_suffix('\n').map(|s| s.strip_suffix('\r').unwrap_or(s)).unwrap_or(&s);
+                args.insert(k.clone(), Value::String(s.to_string()));
+            }
+            let mut c = connect(ui, dirs, a.start)?;
+            let out = call(ui, &mut c, "command.run", json!({ "id": a.id, "args": args }))?;
+            ui.print(&out);
+            match out.get("status").and_then(Value::as_str) {
+                Some("failed") => Err(1),
+                Some("cancelled") => Err(75),
+                _ => Ok(()),
+            }
+        }
+        Cmd::List { module, query } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "command.list", json!({ "module": module, "query": query }))?;
+            match v.as_array().filter(|_| !ui.json) {
+                Some(items) => {
+                    for it in items {
+                        let id = it.get("id").and_then(Value::as_str).unwrap_or("");
+                        let title = it.get("title").map(|t| title_text(ui, t)).unwrap_or_default();
+                        println!("{id}\t{title}");
+                    }
+                }
+                None => ui.print(&v),
+            }
+            Ok(())
+        }
+        Cmd::Describe { id } => {
+            let mut c = connect(ui, dirs, false)?;
+            ui.print(&call(ui, &mut c, "command.describe", json!({ "id": id }))?);
+            Ok(())
+        }
+        Cmd::Config(cc) => config(cc, ui, dirs),
+        Cmd::Signal(sc) => {
+            let mut c = connect(ui, dirs, false)?;
+            match sc {
+                SignalCmd::Get { id } => ui.print(&call(ui, &mut c, "signal.get", json!({ "id": id }))?),
+                SignalCmd::List { prefix } => ui.print(&call(ui, &mut c, "signal.list", json!({ "prefix": prefix }))?),
+                SignalCmd::Watch { ids } => {
+                    c.subscribe(&ids).map_err(|e| client_error(ui, e))?;
+                    loop {
+                        let ev = c.next_event().map_err(|e| client_error(ui, e))?;
+                        println!("{ev}");
+                    }
+                }
+            }
+            Ok(())
+        }
+        Cmd::Status => {
+            let mut c = connect(ui, dirs, false)?;
+            ui.print(&call(ui, &mut c, "app.status", json!({}))?);
+            Ok(())
+        }
+        Cmd::SafeMode => {
+            let marker = dirs.safe_mode_marker();
+            let res = marker
+                .parent()
+                .map(std::fs::create_dir_all)
+                .transpose()
+                .and_then(|_| x_config::atomic_write(&marker, b"1\n"));
+            if let Err(e) = res {
+                ui.err(LocalizedText::new("xctl.io_error").arg("detail", e));
+                return Err(73);
+            }
+            ui.err(LocalizedText::new("xctl.safe_mode_set"));
+            Ok(())
+        }
+        Cmd::Recover => recover(ui, dirs),
+    }
+}
+
+/// 커맨드 제목: 서버가 렌더링한 문자열이거나 사전 키 객체.
+fn title_text(ui: &Ui, t: &Value) -> String {
+    match t {
+        Value::String(s) => s.clone(),
+        other => serde_json::from_value::<LocalizedText>(other.clone()).map(|t| ui.text(&t)).unwrap_or_default(),
+    }
+}
+
+fn config(cc: ConfigCmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
+    match cc {
+        ConfigCmd::Path => {
+            println!("{}", dirs.config.display());
+            Ok(())
+        }
+        ConfigCmd::Get { key, explain } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "config.get", json!({ "key": key, "explain": explain }))?;
+            match (&v, ui.json || explain) {
+                (Value::String(s), false) => println!("{s}"),
+                _ => ui.print(&v),
+            }
+            Ok(())
+        }
+        ConfigCmd::Set { key, value, local } => {
+            let mut c = connect(ui, dirs, false)?;
+            let target = if local { "local" } else { "config" };
+            call(ui, &mut c, "config.set", json!({ "key": key, "value": value, "target": target }))?;
+            Ok(())
+        }
+        ConfigCmd::Check => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "config.check", json!({}))?;
+            if ui.json {
+                ui.print(&v);
+            }
+            let issues = v.as_array().cloned().unwrap_or_default();
+            let mut has_error = false;
+            for i in &issues {
+                has_error |= i.get("severity").and_then(Value::as_str) == Some("error");
+                if !ui.json {
+                    println!("{}", issue_line(ui, i));
+                }
+            }
+            if issues.is_empty() && !ui.json {
+                println!("{}", ui.text(&LocalizedText::new("xctl.check_ok")));
+            }
+            if has_error { Err(78) } else { Ok(()) }
+        }
+        ConfigCmd::Schema => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "config.schema", json!({}))?;
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            Ok(())
+        }
+    }
+}
+
+/// `file:line: [severity] message`
+fn issue_line(ui: &Ui, i: &Value) -> String {
+    let file = i
+        .get("file")
+        .and_then(Value::as_str)
+        .map(|f| std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+        .unwrap_or_default();
+    let line = i.get("line").and_then(Value::as_u64).map(|l| format!(":{l}")).unwrap_or_default();
+    let sev = i.get("severity").and_then(Value::as_str).unwrap_or("");
+    let msg = i
+        .get("message")
+        .and_then(|m| serde_json::from_value::<LocalizedText>(m.clone()).ok())
+        .map(|t| ui.text(&t))
+        .unwrap_or_default();
+    format!("{file}{line}: [{sev}] {msg}")
+}
+
+/// 에이전트가 있으면 `app.recover`, 없으면 장부를 직접 열어 보여 준다.
+fn recover(ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
+    match ControlClient::connect(dirs.control_socket()) {
+        Ok(mut c) => match c.call("app.recover", json!({})) {
+            Ok(v) => {
+                ui.print(&v);
+                ui.err(LocalizedText::new("xctl.recover.done"));
+                return Ok(());
+            }
+            Err(ClientError::Rpc(r)) if r.code == RpcError::METHOD_NOT_FOUND => {}
+            Err(e) => return Err(client_error(ui, e)),
+        },
+        Err(ClientError::NotRunning(_)) => {}
+        Err(e) => return Err(client_error(ui, e)),
+    }
+    let path = dirs.state_db();
+    if !path.exists() {
+        ui.err(LocalizedText::new("xctl.recover.none"));
+        return Ok(());
+    }
+    let db = x_store::StateDb::open(&path).map_err(|e| {
+        ui.err(LocalizedText::new("xctl.store_error").arg("detail", e));
+        74u8
+    })?;
+    let entries = x_core::store::Ledger::all(&db);
+    if entries.is_empty() {
+        ui.err(LocalizedText::new("xctl.recover.none"));
+        return Ok(());
+    }
+    ui.print(&serde_json::to_value(&entries).unwrap_or(Value::Null));
+    ui.err(LocalizedText::new("xctl.recover.listed").arg("count", entries.len()));
+    Ok(())
+}

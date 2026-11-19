@@ -1,0 +1,135 @@
+[module.monitor]
+title = "Monitor"
+
+[monitor]
+not_in_this_version = "This feature is not available in this version yet"
+
+[monitor.arg]
+metric = "Metric"
+style = "Style"
+interval = "Interval"
+duration = "Duration"
+metrics = "Metrics"
+sort = "Sort"
+process = "Process"
+range = "Range"
+format = "Format"
+path = "Path"
+
+[monitor.metric]
+cpu = "CPU"
+memory = "Memory"
+disk = "Disk"
+network = "Network"
+gpu = "GPU"
+battery = "Battery"
+temperature = "Temperature"
+fan = "Fan"
+power = "Power"
+
+[monitor.widget]
+missing = "—"
+
+[monitor.widget.value]
+percent = "{value}%"
+down = "↓{value}"
+up = "↑{value}"
+
+[monitor.widget.short]
+cpu = "C {value}"
+memory = "M {value}"
+disk = "D {value}"
+battery = "B {value}"
+
+[monitor.widget.tooltip]
+cpu = "CPU {value}"
+memory = "Memory {value}"
+disk = "Disk used {value}"
+battery = "Battery {value}"
+network = "Down {down} · Up {up}"
+
+[monitor.feedback]
+widget_on = "{metric} widget on"
+widget_off = "{metric} widget off"
+style_set = "Widget style changed"
+interval_set = "Update interval changed"
+paused = "Monitor sampling paused"
+resumed = "Monitor sampling resumed"
+quit = "Asked {name} to quit"
+force_quit = "Force quit {name}"
+
+[monitor.undo]
+settings = "Undo monitor settings"
+
+[monitor.process]
+not_found = "The process has already exited"
+ambiguous = "Several processes have that name. Choose by PID"
+protected = "This process cannot be quit"
+
+[cmd."monitor.panel.toggle"]
+title = "Toggle Monitor Dashboard"
+desc = "Show system metric tiles in the X panel"
+
+[cmd."monitor.detail.show"]
+title = "Show Metric Details"
+desc = "Show a metric's current value, breakdown, and top processes"
+
+[cmd."monitor.widget.toggle"]
+title = "Toggle Monitor Widget"
+desc = "Show or hide a metric widget in the menu bar"
+
+[cmd."monitor.widget.set-style"]
+title = "Set Monitor Widget Style"
+desc = "Choose text, bar, or sparkline"
+
+[cmd."monitor.sampling.set-interval"]
+title = "Set Monitor Update Interval"
+desc = "Change how often widget values are read"
+
+[cmd."monitor.sampling.pause"]
+title = "Pause or Resume Monitor Sampling"
+desc = "Stop or restart reading metrics"
+
+[cmd."monitor.snapshot.get"]
+title = "Get Current Metrics"
+desc = "Read metrics once and return JSON"
+
+[cmd."monitor.process.show"]
+title = "Show Processes"
+desc = "Show top processes by CPU or memory"
+
+[cmd."monitor.process.quit"]
+title = "Quit Process"
+desc = "Ask a process to quit. Unsaved work may be lost"
+
+[cmd."monitor.process.force-quit"]
+title = "Force Quit Process"
+desc = "End a process immediately. Unsaved work may be lost"
+
+[cmd."monitor.history.show"]
+title = "Show History Graph"
+desc = "Show a metric's history as a graph"
+
+[cmd."monitor.history.export"]
+title = "Export History"
+desc = "Save history as CSV or JSON"
+
+[cmd."monitor.history.clear"]
+title = "Clear History"
+desc = "Delete all stored metric history"
+
+[cmd."monitor.alert.edit"]
+title = "Edit Alerts"
+desc = "Create and edit metric alerts"
+
+[cmd."monitor.alert.pause"]
+title = "Pause or Resume Alerts"
+desc = "Pause metric alerts for a while"
+
+[cmd."monitor.runner.toggle"]
+title = "Toggle Load Animation Icon"
+desc = "Animate the X icon with system load"
+
+[cmd."monitor.receipt.show"]
+title = "Show Resource Receipt"
+desc = "Show CPU time, memory, and wakeups per X module"

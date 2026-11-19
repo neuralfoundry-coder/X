@@ -1,0 +1,702 @@
+//! 모듈 관리자 (07 §5.2–5.4)와 입력 허브 서비스 (07 §6).
+
+use std::collections::{BTreeMap, HashMap};
+use std::panic::AssertUnwindSafe;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+use futures::FutureExt;
+use parking_lot::Mutex;
+use serde::Serialize;
+use x_pal::input::{
+    Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, ScrollRule,
+    hook_queue,
+};
+use x_pal::{Capability, PalResult};
+
+use crate::bus::CoreEvent;
+use crate::command::{CmdResult, CommandError, Invocation};
+use crate::module::*;
+use crate::tasks::{TaskSet, panic_message};
+
+// ───────────────────────────── 모듈 관리자 ─────────────────────────────
+
+/// 수명주기 상태 (07 §5.2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModuleState {
+    Disabled,
+    Enabled,
+    Loading,
+    Active,
+    Throttled,
+    Faulted,
+}
+
+impl ModuleState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ModuleState::Disabled => "disabled",
+            ModuleState::Enabled => "enabled",
+            ModuleState::Loading => "loading",
+            ModuleState::Active => "active",
+            ModuleState::Throttled => "throttled",
+            ModuleState::Faulted => "faulted",
+        }
+    }
+}
+
+/// 재시도 한도. 넘으면 끄고 알린다 (07 §10).
+pub const MAX_RETRIES: u32 = 3;
+
+struct Slot {
+    factory: Arc<dyn ModuleFactory>,
+    manifest: ModuleManifest,
+    state: ModuleState,
+    instance: Option<Arc<dyn ModuleInstance>>,
+    tasks: Option<TaskSet>,
+    failures: u32,
+    retry_at: Option<Instant>,
+    last_error: Option<String>,
+    load_lock: Arc<tokio::sync::Mutex<()>>,
+}
+
+#[derive(Clone, Debug, Serialize)]
+pub struct ModuleStatus {
+    pub id: String,
+    pub state: ModuleState,
+    pub system: bool,
+    pub failures: u32,
+    pub last_error: Option<String>,
+    pub detail: serde_json::Value,
+}
+
+/// 설정 공급자: 모듈 ID → 유효 설정 구획.
+pub type ConfigProvider = Arc<dyn Fn(&str) -> toml::Value + Send + Sync>;
+
+pub struct ModuleManager {
+    env: ModuleEnv,
+    config: ConfigProvider,
+    slots: Mutex<BTreeMap<&'static str, Slot>>,
+    safe_mode: AtomicBool,
+    self_ref: Mutex<Option<std::sync::Weak<ModuleManager>>>,
+}
+
+impl std::fmt::Debug for ModuleManager {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModuleManager").finish_non_exhaustive()
+    }
+}
+
+impl ModuleManager {
+    pub fn new(env: ModuleEnv, config: ConfigProvider, factories: Vec<Arc<dyn ModuleFactory>>) -> Arc<Self> {
+        let mut slots = BTreeMap::new();
+        for f in factories {
+            let manifest = f.manifest();
+            let enabled = config(manifest.id)
+                .get("enabled")
+                .and_then(|v| v.as_bool())
+                .unwrap_or(manifest.enabled_by_default)
+                || manifest.system;
+            slots.insert(
+                manifest.id,
+                Slot {
+                    factory: f,
+                    state: if enabled { ModuleState::Enabled } else { ModuleState::Disabled },
+                    manifest,
+                    instance: None,
+                    tasks: None,
+                    failures: 0,
+                    retry_at: None,
+                    last_error: None,
+                    load_lock: Arc::default(),
+                },
+            );
+        }
+        let m = Arc::new(Self {
+            env,
+            config,
+            slots: Mutex::new(slots),
+            safe_mode: AtomicBool::new(false),
+            self_ref: Mutex::new(None),
+        });
+        *m.self_ref.lock() = Some(Arc::downgrade(&m));
+        m
+    }
+
+    pub fn env(&self) -> &ModuleEnv {
+        &self.env
+    }
+
+    pub fn manifests(&self) -> Vec<ModuleManifest> {
+        self.slots.lock().values().map(|s| s.manifest.clone()).collect()
+    }
+
+    pub fn manifest(&self, id: &str) -> Option<ModuleManifest> {
+        self.slots.lock().get(id).map(|s| s.manifest.clone())
+    }
+
+    pub fn state(&self, id: &str) -> Option<ModuleState> {
+        self.slots.lock().get(id).map(|s| s.state)
+    }
+
+    pub fn is_enabled(&self, id: &str) -> bool {
+        !matches!(self.state(id), Some(ModuleState::Disabled) | None)
+    }
+
+    pub fn statuses(&self) -> Vec<ModuleStatus> {
+        self.slots
+            .lock()
+            .values()
+            .map(|s| ModuleStatus {
+                id: s.manifest.id.to_string(),
+                state: s.state,
+                system: s.manifest.system,
+                failures: s.failures,
+                last_error: s.last_error.clone(),
+                detail: s.instance.as_ref().map(|i| i.status()).unwrap_or(serde_json::Value::Null),
+            })
+            .collect()
+    }
+
+    /// 안전 모드: 시스템 모듈만 켠다 (07 §10).
+    pub fn set_safe_mode(&self, on: bool) {
+        self.safe_mode.store(on, Ordering::SeqCst);
+    }
+
+    pub fn safe_mode(&self) -> bool {
+        self.safe_mode.load(Ordering::SeqCst)
+    }
+
+    /// 시작 시 즉시 로드할 모듈을 올린다 (07 §5.3).
+    pub async fn start_eager(&self) {
+        let ids: Vec<&'static str> = {
+            let slots = self.slots.lock();
+            slots
+                .values()
+                .filter(|s| s.state == ModuleState::Enabled)
+                .filter(|s| !self.safe_mode() || s.manifest.system)
+                .filter(|s| match s.manifest.load {
+                    LoadPolicy::Eager => true,
+                    LoadPolicy::OnDemand => false,
+                    LoadPolicy::EagerIf(f) => f(&(self.config)(s.manifest.id)),
+                })
+                .map(|s| s.manifest.id)
+                .collect()
+        };
+        for id in ids {
+            if let Err(e) = self.ensure_loaded(id).await {
+                tracing::warn!(module = id, error = %e, "즉시 로드 실패");
+            }
+        }
+    }
+
+    /// 크래시 재시작 직후, 모듈 로드 전에 장부에 기록이 있는 모듈을 복구한다.
+    pub async fn recover_all(&self, reason: RecoveryReason) -> Vec<String> {
+        let modules: Vec<String> = {
+            let mut m: Vec<String> = self.env.ledger.all().into_iter().map(|e| e.module).collect();
+            m.dedup();
+            m
+        };
+        let mut done = Vec::new();
+        for module in modules {
+            if self.recover(&module, reason).await.is_ok() {
+                done.push(module);
+            }
+        }
+        done
+    }
+
+    pub async fn recover(&self, id: &str, reason: RecoveryReason) -> Result<(), ModuleError> {
+        let (factory, mid) = {
+            let slots = self.slots.lock();
+            let s = slots.get(id).ok_or_else(|| ModuleError::Other(format!("unknown module {id}")))?;
+            (s.factory.clone(), s.manifest.id)
+        };
+        let ctx = RecoveryContext {
+            module: mid,
+            platform: self.env.platform.clone(),
+            ledger: self.env.ledger.clone(),
+            state: self.env.state.clone(),
+        };
+        let r = AssertUnwindSafe(factory.recover(ctx, reason)).catch_unwind().await;
+        match r {
+            Ok(r) => r,
+            Err(p) => Err(ModuleError::Other(panic_message(p.as_ref()))),
+        }
+    }
+
+    /// 모듈이 로드돼 있지 않으면 로드한다.
+    pub async fn ensure_loaded(&self, id: &str) -> Result<Arc<dyn ModuleInstance>, CommandError> {
+        let lock = {
+            let mut slots = self.slots.lock();
+            let s = slots.get_mut(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
+            if let Some(i) = &s.instance {
+                return Ok(i.clone());
+            }
+            match s.state {
+                ModuleState::Disabled => return Err(CommandError::ModuleDisabled { module: id.into() }),
+                ModuleState::Faulted if s.retry_at.is_some_and(|t| Instant::now() < t) => {
+                    return Err(CommandError::ModuleFaulted { module: id.into() });
+                }
+                _ => {}
+            }
+            if self.safe_mode() && !s.manifest.system {
+                return Err(CommandError::ModuleDisabled { module: id.into() });
+            }
+            s.load_lock.clone()
+        };
+        let _guard = lock.lock().await;
+        // 기다리는 동안 다른 호출이 로드했을 수 있다.
+        let (factory, mid) = {
+            let mut slots = self.slots.lock();
+            let s = slots.get_mut(id).expect("슬롯은 지워지지 않는다");
+            if let Some(i) = &s.instance {
+                return Ok(i.clone());
+            }
+            s.state = ModuleState::Loading;
+            (s.factory.clone(), s.manifest.id)
+        };
+        self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: "loading".into() });
+
+        let account = self.env.accounting.account(mid);
+        let weak = self.self_ref.lock().clone().expect("self_ref");
+        let rt = self.env.runtime.clone();
+        let on_panic: crate::tasks::PanicHook = Arc::new(move |module, msg| {
+            if let Some(m) = weak.upgrade() {
+                let module = module.to_string();
+                rt.spawn(async move { m.fault(&module, msg).await });
+            }
+        });
+        let tasks = TaskSet::new(mid, on_panic, account.clone(), self.env.runtime.clone());
+        let ctx = ModuleContext {
+            id: mid,
+            env: self.env.clone(),
+            config: (self.config)(mid),
+            tasks: tasks.clone(),
+            account,
+        };
+        let started = AssertUnwindSafe(factory.start(ctx)).catch_unwind().await;
+        let result = match started {
+            Ok(Ok(i)) => Ok(i),
+            Ok(Err(e)) => Err(e.to_string()),
+            Err(p) => Err(panic_message(p.as_ref())),
+        };
+        let mut slots = self.slots.lock();
+        let s = slots.get_mut(id).expect("슬롯");
+        match result {
+            Ok(instance) => {
+                s.instance = Some(instance.clone());
+                s.tasks = Some(tasks);
+                s.state = ModuleState::Active;
+                s.last_error = None;
+                drop(slots);
+                self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: "active".into() });
+                Ok(instance)
+            }
+            Err(msg) => {
+                tasks.abort_all();
+                Self::mark_faulted(s, msg);
+                let state = s.state;
+                drop(slots);
+                self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: state.as_str().into() });
+                Err(CommandError::ModuleFaulted { module: id.into() })
+            }
+        }
+    }
+
+    fn mark_faulted(s: &mut Slot, msg: String) {
+        s.failures += 1;
+        s.last_error = Some(msg);
+        if s.failures > MAX_RETRIES {
+            s.state = ModuleState::Disabled;
+            s.retry_at = None;
+        } else {
+            s.state = ModuleState::Faulted;
+            // 지수 백오프: 1, 2, 4초
+            s.retry_at = Some(Instant::now() + Duration::from_secs(1 << (s.failures - 1)));
+        }
+    }
+
+    /// 커맨드를 모듈에 넘긴다. 패닉은 여기서 잡아 해당 모듈만 Faulted로 보낸다.
+    pub async fn invoke(&self, inv: Invocation) -> CmdResult {
+        let module = inv.command.module().to_string();
+        let instance = self.ensure_loaded(&module).await?;
+        let account = self.env.accounting.account(&module);
+        let start = Instant::now();
+        let r = AssertUnwindSafe(instance.handle(inv)).catch_unwind().await;
+        account.invocation(start.elapsed().as_nanos() as u64);
+        match r {
+            Ok(r) => r,
+            Err(p) => {
+                account.panic();
+                self.fault(&module, panic_message(p.as_ref())).await;
+                Err(CommandError::ModuleFaulted { module })
+            }
+        }
+    }
+
+    /// 화면 의도를 모듈에 넘긴다.
+    pub async fn intent(&self, module: &str, surface: &str, intent: serde_json::Value) -> Result<(), CommandError> {
+        let instance = self.ensure_loaded(module).await?;
+        let r = AssertUnwindSafe(instance.on_intent(surface, intent)).catch_unwind().await;
+        if let Err(p) = r {
+            self.fault(module, panic_message(p.as_ref())).await;
+            return Err(CommandError::ModuleFaulted { module: module.into() });
+        }
+        Ok(())
+    }
+
+    /// 로드돼 있으면 인스턴스를 돌려준다 (로드하지 않음).
+    pub fn loaded(&self, id: &str) -> Option<Arc<dyn ModuleInstance>> {
+        self.slots.lock().get(id).and_then(|s| s.instance.clone())
+    }
+
+    /// 모듈이 패닉했거나 반복 오류를 냈다.
+    pub async fn fault(&self, id: &str, msg: String) {
+        tracing::error!(module = id, "모듈 오류로 내려감");
+        let (instance, tasks) = {
+            let mut slots = self.slots.lock();
+            let Some(s) = slots.get_mut(id) else { return };
+            if s.state == ModuleState::Faulted || s.state == ModuleState::Disabled {
+                return;
+            }
+            let i = s.instance.take();
+            let t = s.tasks.take();
+            Self::mark_faulted(s, msg);
+            (i, t)
+        };
+        if let Some(t) = tasks {
+            t.abort_all();
+        }
+        if let Some(i) = instance {
+            let _ = AssertUnwindSafe(i.stop()).catch_unwind().await;
+        }
+        let _ = self.recover(id, RecoveryReason::Faulted).await;
+        let state = self.state(id).map(|s| s.as_str()).unwrap_or("faulted");
+        self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: state.into() });
+    }
+
+    /// 사용자가 켜거나 끈다. 끄면 언로드하고 복구한다 (07 §5.1).
+    pub async fn set_enabled(&self, id: &str, enabled: bool) -> Result<(), CommandError> {
+        let (instance, tasks) = {
+            let mut slots = self.slots.lock();
+            let s = slots.get_mut(id).ok_or_else(|| CommandError::UnknownCommand(id.into()))?;
+            if s.manifest.system && !enabled {
+                return Err(CommandError::Denied { reason: "error.module.system".into() });
+            }
+            if enabled {
+                if s.state == ModuleState::Disabled || s.state == ModuleState::Faulted {
+                    s.state = ModuleState::Enabled;
+                    s.failures = 0;
+                    s.retry_at = None;
+                }
+                (None, None)
+            } else {
+                s.state = ModuleState::Disabled;
+                (s.instance.take(), s.tasks.take())
+            }
+        };
+        if let Some(t) = tasks {
+            t.abort_all();
+        }
+        if let Some(i) = instance {
+            i.stop().await;
+        }
+        if !enabled {
+            let _ = self.recover(id, RecoveryReason::Disabled).await;
+        } else {
+            let eager = self.manifest(id).map(|m| match m.load {
+                LoadPolicy::Eager => true,
+                LoadPolicy::OnDemand => false,
+                LoadPolicy::EagerIf(f) => f(&(self.config)(id)),
+            });
+            if eager == Some(true) {
+                self.ensure_loaded(id).await?;
+            }
+        }
+        let state = self.state(id).map(|s| s.as_str()).unwrap_or("");
+        self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: state.into() });
+        Ok(())
+    }
+
+    /// 설정 변경을 로드된 모듈에 알린다. 즉시 로드 조건이 새로 충족되면 로드한다.
+    pub async fn config_changed(&self, id: &str) {
+        let cfg = (self.config)(id);
+        if let Some(i) = self.loaded(id) {
+            if let Err(e) = i.on_config_changed(&cfg).await {
+                tracing::warn!(module = id, error = %e, "설정 반영 실패");
+            }
+        } else if let Some(m) = self.manifest(id)
+            && let LoadPolicy::EagerIf(f) = m.load
+            && f(&cfg)
+            && self.is_enabled(id)
+        {
+            let _ = self.ensure_loaded(id).await;
+        }
+    }
+
+    pub async fn power_hint(&self, hint: PowerHint) {
+        let instances: Vec<_> = self.slots.lock().values().filter_map(|s| s.instance.clone()).collect();
+        for i in instances {
+            i.on_power_hint(hint).await;
+        }
+        let mut slots = self.slots.lock();
+        for s in slots.values_mut() {
+            match (hint, s.state) {
+                (PowerHint::LowPower, ModuleState::Active) => s.state = ModuleState::Throttled,
+                (PowerHint::Normal, ModuleState::Throttled) => s.state = ModuleState::Active,
+                _ => {}
+            }
+        }
+    }
+
+    /// 모두 언로드 (종료).
+    pub async fn shutdown(&self) {
+        let all: Vec<_> = {
+            let mut slots = self.slots.lock();
+            slots.values_mut().map(|s| (s.instance.take(), s.tasks.take())).collect()
+        };
+        for (i, t) in all {
+            if let Some(t) = t {
+                t.abort_all();
+            }
+            if let Some(i) = i {
+                i.stop().await;
+            }
+        }
+    }
+}
+
+// ───────────────────────────── 입력 허브 서비스 ─────────────────────────────
+
+/// 훅 메시지 구독자. 소비 스레드에서 불리므로 빨리 돌아와야 한다(채널로 넘긴다).
+pub type HookSubscriber = Arc<dyn Fn(HookMsg) + Send + Sync>;
+
+#[derive(Default)]
+struct Contrib {
+    hotkeys: HashMap<Chord, u32>,
+    paused: bool,
+    passthrough: Vec<(String, Option<Chord>)>,
+    scroll_enabled: bool,
+    scroll_default: ScrollRule,
+    scroll_by_app: HashMap<String, ScrollRule>,
+}
+
+/// 전역 훅을 하나만 설치하고 구독자에게 분배한다 (07 §6).
+pub struct InputService {
+    hub: Arc<dyn InputHub>,
+    shared: Arc<HookShared>,
+    combo: Mutex<EmergencyCombo>,
+    contrib: Mutex<Contrib>,
+    subscribers: Arc<Mutex<Vec<HookSubscriber>>>,
+    slots: Mutex<HashMap<String, u32>>,
+    drain: Mutex<Option<(std::thread::Thread, Arc<AtomicBool>)>>,
+}
+
+impl std::fmt::Debug for InputService {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("InputService").field("installed", &self.hub.installed()).finish()
+    }
+}
+
+impl InputService {
+    pub fn new(hub: Arc<dyn InputHub>) -> Arc<Self> {
+        Arc::new(Self {
+            hub,
+            shared: HookShared::new(HookTable::default()),
+            combo: Mutex::new(EmergencyCombo::default()),
+            contrib: Mutex::default(),
+            subscribers: Arc::default(),
+            slots: Mutex::default(),
+            drain: Mutex::new(None),
+        })
+    }
+
+    pub fn capabilities(&self) -> Capability {
+        self.hub.capabilities()
+    }
+
+    pub fn subscribe(&self, s: HookSubscriber) {
+        self.subscribers.lock().push(s);
+    }
+
+    pub fn set_emergency_combo(&self, combo: EmergencyCombo) -> PalResult<()> {
+        let changed = {
+            let mut c = self.combo.lock();
+            let changed = *c != combo;
+            *c = combo;
+            changed
+        };
+        if changed && self.hub.installed() {
+            // 조합은 설치 시점에 굽는다. 다시 설치한다.
+            self.reinstall()?;
+        }
+        Ok(())
+    }
+
+    /// 단축키 표를 바꾼다 (커맨드 시스템).
+    pub fn set_hotkeys(&self, hotkeys: HashMap<Chord, u32>, passthrough: Vec<(String, Option<Chord>)>) -> PalResult<()> {
+        {
+            let mut c = self.contrib.lock();
+            c.hotkeys = hotkeys;
+            c.passthrough = passthrough;
+        }
+        self.apply()
+    }
+
+    pub fn set_hotkeys_paused(&self, paused: bool) -> PalResult<()> {
+        self.contrib.lock().paused = paused;
+        self.apply()
+    }
+
+    pub fn hotkeys_paused(&self) -> bool {
+        self.contrib.lock().paused
+    }
+
+    /// 스크롤 변환 규칙 (입력 모듈).
+    pub fn set_scroll(&self, enabled: bool, default: ScrollRule, by_app: HashMap<String, ScrollRule>) -> PalResult<()> {
+        {
+            let mut c = self.contrib.lock();
+            c.scroll_enabled = enabled;
+            c.scroll_default = default;
+            c.scroll_by_app = by_app;
+        }
+        self.apply()
+    }
+
+    /// 활성 앱이 바뀜. 콜백은 OS에 묻지 않고 이 슬롯만 본다.
+    pub fn set_active_app(&self, app_id: &str) {
+        let slot = self.slot(app_id);
+        self.shared.set_active_app_slot(slot);
+    }
+
+    pub fn bypassed(&self) -> bool {
+        self.shared.bypass.load(Ordering::Acquire)
+    }
+
+    /// 비상 해제를 푼다. 같은 조합으로는 켜지지 않고 이 경로로만 다시 켠다 (FR-INP-064).
+    pub fn resume(&self) {
+        self.shared.bypass.store(false, Ordering::Release);
+    }
+
+    /// 재시작 후 "bypassed" 표식이 있으면 해제 상태로 시작한다.
+    pub fn force_bypass(&self) {
+        self.shared.bypass.store(true, Ordering::Release);
+    }
+
+    pub fn stats(&self) -> HookStats {
+        self.shared.stats()
+    }
+
+    pub fn installed(&self) -> bool {
+        self.hub.installed()
+    }
+
+    pub fn shared(&self) -> &Arc<HookShared> {
+        &self.shared
+    }
+
+    fn slot(&self, app_id: &str) -> u32 {
+        let mut s = self.slots.lock();
+        let n = s.len() as u32 + 1;
+        *s.entry(app_id.to_string()).or_insert(n)
+    }
+
+    fn build_table(&self) -> HookTable {
+        let c = self.contrib.lock();
+        let mut t = HookTable {
+            hotkeys: c.hotkeys.clone(),
+            hotkeys_paused: c.paused,
+            scroll_enabled: c.scroll_enabled,
+            scroll_default: c.scroll_default,
+            ..Default::default()
+        };
+        let passthrough = c.passthrough.clone();
+        let by_app = c.scroll_by_app.clone();
+        drop(c);
+        for (app, chord) in passthrough {
+            t.passthrough.insert((self.slot(&app), chord));
+        }
+        for (app, rule) in by_app {
+            t.scroll_by_app.insert(self.slot(&app), rule);
+        }
+        t
+    }
+
+    /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
+    fn apply(&self) -> PalResult<()> {
+        let table = self.build_table();
+        let needs = table.needs_hook();
+        self.shared.table.store(Arc::new(table));
+        match (needs, self.hub.installed()) {
+            (true, false) => self.install(),
+            (false, true) => {
+                self.uninstall();
+                Ok(())
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn reinstall(&self) -> PalResult<()> {
+        self.uninstall();
+        self.install()
+    }
+
+    fn install(&self) -> PalResult<()> {
+        self.hub.capabilities().require()?;
+        let (producer, mut consumer) = hook_queue();
+        let stop = Arc::new(AtomicBool::new(false));
+        let subs = self.subscribers.clone();
+        let shared = self.shared.clone();
+        let stop2 = stop.clone();
+        let handle = std::thread::Builder::new()
+            .name("x-input-drain".into())
+            .spawn(move || {
+                while !stop2.load(Ordering::Acquire) {
+                    // 훅 스레드가 넣으면 unpark로 깨운다. 폴링하지 않는다.
+                    std::thread::park();
+                    loop {
+                        let mut any = false;
+                        while let Ok(msg) = consumer.pop() {
+                            any = true;
+                            let list = subs.lock().clone();
+                            for s in &list {
+                                s(msg);
+                            }
+                        }
+                        shared.mark_drained(crate::monotonic_us());
+                        // mark 직후 들어온 항목이 있으면 한 번 더 비운다.
+                        if !any || consumer.is_empty() {
+                            break;
+                        }
+                    }
+                }
+            })
+            .map_err(|e| x_pal::PalError::Os(e.to_string()))?;
+        let core = HookCore::new(self.shared.clone(), producer, *self.combo.lock()).with_waker(handle.thread().clone());
+        if let Err(e) = self.hub.install(core) {
+            stop.store(true, Ordering::Release);
+            handle.thread().unpark();
+            return Err(e);
+        }
+        *self.drain.lock() = Some((handle.thread().clone(), stop));
+        Ok(())
+    }
+
+    fn uninstall(&self) {
+        self.hub.uninstall();
+        self.hub.release_synthesized();
+        if let Some((t, stop)) = self.drain.lock().take() {
+            stop.store(true, Ordering::Release);
+            t.unpark();
+        }
+    }
+
+    /// 감시 스레드가 메인 루프 무응답을 감지했을 때. 훅을 제거한다 (07 §10).
+    pub fn emergency_uninstall(&self) {
+        self.uninstall();
+    }
+}

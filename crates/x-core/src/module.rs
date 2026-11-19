@@ -1,0 +1,264 @@
+//! 모듈 계약 (07 §5.1).
+//!
+//! 계약을 두 트레이트로 나눴다.
+//! - [`ModuleFactory`]: 로드하지 않고도 쓸 수 있는 부분. `manifest()`와 `recover()`.
+//! - [`ModuleInstance`]: `start()`가 돌려주는 동작 중인 모듈.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use parking_lot::RwLock;
+use x_i18n::{Catalog, Lang, LocalizedText};
+use x_pal::{Permission, Platform};
+use x_viewmodel::ShellSink;
+
+use crate::accounting::ModuleAccount;
+use crate::bus::SignalBus;
+use crate::command::{CmdResult, CommandError, CommandSpec, Invocation, Outcome};
+use crate::scheduler::Scheduler;
+use crate::store::{Ledger, StateStore};
+use crate::tasks::TaskSet;
+
+/// 모듈을 언제 로드하는가 (07 §5.3).
+#[derive(Clone, Copy)]
+pub enum LoadPolicy {
+    /// 시작 시 즉시.
+    Eager,
+    /// 첫 호출 시.
+    OnDemand,
+    /// 설정 값에 따라 즉시 로드 (예: 드래그 스냅이 켜진 `window`).
+    EagerIf(fn(&toml::Value) -> bool),
+}
+
+impl std::fmt::Debug for LoadPolicy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            LoadPolicy::Eager => f.write_str("Eager"),
+            LoadPolicy::OnDemand => f.write_str("OnDemand"),
+            LoadPolicy::EagerIf(_) => f.write_str("EagerIf"),
+        }
+    }
+}
+
+/// 정적 정보. 모듈을 로드하지 않고도 읽을 수 있어야 한다.
+#[derive(Clone, Debug)]
+pub struct ModuleManifest {
+    pub id: &'static str,
+    pub title: LocalizedText,
+    pub icon: &'static str,
+    pub commands: Vec<CommandSpec>,
+    pub permissions: Vec<Permission>,
+    pub signals: Vec<&'static str>,
+    pub load: LoadPolicy,
+    /// 끌 수 없는 시스템 모듈 (command, settings).
+    pub system: bool,
+    /// 유휴 시 언로드할 수 있는가.
+    pub unload_when_idle: bool,
+    /// 기본으로 켜져 있는가.
+    pub enabled_by_default: bool,
+}
+
+impl ModuleManifest {
+    pub fn new(id: &'static str, icon: &'static str) -> Self {
+        Self {
+            id,
+            title: LocalizedText::new(format!("module.{id}.title")),
+            icon,
+            commands: Vec::new(),
+            permissions: Vec::new(),
+            signals: Vec::new(),
+            load: LoadPolicy::OnDemand,
+            system: false,
+            unload_when_idle: false,
+            enabled_by_default: true,
+        }
+    }
+}
+
+/// 저전력 힌트 (07 §5.1 `on_power_hint`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PowerHint {
+    Normal,
+    LowPower,
+    DisplaysAsleep,
+}
+
+/// 다른 커맨드를 부르는 통로. 모듈끼리는 서로 참조하지 않고 이것으로만 엮인다 (18 §4 규칙 2).
+#[async_trait]
+pub trait Invoker: Send + Sync {
+    async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError>;
+}
+
+/// 커맨드 목록 조회 (런처의 커맨드 소스, FR-LAU-040). 구현은 `x-command` 레지스트리.
+pub trait CommandCatalog: Send + Sync {
+    /// 현재 OS에서 보이는 커맨드 (`X` 등급과 숨김 제외).
+    fn entries(&self) -> Vec<CommandEntry>;
+}
+
+/// 팔레트에 보일 커맨드 한 줄.
+#[derive(Clone, Debug)]
+pub struct CommandEntry {
+    pub spec: crate::command::CommandSpec,
+    /// 모듈이 꺼져 있거나 권한이 없으면 이유 (FR-CMD-003, 004).
+    pub disabled_reason: Option<LocalizedText>,
+    /// 표시용 단축키 (`⌃⌥←`).
+    pub shortcut: Option<String>,
+    /// 사용자 별칭.
+    pub aliases: Vec<String>,
+}
+
+/// 사전과 현재 언어.
+#[derive(Debug)]
+pub struct Localizer {
+    pub catalog: Catalog,
+    lang: RwLock<Lang>,
+}
+
+impl Localizer {
+    pub fn new(catalog: Catalog, lang: Lang) -> Self {
+        Self { catalog, lang: RwLock::new(lang) }
+    }
+    pub fn lang(&self) -> Lang {
+        *self.lang.read()
+    }
+    pub fn set_lang(&self, lang: Lang) {
+        *self.lang.write() = lang;
+    }
+    pub fn render(&self, t: &LocalizedText) -> String {
+        self.catalog.render(self.lang(), t)
+    }
+    pub fn text(&self, key: &str) -> String {
+        self.catalog.text(self.lang(), key)
+    }
+    /// 모든 언어로 렌더링 (검색 색인용, FR-CMD/NFR-I18N-005).
+    pub fn all_langs(&self, t: &LocalizedText) -> Vec<String> {
+        let mut v: Vec<String> = Lang::ALL.iter().map(|l| self.catalog.render(*l, t)).collect();
+        v.dedup();
+        v
+    }
+}
+
+/// 모듈에 주는 공유 환경. 모든 모듈이 같은 것을 받는다.
+#[derive(Clone)]
+pub struct ModuleEnv {
+    pub platform: Platform,
+    pub bus: SignalBus,
+    pub scheduler: Scheduler,
+    pub ledger: Arc<dyn Ledger>,
+    pub state: Arc<dyn StateStore>,
+    pub shell: Arc<dyn ShellSink>,
+    pub localizer: Arc<Localizer>,
+    pub input: Arc<crate::manager::InputService>,
+    pub data_dir: PathBuf,
+    pub cache_dir: PathBuf,
+    pub accounting: Arc<crate::accounting::Accounting>,
+    pub invoker: Arc<dyn Invoker>,
+    pub commands: Arc<dyn CommandCatalog>,
+    pub runtime: tokio::runtime::Handle,
+}
+
+impl std::fmt::Debug for ModuleEnv {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ModuleEnv").field("data_dir", &self.data_dir).finish_non_exhaustive()
+    }
+}
+
+/// `start()`에 넘기는 문맥.
+#[derive(Clone, Debug)]
+pub struct ModuleContext {
+    pub id: &'static str,
+    pub env: ModuleEnv,
+    /// 이 모듈의 유효 설정 구획 (`[window]` 등).
+    pub config: toml::Value,
+    /// 모듈의 비동기 작업 집합. 떠돌이 태스크를 만들지 않는다 (18 §8.1).
+    pub tasks: TaskSet,
+    pub account: ModuleAccount,
+}
+
+impl ModuleContext {
+    pub fn platform(&self) -> &Platform {
+        &self.env.platform
+    }
+
+    /// 블로킹 PAL 호출을 블로킹 풀에서 실행한다 (07 §11).
+    pub async fn blocking<T, F>(&self, f: F) -> T
+    where
+        F: FnOnce(&Platform) -> T + Send + 'static,
+        T: Send + 'static,
+    {
+        self.account.pal_call();
+        let p = self.env.platform.clone();
+        tokio::task::spawn_blocking(move || f(&p)).await.expect("블로킹 작업이 패닉했다")
+    }
+}
+
+/// `recover()`에 넘기는 문맥. 모듈을 로드하지 않은 상태다.
+#[derive(Clone)]
+pub struct RecoveryContext {
+    pub module: &'static str,
+    pub platform: Platform,
+    pub ledger: Arc<dyn Ledger>,
+    pub state: Arc<dyn StateStore>,
+}
+
+impl std::fmt::Debug for RecoveryContext {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RecoveryContext").field("module", &self.module).finish_non_exhaustive()
+    }
+}
+
+/// 왜 복구를 부르는가.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RecoveryReason {
+    CrashRestart,
+    SafeMode,
+    Faulted,
+    Disabled,
+    Uninstall,
+    Manual,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum ModuleError {
+    #[error("start failed: {0}")]
+    Start(String),
+    #[error("{0}")]
+    Other(String),
+}
+
+#[async_trait]
+pub trait ModuleFactory: Send + Sync {
+    fn manifest(&self) -> ModuleManifest;
+
+    async fn start(&self, ctx: ModuleContext) -> Result<Arc<dyn ModuleInstance>, ModuleError>;
+
+    /// 모듈을 로드하지 않고 호출된다. 복구 장부의 기록만으로 시스템 상태를 되돌린다.
+    async fn recover(&self, _ctx: RecoveryContext, _reason: RecoveryReason) -> Result<(), ModuleError> {
+        Ok(())
+    }
+}
+
+#[async_trait]
+pub trait ModuleInstance: Send + Sync {
+    /// 커맨드 처리. 인자는 이미 검증됐다.
+    async fn handle(&self, inv: Invocation) -> CmdResult;
+
+    /// 설정이 바뀌었을 때. 재시작 없이 반영한다.
+    async fn on_config_changed(&self, _config: &toml::Value) -> Result<(), ModuleError> {
+        Ok(())
+    }
+
+    async fn on_power_hint(&self, _hint: PowerHint) {}
+
+    /// 화면 의도 (팔레트 등). 표면 이름과 JSON 의도.
+    async fn on_intent(&self, _surface: &str, _intent: serde_json::Value) {}
+
+    /// 언로드. 잡고 있던 OS 자원을 모두 놓는다.
+    async fn stop(&self) {}
+
+    /// 상태 요약 (`xctl status`, 리소스 영수증, 패널 타일).
+    fn status(&self) -> serde_json::Value {
+        serde_json::Value::Null
+    }
+}

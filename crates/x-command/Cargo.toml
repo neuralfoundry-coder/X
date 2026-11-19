@@ -1,0 +1,27 @@
+[package]
+name = "x-command"
+description = "커맨드 레지스트리, 디스패처, 단축키 매핑, 되돌리기 스택 (specs/10)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-core.workspace = true
+x-pal.workspace = true
+x-i18n.workspace = true
+x-viewmodel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+x-pal-fake.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

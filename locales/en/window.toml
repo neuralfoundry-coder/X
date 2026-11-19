@@ -1,0 +1,190 @@
+# 창 관리 모듈 (specs/02)
+[module.window]
+title = "Window Management"
+
+[window]
+no_window = "There is no window to place"
+ignored = "{app} is on the ignore list, so its windows are not placed"
+partial = "The window did not accept the requested size; placed as close as possible (partially applied)"
+not_in_this_version = "This feature is not available in this version yet"
+
+[window.refuse]
+fullscreen = "Windows in full-screen mode cannot be placed. Exit full screen and try again"
+dialog = "Dialogs and sheets are not placed"
+not_movable = "This window cannot be moved or resized"
+
+[window.restore]
+no_free_frame = "No original size to restore. {product} has not placed this window"
+
+[window.undo]
+closed = "The window is already closed"
+label = "Undo window placement"
+
+[window.display]
+only_one = "There is no other display to move to"
+none = "Could not read display information"
+
+[window.ignore]
+added = "Added {app} to the ignore list"
+removed = "Removed {app} from the ignore list"
+no_app = "Could not tell which app. Pass the app identifier with the app argument"
+undo = "Undo ignore list change"
+
+[arg]
+window = "Window"
+app = "App"
+index = "Zone number"
+set = "Zone set"
+display = "Display"
+name = "Name"
+overwrite = "Overwrite"
+launch = "Launch apps"
+on = "On"
+
+[cmd."window.snap.left-half"]
+title = "Left Half"
+desc = "Place the window on the left half. Repeat to cycle 2/3 and 1/3"
+
+[cmd."window.snap.right-half"]
+title = "Right Half"
+desc = "Place the window on the right half. Repeat to cycle 2/3 and 1/3"
+
+[cmd."window.snap.top-half"]
+title = "Top Half"
+desc = "Place the window on the top half"
+
+[cmd."window.snap.bottom-half"]
+title = "Bottom Half"
+desc = "Place the window on the bottom half"
+
+[cmd."window.snap.top-left"]
+title = "Top Left Quarter"
+desc = "Place the window in the top-left quarter"
+
+[cmd."window.snap.top-right"]
+title = "Top Right Quarter"
+desc = "Place the window in the top-right quarter"
+
+[cmd."window.snap.bottom-left"]
+title = "Bottom Left Quarter"
+desc = "Place the window in the bottom-left quarter"
+
+[cmd."window.snap.bottom-right"]
+title = "Bottom Right Quarter"
+desc = "Place the window in the bottom-right quarter"
+
+[cmd."window.snap.first-third"]
+title = "First Third"
+desc = "Place the window in the first third"
+
+[cmd."window.snap.center-third"]
+title = "Center Third"
+desc = "Place the window in the center third"
+
+[cmd."window.snap.last-third"]
+title = "Last Third"
+desc = "Place the window in the last third"
+
+[cmd."window.snap.first-two-thirds"]
+title = "First Two Thirds"
+desc = "Place the window across the first two thirds"
+
+[cmd."window.snap.last-two-thirds"]
+title = "Last Two Thirds"
+desc = "Place the window across the last two thirds"
+
+[cmd."window.snap.top-left-sixth"]
+title = "Top Left Sixth"
+desc = "Place the window in the top-left sixth"
+
+[cmd."window.snap.top-center-sixth"]
+title = "Top Center Sixth"
+desc = "Place the window in the top-center sixth"
+
+[cmd."window.snap.top-right-sixth"]
+title = "Top Right Sixth"
+desc = "Place the window in the top-right sixth"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "Bottom Left Sixth"
+desc = "Place the window in the bottom-left sixth"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "Bottom Center Sixth"
+desc = "Place the window in the bottom-center sixth"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "Bottom Right Sixth"
+desc = "Place the window in the bottom-right sixth"
+
+[cmd."window.snap.maximize"]
+title = "Maximize"
+desc = "Fill the work area (not full-screen mode)"
+
+[cmd."window.snap.almost-maximize"]
+title = "Almost Maximize"
+desc = "Center the window at most of the work area"
+
+[cmd."window.snap.center"]
+title = "Center"
+desc = "Move the window to the center, keeping its size"
+
+[cmd."window.snap.restore"]
+title = "Restore"
+desc = "Return the window to its position and size before {product} placed it"
+
+[cmd."window.display.previous"]
+title = "Previous Display"
+desc = "Move the window to the previous display"
+
+[cmd."window.display.next"]
+title = "Next Display"
+desc = "Move the window to the next display"
+
+[cmd."window.desktop.previous"]
+title = "Previous Desktop"
+desc = "Move the window to the previous virtual desktop"
+
+[cmd."window.desktop.next"]
+title = "Next Desktop"
+desc = "Move the window to the next virtual desktop"
+
+[cmd."window.radial.show"]
+title = "Window Radial Menu"
+desc = "Open the radial menu to place the window by direction"
+
+[cmd."window.zone.snap"]
+title = "Snap to Zone"
+desc = "Place the window in a zone of the active zone set"
+
+[cmd."window.zone.activate"]
+title = "Activate Zone Set"
+desc = "Choose the zone set for a display"
+
+[cmd."window.zone.edit"]
+title = "Edit Zones"
+desc = "Edit a zone set on a grid"
+
+[cmd."window.rule.apply"]
+title = "Reapply App Rules"
+desc = "Reapply per-app placement rules to open windows"
+
+[cmd."window.layout.save"]
+title = "Save Layout"
+desc = "Save the positions of visible windows under a name"
+
+[cmd."window.layout.apply"]
+title = "Apply Layout"
+desc = "Place windows according to a saved layout"
+
+[cmd."window.layout.delete"]
+title = "Delete Layout"
+desc = "Delete a saved layout"
+
+[cmd."window.drag.toggle"]
+title = "Toggle Drag Snap"
+desc = "Turn snapping by dragging to screen edges on or off"
+
+[cmd."window.ignore.toggle"]
+title = "Toggle Ignore App"
+desc = "Add or remove the current app from the window ignore list"

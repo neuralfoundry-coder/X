@@ -1,0 +1,163 @@
+//! 메뉴바 항목과 X 패널 합성 (07 §6 상태 항목 호스트). 모듈은 `ui.status.<모듈>`,
+//! `ui.tiles.<모듈>` 신호로 자기 몫을 내보내고 여기서 합쳐 셸에 넘긴다.
+
+use std::sync::{Arc, Weak};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use parking_lot::{Mutex, RwLock};
+use x_core::{CommandCatalog, CommandEntry};
+use x_viewmodel::{PanelVm, StatusItemVm, StatusItemsVm, TileState, TileVm};
+
+use crate::Agent;
+
+#[derive(Default)]
+pub struct StatusComposer {
+    panel_visible: AtomicBool,
+    last_status: Mutex<Option<StatusItemsVm>>,
+    last_panel: Mutex<Option<PanelVm>>,
+}
+
+impl StatusComposer {
+    pub fn publish(&self, a: &Agent) {
+        let bus = &a.manager.env().bus;
+        let mut items: Vec<StatusItemVm> = Vec::new();
+        for (_, v) in bus.list("ui.status.") {
+            if let Ok(mut list) = serde_json::from_value::<Vec<StatusItemVm>>(v) {
+                items.append(&mut list);
+            }
+        }
+        let awake = bus.get("power.awake.active").and_then(|v| v.as_bool()).unwrap_or(false);
+        let bypassed = a.input.bypassed();
+        let (main_icon, badge) = if bypassed {
+            ("icon.warning".to_string(), a.localizer.text("input.bypass.badge"))
+        } else if a.safe_mode.load(Ordering::SeqCst) {
+            ("icon.warning".to_string(), a.localizer.text("safe_mode.badge"))
+        } else if awake {
+            ("icon.power.awake".to_string(), a.localizer.text("power.awake.badge"))
+        } else {
+            ("icon.x".to_string(), String::new())
+        };
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge };
+        {
+            let mut last = self.last_status.lock();
+            if last.as_ref() == Some(&vm) {
+                return self.publish_panel(a, false);
+            }
+            *last = Some(vm.clone());
+        }
+        a.shell.status_items(vm);
+        self.publish_panel(a, false);
+    }
+
+    pub fn set_panel(&self, a: &Agent, visible: bool) {
+        self.panel_visible.store(visible, Ordering::SeqCst);
+        // 패널이 열려 있는 동안 모니터 샘플링을 높인다 (FR-MON-022).
+        a.manager.env().bus.set("ui.panel.visible", serde_json::Value::Bool(visible));
+        self.publish_panel(a, true);
+    }
+
+    pub fn panel_visible(&self) -> bool {
+        self.panel_visible.load(Ordering::SeqCst)
+    }
+
+    fn publish_panel(&self, a: &Agent, force: bool) {
+        let bus = &a.manager.env().bus;
+        let mut tiles: Vec<TileVm> = Vec::new();
+        for (_, v) in bus.list("ui.tiles.") {
+            if let Ok(mut list) = serde_json::from_value::<Vec<TileVm>>(v) {
+                tiles.append(&mut list);
+            }
+        }
+        // 입력 변환 타일은 코어가 만든다 (비상 해제는 입력 모듈이 꺼져 있어도 표시해야 한다).
+        let bypassed = a.input.bypassed();
+        tiles.push(TileVm {
+            id: "input.transform".into(),
+            title: a.localizer.text("input.tile.title"),
+            subtitle: if bypassed { a.localizer.text("input.bypass.badge") } else { String::new() },
+            icon: "icon.input".into(),
+            state: if bypassed { TileState::Attention } else { TileState::On },
+            command: if bypassed { "input.transform.resume".into() } else { "settings.window.open".into() },
+            cols: 1,
+            rows: 1,
+        });
+        tiles.push(TileVm {
+            id: "settings".into(),
+            title: a.localizer.text("module.settings.title"),
+            subtitle: String::new(),
+            icon: "icon.settings".into(),
+            state: TileState::Off,
+            command: "settings.window.open".into(),
+            cols: 1,
+            rows: 1,
+        });
+        // 설정의 타일 순서
+        let order: Vec<String> = a
+            .config
+            .get("command.panel.tiles")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        tiles.sort_by_key(|t| order.iter().position(|o| t.id.starts_with(o.as_str())).unwrap_or(usize::MAX));
+        use x_store::ActivityLog;
+        let recent: Vec<String> = a
+            .db
+            .recent(3)
+            .into_iter()
+            .map(|r| {
+                a.dispatcher
+                    .registry()
+                    .get(&x_core::CommandId::new(&r.command))
+                    .map(|e| a.localizer.render(&e.spec.title))
+                    .unwrap_or(r.command)
+            })
+            .collect();
+        let vm = PanelVm { visible: self.panel_visible(), tiles, recent };
+        {
+            let mut last = self.last_panel.lock();
+            if !force && last.as_ref() == Some(&vm) {
+                return;
+            }
+            *last = Some(vm.clone());
+        }
+        if force || vm.visible {
+            a.shell.panel(vm);
+        }
+    }
+}
+
+/// 런처가 쓰는 커맨드 목록. 에이전트가 만들어진 뒤에 묶인다.
+#[derive(Default)]
+pub struct LateCatalog {
+    agent: RwLock<Option<Weak<Agent>>>,
+}
+
+impl LateCatalog {
+    pub fn bind(&self, a: &Arc<Agent>) {
+        *self.agent.write() = Some(Arc::downgrade(a));
+    }
+}
+
+impl CommandCatalog for LateCatalog {
+    fn entries(&self) -> Vec<CommandEntry> {
+        let Some(a) = self.agent.read().as_ref().and_then(|w| w.upgrade()) else { return Vec::new() };
+        let os = a.manager.env().platform.os;
+        let km = a.keymap.read();
+        let reg = a.dispatcher.registry();
+        reg.visible(os)
+            .map(|e| {
+                let disabled_reason = match a.dispatcher.availability(&e.spec.id) {
+                    Ok(()) => None,
+                    Err(err) => Some(err.message()),
+                };
+                CommandEntry {
+                    spec: e.spec.clone(),
+                    disabled_reason,
+                    shortcut: km.display_for(&e.spec.id, os),
+                    aliases: km.aliases.iter().filter(|(_, c)| **c == e.spec.id).map(|(a, _)| a.clone()).collect(),
+                }
+            })
+            .collect()
+    }
+}

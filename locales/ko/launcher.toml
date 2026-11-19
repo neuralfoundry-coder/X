@@ -1,0 +1,249 @@
+# 런처 모듈 (specs/01)
+
+[module.launcher]
+title = "런처"
+
+[cmd."launcher.palette.toggle"]
+title = "팔레트 열기 / 닫기"
+desc = "어디서든 앱, 파일, 커맨드를 찾아 실행합니다"
+
+[cmd."launcher.palette.open"]
+title = "질의를 채워 팔레트 열기"
+desc = "입력창에 질의를 넣은 채로 팔레트를 엽니다"
+
+[cmd."launcher.clipboard.show"]
+title = "클립보드 히스토리"
+desc = "복사했던 항목을 찾아 붙여넣습니다"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "서식 없이 붙여넣기"
+desc = "현재 클립보드 내용을 텍스트로만 붙여넣습니다"
+
+[cmd."launcher.clipboard.pause"]
+title = "클립보드 기록 일시 정지 / 재개"
+desc = "정해진 시간 동안 클립보드 기록을 멈춥니다"
+
+[cmd."launcher.clipboard.clear"]
+title = "클립보드 히스토리 지우기"
+desc = "최근 1시간, 오늘, 또는 전체 기록을 지웁니다"
+
+[cmd."launcher.snippets.show"]
+title = "스니펫 검색"
+desc = "저장한 스니펫을 찾아 붙여넣습니다"
+
+[cmd."launcher.snippets.create"]
+title = "스니펫 만들기"
+desc = "새 스니펫을 만듭니다"
+
+[cmd."launcher.snippets.pause"]
+title = "스니펫 자동 확장 일시 정지 / 재개"
+desc = "스니펫 자동 확장을 잠시 멈춥니다"
+
+[cmd."launcher.files.search"]
+title = "파일 검색"
+desc = "이름으로 파일과 폴더를 찾습니다"
+
+[cmd."launcher.window.switch"]
+title = "열린 창 전환"
+desc = "열려 있는 창을 제목과 앱 이름으로 찾아 앞으로 가져옵니다"
+
+[cmd."launcher.selection.actions"]
+title = "선택한 항목에 액션 적용"
+desc = "활성 앱에서 선택한 텍스트나 파일에 쓸 수 있는 액션을 보여줍니다"
+
+[cmd."launcher.quicklink.open"]
+title = "퀵링크 열기"
+desc = "저장한 퀵링크를 엽니다"
+
+[cmd."launcher.quicklink.create"]
+title = "퀵링크 만들기"
+desc = "새 퀵링크를 만듭니다"
+
+[cmd."launcher.calculator.update-rates"]
+title = "환율 지금 갱신"
+desc = "환율표를 지금 다시 받습니다"
+
+[cmd."launcher.index.rebuild"]
+title = "색인 다시 만들기"
+desc = "앱과 커맨드 색인을 다시 만듭니다"
+
+[cmd."launcher.history.clear"]
+title = "검색 학습 기록 초기화"
+desc = "자주 쓴 항목과 학습된 선택을 모두 지웁니다"
+
+[cmd."launcher.system.lock"]
+title = "화면 잠금"
+desc = "화면을 잠급니다"
+
+[cmd."launcher.system.sleep"]
+title = "잠자기"
+desc = "컴퓨터를 잠자기 상태로 만듭니다"
+
+[cmd."launcher.system.mute"]
+title = "음소거 / 해제"
+desc = "소리를 끄거나 다시 켭니다"
+
+[cmd."launcher.system.restart"]
+title = "재시동"
+desc = "컴퓨터를 다시 시작합니다"
+
+[cmd."launcher.system.shutdown"]
+title = "시스템 종료"
+desc = "컴퓨터를 끕니다"
+
+[cmd."launcher.system.logout"]
+title = "로그아웃"
+desc = "현재 사용자에서 로그아웃합니다"
+
+[cmd."launcher.system.empty-trash"]
+title = "휴지통 비우기"
+desc = "휴지통의 항목을 영구히 지웁니다"
+
+[launcher]
+not_in_this_version = "이 버전에서는 아직 쓸 수 없는 기능입니다"
+
+[launcher.arg]
+query = "검색어"
+duration = "기간"
+range = "범위"
+text = "텍스트"
+name = "이름"
+url = "URL"
+target = "대상"
+
+[launcher.source]
+calc = "계산"
+command = "커맨드"
+app = "앱"
+window = "창"
+file = "파일"
+clipboard = "클립보드"
+fallback = "웹 검색"
+arg = "인자"
+
+[launcher.section]
+calc = "계산"
+recent = "최근"
+commands = "커맨드"
+apps = "앱"
+windows = "창"
+files = "파일"
+pinned = "고정"
+clipboard = "기록"
+fallback = "다음으로 찾기"
+args = "값 선택"
+
+[launcher.sub]
+clipboard = "클립보드"
+files = "파일"
+windows = "창"
+
+[launcher.palette]
+placeholder = "무엇이든 검색…"
+empty_hint = "앱, 커맨드, 파일을 검색하거나 계산식을 입력하세요"
+hidden = "이 결과를 검색에서 숨겼습니다"
+forgot = "이 결과의 학습 기록을 지웠습니다"
+
+[launcher.windows]
+placeholder = "창 검색…"
+empty = "열린 창이 없습니다"
+
+[launcher.files]
+placeholder = "파일 이름 검색…"
+prompt = "찾을 파일 이름을 입력하세요"
+searching = "찾는 중…"
+
+[launcher.calc]
+date = "{y}년 {m}월 {d}일 ({wd})"
+days_left = "{n}일 남음"
+days_ago = "{n}일 지남"
+days_between = "{n}일 차이"
+currency_off = "환율 변환이 꺼져 있습니다"
+currency_off_hint = "설정 › 런처 › 계산기에서 켜면 하루 한 번 환율표를 받습니다"
+
+[launcher.calc.weekday]
+"0" = "월"
+"1" = "화"
+"2" = "수"
+"3" = "목"
+"4" = "금"
+"5" = "토"
+"6" = "일"
+
+[launcher.fallback]
+web = "{site}에서 \"{query}\" 검색"
+files = "파일에서 \"{query}\" 찾기"
+
+[launcher.clipboard]
+placeholder = "검색…"
+locked = "클립보드 히스토리가 잠겨 있습니다. 암호화 키를 읽을 수 없습니다"
+disabled = "클립보드 히스토리가 꺼져 있습니다"
+oversize = "크기 초과로 저장하지 않음"
+image = "이미지"
+empty = "기록된 항목이 없습니다"
+copied = "복사했습니다"
+paste_manually = "복사했습니다. 직접 붙여넣으세요"
+no_text = "클립보드에 텍스트가 없습니다"
+paused = "클립보드 기록을 일시 정지했습니다"
+resumed = "클립보드 기록을 다시 시작했습니다"
+cleared = "클립보드 히스토리를 지웠습니다"
+
+[launcher.clipboard.kind]
+text = "텍스트"
+image = "이미지"
+files = "파일"
+color = "색상"
+
+[launcher.args]
+invalid = "이 값은 쓸 수 없습니다"
+on = "켜기"
+off = "끄기"
+prompt = "{arg}을(를) 입력하세요"
+
+[launcher.action]
+run = "실행"
+copy_id = "커맨드 ID 복사"
+hide = "검색에서 숨기기"
+forget = "학습 기록 지우기"
+open = "열기"
+reveal = "위치 보기"
+copy_path = "경로 복사"
+quit = "종료"
+force_quit = "강제 종료"
+focus = "활성화"
+paste = "붙여넣기"
+paste_plain = "서식 없이 붙여넣기"
+copy = "복사"
+pin = "고정"
+unpin = "고정 해제"
+delete = "삭제"
+copy_with_expr = "식과 함께 복사"
+copy_url = "URL 복사"
+choose = "선택"
+
+[launcher.hint]
+actions = "동작"
+close = "닫기"
+back = "뒤로"
+
+[launcher.preview]
+kind = "종류"
+time = "시각"
+source = "출처"
+chars = "글자 수"
+
+[launcher.error]
+launch = "앱을 실행하지 못했습니다"
+open = "파일을 열지 못했습니다"
+focus = "창을 활성화하지 못했습니다"
+clipboard = "클립보드를 쓰지 못했습니다"
+
+[launcher.index]
+rebuilt = "색인을 다시 만들었습니다"
+
+[launcher.history]
+cleared = "검색 학습 기록을 지웠습니다"
+
+[launcher.system]
+muted = "음소거를 바꿨습니다"
+trash_emptied = "휴지통을 비웠습니다"

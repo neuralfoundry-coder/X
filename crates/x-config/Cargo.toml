@@ -1,0 +1,28 @@
+[package]
+name = "x-config"
+description = "설정 디렉터리, 계층 병합, 검증, 주석 보존 쓰기, 파일 감시 (09)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-i18n.workspace = true
+toml.workspace = true
+toml_edit.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+notify.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+dirs.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.30", features = ["user"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

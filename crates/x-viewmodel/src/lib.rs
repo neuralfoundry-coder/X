@@ -1,0 +1,380 @@
+//! 셸에 넘기는 뷰 모델 (07 §8.2).
+//!
+//! - 코어가 화면 상태를 만들어 민다. 셸은 그대로 그린다.
+//! - 문자열은 코어가 사전으로 지역화해서 넣는다. 셸은 문자열을 만들지 않는다.
+//! - 아이콘은 의미 이름(`icon.window.snap-left`)이다. 셸이 SF Symbols 등으로 바꾼다.
+//! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
+#![forbid(unsafe_code)]
+
+use serde::{Deserialize, Serialize};
+
+// ───────────────────────────── HUD ─────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum HudKind {
+    Info,
+    Success,
+    Warning,
+    Error,
+    Progress,
+}
+
+/// 실행 결과 한 줄 (05 HUD). 쌓지 않고 내용을 바꾼다. 포커스를 가져가지 않는다.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HudVm {
+    pub kind: HudKind,
+    pub icon: String,
+    pub text: String,
+    /// 버튼 (예: "다시 켜기", "되돌리기"). 누르면 셸이 이 커맨드를 실행한다.
+    pub action: Option<ActionVm>,
+    pub duration_ms: u32,
+    pub progress: Option<f32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionVm {
+    pub label: String,
+    /// 실행할 커맨드 ID.
+    pub command: String,
+    /// JSON 문자열 인자 (없으면 빈 객체).
+    pub args_json: String,
+}
+
+// ───────────────────────────── 팔레트 ─────────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "mode", rename_all = "snake_case")]
+pub enum PaletteMode {
+    Root,
+    /// 인자 입력: 왼쪽 커맨드 칩, 오른쪽 필요한 인자 이름 (FR-LAU-007).
+    Args { chip: String, arg_label: String },
+    /// 하위 화면 (클립보드, 파일 …).
+    Sub { title: String },
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct RowVm {
+    /// 코어가 정한 결과 식별자. 의도를 돌려줄 때 쓴다.
+    pub id: String,
+    pub icon: String,
+    pub title: String,
+    pub subtitle: String,
+    /// 출처 표시 ("커맨드", "앱" …).
+    pub source: String,
+    pub shortcut: String,
+    pub badge: String,
+    /// 비활성이면 이유. 부제 자리에 보인다.
+    pub disabled_reason: Option<String>,
+    /// 제목에서 강조할 글자 위치 (유니코드 스칼라 인덱스, 시작–끝).
+    pub highlight: Vec<(u32, u32)>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SectionVm {
+    pub title: String,
+    pub rows: Vec<RowVm>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct PreviewVm {
+    pub title: String,
+    pub body: String,
+    pub image_png: Option<Vec<u8>>,
+    pub meta: Vec<(String, String)>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct HintVm {
+    pub keys: String,
+    pub label: String,
+}
+
+/// 팔레트 화면 전체. 보이는 행만 담는다 (specs/01 §8).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PaletteVm {
+    /// 질의 세대. 셸은 더 낮은 세대의 뷰 모델을 버린다.
+    pub generation: u64,
+    pub visible: bool,
+    pub query: String,
+    pub placeholder: String,
+    pub mode: PaletteMode,
+    pub sections: Vec<SectionVm>,
+    /// 평탄화한 행 기준 선택 위치.
+    pub selected: u32,
+    pub total: u32,
+    pub preview: Option<PreviewVm>,
+    pub footer: Vec<HintVm>,
+    /// 빈 상태·오류 문구.
+    pub message: Option<String>,
+    /// 액션 패널이 열려 있으면 그 목록.
+    pub actions: Option<Vec<RowVm>>,
+}
+
+impl PaletteVm {
+    pub fn hidden(generation: u64) -> Self {
+        Self {
+            generation,
+            visible: false,
+            query: String::new(),
+            placeholder: String::new(),
+            mode: PaletteMode::Root,
+            sections: Vec::new(),
+            selected: 0,
+            total: 0,
+            preview: None,
+            footer: Vec::new(),
+            message: None,
+            actions: None,
+        }
+    }
+
+    pub fn rows(&self) -> impl Iterator<Item = &RowVm> {
+        self.sections.iter().flat_map(|s| s.rows.iter())
+    }
+}
+
+/// 셸 → 코어 의도 (07 §8.2 원칙 2).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "intent", rename_all = "snake_case")]
+pub enum PaletteIntent {
+    /// 조합 중인 글자를 포함한 입력 (FR-LAU-031).
+    QueryChanged { text: String, composing: bool },
+    Move { delta: i32 },
+    /// Enter (`secondary`는 ⌘Enter).
+    Activate { secondary: bool },
+    /// ⌘1–9 또는 클릭.
+    ActivateRow { id: String },
+    /// ⌘K
+    ToggleActions,
+    Back,
+    Close,
+    /// 다음 범위 요청 (스크롤).
+    RequestMore,
+}
+
+// ───────────────────────────── 상태 항목·패널 ─────────────────────────────
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WidgetStyle {
+    Icon,
+    Text,
+    Bar,
+    Sparkline,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    Normal,
+    Warning,
+    Critical,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StatusItemVm {
+    pub id: String,
+    pub style: WidgetStyle,
+    pub icon: String,
+    /// 고정폭 숫자로 그릴 텍스트 (FR-MON-033).
+    pub text: String,
+    /// 두 줄 위젯의 아랫줄.
+    pub text2: String,
+    /// 0.0–1.0
+    pub fraction: Option<f32>,
+    pub series: Vec<f32>,
+    pub level: Level,
+    pub tooltip: String,
+    /// 클릭 시 실행할 커맨드.
+    pub command: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct StatusItemsVm {
+    pub items: Vec<StatusItemVm>,
+    /// X 아이콘의 상태 표시 (깨어 있음, 비상 해제 등).
+    pub main_icon: String,
+    pub main_badge: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TileState {
+    Off,
+    On,
+    Busy,
+    Unavailable,
+    Attention,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileVm {
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub icon: String,
+    pub state: TileState,
+    pub command: String,
+    /// 1×1, 2×1, 2×2
+    pub cols: u8,
+    pub rows: u8,
+}
+
+/// X 패널 (specs/10 §4.7).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct PanelVm {
+    pub visible: bool,
+    pub tiles: Vec<TileVm>,
+    pub recent: Vec<String>,
+}
+
+// ───────────────────────────── 설정 창 ─────────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ControlVm {
+    Toggle { on: bool },
+    Number { value: f64, min: f64, max: f64, step: f64, unit: String },
+    Text { value: String },
+    Choice { value: String, options: Vec<(String, String)> },
+    List { values: Vec<String> },
+    Shortcut { value: String, conflict: Option<String> },
+    /// 읽기 전용 표시.
+    Info { value: String },
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SettingRowVm {
+    /// 설정 키 (FR-SET-053). `window.gap`
+    pub key: String,
+    pub label: String,
+    pub description: String,
+    pub control: ControlVm,
+    /// 기본값과 다른가.
+    pub modified: bool,
+    /// 값의 출처 층 ("기본값", "config.toml", "local.toml" …) (FR-SET-060).
+    pub source: String,
+    pub disabled_reason: Option<String>,
+    pub pro: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SettingSectionVm {
+    pub title: String,
+    pub rows: Vec<SettingRowVm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NavItemVm {
+    pub id: String,
+    pub title: String,
+    pub icon: String,
+    pub badge: String,
+    /// 구분선 앞에서 새 묶음을 시작하는가.
+    pub group_start: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct AvailabilityVm {
+    /// "사용 가능", "권한 필요" …
+    pub status: String,
+    pub reason: String,
+    pub remedy_label: Option<String>,
+    pub remedy_command: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SettingsPageVm {
+    pub id: String,
+    pub title: String,
+    /// 모듈 페이지면 켜고 끄는 스위치 (FR-SET-057).
+    pub module_enabled: Option<bool>,
+    /// 수명주기 상태와 리소스 사용 한 줄.
+    pub usage: String,
+    pub sections: Vec<SettingSectionVm>,
+    pub availability: Vec<AvailabilityVm>,
+    pub errors: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SettingsVm {
+    pub visible: bool,
+    pub nav: Vec<NavItemVm>,
+    pub page: SettingsPageVm,
+    pub search: String,
+    pub search_results: Vec<RowVm>,
+}
+
+/// 설정 창 의도.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "intent", rename_all = "snake_case")]
+pub enum SettingsIntent {
+    Navigate { page: String },
+    Search { text: String },
+    /// 값은 TOML 리터럴 문자열 (`8`, `true`, `"text"`, `["a"]`).
+    SetValue { key: String, toml_value: String },
+    ResetKey { key: String },
+    ResetSection { section: String },
+    SetModuleEnabled { module: String, enabled: bool },
+    RevealConfig,
+    Close,
+}
+
+// ───────────────────────────── 안전 모드 ─────────────────────────────
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SafeModeModuleVm {
+    pub id: String,
+    pub title: String,
+    pub suspect: bool,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SafeModeVm {
+    pub visible: bool,
+    pub title: String,
+    pub reason: String,
+    pub reverted: Vec<String>,
+    pub modules: Vec<SafeModeModuleVm>,
+}
+
+// ───────────────────────────── 셸 콜백 ─────────────────────────────
+
+/// 코어 → 셸 콜백. 임의 스레드에서 올 수 있고 셸이 UI 스레드로 옮긴다 (07 §8.2 원칙 4).
+pub trait ShellSink: Send + Sync {
+    fn palette(&self, vm: PaletteVm);
+    fn hud(&self, vm: HudVm);
+    fn status_items(&self, vm: StatusItemsVm);
+    fn panel(&self, vm: PanelVm);
+    fn settings(&self, vm: SettingsVm);
+    fn safe_mode(&self, vm: SafeModeVm);
+    /// 셸이 해야 하는 일 (URL 열기, 권한 설정 열기 등).
+    fn request(&self, request: ShellRequest);
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "request", rename_all = "snake_case")]
+pub enum ShellRequest {
+    OpenUrl { url: String },
+    RevealFile { path: String },
+    OpenPermissionSettings { permission: String },
+    RequestPermission { permission: String },
+    Quit,
+    Restart,
+}
+
+/// 아무것도 하지 않는 싱크 (테스트, 헤드리스).
+#[derive(Debug, Default)]
+pub struct NullSink;
+
+impl ShellSink for NullSink {
+    fn palette(&self, _: PaletteVm) {}
+    fn hud(&self, _: HudVm) {}
+    fn status_items(&self, _: StatusItemsVm) {}
+    fn panel(&self, _: PanelVm) {}
+    fn settings(&self, _: SettingsVm) {}
+    fn safe_mode(&self, _: SafeModeVm) {}
+    fn request(&self, _: ShellRequest) {}
+}

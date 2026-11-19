@@ -1,0 +1,723 @@
+//! 입력 허브 (07 §6, §6.1).
+//!
+//! 전역 훅은 X에서 가장 위험한 부분이다. 콜백 안의 판정 로직은 OS와 무관하므로 여기에
+//! 한 번만 쓰고 각 OS의 PAL은 네이티브 이벤트를 [`RawEvent`]로 바꿔 [`HookCore::on_event`]를
+//! 부른다. 이렇게 하면 안전 규칙이 세 OS에서 같고 가짜 PAL로 시험할 수 있다.
+//!
+//! 콜백 규칙 (07 §6.1, FR-INP-060–069):
+//! 1. 블로킹, 할당, I/O, 락 대기를 하지 않는다. 여기의 모든 경로는 원자 연산,
+//!    `ArcSwap::load`(잠금 없음), 고정 크기 큐 push만 쓴다.
+//! 2. 첫 단계는 비상 해제 판정이다. 판정 테이블, 설정, 코어에 의존하지 않는다.
+//! 3. 판정 테이블은 원자적으로 교체한다.
+//! 4. 큐가 가득 찼거나 소비자가 100 ms 넘게 비우지 않으면 모든 변환을 멈추고 통과시킨다.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+
+use arc_swap::ArcSwap;
+use serde::{Deserialize, Serialize};
+
+use crate::capability::{Capability, PalResult};
+use crate::services::DeviceClass;
+
+// ───────────────────────────── 키와 조합 ─────────────────────────────
+
+/// 물리 키 위치 (US 배열 기준 이름). 단축키는 기본적으로 물리 키 기준이다(specs/10 §11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[repr(u16)]
+pub enum Key {
+    A = 1, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9,
+    Left, Right, Up, Down,
+    Enter, Space, Backspace, Tab, Escape, Delete, Home, End, PageUp, PageDown,
+    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+    F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24,
+    Minus, Equal, LeftBracket, RightBracket, Backslash, Semicolon, Quote, Comma, Period, Slash, Grave,
+    LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftCmd, RightCmd, CapsLock, Fn,
+}
+
+impl Key {
+    const NAMED: &'static [(&'static str, Key)] = &[
+        ("Left", Key::Left), ("Right", Key::Right), ("Up", Key::Up), ("Down", Key::Down),
+        ("Enter", Key::Enter), ("Return", Key::Enter), ("Space", Key::Space),
+        ("Backspace", Key::Backspace), ("Tab", Key::Tab), ("Esc", Key::Escape),
+        ("Escape", Key::Escape), ("Delete", Key::Delete), ("Home", Key::Home), ("End", Key::End),
+        ("PageUp", Key::PageUp), ("PageDown", Key::PageDown),
+        ("-", Key::Minus), ("=", Key::Equal), ("[", Key::LeftBracket), ("]", Key::RightBracket),
+        ("\\", Key::Backslash), (";", Key::Semicolon), ("'", Key::Quote), (",", Key::Comma),
+        (".", Key::Period), ("/", Key::Slash), ("`", Key::Grave),
+        ("←", Key::Left), ("→", Key::Right), ("↑", Key::Up), ("↓", Key::Down),
+    ];
+
+    /// 설정 파일 표기(`Left`, `A`, `1`, `F5`, `/`)를 키로.
+    pub fn parse(s: &str) -> Option<Key> {
+        if let Some((_, k)) = Self::NAMED.iter().find(|(n, _)| n.eq_ignore_ascii_case(s)) {
+            return Some(*k);
+        }
+        let mut chars = s.chars();
+        if let (Some(c), None) = (chars.next(), chars.next()) {
+            if c.is_ascii_alphabetic() {
+                return Self::from_u16(Key::A as u16 + (c.to_ascii_uppercase() as u16 - 'A' as u16));
+            }
+            if c.is_ascii_digit() {
+                return Self::from_u16(Key::Num0 as u16 + (c as u16 - '0' as u16));
+            }
+        }
+        if let Some(n) = s.strip_prefix(['F', 'f']).and_then(|n| n.parse::<u16>().ok())
+            && (1..=24).contains(&n)
+        {
+            return Self::from_u16(Key::F1 as u16 + n - 1);
+        }
+        None
+    }
+
+    pub fn from_u16(v: u16) -> Option<Key> {
+        ALL_KEYS.iter().copied().find(|k| *k as u16 == v)
+    }
+
+    /// 설정 파일 표기.
+    pub fn name(self) -> String {
+        let v = self as u16;
+        if (Key::A as u16..=Key::Z as u16).contains(&v) {
+            return ((b'A' + (v - Key::A as u16) as u8) as char).to_string();
+        }
+        if (Key::Num0 as u16..=Key::Num9 as u16).contains(&v) {
+            return ((b'0' + (v - Key::Num0 as u16) as u8) as char).to_string();
+        }
+        if (Key::F1 as u16..=Key::F24 as u16).contains(&v) {
+            return format!("F{}", v - Key::F1 as u16 + 1);
+        }
+        Self::NAMED
+            .iter()
+            .find(|(n, k)| *k == self && n.is_ascii())
+            .map(|(n, _)| (*n).to_string())
+            .unwrap_or_else(|| format!("{self:?}"))
+    }
+
+    pub fn is_modifier(self) -> bool {
+        (self as u16) >= Key::LeftShift as u16
+    }
+}
+
+const ALL_KEYS: &[Key] = {
+    use Key::*;
+    &[
+        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, Num0, Num1,
+        Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9, Left, Right, Up, Down, Enter, Space,
+        Backspace, Tab, Escape, Delete, Home, End, PageUp, PageDown, F1, F2, F3, F4, F5, F6, F7,
+        F8, F9, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24, Minus,
+        Equal, LeftBracket, RightBracket, Backslash, Semicolon, Quote, Comma, Period, Slash,
+        Grave, LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftCmd, RightCmd,
+        CapsLock, Fn,
+    ]
+};
+
+/// 수식키 비트. macOS의 Option은 `ALT`, Windows 키·Super는 `CMD`로 둔다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Mods(pub u8);
+
+impl Mods {
+    pub const NONE: Mods = Mods(0);
+    pub const CMD: Mods = Mods(1);
+    pub const CTRL: Mods = Mods(2);
+    pub const ALT: Mods = Mods(4);
+    pub const SHIFT: Mods = Mods(8);
+
+    pub const fn union(self, o: Mods) -> Mods {
+        Mods(self.0 | o.0)
+    }
+    pub const fn contains(self, o: Mods) -> bool {
+        self.0 & o.0 == o.0
+    }
+}
+
+impl std::ops::BitOr for Mods {
+    type Output = Mods;
+    fn bitor(self, o: Mods) -> Mods {
+        self.union(o)
+    }
+}
+
+/// 수식키 + 키.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+pub struct Chord {
+    pub mods: Mods,
+    pub key: Key,
+}
+
+// ───────────────────────────── 이벤트와 판정 ─────────────────────────────
+
+/// 네이티브 이벤트를 정규화한 것. 할당 없는 `Copy` 타입이다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RawEvent {
+    KeyDown { key: Key, mods: Mods, repeat: bool },
+    KeyUp { key: Key, mods: Mods },
+    /// 수식키 상태 변화. 좌우 Shift 구분을 위해 키를 담는다.
+    Modifier { key: Key, down: bool, mods: Mods },
+    /// `continuous`는 트랙패드처럼 픽셀 단위 연속 스크롤.
+    Scroll { dx: f32, dy: f32, continuous: bool, device: DeviceClass },
+    MouseMove,
+    MouseButton { button: u8, down: bool },
+}
+
+/// 콜백이 OS에 돌려줄 결정.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Decision {
+    Pass,
+    Block,
+    /// 스크롤 값을 바꿔 통과.
+    ReplaceScroll { dx: f32, dy: f32 },
+}
+
+/// 큐로 코어에 넘기는 사본. `Copy`라 넣을 때 할당이 없다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HookMsg {
+    Hotkey { slot: u32, repeat: bool },
+    /// 부드러운 스크롤 합성 요청 (FR-INP-024). 값은 줄(틱) 단위.
+    SmoothScroll { dx: f32, dy: f32, at_us: u64, device: DeviceClass },
+    /// 부드러운 스크롤 취소 조건 (FR-INP-029).
+    CancelSmooth,
+    /// 비상 해제가 걸렸다 (07 §6.1 규칙 7).
+    Bypassed,
+    /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
+    HookReinstalled,
+}
+
+/// 스크롤 방향 설정. 값은 "최종 방향"이다 (FR-INP-023).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScrollDirection {
+    #[default]
+    System,
+    Natural,
+    Standard,
+}
+
+/// 장치 종류별 스크롤 변환 파라미터. 판정 테이블 생성 시 OS의 현재 방향과 합쳐
+/// `invert_*` 불리언으로 미리 계산한다.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ScrollParams {
+    pub invert_v: bool,
+    pub invert_h: bool,
+    pub speed: f32,
+    pub smooth: bool,
+}
+
+impl ScrollParams {
+    pub const IDENTITY: ScrollParams =
+        ScrollParams { invert_v: false, invert_h: false, speed: 1.0, smooth: false };
+
+    pub fn is_identity(&self) -> bool {
+        !self.invert_v && !self.invert_h && (self.speed - 1.0).abs() < f32::EPSILON && !self.smooth
+    }
+}
+
+impl Default for ScrollParams {
+    fn default() -> Self {
+        Self::IDENTITY
+    }
+}
+
+/// 장치 종류 → 파라미터.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct ScrollRule {
+    pub mouse: ScrollParams,
+    pub trackpad: ScrollParams,
+    pub other: ScrollParams,
+}
+
+impl ScrollRule {
+    pub fn for_device(&self, d: DeviceClass) -> &ScrollParams {
+        match d {
+            DeviceClass::Mouse | DeviceClass::Trackball => &self.mouse,
+            DeviceClass::Trackpad => &self.trackpad,
+            _ => &self.other,
+        }
+    }
+}
+
+/// 미리 컴파일한 판정 테이블. 설정이 바뀌면 코어가 새로 만들어 원자적으로 교체한다.
+#[derive(Clone, Debug, Default)]
+pub struct HookTable {
+    /// 단축키 → 코어가 정한 슬롯 번호.
+    pub hotkeys: HashMap<Chord, u32>,
+    /// `command.hotkeys.pause` 상태.
+    pub hotkeys_paused: bool,
+    /// 앱 슬롯별 통과시킬 조합 (FR-CMD-024, FR-WIN-012). `None` 조합은 전부.
+    pub passthrough: HashSet<(u32, Option<Chord>)>,
+    /// 스크롤 변환이 켜져 있는가 (입력 모듈).
+    pub scroll_enabled: bool,
+    pub scroll_default: ScrollRule,
+    /// 앱 슬롯별 스크롤 규칙. 예외 앱은 항등 규칙으로 들어간다.
+    pub scroll_by_app: HashMap<u32, ScrollRule>,
+}
+
+impl HookTable {
+    /// 이벤트를 바꾸거나 막는 구독이 하나라도 있는가. 없으면 훅을 제거한다(07 §6.1 규칙 6).
+    pub fn needs_hook(&self) -> bool {
+        !self.hotkeys.is_empty() || self.scroll_enabled
+    }
+}
+
+/// 비상 해제 조합 (FR-INP-064, 065). 끌 수 없고 후보 중에서만 고른다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum EmergencyCombo {
+    /// 양쪽 Shift를 누른 채 Esc.
+    #[default]
+    #[serde(rename = "both-shift-esc")]
+    BothShiftEsc,
+    /// Esc 다섯 번 (2초 안).
+    #[serde(rename = "esc-x5")]
+    EscFive,
+}
+
+/// 훅 스레드와 코어가 나누는 상태. 모두 원자 값이다.
+#[derive(Debug)]
+pub struct HookShared {
+    pub table: ArcSwap<HookTable>,
+    /// 비상 해제 플래그. 켜지면 모든 이벤트를 그대로 통과시킨다.
+    pub bypass: AtomicBool,
+    /// (세대 << 32) | 활성 앱 슬롯. 코어가 활성 앱이 바뀔 때 갱신한다.
+    pub context: AtomicU64,
+    /// 소비자가 마지막으로 큐를 비운 시각 (µs, 단조 시계).
+    pub drained_at_us: AtomicU64,
+    /// 큐에 들어간 뒤 아직 비워지지 않은 가장 오래된 항목의 시각. 0이면 비어 있음.
+    pub oldest_pending_us: AtomicU64,
+    pub reinstall_count: AtomicU32,
+    pub events: AtomicU64,
+    pub over_budget: AtomicU64,
+    pub max_callback_ns: AtomicU64,
+    pub dropped: AtomicU64,
+}
+
+/// 훅과 코어가 함께 쓰는 단조 시계 (µs). 같은 원점을 써야 정체 판정과 시각 비교가 맞는다.
+/// 첫 호출 이후에는 할당 없이 읽는다.
+pub fn monotonic_us() -> u64 {
+    use std::sync::OnceLock;
+    use std::time::Instant;
+    static START: OnceLock<Instant> = OnceLock::new();
+    START.get_or_init(Instant::now).elapsed().as_micros() as u64
+}
+
+/// 스크롤 규약: `dy` 양수는 위로(macOS 기본), 휠은 줄 단위, 연속 입력은 포인트 단위.
+/// 소비자가 이 시간 넘게 큐를 비우지 않으면 변환을 멈춘다 (FR-INP-066).
+pub const STALL_US: u64 = 100_000;
+/// 콜백 한 번의 예산 (07 §6.1 규칙 4).
+pub const CALLBACK_BUDGET_NS: u64 = 200_000;
+/// 큐 크기.
+pub const QUEUE_CAPACITY: usize = 1024;
+
+impl HookShared {
+    pub fn new(table: HookTable) -> Arc<Self> {
+        Arc::new(Self {
+            table: ArcSwap::from_pointee(table),
+            bypass: AtomicBool::new(false),
+            context: AtomicU64::new(0),
+            drained_at_us: AtomicU64::new(0),
+            oldest_pending_us: AtomicU64::new(0),
+            reinstall_count: AtomicU32::new(0),
+            events: AtomicU64::new(0),
+            over_budget: AtomicU64::new(0),
+            max_callback_ns: AtomicU64::new(0),
+            dropped: AtomicU64::new(0),
+        })
+    }
+
+    pub fn set_active_app_slot(&self, slot: u32) {
+        let generation = (self.context.load(Ordering::Relaxed) >> 32).wrapping_add(1);
+        self.context.store((generation << 32) | slot as u64, Ordering::Release);
+    }
+
+    /// 코어가 큐를 비운 뒤 부른다.
+    pub fn mark_drained(&self, now_us: u64) {
+        self.drained_at_us.store(now_us, Ordering::Release);
+        self.oldest_pending_us.store(0, Ordering::Release);
+    }
+
+    /// 콜백 처리 시간을 기록한다. PAL이 콜백 끝에서 부른다.
+    pub fn record_callback(&self, elapsed_ns: u64) {
+        self.events.fetch_add(1, Ordering::Relaxed);
+        if elapsed_ns > CALLBACK_BUDGET_NS {
+            self.over_budget.fetch_add(1, Ordering::Relaxed);
+        }
+        self.max_callback_ns.fetch_max(elapsed_ns, Ordering::Relaxed);
+    }
+
+    pub fn stats(&self) -> HookStats {
+        HookStats {
+            events: self.events.load(Ordering::Relaxed),
+            over_budget: self.over_budget.load(Ordering::Relaxed),
+            max_callback_ns: self.max_callback_ns.load(Ordering::Relaxed),
+            reinstalls: self.reinstall_count.load(Ordering::Relaxed),
+            dropped: self.dropped.load(Ordering::Relaxed),
+            bypassed: self.bypass.load(Ordering::Acquire),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HookStats {
+    pub events: u64,
+    pub over_budget: u64,
+    pub max_callback_ns: u64,
+    pub reinstalls: u32,
+    pub dropped: u64,
+    pub bypassed: bool,
+}
+
+/// 훅 스레드가 소유하는 판정기. 훅 스레드 하나만 쓰므로 내부 필드는 원자 값이 아니어도 된다.
+pub struct HookCore {
+    shared: Arc<HookShared>,
+    producer: rtrb::Producer<HookMsg>,
+    combo: EmergencyCombo,
+    left_shift: bool,
+    right_shift: bool,
+    esc_presses: [u64; 5],
+    esc_index: usize,
+    waker: Option<std::thread::Thread>,
+}
+
+impl std::fmt::Debug for HookCore {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("HookCore").field("combo", &self.combo).finish_non_exhaustive()
+    }
+}
+
+/// 큐를 만든다. 생산자는 훅 스레드, 소비자는 코어가 갖는다.
+pub fn hook_queue() -> (rtrb::Producer<HookMsg>, rtrb::Consumer<HookMsg>) {
+    rtrb::RingBuffer::new(QUEUE_CAPACITY)
+}
+
+impl HookCore {
+    /// 비상 해제 조합은 설치 시점에 굽는다 (FR-INP-064).
+    pub fn new(shared: Arc<HookShared>, producer: rtrb::Producer<HookMsg>, combo: EmergencyCombo) -> Self {
+        Self {
+            shared,
+            producer,
+            combo,
+            left_shift: false,
+            right_shift: false,
+            esc_presses: [0; 5],
+            esc_index: 0,
+            waker: None,
+        }
+    }
+
+    /// 큐에 넣은 뒤 깨울 소비자 스레드. `unpark`는 할당하거나 락을 기다리지 않는다.
+    pub fn with_waker(mut self, consumer: std::thread::Thread) -> Self {
+        self.waker = Some(consumer);
+        self
+    }
+
+    pub fn shared(&self) -> &Arc<HookShared> {
+        &self.shared
+    }
+
+    /// 콜백 본체. `synthetic`은 X가 합성한 이벤트 표식이 있는지 (FR-INP-067).
+    /// `now_us`는 단조 시계.
+    pub fn on_event(&mut self, ev: &RawEvent, synthetic: bool, now_us: u64) -> Decision {
+        // (1) 비상 해제 판정. 테이블·설정·코어에 의존하지 않는다.
+        if self.shared.bypass.load(Ordering::Acquire) {
+            return Decision::Pass;
+        }
+        if self.check_emergency(ev, now_us) {
+            self.shared.bypass.store(true, Ordering::Release);
+            // 실패해도 상관없다: 코어는 플래그를 직접 확인한다.
+            let _ = self.producer.push(HookMsg::Bypassed);
+            if let Some(w) = &self.waker {
+                w.unpark();
+            }
+            return Decision::Pass;
+        }
+        // (2) X가 합성한 이벤트는 다시 변환하지 않는다.
+        if synthetic {
+            return Decision::Pass;
+        }
+        // (3) 포인터 이동은 조회 없이 통과.
+        if matches!(ev, RawEvent::MouseMove) {
+            return Decision::Pass;
+        }
+        // 소비자가 멈췄으면 변환하지 않는다 (FR-INP-066).
+        let oldest = self.shared.oldest_pending_us.load(Ordering::Acquire);
+        if oldest != 0 && now_us.saturating_sub(oldest) > STALL_US {
+            return Decision::Pass;
+        }
+        // (4) 테이블과 문맥 단어를 한 번씩 읽는다.
+        let table = self.shared.table.load();
+        let app_slot = (self.shared.context.load(Ordering::Acquire) & 0xFFFF_FFFF) as u32;
+
+        match *ev {
+            RawEvent::KeyDown { key, mods, repeat } => {
+                if table.hotkeys_paused {
+                    return Decision::Pass;
+                }
+                let chord = Chord { mods, key };
+                let Some(&slot) = table.hotkeys.get(&chord) else {
+                    return Decision::Pass;
+                };
+                if table.passthrough.contains(&(app_slot, None))
+                    || table.passthrough.contains(&(app_slot, Some(chord)))
+                {
+                    return Decision::Pass;
+                }
+                if self.push(HookMsg::Hotkey { slot, repeat }, now_us) {
+                    Decision::Block
+                } else {
+                    Decision::Pass
+                }
+            }
+            RawEvent::Scroll { dx, dy, continuous, device } => {
+                if !table.scroll_enabled {
+                    return Decision::Pass;
+                }
+                let rule = table.scroll_by_app.get(&app_slot).unwrap_or(&table.scroll_default);
+                let p = rule.for_device(device);
+                if p.is_identity() {
+                    return Decision::Pass;
+                }
+                let sx = if p.invert_h { -dx } else { dx } * p.speed;
+                let sy = if p.invert_v { -dy } else { dy } * p.speed;
+                // 연속 입력(트랙패드)에는 보간을 하지 않는다 (FR-INP-027).
+                if p.smooth && !continuous {
+                    if self.push(HookMsg::SmoothScroll { dx: sx, dy: sy, at_us: now_us, device }, now_us) {
+                        return Decision::Block;
+                    }
+                    return Decision::ReplaceScroll { dx: sx, dy: sy };
+                }
+                Decision::ReplaceScroll { dx: sx, dy: sy }
+            }
+            RawEvent::MouseButton { down: true, .. } => {
+                // 버튼을 누르면 진행 중인 부드러운 스크롤을 멈춘다 (FR-INP-029).
+                if table.scroll_enabled {
+                    self.push(HookMsg::CancelSmooth, now_us);
+                }
+                Decision::Pass
+            }
+            _ => Decision::Pass,
+        }
+    }
+
+    /// OS가 훅을 끊었다가 다시 설치했을 때 PAL이 부른다.
+    pub fn on_reinstalled(&mut self, now_us: u64) {
+        self.shared.reinstall_count.fetch_add(1, Ordering::Relaxed);
+        self.push(HookMsg::HookReinstalled, now_us);
+    }
+
+    fn push(&mut self, msg: HookMsg, now_us: u64) -> bool {
+        match self.producer.push(msg) {
+            Ok(()) => {
+                let _ = self.shared.oldest_pending_us.compare_exchange(
+                    0,
+                    now_us.max(1),
+                    Ordering::AcqRel,
+                    Ordering::Relaxed,
+                );
+                if let Some(w) = &self.waker {
+                    w.unpark();
+                }
+                true
+            }
+            Err(_) => {
+                self.shared.dropped.fetch_add(1, Ordering::Relaxed);
+                false
+            }
+        }
+    }
+
+    fn check_emergency(&mut self, ev: &RawEvent, now_us: u64) -> bool {
+        match *ev {
+            RawEvent::Modifier { key: Key::LeftShift, down, .. } => {
+                self.left_shift = down;
+                false
+            }
+            RawEvent::Modifier { key: Key::RightShift, down, .. } => {
+                self.right_shift = down;
+                false
+            }
+            RawEvent::KeyDown { key: Key::Escape, repeat: false, .. } => match self.combo {
+                EmergencyCombo::BothShiftEsc => self.left_shift && self.right_shift,
+                EmergencyCombo::EscFive => {
+                    self.esc_presses[self.esc_index] = now_us;
+                    self.esc_index = (self.esc_index + 1) % 5;
+                    let oldest = self.esc_presses[self.esc_index];
+                    oldest != 0 && now_us - oldest <= 2_000_000
+                }
+            },
+            _ => false,
+        }
+    }
+}
+
+/// OS별 훅 설치. 훅 스레드에서 [`HookCore`]를 돌린다.
+pub trait InputHub: Send + Sync {
+    /// 이벤트 탭을 설치할 수 있는가 (입력 모니터링·접근성 권한, Wayland 등).
+    fn capabilities(&self) -> Capability;
+    /// 훅을 설치하고 판정기를 넘긴다. 이미 설치돼 있으면 교체한다.
+    fn install(&self, core: HookCore) -> PalResult<()>;
+    /// 훅을 제거한다. 판정할 구독이 없을 때 부른다.
+    fn uninstall(&self);
+    fn installed(&self) -> bool;
+    /// 스크롤 이벤트 합성. 합성 표식을 붙여 다시 변환되지 않게 한다 (FR-INP-067).
+    fn synthesize_scroll(&self, dx_px: f64, dy_px: f64) -> PalResult<()>;
+    /// 멈출 때 눌린 채 남은 합성 키·버튼을 모두 놓는다 (FR-INP-069).
+    fn release_synthesized(&self);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn setup(table: HookTable) -> (HookCore, rtrb::Consumer<HookMsg>, Arc<HookShared>) {
+        let shared = HookShared::new(table);
+        let (p, c) = hook_queue();
+        (HookCore::new(shared.clone(), p, EmergencyCombo::BothShiftEsc), c, shared)
+    }
+
+    fn left_half() -> Chord {
+        Chord { mods: Mods::CTRL | Mods::ALT, key: Key::Left }
+    }
+
+    fn table_with_hotkey() -> HookTable {
+        let mut t = HookTable::default();
+        t.hotkeys.insert(left_half(), 7);
+        t
+    }
+
+    fn kd(key: Key, mods: Mods) -> RawEvent {
+        RawEvent::KeyDown { key, mods, repeat: false }
+    }
+
+    #[test]
+    fn hotkey_is_blocked_and_enqueued() {
+        let (mut core, mut rx, _) = setup(table_with_hotkey());
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 10), Decision::Block);
+        assert_eq!(rx.pop().unwrap(), HookMsg::Hotkey { slot: 7, repeat: false });
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL), false, 11), Decision::Pass);
+    }
+
+    /// 15 §4.1-5: 비상 해제 키는 UI 없이 모든 변환을 끈다.
+    #[test]
+    fn emergency_release_stops_all_interception() {
+        let mut t = table_with_hotkey();
+        t.scroll_enabled = true;
+        t.scroll_default.mouse = ScrollParams { invert_v: true, ..ScrollParams::IDENTITY };
+        let (mut core, mut rx, shared) = setup(t);
+        let m = Mods::SHIFT;
+        core.on_event(&RawEvent::Modifier { key: Key::LeftShift, down: true, mods: m }, false, 1);
+        core.on_event(&RawEvent::Modifier { key: Key::RightShift, down: true, mods: m }, false, 2);
+        // 조합 자체도 통과한다.
+        assert_eq!(core.on_event(&kd(Key::Escape, m), false, 3), Decision::Pass);
+        assert!(shared.bypass.load(Ordering::Acquire));
+        assert_eq!(rx.pop().unwrap(), HookMsg::Bypassed);
+        // 이후 단축키와 스크롤 변환이 모두 멈춘다.
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 4), Decision::Pass);
+        let scroll = RawEvent::Scroll { dx: 0.0, dy: 1.0, continuous: false, device: DeviceClass::Mouse };
+        assert_eq!(core.on_event(&scroll, false, 5), Decision::Pass);
+        // 같은 조합을 다시 눌러도 켜지지 않는다.
+        core.on_event(&kd(Key::Escape, m), false, 6);
+        assert!(shared.bypass.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn single_shift_esc_is_not_emergency() {
+        let (mut core, _rx, shared) = setup(HookTable::default());
+        core.on_event(&RawEvent::Modifier { key: Key::LeftShift, down: true, mods: Mods::SHIFT }, false, 1);
+        core.on_event(&kd(Key::Escape, Mods::SHIFT), false, 2);
+        assert!(!shared.bypass.load(Ordering::Acquire));
+    }
+
+    #[test]
+    fn esc_five_times_within_two_seconds() {
+        let shared = HookShared::new(HookTable::default());
+        let (p, _c) = hook_queue();
+        let mut core = HookCore::new(shared.clone(), p, EmergencyCombo::EscFive);
+        for i in 0..4 {
+            core.on_event(&kd(Key::Escape, Mods::NONE), false, 1 + i * 300_000);
+            assert!(!shared.bypass.load(Ordering::Acquire));
+        }
+        core.on_event(&kd(Key::Escape, Mods::NONE), false, 1_300_000);
+        assert!(shared.bypass.load(Ordering::Acquire));
+    }
+
+    /// FR-INP-066: 소비자가 100 ms 넘게 멈추면 변환하지 않고 통과시킨다.
+    #[test]
+    fn stalled_consumer_passes_through() {
+        let (mut core, _rx, _) = setup(table_with_hotkey());
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000), Decision::Block);
+        // 소비자가 비우지 않은 채 100 ms 넘게 지남
+        assert_eq!(
+            core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 1),
+            Decision::Pass
+        );
+    }
+
+    #[test]
+    fn drained_consumer_resumes() {
+        let (mut core, mut rx, shared) = setup(table_with_hotkey());
+        core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000);
+        rx.pop().unwrap();
+        shared.mark_drained(2_000);
+        assert_eq!(
+            core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 5),
+            Decision::Block
+        );
+    }
+
+    #[test]
+    fn full_queue_passes_instead_of_blocking() {
+        let (mut core, _rx, shared) = setup(table_with_hotkey());
+        let mut last = Decision::Block;
+        for i in 0..(QUEUE_CAPACITY as u64 + 5) {
+            last = core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1 + i);
+        }
+        assert_eq!(last, Decision::Pass);
+        assert!(shared.stats().dropped > 0);
+    }
+
+    #[test]
+    fn synthetic_events_are_not_transformed() {
+        let mut t = HookTable { scroll_enabled: true, ..Default::default() };
+        t.scroll_default.mouse = ScrollParams { invert_v: true, ..ScrollParams::IDENTITY };
+        let (mut core, _rx, _) = setup(t);
+        let scroll = RawEvent::Scroll { dx: 0.0, dy: 1.0, continuous: false, device: DeviceClass::Mouse };
+        assert_eq!(core.on_event(&scroll, true, 1), Decision::Pass);
+        assert_eq!(core.on_event(&scroll, false, 2), Decision::ReplaceScroll { dx: 0.0, dy: -1.0 });
+    }
+
+    #[test]
+    fn app_passthrough_exception() {
+        let mut t = table_with_hotkey();
+        t.passthrough.insert((3, Some(left_half())));
+        let (mut core, _rx, shared) = setup(t);
+        shared.set_active_app_slot(3);
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1), Decision::Pass);
+        shared.set_active_app_slot(4);
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 2), Decision::Block);
+    }
+
+    #[test]
+    fn smooth_scroll_blocks_wheel_but_not_trackpad() {
+        let mut t = HookTable { scroll_enabled: true, ..Default::default() };
+        let smooth = ScrollParams { smooth: true, ..ScrollParams::IDENTITY };
+        t.scroll_default = ScrollRule { mouse: smooth, trackpad: smooth, other: smooth };
+        let (mut core, mut rx, _) = setup(t);
+        let wheel = RawEvent::Scroll { dx: 0.0, dy: 2.0, continuous: false, device: DeviceClass::Mouse };
+        assert_eq!(core.on_event(&wheel, false, 10), Decision::Block);
+        assert!(matches!(rx.pop().unwrap(), HookMsg::SmoothScroll { dy, .. } if dy == 2.0));
+        let pad = RawEvent::Scroll { dx: 0.0, dy: 2.0, continuous: true, device: DeviceClass::Trackpad };
+        assert_eq!(core.on_event(&pad, false, 11), Decision::ReplaceScroll { dx: 0.0, dy: 2.0 });
+    }
+
+    #[test]
+    fn key_parse_roundtrip() {
+        for k in ALL_KEYS {
+            if k.is_modifier() {
+                continue;
+            }
+            assert_eq!(Key::parse(&k.name()), Some(*k), "{k:?}");
+        }
+        assert_eq!(Key::parse("left"), Some(Key::Left));
+        assert_eq!(Key::parse("f12"), Some(Key::F12));
+    }
+}

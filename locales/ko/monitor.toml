@@ -1,0 +1,135 @@
+[module.monitor]
+title = "모니터"
+
+[monitor]
+not_in_this_version = "이 버전에서는 아직 쓸 수 없는 기능입니다"
+
+[monitor.arg]
+metric = "지표"
+style = "형태"
+interval = "주기"
+duration = "기간"
+metrics = "지표 목록"
+sort = "정렬"
+process = "프로세스"
+range = "범위"
+format = "형식"
+path = "경로"
+
+[monitor.metric]
+cpu = "CPU"
+memory = "메모리"
+disk = "디스크"
+network = "네트워크"
+gpu = "GPU"
+battery = "배터리"
+temperature = "온도"
+fan = "팬"
+power = "전력"
+
+[monitor.widget]
+missing = "—"
+
+[monitor.widget.value]
+percent = "{value}%"
+down = "↓{value}"
+up = "↑{value}"
+
+[monitor.widget.short]
+cpu = "C {value}"
+memory = "M {value}"
+disk = "D {value}"
+battery = "B {value}"
+
+[monitor.widget.tooltip]
+cpu = "CPU {value}"
+memory = "메모리 {value}"
+disk = "디스크 사용 {value}"
+battery = "배터리 {value}"
+network = "받기 {down} · 보내기 {up}"
+
+[monitor.feedback]
+widget_on = "{metric} 위젯을 켰습니다"
+widget_off = "{metric} 위젯을 껐습니다"
+style_set = "위젯 형태를 바꿨습니다"
+interval_set = "갱신 주기를 바꿨습니다"
+paused = "모니터 샘플링을 멈췄습니다"
+resumed = "모니터 샘플링을 다시 시작했습니다"
+quit = "{name}에 종료를 요청했습니다"
+force_quit = "{name}을(를) 강제 종료했습니다"
+
+[monitor.undo]
+settings = "모니터 설정 되돌리기"
+
+[monitor.process]
+not_found = "프로세스가 이미 종료되었습니다"
+ambiguous = "이름이 같은 프로세스가 여럿입니다. PID로 고르세요"
+protected = "이 프로세스는 종료할 수 없습니다"
+
+[cmd."monitor.panel.toggle"]
+title = "모니터 대시보드 열기/닫기"
+desc = "X 패널에서 시스템 지표 타일을 보입니다"
+
+[cmd."monitor.detail.show"]
+title = "지표 상세 보기"
+desc = "지표의 현재 값, 세부 분류, 상위 프로세스를 보입니다"
+
+[cmd."monitor.widget.toggle"]
+title = "모니터 위젯 켜기/끄기"
+desc = "메뉴바에 지표 위젯을 보이거나 숨깁니다"
+
+[cmd."monitor.widget.set-style"]
+title = "모니터 위젯 형태 바꾸기"
+desc = "텍스트, 막대, 스파크라인 중에서 고릅니다"
+
+[cmd."monitor.sampling.set-interval"]
+title = "모니터 갱신 주기 바꾸기"
+desc = "위젯 값을 읽는 주기를 바꿉니다"
+
+[cmd."monitor.sampling.pause"]
+title = "모니터 샘플링 일시 정지/재개"
+desc = "지표 읽기를 멈추거나 다시 시작합니다"
+
+[cmd."monitor.snapshot.get"]
+title = "현재 지표 값 가져오기"
+desc = "지표를 한 번 읽어 JSON으로 돌려줍니다"
+
+[cmd."monitor.process.show"]
+title = "프로세스 목록 보기"
+desc = "CPU 또는 메모리 기준 상위 프로세스를 보입니다"
+
+[cmd."monitor.process.quit"]
+title = "프로세스 종료 요청"
+desc = "프로세스에 종료를 요청합니다. 저장하지 않은 작업을 잃을 수 있습니다"
+
+[cmd."monitor.process.force-quit"]
+title = "프로세스 강제 종료"
+desc = "프로세스를 즉시 끝냅니다. 저장하지 않은 작업을 잃을 수 있습니다"
+
+[cmd."monitor.history.show"]
+title = "기록 그래프 열기"
+desc = "지표의 지난 기록을 그래프로 보입니다"
+
+[cmd."monitor.history.export"]
+title = "기록 내보내기"
+desc = "기록을 CSV 또는 JSON으로 저장합니다"
+
+[cmd."monitor.history.clear"]
+title = "기록 모두 지우기"
+desc = "저장한 지표 기록을 모두 지웁니다"
+
+[cmd."monitor.alert.edit"]
+title = "알림 설정 열기"
+desc = "지표 알림을 만들고 고칩니다"
+
+[cmd."monitor.alert.pause"]
+title = "알림 일시 정지/재개"
+desc = "지표 알림을 잠시 멈춥니다"
+
+[cmd."monitor.runner.toggle"]
+title = "부하 애니메이션 아이콘 켜기/끄기"
+desc = "X 아이콘이 부하에 따라 움직입니다"
+
+[cmd."monitor.receipt.show"]
+title = "리소스 영수증 열기"
+desc = "X 모듈별 CPU 시간, 메모리, 깨어남 횟수를 보입니다"

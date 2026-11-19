@@ -1,0 +1,178 @@
+// 코어 뷰 모델의 Swift 거울 (x-viewmodel). 셸은 이것을 그대로 그린다 (07 §8.2).
+import Foundation
+
+struct ActionVm: Codable, Hashable { var label: String; var command: String; var argsJson: String }
+
+struct HudVm: Codable {
+    var kind: String
+    var icon: String
+    var text: String
+    var action: ActionVm?
+    var durationMs: UInt32
+    var progress: Float?
+}
+
+struct PaletteMode: Codable, Hashable {
+    var mode: String
+    var chip: String?
+    var argLabel: String?
+    var title: String?
+}
+
+struct RowVm: Codable, Hashable, Identifiable {
+    var id: String
+    var icon: String
+    var title: String
+    var subtitle: String
+    var source: String
+    var shortcut: String
+    var badge: String
+    var disabledReason: String?
+    var highlight: [[UInt32]]
+}
+
+struct SectionVm: Codable, Hashable { var title: String; var rows: [RowVm] }
+
+struct PreviewVm: Codable, Hashable {
+    var title: String
+    var body: String
+    var imagePng: [UInt8]?
+    var meta: [[String]]
+}
+
+struct HintVm: Codable, Hashable { var keys: String; var label: String }
+
+struct PaletteVm: Codable {
+    var generation: UInt64
+    var visible: Bool
+    var query: String
+    var placeholder: String
+    var mode: PaletteMode
+    var sections: [SectionVm]
+    var selected: UInt32
+    var total: UInt32
+    var preview: PreviewVm?
+    var footer: [HintVm]
+    var message: String?
+    var actions: [RowVm]?
+
+    var rows: [RowVm] { sections.flatMap { $0.rows } }
+}
+
+struct StatusItemVm: Codable, Hashable {
+    var id: String
+    var style: String
+    var icon: String
+    var text: String
+    var text2: String
+    var fraction: Float?
+    var series: [Float]
+    var level: String
+    var tooltip: String
+    var command: String
+}
+
+struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String }
+
+struct TileVm: Codable, Hashable, Identifiable {
+    var id: String
+    var title: String
+    var subtitle: String
+    var icon: String
+    var state: String
+    var command: String
+    var cols: UInt8
+    var rows: UInt8
+}
+
+struct PanelVm: Codable { var visible: Bool; var tiles: [TileVm]; var recent: [String] }
+
+struct ControlVm: Codable, Hashable {
+    var kind: String
+    var on: Bool?
+    var value: AnyCodableValue?
+    var min: Double?
+    var max: Double?
+    var step: Double?
+    var unit: String?
+    var options: [[String]]?
+    var values: [String]?
+    var conflict: String?
+}
+
+/// 숫자 또는 문자열 값.
+enum AnyCodableValue: Codable, Hashable {
+    case number(Double), string(String)
+    init(from decoder: Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if let d = try? c.decode(Double.self) { self = .number(d) } else { self = .string(try c.decode(String.self)) }
+    }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self { case .number(let d): try c.encode(d); case .string(let s): try c.encode(s) }
+    }
+    var number: Double { if case .number(let d) = self { return d }; if case .string(let s) = self { return Double(s) ?? 0 }; return 0 }
+    var string: String { switch self { case .number(let d): return d == d.rounded() ? String(Int(d)) : String(d); case .string(let s): return s } }
+}
+
+struct SettingRowVm: Codable, Hashable, Identifiable {
+    var key: String
+    var label: String
+    var description: String
+    var control: ControlVm
+    var modified: Bool
+    var source: String
+    var disabledReason: String?
+    var pro: Bool
+    var id: String { key }
+}
+
+struct SettingSectionVm: Codable, Hashable { var title: String; var rows: [SettingRowVm] }
+struct NavItemVm: Codable, Hashable, Identifiable { var id: String; var title: String; var icon: String; var badge: String; var groupStart: Bool }
+struct AvailabilityVm: Codable, Hashable { var status: String; var reason: String; var remedyLabel: String?; var remedyCommand: String? }
+
+struct SettingsPageVm: Codable, Hashable {
+    var id: String
+    var title: String
+    var moduleEnabled: Bool?
+    var usage: String
+    var sections: [SettingSectionVm]
+    var availability: [AvailabilityVm]
+    var errors: [String]
+}
+
+struct SettingsVm: Codable {
+    var visible: Bool
+    var nav: [NavItemVm]
+    var page: SettingsPageVm
+    var search: String
+    var searchResults: [RowVm]
+}
+
+struct SafeModeModuleVm: Codable, Hashable, Identifiable { var id: String; var title: String; var suspect: Bool; var enabled: Bool }
+struct SafeModeVm: Codable { var visible: Bool; var title: String; var reason: String; var reverted: [String]; var modules: [SafeModeModuleVm] }
+
+struct ShellRequest: Codable {
+    var request: String
+    var url: String?
+    var path: String?
+    var permission: String?
+}
+
+enum VM {
+    static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.keyDecodingStrategy = .convertFromSnakeCase
+        return d
+    }()
+    static func decode<T: Decodable>(_ t: T.Type, _ json: String) -> T? {
+        do { return try decoder.decode(t, from: Data(json.utf8)) } catch {
+            NSLog("X: 뷰 모델 해석 실패 \(T.self): \(error)")
+            return nil
+        }
+    }
+    static func json(_ obj: Any) -> String {
+        guard let d = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: d, encoding: .utf8) else { return "{}" }
+        return s
+    }
+}

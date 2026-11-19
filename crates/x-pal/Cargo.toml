@@ -1,0 +1,21 @@
+[package]
+name = "x-pal"
+description = "플랫폼 추상화 계층(PAL) 트레이트. OS 의존 코드 없음 (08 §2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-i18n.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+arc-swap.workspace = true
+rtrb.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

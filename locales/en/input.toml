@@ -1,0 +1,74 @@
+[module.input]
+title = "Input"
+
+[cmd."input.transform.toggle"]
+title = "Toggle Input Transforms"
+desc = "Turn all scroll and pointer transforms on or off. Does not change the config file"
+
+[cmd."input.transform.resume"]
+title = "Resume Input Transforms"
+desc = "Turn input transforms back on after an emergency release or automatic stop"
+
+[cmd."input.smooth.toggle"]
+title = "Toggle Smooth Scrolling"
+desc = "Interpolate wheel mouse scrolling smoothly"
+
+[cmd."input.direction.set"]
+title = "Set Scroll Direction"
+desc = "Choose system, natural, or standard direction"
+
+[cmd."input.pointer.set"]
+title = "Set Pointer Speed and Acceleration"
+desc = "Change pointer speed and acceleration. The original values are kept and restored"
+
+[cmd."input.scheme.toggle"]
+title = "Toggle Input Scheme"
+desc = "Turn a scheme on or off by name"
+
+[cmd."input.scheme.show"]
+title = "Show Active Input Schemes"
+desc = "Show the matching schemes and where each value comes from"
+
+[cmd."input.exception.toggle"]
+title = "Toggle Scroll Exception"
+desc = "Turn scroll transforms off or back on for the current app"
+
+[cmd."input.device.list"]
+title = "List Input Devices"
+desc = "Show connected mice and trackpads"
+
+[input.arg]
+on = "On"
+scheme = "Scheme"
+direction = "Direction"
+speed = "Speed"
+acceleration = "Acceleration"
+name = "Name"
+app = "App"
+
+[input.feedback]
+transform_on = "Input transforms on"
+transform_off = "Input transforms off"
+resumed = "Input transforms resumed"
+smooth_on = "Smooth scrolling on"
+smooth_off = "Smooth scrolling off"
+direction_set = "Scroll direction changed"
+pointer_set = "Pointer settings changed"
+scheme_on = "Scheme {name} on"
+scheme_off = "Scheme {name} off"
+exception_added = "Scroll transforms off in {app}"
+exception_removed = "Scroll transforms back on in {app}"
+
+[input.undo]
+transform = "Undo input transform state"
+settings = "Undo input settings"
+
+[input.hud]
+bypassed = "Input transforms turned off"
+tripped = "The input hook kept disconnecting, so input transforms were stopped"
+resume = "Turn Back On"
+
+[input.error]
+unknown_scheme = "No scheme with that name"
+no_app = "Unknown target app. Specify an app"
+nothing_to_set = "Specify at least one value to change"

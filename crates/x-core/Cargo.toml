@@ -1,0 +1,29 @@
+[package]
+name = "x-core"
+description = "런타임: 모듈 관리자, 이벤트 버스, 스케줄러, 리소스 회계 (07 §5–6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-pal.workspace = true
+x-i18n.workspace = true
+x-viewmodel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+x-pal-fake.workspace = true
+proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,249 @@
+# Launcher module (specs/01)
+
+[module.launcher]
+title = "Launcher"
+
+[cmd."launcher.palette.toggle"]
+title = "Open / Close Palette"
+desc = "Find and run apps, files, and commands from anywhere"
+
+[cmd."launcher.palette.open"]
+title = "Open Palette with Query"
+desc = "Open the palette with a query already typed"
+
+[cmd."launcher.clipboard.show"]
+title = "Clipboard History"
+desc = "Find something you copied and paste it"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "Paste as Plain Text"
+desc = "Paste the current clipboard as plain text"
+
+[cmd."launcher.clipboard.pause"]
+title = "Pause / Resume Clipboard History"
+desc = "Stop recording the clipboard for a while"
+
+[cmd."launcher.clipboard.clear"]
+title = "Clear Clipboard History"
+desc = "Clear the last hour, today, or everything"
+
+[cmd."launcher.snippets.show"]
+title = "Search Snippets"
+desc = "Find a saved snippet and paste it"
+
+[cmd."launcher.snippets.create"]
+title = "Create Snippet"
+desc = "Create a new snippet"
+
+[cmd."launcher.snippets.pause"]
+title = "Pause / Resume Snippet Expansion"
+desc = "Pause automatic snippet expansion"
+
+[cmd."launcher.files.search"]
+title = "Search Files"
+desc = "Find files and folders by name"
+
+[cmd."launcher.window.switch"]
+title = "Switch Window"
+desc = "Find an open window by title or app and bring it forward"
+
+[cmd."launcher.selection.actions"]
+title = "Actions for Selection"
+desc = "Show actions for the text or files selected in the active app"
+
+[cmd."launcher.quicklink.open"]
+title = "Open Quicklink"
+desc = "Open a saved quicklink"
+
+[cmd."launcher.quicklink.create"]
+title = "Create Quicklink"
+desc = "Create a new quicklink"
+
+[cmd."launcher.calculator.update-rates"]
+title = "Update Exchange Rates Now"
+desc = "Download the exchange rate table again"
+
+[cmd."launcher.index.rebuild"]
+title = "Rebuild Index"
+desc = "Rebuild the app and command index"
+
+[cmd."launcher.history.clear"]
+title = "Reset Search Learning"
+desc = "Clear frequently used items and learned choices"
+
+[cmd."launcher.system.lock"]
+title = "Lock Screen"
+desc = "Lock the screen"
+
+[cmd."launcher.system.sleep"]
+title = "Sleep"
+desc = "Put the computer to sleep"
+
+[cmd."launcher.system.mute"]
+title = "Mute / Unmute"
+desc = "Turn sound off or back on"
+
+[cmd."launcher.system.restart"]
+title = "Restart"
+desc = "Restart the computer"
+
+[cmd."launcher.system.shutdown"]
+title = "Shut Down"
+desc = "Turn the computer off"
+
+[cmd."launcher.system.logout"]
+title = "Log Out"
+desc = "Log out of the current user"
+
+[cmd."launcher.system.empty-trash"]
+title = "Empty Trash"
+desc = "Permanently delete items in the Trash"
+
+[launcher]
+not_in_this_version = "This feature isn't available in this version yet"
+
+[launcher.arg]
+query = "Query"
+duration = "Duration"
+range = "Range"
+text = "Text"
+name = "Name"
+url = "URL"
+target = "Target"
+
+[launcher.source]
+calc = "Calculator"
+command = "Command"
+app = "App"
+window = "Window"
+file = "File"
+clipboard = "Clipboard"
+fallback = "Web Search"
+arg = "Argument"
+
+[launcher.section]
+calc = "Calculator"
+recent = "Recent"
+commands = "Commands"
+apps = "Apps"
+windows = "Windows"
+files = "Files"
+pinned = "Pinned"
+clipboard = "History"
+fallback = "Search With"
+args = "Choose a Value"
+
+[launcher.sub]
+clipboard = "Clipboard"
+files = "Files"
+windows = "Windows"
+
+[launcher.palette]
+placeholder = "Search for anything…"
+empty_hint = "Search apps, commands, and files, or type a calculation"
+hidden = "Hid this result from search"
+forgot = "Cleared learning for this result"
+
+[launcher.windows]
+placeholder = "Search windows…"
+empty = "No open windows"
+
+[launcher.files]
+placeholder = "Search file names…"
+prompt = "Type a file name to search"
+searching = "Searching…"
+
+[launcher.calc]
+date = "{wd}, {y}-{m}-{d}"
+days_left = "{n} days left"
+days_ago = "{n} days ago"
+days_between = "{n} days apart"
+currency_off = "Currency conversion is off"
+currency_off_hint = "Turn it on in Settings › Launcher › Calculator to download rates once a day"
+
+[launcher.calc.weekday]
+"0" = "Mon"
+"1" = "Tue"
+"2" = "Wed"
+"3" = "Thu"
+"4" = "Fri"
+"5" = "Sat"
+"6" = "Sun"
+
+[launcher.fallback]
+web = "Search {site} for \"{query}\""
+files = "Find files named \"{query}\""
+
+[launcher.clipboard]
+placeholder = "Search…"
+locked = "Clipboard history is locked. The encryption key can't be read"
+disabled = "Clipboard history is off"
+oversize = "Not saved: too large"
+image = "Image"
+empty = "Nothing recorded yet"
+copied = "Copied"
+paste_manually = "Copied. Paste it yourself"
+no_text = "There is no text on the clipboard"
+paused = "Clipboard history paused"
+resumed = "Clipboard history resumed"
+cleared = "Clipboard history cleared"
+
+[launcher.clipboard.kind]
+text = "Text"
+image = "Image"
+files = "Files"
+color = "Color"
+
+[launcher.args]
+invalid = "This value can't be used"
+on = "On"
+off = "Off"
+prompt = "Enter {arg}"
+
+[launcher.action]
+run = "Run"
+copy_id = "Copy Command ID"
+hide = "Hide from Search"
+forget = "Clear Learning"
+open = "Open"
+reveal = "Show in Folder"
+copy_path = "Copy Path"
+quit = "Quit"
+force_quit = "Force Quit"
+focus = "Activate"
+paste = "Paste"
+paste_plain = "Paste as Plain Text"
+copy = "Copy"
+pin = "Pin"
+unpin = "Unpin"
+delete = "Delete"
+copy_with_expr = "Copy with Expression"
+copy_url = "Copy URL"
+choose = "Choose"
+
+[launcher.hint]
+actions = "Actions"
+close = "Close"
+back = "Back"
+
+[launcher.preview]
+kind = "Type"
+time = "Time"
+source = "Source"
+chars = "Characters"
+
+[launcher.error]
+launch = "Couldn't launch the app"
+open = "Couldn't open the file"
+focus = "Couldn't activate the window"
+clipboard = "Couldn't write to the clipboard"
+
+[launcher.index]
+rebuilt = "Index rebuilt"
+
+[launcher.history]
+cleared = "Search learning cleared"
+
+[launcher.system]
+muted = "Toggled mute"
+trash_emptied = "Trash emptied"

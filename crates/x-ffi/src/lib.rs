@@ -1,0 +1,172 @@
+//! 셸–코어 경계 (07 §8, ADR-004).
+//!
+//! 원칙:
+//! - 뷰 모델을 민다: 코어 → 셸은 `ShellCallbacks::on_view(kind, json)` 하나다. `kind`는
+//!   `palette`, `hud`, `status_items`, `panel`, `settings`, `safe_mode`, `request`.
+//! - 의도를 받는다: 셸 → 코어 호출은 블로킹하지 않고 즉시 반환한다.
+//! - 모든 진입점은 패닉을 잡아 경계를 넘지 않게 한다 (07 §5.4).
+//!
+//! 뷰 모델은 UniFFI 레코드 대신 JSON으로 넘긴다. 프레임당 한두 번 수준의 큰 단위 호출이라
+//! 직렬화 비용이 예산 안이고, 세 셸이 같은 형식을 쓴다. (ADR-004 결정과의 차이는 문서에 기록)
+
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::Arc;
+
+use x_agent_core::{Agent, AgentOptions};
+use x_core::Origin;
+use x_viewmodel::*;
+
+uniffi::setup_scaffolding!();
+
+/// 셸이 구현하는 콜백. 임의 스레드에서 불린다.
+#[uniffi::export(callback_interface)]
+pub trait ShellCallbacks: Send + Sync {
+    fn on_view(&self, kind: String, json: String);
+}
+
+struct Sink(Box<dyn ShellCallbacks>);
+
+impl Sink {
+    fn send<T: serde::Serialize>(&self, kind: &str, vm: &T) {
+        if let Ok(json) = serde_json::to_string(vm) {
+            let _ = catch_unwind(AssertUnwindSafe(|| self.0.on_view(kind.to_string(), json)));
+        }
+    }
+}
+
+impl ShellSink for Sink {
+    fn palette(&self, vm: PaletteVm) {
+        self.send("palette", &vm)
+    }
+    fn hud(&self, vm: HudVm) {
+        self.send("hud", &vm)
+    }
+    fn status_items(&self, vm: StatusItemsVm) {
+        self.send("status_items", &vm)
+    }
+    fn panel(&self, vm: PanelVm) {
+        self.send("panel", &vm)
+    }
+    fn settings(&self, vm: SettingsVm) {
+        self.send("settings", &vm)
+    }
+    fn safe_mode(&self, vm: SafeModeVm) {
+        self.send("safe_mode", &vm)
+    }
+    fn request(&self, request: ShellRequest) {
+        self.send("request", &request)
+    }
+}
+
+fn origin(s: &str) -> Origin {
+    match s {
+        "hotkey" => Origin::Hotkey,
+        "palette" => Origin::Palette,
+        "panel" => Origin::Panel,
+        "settings" => Origin::Settings,
+        "hud" => Origin::Hud,
+        "cli" => Origin::Cli,
+        s if s.starts_with("url:") => Origin::Url(s[4..].to_string()),
+        _ => Origin::Palette,
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn platform() -> (x_pal::Platform, Option<Arc<dyn x_pal::Permissions>>) {
+    (x_pal_macos::platform(), Some(Arc::new(x_pal_macos::MacPermissions)))
+}
+
+#[cfg(target_os = "windows")]
+fn platform() -> (x_pal::Platform, Option<Arc<dyn x_pal::Permissions>>) {
+    (x_pal_windows::platform(), None)
+}
+
+#[cfg(target_os = "linux")]
+fn platform() -> (x_pal::Platform, Option<Arc<dyn x_pal::Permissions>>) {
+    (x_pal_linux::platform(), None)
+}
+
+fn init_logging() {
+    use tracing_subscriber::EnvFilter;
+    let filter = EnvFilter::try_from_env("X_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
+    let _ = tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).try_init();
+}
+
+#[derive(uniffi::Object)]
+pub struct XCore {
+    agent: Option<Arc<Agent>>,
+}
+
+#[uniffi::export]
+impl XCore {
+    /// 에이전트를 띄운다. 실패하면 아무것도 하지 않는 객체를 돌려준다(셸이 죽지 않게).
+    #[uniffi::constructor]
+    pub fn new(callbacks: Box<dyn ShellCallbacks>, lang: String) -> Arc<Self> {
+        init_logging();
+        let r = catch_unwind(AssertUnwindSafe(|| {
+            let (platform, permissions) = platform();
+            Agent::start(AgentOptions {
+                platform,
+                permissions,
+                shell: Arc::new(Sink(callbacks)),
+                system_lang: lang,
+                dirs: None,
+                control_api: true,
+                watchdog: true,
+            })
+        }));
+        let agent = match r {
+            Ok(Ok(a)) => Some(a),
+            Ok(Err(e)) => {
+                tracing::error!(error = %e, "에이전트 시작 실패");
+                None
+            }
+            Err(_) => {
+                tracing::error!("에이전트 시작 중 패닉");
+                None
+            }
+        };
+        Arc::new(Self { agent })
+    }
+
+    pub fn invoke(&self, command: String, args_json: String, origin_name: String, confirmed: bool) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            let args = serde_json::from_str(&args_json).unwrap_or(serde_json::json!({}));
+            a.invoke(&command, args, origin(&origin_name), confirmed);
+        }));
+    }
+
+    pub fn palette_intent(&self, json: String) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Ok(v) = serde_json::from_str(&json) {
+                a.palette_intent(v);
+            }
+        }));
+    }
+
+    pub fn settings_intent(&self, json: String) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Ok(v) = serde_json::from_str(&json) {
+                a.settings_intent(v);
+            }
+        }));
+    }
+
+    pub fn panel(&self, visible: bool) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| a.panel(visible)));
+    }
+
+    pub fn status_json(&self) -> String {
+        self.agent.as_ref().map(|a| a.status_json().to_string()).unwrap_or_else(|| "{}".into())
+    }
+
+    pub fn shutdown(&self) {
+        if let Some(a) = &self.agent {
+            let _ = catch_unwind(AssertUnwindSafe(|| a.shutdown()));
+        }
+    }
+}

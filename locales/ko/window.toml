@@ -1,0 +1,190 @@
+# 창 관리 모듈 (specs/02)
+[module.window]
+title = "창 관리"
+
+[window]
+no_window = "배치할 창이 없습니다"
+ignored = "{app}은(는) 제외 목록에 있어 창을 배치하지 않습니다"
+partial = "창이 요청한 크기를 따르지 않아 가능한 범위로 맞췄습니다 (부분 적용)"
+not_in_this_version = "이 버전에서는 아직 쓸 수 없는 기능입니다"
+
+[window.refuse]
+fullscreen = "전체 화면 모드인 창은 배치할 수 없습니다. 전체 화면을 끈 뒤 다시 시도하세요"
+dialog = "대화상자나 시트는 배치하지 않습니다"
+not_movable = "이 창은 위치나 크기를 바꿀 수 없습니다"
+
+[window.restore]
+no_free_frame = "되돌릴 원래 크기가 없습니다. {product}로 배치한 적이 없는 창입니다"
+
+[window.undo]
+closed = "창이 이미 닫혔습니다"
+label = "창 배치 되돌리기"
+
+[window.display]
+only_one = "옮길 다른 디스플레이가 없습니다"
+none = "디스플레이 정보를 읽을 수 없습니다"
+
+[window.ignore]
+added = "{app}을(를) 제외 목록에 넣었습니다"
+removed = "{app}을(를) 제외 목록에서 뺐습니다"
+no_app = "대상 앱을 알 수 없습니다. app 인자로 앱 식별자를 주세요"
+undo = "제외 목록 변경 되돌리기"
+
+[arg]
+window = "창"
+app = "앱"
+index = "영역 번호"
+set = "구역 세트"
+display = "디스플레이"
+name = "이름"
+overwrite = "덮어쓰기"
+launch = "앱 실행"
+on = "켜기"
+
+[cmd."window.snap.left-half"]
+title = "왼쪽 절반"
+desc = "창을 화면 왼쪽 절반에 놓습니다. 반복하면 2/3, 1/3로 바뀝니다"
+
+[cmd."window.snap.right-half"]
+title = "오른쪽 절반"
+desc = "창을 화면 오른쪽 절반에 놓습니다. 반복하면 2/3, 1/3로 바뀝니다"
+
+[cmd."window.snap.top-half"]
+title = "위쪽 절반"
+desc = "창을 화면 위쪽 절반에 놓습니다"
+
+[cmd."window.snap.bottom-half"]
+title = "아래쪽 절반"
+desc = "창을 화면 아래쪽 절반에 놓습니다"
+
+[cmd."window.snap.top-left"]
+title = "왼쪽 위 4분할"
+desc = "창을 화면 왼쪽 위 1/4에 놓습니다"
+
+[cmd."window.snap.top-right"]
+title = "오른쪽 위 4분할"
+desc = "창을 화면 오른쪽 위 1/4에 놓습니다"
+
+[cmd."window.snap.bottom-left"]
+title = "왼쪽 아래 4분할"
+desc = "창을 화면 왼쪽 아래 1/4에 놓습니다"
+
+[cmd."window.snap.bottom-right"]
+title = "오른쪽 아래 4분할"
+desc = "창을 화면 오른쪽 아래 1/4에 놓습니다"
+
+[cmd."window.snap.first-third"]
+title = "첫째 1/3"
+desc = "창을 첫째 3분할 칸에 놓습니다"
+
+[cmd."window.snap.center-third"]
+title = "가운데 1/3"
+desc = "창을 가운데 3분할 칸에 놓습니다"
+
+[cmd."window.snap.last-third"]
+title = "마지막 1/3"
+desc = "창을 마지막 3분할 칸에 놓습니다"
+
+[cmd."window.snap.first-two-thirds"]
+title = "첫째부터 2/3"
+desc = "창을 첫째부터 2/3 크기로 놓습니다"
+
+[cmd."window.snap.last-two-thirds"]
+title = "마지막까지 2/3"
+desc = "창을 마지막까지 2/3 크기로 놓습니다"
+
+[cmd."window.snap.top-left-sixth"]
+title = "왼쪽 위 6분할"
+desc = "창을 6분할의 왼쪽 위 칸에 놓습니다"
+
+[cmd."window.snap.top-center-sixth"]
+title = "가운데 위 6분할"
+desc = "창을 6분할의 가운데 위 칸에 놓습니다"
+
+[cmd."window.snap.top-right-sixth"]
+title = "오른쪽 위 6분할"
+desc = "창을 6분할의 오른쪽 위 칸에 놓습니다"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "왼쪽 아래 6분할"
+desc = "창을 6분할의 왼쪽 아래 칸에 놓습니다"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "가운데 아래 6분할"
+desc = "창을 6분할의 가운데 아래 칸에 놓습니다"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "오른쪽 아래 6분할"
+desc = "창을 6분할의 오른쪽 아래 칸에 놓습니다"
+
+[cmd."window.snap.maximize"]
+title = "최대화"
+desc = "창을 작업 영역 전체로 키웁니다 (전체 화면 모드 아님)"
+
+[cmd."window.snap.almost-maximize"]
+title = "거의 최대화"
+desc = "창을 작업 영역의 대부분 크기로 가운데에 놓습니다"
+
+[cmd."window.snap.center"]
+title = "가운데로"
+desc = "크기를 유지한 채 창을 가운데로 옮깁니다"
+
+[cmd."window.snap.restore"]
+title = "원래 크기로"
+desc = "창을 {product}가 배치하기 전의 위치와 크기로 되돌립니다"
+
+[cmd."window.display.previous"]
+title = "이전 디스플레이로"
+desc = "창을 이전 디스플레이로 옮깁니다"
+
+[cmd."window.display.next"]
+title = "다음 디스플레이로"
+desc = "창을 다음 디스플레이로 옮깁니다"
+
+[cmd."window.desktop.previous"]
+title = "이전 데스크톱으로"
+desc = "창을 이전 가상 데스크톱으로 옮깁니다"
+
+[cmd."window.desktop.next"]
+title = "다음 데스크톱으로"
+desc = "창을 다음 가상 데스크톱으로 옮깁니다"
+
+[cmd."window.radial.show"]
+title = "창 배치 방사형 메뉴"
+desc = "방향을 골라 창을 놓는 방사형 메뉴를 엽니다"
+
+[cmd."window.zone.snap"]
+title = "영역에 배치"
+desc = "창을 활성 구역 세트의 영역에 놓습니다"
+
+[cmd."window.zone.activate"]
+title = "구역 세트 선택"
+desc = "디스플레이에 쓸 구역 세트를 고릅니다"
+
+[cmd."window.zone.edit"]
+title = "구역 편집기 열기"
+desc = "구역 세트를 격자로 편집합니다"
+
+[cmd."window.rule.apply"]
+title = "앱별 규칙 다시 적용"
+desc = "열려 있는 창에 앱별 배치 규칙을 다시 적용합니다"
+
+[cmd."window.layout.save"]
+title = "현재 배치 저장"
+desc = "보이는 창의 위치를 이름을 붙여 저장합니다"
+
+[cmd."window.layout.apply"]
+title = "배치 적용"
+desc = "저장한 배치대로 창을 놓습니다"
+
+[cmd."window.layout.delete"]
+title = "배치 삭제"
+desc = "저장한 배치를 지웁니다"
+
+[cmd."window.drag.toggle"]
+title = "드래그 스냅 켜기/끄기"
+desc = "창을 화면 가장자리로 끌어 붙이는 기능을 켜거나 끕니다"
+
+[cmd."window.ignore.toggle"]
+title = "현재 앱 제외하기/되돌리기"
+desc = "현재 앱을 창 관리 제외 목록에 넣거나 뺍니다"
