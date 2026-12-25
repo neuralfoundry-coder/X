@@ -22,7 +22,7 @@ fn ticks(user: u64, system: u64, idle: u64) -> CpuTicks {
 }
 
 fn net(name: &str, rx: u64, tx: u64) -> NetCounters {
-    NetCounters { interface: name.into(), rx_bytes: rx, tx_bytes: tx }
+    NetCounters { interface: name.into(), rx_bytes: rx, tx_bytes: tx, ..Default::default() }
 }
 
 fn sig(h: &Harness, id: &str) -> Option<Value> {
@@ -223,6 +223,7 @@ async fn panel_toggle_publishes_tiles() {
             app_id: Some("com.example.editor".into()),
             cpu_time_ns: 0,
             resident_bytes: 10,
+            ..Default::default()
         }]
     });
     let m = start(&h, SEPARATE).await;
@@ -253,6 +254,7 @@ async fn processes_show_and_quit() {
                 app_id: Some("a".into()),
                 cpu_time_ns: 0,
                 resident_bytes: 10,
+                ..Default::default()
             },
             ProcessSample {
                 pid: 200,
@@ -260,8 +262,16 @@ async fn processes_show_and_quit() {
                 app_id: Some("b".into()),
                 cpu_time_ns: 0,
                 resident_bytes: 99,
+                ..Default::default()
             },
-            ProcessSample { pid: me, name: "x-agent".into(), app_id: None, cpu_time_ns: 0, resident_bytes: 1 },
+            ProcessSample {
+                pid: me,
+                name: "x-agent".into(),
+                app_id: None,
+                cpu_time_ns: 0,
+                resident_bytes: 1,
+                ..Default::default()
+            },
         ]
     });
     let m = start(&h, NO_WIDGETS).await;

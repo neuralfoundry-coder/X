@@ -158,6 +158,13 @@ pub struct ModuleEnv {
     pub runtime: tokio::runtime::Handle,
 }
 
+impl ModuleEnv {
+    /// 공유 샘플러 (FR-MON-020). 지표가 필요한 모듈은 PAL을 직접 읽지 말고 이것을 구독한다.
+    pub fn sampler(&self) -> crate::sampler::SharedSampler {
+        self.scheduler.sampler(&self.platform, &self.runtime)
+    }
+}
+
 impl std::fmt::Debug for ModuleEnv {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ModuleEnv").field("data_dir", &self.data_dir).finish_non_exhaustive()

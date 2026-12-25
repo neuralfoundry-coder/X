@@ -294,7 +294,7 @@ impl Inner {
         let desired = if effective.is_empty() {
             None
         } else {
-            let kind = AwakeKind { system: true, display: effective.iter().any(|r| r.display) };
+            let kind = AwakeKind { system: true, display: effective.iter().any(|r| r.display), screensaver: false };
             let primary = effective.iter().find(|r| r.is_user()).copied().unwrap_or(effective[0]);
             let reason =
                 self.render(&LocalizedText::new("power.reason").arg("detail", self.render(&reason_detail(primary))));

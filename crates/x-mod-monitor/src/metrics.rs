@@ -537,6 +537,7 @@ mod tests {
             app_id: Some(app.into()),
             cpu_time_ns: ns,
             resident_bytes: 10,
+            ..Default::default()
         };
         let first = tr.update(&[p(1, "a", 0), p(2, "a", 0), p(3, "b", 0)], t0);
         assert!(first.iter().all(|x| x.cpu_percent.is_none()));

@@ -105,9 +105,6 @@ impl Sensors for Unsupported {
     fn network(&self) -> PalResult<Vec<NetCounters>> {
         err()
     }
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>> {
-        err()
-    }
 }
 impl Processes for Unsupported {
     fn capabilities(&self) -> Capability {

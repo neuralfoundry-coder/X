@@ -204,6 +204,7 @@ fn network() -> PalResult<Vec<NetCounters>> {
                         interface: iface,
                         rx_bytes: m2.ifm_data.ifi_ibytes,
                         tx_bytes: m2.ifm_data.ifi_obytes,
+                        addresses: Vec::new(),
                     });
                 }
             }
@@ -222,7 +223,7 @@ impl Sensors for MacSensors {
                 Capability::available()
             }
             // SP-04 결과 대기.
-            SensorGroup::Gpu | SensorGroup::Temperature | SensorGroup::Fan => {
+            SensorGroup::Gpu | SensorGroup::Temperature | SensorGroup::Fan | SensorGroup::Power => {
                 Capability::unsupported("pal.sensors.unsupported")
             }
         }
@@ -246,10 +247,6 @@ impl Sensors for MacSensors {
 
     fn network(&self) -> PalResult<Vec<NetCounters>> {
         network()
-    }
-
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>> {
-        Err(PalError::unsupported("pal.sensors.unsupported"))
     }
 }
 
@@ -308,6 +305,7 @@ impl Processes for MacProcesses {
                 app_id: apps.get(&pid).cloned(),
                 cpu_time_ns: cpu,
                 resident_bytes: rss,
+                ..Default::default()
             });
         }
         Ok(out)
@@ -352,7 +350,6 @@ mod tests {
         assert!(v.iter().any(|v| v.name == "/" && v.total_bytes > 0));
         let _ = MacSensors.network().unwrap();
         let _ = MacSensors.disk_io().unwrap();
-        assert!(MacSensors.temperatures().is_err());
     }
 
     #[test]

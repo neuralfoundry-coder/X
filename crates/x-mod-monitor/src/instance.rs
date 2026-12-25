@@ -266,6 +266,7 @@ impl Inner {
                 SystemEvent::PowerSourceChanged { on_ac } => s.on_battery = !on_ac,
                 SystemEvent::DisplaysAsleep(v) => s.displays_asleep = v,
                 SystemEvent::ScreenLocked(v) => s.locked = v,
+                SystemEvent::LowPowerMode(v) => s.low_power = v,
                 SystemEvent::DidWake => s.sampler.reset_rates(),
                 SystemEvent::WillSleep | SystemEvent::LidChanged { .. } => return,
             }

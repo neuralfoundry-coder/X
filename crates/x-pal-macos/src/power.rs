@@ -311,7 +311,7 @@ mod tests {
     #[test]
     fn assertion_roundtrip() {
         let p = MacPower::default();
-        let id = p.acquire(AwakeKind { system: true, display: false }, "x-pal-macos test").unwrap();
+        let id = p.acquire(AwakeKind { system: true, display: false, screensaver: false }, "x-pal-macos test").unwrap();
         p.release(id).unwrap();
         assert!(p.release(id).is_err());
     }
