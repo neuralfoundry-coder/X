@@ -19,6 +19,7 @@ use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
 
 use crate::capability::{Capability, PalError, PalResult};
+use crate::drag::{DragMsg, DragTable, DragTracker, PointerEvent};
 use crate::services::DeviceClass;
 
 pub use crate::input_transform::*;
@@ -459,6 +460,8 @@ pub enum HookMsg {
     },
     /// 뗌을 큐에 넣지 못했다. 눌린 채 남은 합성 입력을 모두 뗀다 (FR-INP-069).
     ReleaseHeld,
+    /// 창 드래그 (specs/02 §8.2).
+    Drag(DragMsg),
 }
 
 /// 스크롤 방향 설정. 값은 "최종 방향"이다 (FR-INP-023).
@@ -513,12 +516,18 @@ pub struct HookTable {
     pub mouse_hotkeys: HashMap<MouseChord, u32>,
     /// 입력 모듈의 변환 표. 바꿀 것이 없으면 `None`.
     pub input: Option<InputTable>,
+    /// 창 드래그 구독 (창 모듈).
+    pub drag: DragTable,
 }
 
 impl HookTable {
     /// 이벤트를 바꾸거나 막는 구독이 하나라도 있는가. 없으면 훅을 제거한다(07 §6.1 규칙 6).
     pub fn needs_hook(&self) -> bool {
-        !self.hotkeys.is_empty() || !self.sequences.is_empty() || !self.mouse_hotkeys.is_empty() || self.input.is_some()
+        !self.hotkeys.is_empty()
+            || !self.sequences.is_empty()
+            || !self.mouse_hotkeys.is_empty()
+            || self.input.is_some()
+            || self.drag.active()
     }
 }
 
@@ -673,6 +682,7 @@ pub struct HookCore {
     esc_index: usize,
     /// 순차 단축키의 다음 키를 기다리는 중: (앞 번호, 첫 조합, 마감 시각).
     pending: Option<(u32, Chord, u64)>,
+    drag: DragTracker,
     waker: Option<std::thread::Thread>,
     /// 가로챈 단축키 중 아직 떼지 않은 것. 슬롯이 없으면(순차 단축키의 첫 키) 알리지 않는다.
     blocked_keys: [Option<(Key, Option<u32>)>; 8],
@@ -708,6 +718,7 @@ impl HookCore {
             esc_presses: [0; 5],
             esc_index: 0,
             pending: None,
+            drag: DragTracker::default(),
             waker: None,
             blocked_keys: [None; 8],
             buttons: ButtonTracker::default(),
@@ -782,6 +793,11 @@ impl HookCore {
 
         match *ev {
             RawEvent::KeyDown { key, mods, repeat } => {
+                if key == Key::Escape
+                    && let Some(d) = self.drag_escape(now_us)
+                {
+                    return d;
+                }
                 if table.hotkeys_paused {
                     self.pending = None;
                     return Decision::Pass;
@@ -851,6 +867,44 @@ impl HookCore {
             }
             _ => Decision::Pass,
         }
+    }
+
+    /// PAL이 끌기 이벤트까지 구독해야 하는가. 설치할 때 한 번 본다.
+    pub fn wants_drag(&self) -> bool {
+        self.shared.table.load().drag.active()
+    }
+
+    /// 위치가 있는 버튼 이벤트. PAL은 드래그 구독이 있을 때 [`Self::on_event`]보다 먼저 부르고,
+    /// `Pass`일 때만 이어서 `on_event`를 부른다. 할당과 락이 없다.
+    pub fn on_pointer(&mut self, ev: &PointerEvent, synthetic: bool, now_us: u64) -> Decision {
+        let oldest = self.shared.oldest_pending_us.load(Ordering::Acquire);
+        let stalled = oldest != 0 && now_us.saturating_sub(oldest) > STALL_US;
+        if synthetic {
+            return Decision::Pass;
+        }
+        if stalled || self.shared.bypass.load(Ordering::Acquire) {
+            if !self.drag.idle() {
+                self.drag.reset();
+                self.push(HookMsg::Drag(DragMsg::Cancel), now_us);
+            }
+            return Decision::Pass;
+        }
+        let table = self.shared.table.load();
+        if !table.drag.active() && self.drag.idle() {
+            return Decision::Pass;
+        }
+        let app = (self.shared.context.load(Ordering::Acquire) & 0xFFFF_FFFF) as u32;
+        let mut drag = self.drag;
+        let d = drag.step(&table.drag, app, ev, now_us, |m| self.push(HookMsg::Drag(m), now_us));
+        self.drag = drag;
+        d
+    }
+
+    fn drag_escape(&mut self, now_us: u64) -> Option<Decision> {
+        let mut drag = self.drag;
+        let d = drag.escape(|m| self.push(HookMsg::Drag(m), now_us));
+        self.drag = drag;
+        d
     }
 
     /// OS가 훅을 끊었다가 다시 설치했을 때 PAL이 부른다.

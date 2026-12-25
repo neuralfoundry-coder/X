@@ -8,7 +8,6 @@ use crate::SettingSectionVm;
 /// `ShellSink::view`의 `kind`.
 pub const VIEW_SHEET: &str = "sheet";
 pub const VIEW_CHEATSHEET: &str = "cheatsheet";
-pub const VIEW_RADIAL: &str = "radial";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -82,23 +81,6 @@ pub struct CheatSheetVm {
 }
 
 /// 방사형 메뉴의 한 조각. `direction`은 위에서 시작해 시계 방향 0–7.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct RadialItemVm {
-    pub direction: u8,
-    pub title: String,
-    pub icon: String,
-    pub disabled_reason: Option<String>,
-}
-
-/// 방사형 메뉴 (FR-CMD-016). 포인터 자리를 중심으로 뜬다.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct RadialVm {
-    pub visible: bool,
-    pub menu: String,
-    pub items: Vec<RadialItemVm>,
-    pub selected: Option<u8>,
-}
-
 /// 코어 화면의 의도.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "view", rename_all = "snake_case")]
@@ -121,14 +103,6 @@ pub enum CoreViewIntent {
         command: String,
     },
     CheatsheetClose,
-    /// 중심에서 움직인 거리 (포인트, y는 아래가 양수).
-    RadialMove {
-        dx: f64,
-        dy: f64,
-    },
-    /// 놓았다. 가리키는 방향이 있으면 실행한다.
-    RadialRelease,
-    RadialClose,
     PanelSearch {
         text: String,
     },
@@ -146,10 +120,6 @@ pub enum CoreViewIntent {
     PanelTileMove {
         id: String,
         before: Option<String>,
-    },
-    /// 메뉴바의 X 아이콘이 화면에 보이는지 (FR-CMD-066).
-    IconVisibility {
-        visible: bool,
     },
     /// 자판 배열이 바뀌었다.
     KeyLayoutChanged,

@@ -190,16 +190,22 @@ async fn fr_cmd_016_radial_menu() {
     let before = r.fake.frame(WindowId(1));
     let open = || r.run("command.radial.show", json!({"menu": "tools"}), Origin::Hotkey);
     open().await.unwrap();
-    let vm: RadialVm = r.rec.view_of(VIEW_RADIAL).unwrap();
-    assert_eq!(vm.items.iter().map(|i| i.direction).collect::<Vec<_>>(), [2, 6]);
-    r.intent(json!({"view": "radial_move", "dx": -80.0, "dy": 3.0})).await;
-    assert_eq!(r.rec.view_of::<RadialVm>(VIEW_RADIAL).unwrap().selected, Some(6));
-    r.intent(json!({"view": "radial_move", "dx": 0.0, "dy": 2.0})).await;
-    r.intent(json!({"view": "radial_release"})).await;
+    let radial = || r.rec.view_of::<overlay::RadialVm>(overlay::kind::RADIAL).unwrap();
+    // 오른쪽에서 시계 방향: 0은 오른쪽, 4는 왼쪽.
+    let on: Vec<_> = radial().items.iter().enumerate().filter(|(_, i)| i.enabled).map(|(n, _)| n).collect();
+    assert_eq!((on, radial().hold), (vec![0, 4], true));
+    let choose = async |g: u64, item: Option<u8>| {
+        let args = item.map_or(json!({"generation": g}), |i| json!({"generation": g, "item": i}));
+        r.run("command.radial.choose", args, Origin::Hud).await.unwrap();
+        settle().await;
+    };
+    choose(radial().generation, None).await;
+    assert!(!radial().visible);
     assert_eq!(r.fake.frame(WindowId(1)), before, "가운데에서 놓으면 취소");
     open().await.unwrap();
-    r.intent(json!({"view": "radial_move", "dx": -80.0, "dy": 3.0})).await;
-    r.intent(json!({"view": "radial_release"})).await;
+    choose(radial().generation - 1, Some(4)).await;
+    assert_eq!(r.fake.frame(WindowId(1)), before, "지난 메뉴의 답은 버린다");
+    choose(radial().generation, Some(4)).await;
     assert_ne!(r.fake.frame(WindowId(1)), before);
     let e = r.run("command.radial.show", json!({"menu": "none"}), Origin::Hotkey).await.unwrap_err();
     assert_eq!(e.message().key, "command.radial.none");
@@ -243,7 +249,7 @@ async fn fr_cmd_062_063_064_066_panel() {
     assert!(!r.rec.panel_vm().visible);
     assert_eq!(r.fake.frame(WindowId(1)).w, x_pal_fake::MAIN_WORK.w / 2);
 
-    r.intent(json!({"view": "icon_visibility", "visible": false})).await;
+    r.intent(json!({"intent": "status_icon", "visible": false})).await;
     r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
     let vm = r.rec.panel_vm();
     assert!(vm.visible && vm.as_window && vm.query.is_empty(), "다시 열면 검색은 비어 있다");
@@ -351,14 +357,17 @@ async fn fr_cmd_019_mouse_button_binding_and_hold() {
     settle().await;
     assert_eq!((r.fake.frame(WindowId(1)).x, r.fake.frame(WindowId(1)).w), (0, half));
 
-    let radial = || r.rec.view_of::<RadialVm>(VIEW_RADIAL).unwrap();
+    let radial = || r.rec.view_of::<overlay::RadialVm>(overlay::kind::RADIAL).unwrap();
     assert_eq!(button(5, true, Mods::NONE), Decision::Block);
     settle().await;
     assert!(radial().visible);
-    r.intent(json!({"view": "radial_move", "dx": 90.0, "dy": 0.0})).await;
     button(5, false, Mods::NONE);
     settle().await;
-    assert!(!radial().visible, "떼면 닫힌다");
+    assert!(radial().commit, "떼면 셸에 가리키는 것을 묻는다");
+    let args = json!({"generation": radial().generation, "item": 0});
+    r.run("command.radial.choose", args, Origin::Hud).await.unwrap();
+    settle().await;
+    assert!(!radial().visible, "고르면 닫힌다");
     assert_eq!(r.fake.frame(WindowId(1)).x, half, "가리키던 방향을 실행한다");
     r.a.shutdown();
 }
@@ -402,10 +411,10 @@ async fn fr_cmd_020_keymap_page() {
     assert_eq!(find(&r, "alias:").len(), 1);
 
     // 마우스 조합. 같은 조합을 두 번 쓰지 못한다.
-    r.set("window.snap.maximize", "\"Ctrl+Mouse4\"").await;
+    r.set("keymap.window.snap.maximize", "\"Ctrl+Mouse4\"").await;
     let set = |r: &Rig, c: &str| r.a.config().keymap()["bindings"].get(c).and_then(|v| v.as_str()).map(String::from);
     assert_eq!(set(&r, "window.snap.maximize").as_deref(), Some("Ctrl+Mouse4"));
-    r.set("window.snap.restore", "\"Ctrl+Mouse4\"").await;
+    r.set("keymap.window.snap.restore", "\"Ctrl+Mouse4\"").await;
     assert_ne!(set(&r, "window.snap.restore").as_deref(), Some("Ctrl+Mouse4"));
     r.a.shutdown();
 }
@@ -451,6 +460,22 @@ async fn fr_cmd_040_edit_user_commands() {
     r.set("radial:wheel", "true").await;
     r.button("radial-edit", "delete").await;
     assert!(r.a.config().get("command.radial").unwrap().as_array().unwrap().is_empty());
+
+    // 창 모듈의 메뉴도 같은 편집기로 고친다 (FR-WIN-048).
+    r.set("radial-window", "true").await;
+    assert_eq!(
+        row(&r.rec.sheet().sections, "step.0").control,
+        ControlVm::Text { value: "window.snap.maximize".into() }
+    );
+    r.sheet_set("radial-edit", "step.0", "\"window.display.next\"").await;
+    r.sheet_set("radial-edit", "step.4", "\"\"").await;
+    r.button("radial-edit", "save").await;
+    let items = r.a.config().get("window.radial.items").unwrap();
+    assert_eq!((items["up"].as_str(), items["down"].as_str()), (Some("window.display.next"), Some("")));
+    r.set("radial-window", "true").await;
+    r.sheet_set("radial-edit", "reset", "true").await;
+    r.button("radial-edit", "save").await;
+    assert!(!r.config_text("config.toml").contains("window.display.next"));
     r.a.shutdown();
 }
 

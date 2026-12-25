@@ -302,7 +302,8 @@ pub fn refresh(a: &Agent) {
         Step::Done => done_sections(a, &p),
     };
     // 남은 단계 수는 건너뛸 단계를 빼고 센다. 지금 단계와 이미 본 단계는 그대로 센다.
-    let steps: Vec<_> = Step::ALL.into_iter().filter(|s| p.visited.contains(s) || (*s > p.step && applicable(a, *s))).collect();
+    let steps: Vec<_> =
+        Step::ALL.into_iter().filter(|s| p.visited.contains(s) || (*s > p.step && applicable(a, *s))).collect();
     let at = steps.iter().position(|s| *s == p.step).unwrap_or(0) as u32 + 1;
     let mut buttons = Vec::new();
     if p.step != Step::Welcome && p.step != Step::Done {

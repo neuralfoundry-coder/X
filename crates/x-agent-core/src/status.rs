@@ -17,8 +17,6 @@ pub struct StatusComposer {
     last_panel: Mutex<Option<PanelVm>>,
     query: Mutex<String>,
     focus: Mutex<Option<String>>,
-    /// 셸이 아이콘이 가려졌다고 알렸다.
-    icon_hidden: AtomicBool,
 }
 
 const TILES_KEY: &str = "command.panel.tiles";
@@ -51,7 +49,12 @@ impl StatusComposer {
         } else {
             ("icon.x".to_string(), String::new())
         };
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge };
+        let own = crate::menubar_host::own(a);
+        bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));
+        // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
+        let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
+        let items = crate::menubar_host::arrange(&own, items);
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {
@@ -66,10 +69,6 @@ impl StatusComposer {
     /// 상세를 펼친 채로 열 타일.
     pub fn focus_tile(&self, tile: Option<String>) {
         *self.focus.lock() = tile;
-    }
-
-    pub fn set_icon_visible(&self, visible: bool) {
-        self.icon_hidden.store(!visible, Ordering::SeqCst);
     }
 
     pub fn search(&self, a: &Arc<Agent>, text: String) {
@@ -235,7 +234,7 @@ impl StatusComposer {
             query,
             results,
             available: rest.into_iter().map(|t| (t.id, t.title)).collect(),
-            as_window: self.icon_hidden.load(Ordering::SeqCst),
+            as_window: a.manager.env().bus.get("ui.menubar.icon-hidden") == Some(true.into()),
             focus_tile: self.focus.lock().clone(),
         };
         {

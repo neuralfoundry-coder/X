@@ -24,6 +24,7 @@ struct State {
 }
 
 const MAX_ROWS: usize = 8;
+const ITEM_ROW: &str = "menubar.item:";
 
 impl MinimalPalette {
     pub fn toggle(&self, a: &Arc<Agent>) {
@@ -65,7 +66,12 @@ impl MinimalPalette {
                 };
                 self.push(a);
                 if let Some(id) = id {
-                    let _ = a.invoke_async(&id, serde_json::json!({}), Origin::Palette, false).await;
+                    // 메뉴바 항목 행: 커맨드의 `item` 인자를 골라 둔 것이다 (FR-MNB-050).
+                    let (cmd, args) = match id.strip_prefix(ITEM_ROW) {
+                        Some(item) => ("menubar.item.activate", serde_json::json!({ "item": item })),
+                        None => (id.as_str(), serde_json::json!({})),
+                    };
+                    let _ = a.invoke_async(cmd, args, Origin::Palette, false).await;
                 }
                 return;
             }
@@ -79,7 +85,9 @@ impl MinimalPalette {
 
     fn search(&self, a: &Arc<Agent>) {
         let q = self.state.lock().query.clone();
-        let rows = find_commands(a, &q, MAX_ROWS);
+        let mut rows = find_commands(a, &q, MAX_ROWS);
+        rows.extend(menubar_rows(a, &q));
+        rows.truncate(MAX_ROWS);
         let mut s = self.state.lock();
         s.rows = rows;
         s.selected = 0;
@@ -107,6 +115,30 @@ impl MinimalPalette {
         drop(s);
         a.shell.palette(vm);
     }
+}
+
+/// 메뉴바 항목. 커맨드 결과 뒤에 붙인다.
+fn menubar_rows(a: &Agent, q: &str) -> Vec<RowVm> {
+    let forms = x_hangul::query_forms(q, true, true);
+    let items = a.manager.env().bus.get(x_mod_menubar::CANDIDATES_SIGNAL).filter(|_| !forms.is_empty());
+    let mut scored = Vec::new();
+    for c in items.as_ref().and_then(|v| v.as_array()).into_iter().flatten() {
+        let text = |k: &str| c[k].as_str().unwrap_or_default().to_string();
+        let best = score(&forms, &text("label")).max(score(&forms, &text("detail")));
+        if best > 0.0 {
+            let row = RowVm {
+                id: format!("{ITEM_ROW}{}", text("value")),
+                icon: "icon.menubar".into(),
+                title: text("label"),
+                subtitle: text("detail"),
+                source: a.localizer.text("module.menubar.title"),
+                ..Default::default()
+            };
+            scored.push((best, row));
+        }
+    }
+    scored.sort_by(|x, y| y.0.total_cmp(&x.0));
+    scored.into_iter().map(|(_, r)| r).collect()
 }
 
 /// 이름 하나가 질의에 맞는 정도. 앞에서 맞으면 1, 안에 있으면 0.6.

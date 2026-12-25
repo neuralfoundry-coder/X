@@ -31,6 +31,8 @@ struct Draft {
     /// `커맨드 인자=값 …`. 방사형 메뉴에서는 방향 순서다.
     steps: Vec<String>,
     keep_going: bool,
+    /// 창 모듈의 방사형 메뉴 (`window.radial.items`). 이름과 인자가 없다.
+    window: bool,
     error: Option<String>,
 }
 
@@ -161,6 +163,7 @@ pub fn page(a: &Arc<Agent>) -> SettingsPageVm {
         .iter()
         .map(|m| press(format!("radial:{}", m.name), &m.name, m.items.len().to_string(), t(a, "keymap.edit")))
         .collect();
+    rows.push(window_radial_row(a));
     rows.push(press("radial-new", t(a, "keymap.radial_new"), t(a, "keymap.radial_desc"), t(a, "keymap.create")));
     sections.push(section(t(a, "keymap.radial"), rows));
     let go = |id: &str| run(id, json!({}), t(a, &format!("cmd.{id}.title")), "", t(a, "settings.open"));
@@ -229,6 +232,10 @@ pub async fn set_value(a: &Arc<Agent>, key: &str, v: &str) -> bool {
                 }
                 Ok(())
             })
+        }
+        ("radial-window", _) => {
+            open_window_radial(a);
+            return true;
         }
         ("radial-new" | "radial", name) => {
             open_radial(a, name);
@@ -378,15 +385,70 @@ fn open_radial(a: &Agent, name: &str) {
     show_radial(a);
 }
 
+/// 창 메뉴의 편집기를 여는 줄. 창 화면과 단축키 화면에 함께 둔다.
+pub fn window_radial_row(a: &Agent) -> SettingRowVm {
+    press("radial-window", t(a, "keymap.radial_window"), t(a, "keymap.radial_window_desc"), t(a, "keymap.edit"))
+}
+
+/// 창 메뉴의 방향별 커맨드 (FR-WIN-048).
+fn open_window_radial(a: &Agent) {
+    let items = a.config.get(WINDOW_ITEMS);
+    let of = |dir: &str| {
+        let set = items.as_ref().and_then(|t| t.get(dir)?.as_str().map(String::from));
+        set.or_else(|| window_default(dir).map(String::from)).unwrap_or_default()
+    };
+    let steps = DIRECTIONS.iter().map(|d| of(d)).collect();
+    *a.keys.edit.lock() = Draft { steps, window: true, ..Default::default() };
+    show_radial(a);
+}
+
+const WINDOW_ITEMS: &str = "window.radial.items";
+
+fn window_default(dir: &str) -> Option<&'static str> {
+    x_mod_window::config::DIRECTIONS.iter().find(|(d, _)| *d == dir).map(|(_, c)| *c)
+}
+
+async fn save_window_radial(a: &Arc<Agent>, steps: &[String], reset: bool) -> Edit {
+    let change = if reset {
+        a.config.reset_key(WINDOW_ITEMS, x_config::Target::Config)
+    } else {
+        let mut items = toml::Table::new();
+        for (dir, s) in DIRECTIONS.iter().zip(steps) {
+            let s = s.trim();
+            // 빈 방향은 빈 채로 둔다.
+            if !s.is_empty() && !parse_step(a, s)?.1.is_empty() {
+                return Err(LocalizedText::new("keymap.error.window_args"));
+            }
+            items.insert(dir.to_string(), s.into());
+        }
+        a.config.set_value(WINDOW_ITEMS, items.into(), x_config::Target::Config)
+    };
+    a.on_config_change(change.map_err(|e| e.message())?).await;
+    Ok(())
+}
+
 fn show_radial(a: &Agent) {
     let d = a.keys.edit.lock().clone();
-    let known = menu_names(a).contains(&d.name);
-    let mut rows = vec![row("name", t(a, "keymap.name"), "", ControlVm::Text { value: d.name })];
+    let known = !d.window && menu_names(a).contains(&d.name);
+    let mut rows = Vec::new();
+    if d.window {
+        rows.push(press("reset", t(a, "keymap.radial_reset"), "", t(a, "keymap.reset")));
+    } else {
+        rows.push(row("name", t(a, "keymap.name"), "", ControlVm::Text { value: d.name }));
+    }
     for (n, dir) in DIRECTIONS.iter().enumerate() {
         let c = ControlVm::Text { value: d.steps[n].clone() };
         rows.push(row(format!("step.{n}"), t(a, &format!("keymap.direction.{dir}")), "", c));
     }
-    show(a, RADIAL_SHEET, "keymap.radial", "keymap.step_desc", rows, d.error, known);
+    show(
+        a,
+        RADIAL_SHEET,
+        if d.window { "keymap.radial_window" } else { "keymap.radial" },
+        "keymap.step_desc",
+        rows,
+        d.error,
+        known,
+    );
 }
 
 fn menu_names(a: &Agent) -> Vec<String> {
@@ -403,6 +465,9 @@ pub fn sheet_value(a: &Agent, id: &str, key: &str, v: &str) {
             "name" => d.name = text,
             "keep_going" => d.keep_going = v.trim() == "true",
             "add" => d.steps.push(String::new()),
+            "reset" if d.window => {
+                d.steps = DIRECTIONS.iter().map(|x| window_default(x).unwrap_or_default().into()).collect();
+            }
             _ => {
                 let n = key.strip_prefix("step.").and_then(|n| n.parse::<usize>().ok());
                 if let Some(s) = n.and_then(|n| d.steps.get_mut(n)) {
@@ -491,6 +556,10 @@ fn slug(name: &str) -> String {
 
 async fn save_radial(a: &Arc<Agent>, delete: bool) -> Edit {
     let d = a.keys.edit.lock().clone();
+    if d.window {
+        let same = DIRECTIONS.iter().zip(&d.steps).all(|(x, s)| window_default(x).unwrap_or_default() == s.trim());
+        return save_window_radial(a, &d.steps, same).await;
+    }
     let name = d.name.trim().to_string();
     if name.is_empty() {
         return Err(LocalizedText::new("keymap.error.name"));

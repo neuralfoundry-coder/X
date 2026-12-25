@@ -3,7 +3,7 @@
 use x_core::{ArgKind, ArgSpec, Availability, CommandSpec, Concurrency, Grade, Risk, Tier};
 use x_pal::{Permission, Rect};
 
-use crate::geom::{GridSpan, Position};
+use crate::geom::{Dir, GridSpan, Position};
 
 /// 순환하는 위치의 모양. 기준 변(모서리)을 고정하고 한 축의 비율만 바꾼다 (FR-WIN-008).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +19,20 @@ pub enum Cycled {
 }
 
 impl Cycled {
+    /// 옆 디스플레이로 넘어가는 방향과 거기서 놓일 반대쪽 위치 (FR-WIN-023).
+    pub fn across(self) -> (Dir, Cycled) {
+        match self {
+            Cycled::Left => (Dir::Left, Cycled::Right),
+            Cycled::Right => (Dir::Right, Cycled::Left),
+            Cycled::Top => (Dir::Up, Cycled::Bottom),
+            Cycled::Bottom => (Dir::Down, Cycled::Top),
+            Cycled::TopLeft => (Dir::Left, Cycled::TopRight),
+            Cycled::TopRight => (Dir::Right, Cycled::TopLeft),
+            Cycled::BottomLeft => (Dir::Left, Cycled::BottomRight),
+            Cycled::BottomRight => (Dir::Right, Cycled::BottomLeft),
+        }
+    }
+
     /// 비율 `a/b`로 위치를 만든다.
     pub fn position(self, (a, b): (u8, u8)) -> Position {
         let g = match self {
@@ -174,6 +188,7 @@ pub fn all() -> Vec<CommandSpec> {
     ]));
     v.push(
         CommandSpec::new("window.radial.show", "icon.window.radial")
+            .arg(ArgSpec::new("menu", ArgKind::Enum { values: vec!["window".into()] }))
             .concurrency(Concurrency::Ignore)
             .permission(Permission::Accessibility)
             .keywords(&["방사형", "메뉴", "radial", "menu", "pie"])
@@ -235,6 +250,33 @@ pub fn all() -> Vec<CommandSpec> {
             .arg(ArgSpec::new("on", ArgKind::Bool))
             .keywords(&["드래그 스냅", "끌어서", "drag snap", "toggle"]),
     );
+    v.push(CommandSpec::new("window.layout.list", "icon.window.layout-apply").keywords(&[
+        "배치 목록",
+        "레이아웃",
+        "layouts",
+        "list",
+    ]));
+    v.push(
+        CommandSpec::new("window.layout.rename", "icon.window.layout-save")
+            .undoable()
+            .arg(ArgSpec::new("name", ArgKind::String).required())
+            .arg(ArgSpec::new("to", ArgKind::String).required())
+            .keywords(&["배치 이름 바꾸기", "레이아웃", "rename layout"]),
+    );
+    for (dir, kw) in [
+        ("left", ["왼쪽 창", "포커스", "focus left"]),
+        ("right", ["오른쪽 창", "포커스", "focus right"]),
+        ("up", ["위쪽 창", "포커스", "focus up"]),
+        ("down", ["아래쪽 창", "포커스", "focus down"]),
+    ] {
+        v.push(
+            CommandSpec::new(&format!("window.focus.{dir}"), "icon.window.focus")
+                .permission(Permission::Accessibility)
+                .keywords(&kw)
+                .keywords(COMMON_KW),
+        );
+    }
+    v.extend(internal());
     v.push(
         CommandSpec::new("window.ignore.toggle", "icon.window.ignore")
             .undoable()
@@ -245,9 +287,42 @@ pub fn all() -> Vec<CommandSpec> {
     v
 }
 
-/// 이번 버전(M1)에서 구현하지 않은 커맨드.
-pub fn not_in_this_version(cmd: &str) -> bool {
-    ["window.desktop.", "window.radial.", "window.zone.", "window.rule.", "window.layout.", "window.drag."]
-        .iter()
-        .any(|p| cmd.starts_with(p))
+/// 셸이 화면에서 고른 결과를 돌려주는 커맨드. 팔레트에 보이지 않는다.
+/// 세대 번호가 지금 상태와 다르면 아무 일도 하지 않는다.
+fn internal() -> Vec<CommandSpec> {
+    let id = || ArgKind::Int { min: Some(0), max: None };
+    let generation = || ArgSpec::new("generation", id()).required();
+    let ax = |s: CommandSpec| s.permission(Permission::Accessibility).hidden();
+    vec![
+        ax(CommandSpec::new("window.drag.drop", "icon.window.drag"))
+            .undoable()
+            .arg(generation())
+            .arg(ArgSpec::new("zone", id())),
+        ax(CommandSpec::new("window.zone.drop", "icon.window.zone"))
+            .tier(Tier::Pro)
+            .undoable()
+            .arg(generation())
+            .arg(ArgSpec::new("zone", id()).required()),
+        ax(CommandSpec::new("window.radial.choose", "icon.window.radial"))
+            .undoable()
+            .arg(generation())
+            .arg(ArgSpec::new("item", ArgKind::Int { min: Some(0), max: Some(7) })),
+        CommandSpec::new("window.radial.size", "icon.window.radial")
+            .hidden()
+            .arg(generation())
+            .arg(ArgSpec::new("delta", ArgKind::Int { min: Some(-8), max: Some(8) }).required()),
+        CommandSpec::new("window.zone.save", "icon.window.zone-edit")
+            .hidden()
+            .tier(Tier::Pro)
+            .arg(ArgSpec::new("definition", ArgKind::String).required())
+            .arg(ArgSpec::new("display", ArgKind::String)),
+        CommandSpec::new("window.drag.native", "icon.window.drag")
+            .hidden()
+            .arg(ArgSpec::new("choice", ArgKind::Enum { values: vec!["x".into(), "os".into()] }).required()),
+    ]
+}
+
+/// 공개 API가 없어 구현하지 않은 커맨드. macOS에서는 `X` 등급이라 보이지 않는다 (FR-WIN-025, ADR-011).
+pub fn unsupported(cmd: &str) -> bool {
+    cmd.starts_with("window.desktop.")
 }

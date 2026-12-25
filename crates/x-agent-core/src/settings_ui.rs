@@ -17,7 +17,7 @@ use crate::rows::{info, row, run, section};
 const NAV: &[(&str, &str, bool)] = &[
     ("launcher", "icon.launcher", false),
     ("window", "icon.window", false),
-    ("menubar", "icon.x", false),
+    ("menubar", "icon.menubar", false),
     ("archive", "icon.launcher.folder", false),
     ("monitor", "icon.monitor", false),
     ("power", "icon.power", false),
@@ -86,7 +86,7 @@ pub fn resolve(path: &str, known: impl Fn(&str) -> bool) -> (String, Option<Stri
 }
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["archive", "capture", "automation", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -98,6 +98,15 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "command.key_mode" => &["physical", "character"],
         "launcher.palette.display" => &["active-window", "pointer"],
         "launcher.clipboard.default_action" => &["paste", "copy"],
+        "window.drag.native" => &["ask", "x", "os"],
+        "window.drag.zone_modifier" => &["shift", "alt", "ctrl", "cmd"],
+        "window.drag.edges.corners" => &["quarters", "none"],
+        "window.drag.edges.top" | "window.drag.edges.bottom" => {
+            &["maximize", "almost-maximize", "thirds", "top-half", "bottom-half", "none"]
+        }
+        "window.drag.edges.left" => &["left-half", "first-third", "first-two-thirds", "maximize", "none"],
+        "window.drag.edges.right" => &["right-half", "last-third", "last-two-thirds", "maximize", "none"],
+        "window.preview.motion" => &["system", "full", "reduced"],
         "input.fullscreen" => &["keep", "off"],
         "input.safety.bypass" => &["both-shift-esc", "esc-x5"],
         "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => {
@@ -109,6 +118,12 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
         "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
+        "menubar.mode" => &["simple", "sections"],
+        "menubar.new_item_section" => &["shown", "hidden"],
+        "menubar.own.icon" => &["default", "none"],
+        "menubar.reveal.always_hidden_modifier" => &["alt", "shift", "none"],
+        "menubar.bar.use" => &["notch", "always", "never"],
+        "menubar.appearance.shape" => &["full", "split", "rounded"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
         _ => return None,
     })
@@ -204,6 +219,16 @@ impl SettingsUi {
                     crate::data::ask_clear(a, key.trim_start_matches("storage."));
                 } else if crate::input_page::set_value(a, &key, &toml_value).await {
                     // 입력 페이지의 장치·스킴 행이다.
+                } else if let Some((module, key)) = key.strip_prefix("module:").and_then(|k| k.split_once(':')) {
+                    // 모듈이 `ui.settings.<모듈>`로 내놓은 행은 그 모듈이 처리한다.
+                    let value: toml::Value = toml::from_str::<toml::Table>(&format!("v = {toml_value}"))
+                        .ok()
+                        .and_then(|mut t| t.remove("v"))
+                        .unwrap_or(toml::Value::String(toml_value.clone()));
+                    let intent = serde_json::json!({ "key": key, "value": value });
+                    if let Err(e) = a.manager.intent(module, "settings", intent).await {
+                        a.hud.show(&x_core::Feedback::warning("icon.warning", e.message()));
+                    }
                 } else if let Some(cmd) = key.strip_prefix("keymap.") {
                     let v = toml_value.trim().trim_matches('"').to_string();
                     if let Err(e) = write_binding(a, cmd, &v) {
@@ -312,6 +337,10 @@ impl SettingsUi {
                     .collect(),
             },
             (toml::Value::String(s), None) => ControlVm::Text { value: s.clone() },
+            // 표의 목록(구역 세트, 규칙)은 글자로 고치면 깨지므로 보여 주기만 한다.
+            (toml::Value::Array(arr), _) if arr.iter().any(|v| v.is_table()) => {
+                ControlVm::Info { value: arr.len().to_string() }
+            }
             (toml::Value::Array(arr), _) => ControlVm::List {
                 values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect(),
             },
@@ -396,7 +425,33 @@ impl SettingsUi {
             sections.extend(crate::input_page::sections(a));
         }
         if id == "window" {
-            sections.push(SettingSectionVm { title: String::new(), rows: vec![crate::setup::set_row(a)] });
+            sections.push(SettingSectionVm {
+                title: String::new(),
+                rows: vec![crate::setup::set_row(a), crate::keymap_page::window_radial_row(a)],
+            });
+        }
+        // 설정 값이 아닌 목록(저장한 배치 등)은 모듈이 신호로 내놓는다.
+        if let Some(v) = a.manager.env().bus.get(&format!("ui.settings.{id}"))
+            && let Ok(mut own) = serde_json::from_value::<Vec<SettingSectionVm>>(v)
+        {
+            sections.append(&mut own);
+        }
+        if id == "menubar" {
+            // "X 항목"을 맨 앞에 둔다: 모든 모듈의 위젯을 한 목록으로 켜고 끈다 (FR-MNB-002).
+            let own_title = a.localizer.text("settings.section.menubar.own");
+            let at = sections.iter().position(|s| s.title == own_title);
+            let mut own = at.map(|i| sections.remove(i)).unwrap_or(SettingSectionVm { title: own_title, rows: vec![] });
+            for k in crate::menubar_host::widget_keys(a) {
+                if let Some(v) = a.config.get(&k) {
+                    own.rows.push(Self::row(a, &k, &v));
+                }
+            }
+            // 구획 이름이 모듈 이름과 같은 것은 `[menubar]` 바로 아래 값이다.
+            if let Some(s) = sections.iter_mut().find(|s| s.title == title) {
+                s.title = a.localizer.text("settings.section.menubar.others");
+            }
+            sections.insert(0, own);
+            sections.push(crate::menubar_host::data_section(a));
         }
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.get(id);
@@ -438,6 +493,9 @@ impl SettingsUi {
         let summary = summary(a, &caps.iter().map(|c| &c.1).collect::<Vec<_>>());
         for (name, c) in caps {
             availability.push(cap_vm(a, name, c));
+        }
+        if id == "menubar" {
+            availability = crate::menubar_host::availability(a);
         }
         if id == "input" {
             if a.input.bypassed() {
@@ -866,10 +924,64 @@ fn remove_binding(a: &Agent, cmd: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// 커맨드에 인자를 채운 프리셋을 만들고 단축키를 배정한다 (FR-MNB-054). 단축키가 비면 둘 다 지운다.
+pub fn bind_preset(
+    a: &Agent,
+    name: &str,
+    title: &str,
+    command: &str,
+    args_json: &str,
+    chord: &str,
+) -> Result<(), x_core::CommandError> {
+    let id = format!("user.preset.{name}");
+    let failed = |_| x_core::CommandError::failed("settings.preset.failed");
+    if !CommandId::is_valid(&id) {
+        return Err(failed(()));
+    }
+    if chord.is_empty() {
+        remove_binding(a, &id).map_err(|_| failed(()))?;
+    } else {
+        // 단축키가 겹치거나 틀리면 프리셋도 만들지 않는다.
+        write_binding(a, &id, chord).map_err(|_| x_core::CommandError::failed("settings.preset.bad_chord"))?;
+    }
+    let path = a.config.file_path(x_config::ConfigFile::Commands);
+    let src = std::fs::read_to_string(&path).unwrap_or_else(|_| "schema = 1\n".into());
+    let mut doc: toml_edit::DocumentMut = src.parse().map_err(|_| failed(()))?;
+    let list = doc.entry("preset").or_insert(toml_edit::Item::ArrayOfTables(Default::default()));
+    let list = list.as_array_of_tables_mut().ok_or_else(|| failed(()))?;
+    list.retain(|t| t.get("name").and_then(|v| v.as_str()) != Some(name));
+    if !chord.is_empty() {
+        let mut t = toml_edit::Table::new();
+        t["name"] = toml_edit::value(name);
+        t["title"] = toml_edit::value(title);
+        t["command"] = toml_edit::value(command);
+        let args: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(args_json).map_err(|_| failed(()))?;
+        let mut inline = toml_edit::InlineTable::new();
+        for (k, v) in &args {
+            if let Some(s) = v.as_str() {
+                inline.insert(k, s.into());
+            }
+        }
+        t["args"] = toml_edit::value(inline);
+        list.push(t);
+    }
+    x_config::atomic_write(&path, doc.to_string().as_bytes()).map_err(|_| failed(()))?;
+    a.config.reload();
+    a.apply_user_commands();
+    a.apply_keymap();
+    Ok(())
+}
+
 pub fn show_safe_mode(a: &Arc<Agent>) {
     let (reason, suspect, reverted, blamed) = {
         let l = a.launch.lock();
-        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone(), l.reverted.clone(), l.blamed.clone())
+        (
+            l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()),
+            l.suspect.clone(),
+            l.reverted.clone(),
+            l.blamed.clone(),
+        )
     };
     let modules = a
         .manager

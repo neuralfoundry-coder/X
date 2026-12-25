@@ -54,6 +54,10 @@ impl ControlHandler for Handler {
         match method {
             "command.run" => {
                 let id = params["id"].as_str().ok_or_else(|| RpcError::invalid_params("id"))?;
+                // `ui.*`는 화면용이고 메뉴바 항목 제목 같은 개인 정보가 들어 있다. 목록과 구독에서도 뺀다.
+                if id.starts_with("ui.") {
+                    return Ok(Value::Null);
+                }
                 let args = params.get("args").cloned().unwrap_or(json!({}));
                 let (p, loc) = (peer.clone(), a.localizer.clone());
                 let watch: x_command::RunProgressFn = Arc::new(move |run, u| {

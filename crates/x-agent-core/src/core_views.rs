@@ -11,19 +11,23 @@ use x_viewmodel::*;
 use crate::Agent;
 
 /// 중심에서 이만큼(pt) 벗어나야 방향으로 본다.
-const RADIAL_DEAD_ZONE: f64 = 24.0;
+const RADIAL_DEAD_ZONE: i32 = 24;
+/// [`x_command::DIRECTIONS`]에서 오른쪽의 번호.
+const RIGHT: usize = 2;
 
 #[derive(Default)]
 pub struct CoreViews {
     cheat: Mutex<Option<String>>,
-    radial: Mutex<Option<OpenRadial>>,
+    radial: Mutex<OpenRadial>,
     /// 지금 떠 있는 시트.
     sheet: Mutex<Option<String>>,
 }
 
+#[derive(Default)]
 struct OpenRadial {
-    menu: x_command::RadialMenu,
-    selected: Option<usize>,
+    generation: u64,
+    menu: Option<x_command::RadialMenu>,
+    hold: bool,
 }
 
 fn to_json(v: &impl serde::Serialize) -> serde_json::Value {
@@ -72,12 +76,6 @@ impl CoreViews {
                 a.invoke(&command, serde_json::json!({}), Origin::Palette, false);
             }
             CoreViewIntent::CheatsheetClose => self.close_cheatsheet(a),
-            CoreViewIntent::RadialMove { dx, dy } => self.radial_move(a, dx, dy),
-            CoreViewIntent::RadialRelease => self.radial_release(a),
-            CoreViewIntent::RadialClose => {
-                self.radial.lock().take();
-                self.hide_radial(a);
-            }
             CoreViewIntent::PanelSearch { text } => a.status.search(a, text),
             CoreViewIntent::PanelRun { command } => {
                 a.panel(false);
@@ -94,7 +92,6 @@ impl CoreViews {
                     })
                     .await
             }
-            CoreViewIntent::IconVisibility { visible } => a.status.set_icon_visible(visible),
             CoreViewIntent::KeyLayoutChanged => a.apply_keymap(),
         }
     }
@@ -133,15 +130,16 @@ impl CoreViews {
 
     // ───────────────────────────── 방사형 메뉴 ─────────────────────────────
 
-    /// 방사형 메뉴를 연 단축키(또는 그것을 담은 프리셋)를 뗐다: 가리키던 것을 실행하고 닫는다.
+    /// 방사형 메뉴를 연 단축키(또는 그것을 담은 프리셋)를 뗐다: 셸이 가리키던 것을 답하게 한다.
     pub fn on_released(&self, a: &Arc<Agent>, command: &str) {
         let ours = || a.dispatcher.targets(&CommandId::new(command)).iter().any(|(c, _)| c.as_str() == RADIAL_SHOW);
-        if self.radial.lock().is_some() && (command == RADIAL_SHOW || ours()) {
-            self.radial_release(a);
+        if self.radial.lock().menu.is_some() && (command == RADIAL_SHOW || ours()) {
+            self.push_radial(a, true);
         }
     }
 
-    pub fn open_radial(&self, a: &Agent, name: Option<&str>) -> Result<(), LocalizedText> {
+    /// `hold`면 수식키나 단축키를 뗄 때 고른 것으로 본다. 다른 표면에서 열면 클릭으로 고른다.
+    pub fn open_radial(&self, a: &Agent, name: Option<&str>, hold: bool) -> Result<(), LocalizedText> {
         let (menus, _) = x_command::parse_radial(a.config.get("command.radial").as_ref(), &a.dispatcher.registry());
         let menu = match name {
             Some(n) => menus.into_iter().find(|m| m.name == n),
@@ -149,63 +147,67 @@ impl CoreViews {
         }
         .filter(|m| !m.items.is_empty())
         .ok_or_else(|| LocalizedText::new("command.radial.none"))?;
-        *self.radial.lock() = Some(OpenRadial { menu, selected: None });
-        self.push_radial(a);
+        {
+            let mut r = self.radial.lock();
+            r.generation += 1;
+            (r.menu, r.hold) = (Some(menu), hold);
+        }
+        self.push_radial(a, false);
         Ok(())
     }
 
-    fn push_radial(&self, a: &Agent) {
-        let g = self.radial.lock();
-        let Some(r) = g.as_ref() else { return };
+    fn push_radial(&self, a: &Agent, commit: bool) {
+        let r = self.radial.lock();
         let reg = a.dispatcher.registry();
-        let items = r
-            .menu
-            .items
-            .iter()
-            .filter_map(|i| {
-                let spec = &reg.get(&i.command)?.spec;
-                Some(RadialItemVm {
-                    direction: i.direction as u8,
-                    title: a.localizer.render(&spec.title),
-                    icon: spec.icon.clone(),
-                    disabled_reason: a
-                        .dispatcher
-                        .availability(&i.command)
-                        .err()
-                        .map(|e| a.localizer.render(&e.message())),
-                })
+        // 화면의 항목은 오른쪽에서 시계 방향이다.
+        let slot = |n: usize| {
+            let dir = (n + RIGHT) % x_command::DIRECTIONS.len();
+            let i = r.menu.as_ref()?.items.iter().find(|i| i.direction == dir)?;
+            let spec = &reg.get(&i.command)?.spec;
+            Some(overlay::RadialItemVm {
+                title: a.localizer.render(&spec.title),
+                icon: spec.icon.clone(),
+                preview: None,
+                enabled: a.dispatcher.availability(&i.command).is_ok(),
             })
-            .collect();
-        let vm = RadialVm { visible: true, menu: r.menu.name.clone(), items, selected: r.selected.map(|s| s as u8) };
-        drop(g);
-        a.shell.view(VIEW_RADIAL, to_json(&vm));
+        };
+        let empty =
+            || overlay::RadialItemVm { title: String::new(), icon: String::new(), preview: None, enabled: false };
+        let vm = overlay::RadialVm {
+            visible: r.menu.is_some(),
+            generation: r.generation,
+            items: match r.menu {
+                Some(_) => (0..x_command::DIRECTIONS.len()).map(|n| slot(n).unwrap_or_else(empty)).collect(),
+                None => vec![],
+            },
+            dead_zone: RADIAL_DEAD_ZONE,
+            hold: r.hold,
+            commit,
+            motion: "system".into(),
+            cancel_label: a.localizer.text("window.radial.cancel"),
+            choose_command: "command.radial.choose".into(),
+            size_command: String::new(),
+        };
+        drop(r);
+        a.shell.view(overlay::kind::RADIAL, to_json(&vm));
     }
 
-    fn hide_radial(&self, a: &Agent) {
-        let vm = RadialVm { visible: false, menu: String::new(), items: vec![], selected: None };
-        a.shell.view(VIEW_RADIAL, to_json(&vm));
-    }
-
-    fn radial_move(&self, a: &Agent, dx: f64, dy: f64) {
-        {
-            let mut g = self.radial.lock();
-            let Some(r) = g.as_mut() else { return };
-            let dir = x_command::direction_at(dx, dy, RADIAL_DEAD_ZONE)
-                .filter(|d| r.menu.items.iter().any(|i| i.direction == *d));
-            if dir == r.selected {
+    /// 셸이 고른 항목. 없으면 취소다. 지난 메뉴의 답은 버린다.
+    pub fn choose_radial(&self, a: &Arc<Agent>, generation: Option<i64>, item: Option<i64>) {
+        let menu = {
+            let mut r = self.radial.lock();
+            if generation != Some(r.generation as i64) {
                 return;
             }
-            r.selected = dir;
+            r.menu.take()
+        };
+        let Some(menu) = menu else { return };
+        self.push_radial(a, false);
+        let n = x_command::DIRECTIONS.len();
+        let dir = item.and_then(|i| usize::try_from(i).ok()).filter(|i| *i < n).map(|i| (i + RIGHT) % n);
+        if let Some(i) = menu.items.into_iter().find(|i| Some(i.direction) == dir) {
+            a.run_detached(i.command, i.args, Origin::Hotkey);
         }
-        self.push_radial(a);
-    }
-
-    fn radial_release(&self, a: &Arc<Agent>) {
-        let Some(r) = self.radial.lock().take() else { return };
-        self.hide_radial(a);
-        // 가운데에서 떼면 취소다.
-        let Some(i) = r.selected.and_then(|d| r.menu.items.into_iter().find(|i| i.direction == d)) else { return };
-        a.run_detached(i.command, i.args, Origin::Hotkey);
     }
 }
 

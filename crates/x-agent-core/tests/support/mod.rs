@@ -139,9 +139,10 @@ pub fn rows(sections: &[SettingSectionVm]) -> Vec<&SettingRowVm> {
 }
 
 pub fn row<'a>(sections: &'a [SettingSectionVm], key: &str) -> &'a SettingRowVm {
-    rows(sections).into_iter().find(|r| r.key == key).unwrap_or_else(|| {
-        panic!("{key}: {:?}", rows(sections).iter().map(|r| &r.key).collect::<Vec<_>>())
-    })
+    rows(sections)
+        .into_iter()
+        .find(|r| r.key == key)
+        .unwrap_or_else(|| panic!("{key}: {:?}", rows(sections).iter().map(|r| &r.key).collect::<Vec<_>>()))
 }
 
 pub fn app(id: &str, name: &str, running: bool) -> x_pal::AppEntry {
@@ -156,7 +157,10 @@ pub fn app(id: &str, name: &str, running: bool) -> x_pal::AppEntry {
 
 /// 상태를 바꿀 수 있는 권한 조회.
 #[derive(Default)]
-pub struct Perms(pub Mutex<std::collections::HashMap<x_pal::Permission, x_pal::PermissionState>>, pub Mutex<Vec<String>>);
+pub struct Perms(
+    pub Mutex<std::collections::HashMap<x_pal::Permission, x_pal::PermissionState>>,
+    pub Mutex<Vec<String>>,
+);
 
 impl x_pal::Permissions for Perms {
     fn status(&self, p: x_pal::Permission) -> x_pal::PermissionState {

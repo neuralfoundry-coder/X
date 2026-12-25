@@ -6,6 +6,9 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+pub mod menubar;
+pub mod overlay;
+
 use serde::{Deserialize, Serialize};
 
 pub mod core_views;
@@ -227,6 +230,8 @@ pub struct StatusItemsVm {
     /// X 아이콘의 상태 표시 (깨어 있음, 비상 해제 등).
     pub main_icon: String,
     pub main_badge: String,
+    /// X 아이콘을 메뉴바에 두는가 (FR-MNB-004).
+    pub main_visible: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -23,6 +23,10 @@ pub fn command_manifest() -> ModuleManifest {
             .arg(ArgSpec::new("tile", ArgKind::String))
             .concurrency(Concurrency::Ignore),
         CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)),
+        CommandSpec::new("command.radial.choose", "icon.command")
+            .hidden()
+            .arg(ArgSpec::new("generation", ArgKind::Int { min: Some(0), max: None }).required())
+            .arg(ArgSpec::new("item", ArgKind::Int { min: Some(0), max: Some(7) })),
         CommandSpec::new("command.macro.run", "icon.command")
             .arg(ArgSpec::new("name", ArgKind::String).required())
             .tier(Tier::Pro),
@@ -55,7 +59,15 @@ pub fn settings_manifest() -> ModuleManifest {
         "settings.license.pro",
     ];
     let hidden = |id: &str| CommandSpec { hidden: true, ..CommandSpec::new(id, "icon.settings") };
+    // 모듈이 설정 파일과 프리셋을 쓰는 통로. 코어 내부 호출만 받는다.
+    let internal = |id: &str, args: &[&str]| {
+        let mut c = CommandSpec::new(id, "icon.settings");
+        c.args = args.iter().map(|a| ArgSpec::new(a, ArgKind::String)).collect();
+        c.hidden = true;
+        c
+    };
     m.commands = vec![
+        internal("settings.preset.bind", &["name", "title", "command", "args", "chord"]),
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
@@ -109,6 +121,11 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
         CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
         CommandSpec::new("settings.config.reload", "icon.settings"),
+        // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
+        CommandSpec::new("settings.config.set", "icon.settings")
+            .hidden()
+            .arg(ArgSpec::new("key", ArgKind::String).required())
+            .arg(ArgSpec::new("value", ArgKind::String).required()),
         CommandSpec::new("settings.config.reset", "icon.settings")
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm)

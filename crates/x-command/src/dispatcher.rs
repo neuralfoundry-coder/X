@@ -11,7 +11,7 @@ use x_core::bus::CoreEvent;
 use x_core::manager::ModuleManager;
 use x_core::*;
 use x_i18n::LocalizedText;
-use x_pal::{Capability, OsKind};
+use x_pal::{Capability, OsKind, Permission};
 
 use crate::registry::Registry;
 use crate::undo::{RuleUndo, UndoStack};
@@ -240,6 +240,17 @@ impl Dispatcher {
             return Err(CommandError::Unavailable {
                 reason: LocalizedText::new("command.not_in_this_version"),
                 capability: Capability::unsupported("command.not_in_this_version"),
+            });
+        }
+        // 창을 다룰 수 없는 환경이면 배치 커맨드를 이유와 함께 비활성으로 보인다 (FR-WIN-083).
+        // 권한이 없는 경우(Blocked)는 실행해 보고 안내해야 하므로 막지 않는다.
+        if e.module == "window"
+            && e.spec.permissions.contains(&Permission::Accessibility)
+            && let Capability::Unsupported { reason } = self.manager.env().platform.windows.capabilities()
+        {
+            return Err(CommandError::Unavailable {
+                reason: reason.clone(),
+                capability: Capability::Unsupported { reason },
             });
         }
         Ok(())

@@ -303,7 +303,10 @@ impl Inner {
                 let key = if steps > 0 { Key::Equal } else { Key::Minus };
                 self.synth.send(SynthMsg::Tap { chord: Chord { mods, key }, times: steps.unsigned_abs() });
             }
-            HookMsg::Hotkey { .. } | HookMsg::HotkeyReleased { .. } | HookMsg::SequenceStart { .. } => {}
+            HookMsg::Hotkey { .. }
+            | HookMsg::HotkeyReleased { .. }
+            | HookMsg::SequenceStart { .. }
+            | HookMsg::Drag(_) => {}
         }
     }
 

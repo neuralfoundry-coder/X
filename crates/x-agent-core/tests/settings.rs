@@ -21,7 +21,9 @@ fn rectangle_home(d: &x_config::Dirs) -> PathBuf {
     let dir = home.join("Library/Preferences");
     std::fs::create_dir_all(&dir).unwrap();
     let key = |n: &str, code: u32| {
-        format!("<key>{n}</key><dict><key>keyCode</key><integer>{code}</integer><key>modifierFlags</key><integer>1572864</integer></dict>")
+        format!(
+            "<key>{n}</key><dict><key>keyCode</key><integer>{code}</integer><key>modifierFlags</key><integer>1572864</integer></dict>"
+        )
     };
     let body = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict><key>gapSize</key><real>8</real>{}{}</dict></plist>",
@@ -82,7 +84,9 @@ async fn fr_set_001_onboarding_walks_through() {
     assert_eq!((s.title.as_str(), s.step), ("준비됐습니다", Some((3, 3))));
     // 유효한 단축키와 비상 해제 조합이 보인다 (FR-INP-065).
     assert!(labels(&s).iter().any(|l| l.contains("왼쪽 절반")), "{:?}", labels(&s));
-    assert!(rows(&s.sections).iter().any(|r| r.control == ControlVm::Info { value: "양쪽 Shift를 누른 채 Esc".into() }));
+    assert!(
+        rows(&s.sections).iter().any(|r| r.control == ControlVm::Info { value: "양쪽 Shift를 누른 채 Esc".into() })
+    );
     // 통계는 기본으로 꺼져 있다.
     assert_eq!(row(&s.sections, "telemetry.usage").control, ControlVm::Toggle { on: false });
     assert_eq!(row(&s.sections, "autostart").control, ControlVm::Toggle { on: true });
@@ -188,12 +192,11 @@ async fn fr_set_016_import_preview_apply_undo() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_019_shortcut_clashes_and_sets() {
     let r = rig_with("clash", with_apps(&[(RECT_ID, "Rectangle", false)]), None).await;
-    std::fs::write(r.dirs.config.join("keymap.toml"), "[bindings]\n\"power.awake.toggle\" = \"Cmd+Alt+Left\"\n").unwrap();
+    std::fs::write(r.dirs.config.join("keymap.toml"), "[bindings]\n\"power.awake.toggle\" = \"Cmd+Alt+Left\"\n")
+        .unwrap();
     r.run("settings.config.reload", json!({}), Origin::Cli).await.unwrap();
     r.run("settings.import.start", json!({"app": "rectangle"}), Origin::Palette).await.unwrap();
-    let find = |s: &SheetVm| {
-        rows(&s.sections).into_iter().find(|r| r.label.contains("왼쪽 절반")).cloned().unwrap()
-    };
+    let find = |s: &SheetVm| rows(&s.sections).into_iter().find(|r| r.label.contains("왼쪽 절반")).cloned().unwrap();
     let x = find(&r.rec.sheet());
     assert_eq!(x.control, ControlVm::Toggle { on: false }, "이미 정한 조합은 지키고 끈 채로 보인다");
     assert!(x.error.is_some());
@@ -251,7 +254,9 @@ async fn fr_set_069_070_bundle_round_trip() {
     // 손상된 파일은 사유를 보이고 아무것도 바꾸지 않는다.
     let broken = b.dirs.data.join("broken.xbundle");
     std::fs::write(&broken, b"PK\x03\x04junk").unwrap();
-    let e = b.run("settings.bundle.import", json!({"path": broken.display().to_string()}), Origin::Url("test".into())).await;
+    let e = b
+        .run("settings.bundle.import", json!({"path": broken.display().to_string()}), Origin::Url("test".into()))
+        .await;
     assert!(e.is_err());
     b.a.shutdown();
     r.a.shutdown();
@@ -383,7 +388,10 @@ async fn fr_set_058_disable_shows_impact() {
     let s = r.rec.sheet();
     assert_eq!(s.id, "module-disable");
     let values: Vec<_> = rows(&s.sections).iter().map(|r| format!("{} {:?}", r.label, r.control)).collect();
-    assert!(values.iter().any(|v| v.contains("단축키")) && values.iter().any(|v| v.contains("회의 배치")), "{values:?}");
+    assert!(
+        values.iter().any(|v| v.contains("단축키")) && values.iter().any(|v| v.contains("회의 배치")),
+        "{values:?}"
+    );
     assert!(r.a.manager().is_enabled("window"));
     r.button("module-disable", "disable").await;
     assert!(!r.a.manager().is_enabled("window"));
@@ -508,7 +516,11 @@ async fn fr_set_051_search_and_links() {
     ] {
         r.intent(json!({"intent": "search", "text": q})).await;
         let hits = r.settings_vm().search_results;
-        assert!(hits.iter().take(5).any(|h| h.id.contains(want)), "{q}: {:?}", hits.iter().map(|h| &h.id).collect::<Vec<_>>());
+        assert!(
+            hits.iter().take(5).any(|h| h.id.contains(want)),
+            "{q}: {:?}",
+            hits.iter().map(|h| &h.id).collect::<Vec<_>>()
+        );
     }
     r.intent(json!({"intent": "search", "text": "qqqzzz"})).await;
     assert!(r.settings_vm().search_results.is_empty());
@@ -572,14 +584,33 @@ async fn fr_set_120_every_page_is_translated() {
             strings(&vm, &mut seen, &n.id);
         }
         strings(&serde_json::to_value(r.rec.sheet()).unwrap(), &mut seen, "sheet");
-        let shown = ["title", "label", "description", "text", "summary", "usage", "disabled_reason", "reason", "options"];
+        let shown =
+            ["title", "label", "description", "text", "summary", "usage", "disabled_reason", "reason", "options"];
         let raw: std::collections::BTreeSet<_> = seen
             .iter()
             .filter(|(at, _)| shown.contains(&at.as_str()))
             .map(|(_, s)| s.as_str())
             .filter(|s| {
-                let dotted = s.contains('.') && !s.contains(' ') && s.chars().all(|c| c.is_ascii_lowercase() || "._-0123456789".contains(c));
-                dotted && ["settings.", "setup.", "cmd.", "module.", "keymap.", "license.", "sync.", "update.", "storage.", "arg.", "error."].iter().any(|p| s.starts_with(p)) && !cat.has(x_i18n::Lang::Ko, s)
+                let dotted = s.contains('.')
+                    && !s.contains(' ')
+                    && s.chars().all(|c| c.is_ascii_lowercase() || "._-0123456789".contains(c));
+                dotted
+                    && [
+                        "settings.",
+                        "setup.",
+                        "cmd.",
+                        "module.",
+                        "keymap.",
+                        "license.",
+                        "sync.",
+                        "update.",
+                        "storage.",
+                        "arg.",
+                        "error.",
+                    ]
+                    .iter()
+                    .any(|p| s.starts_with(p))
+                    && !cat.has(x_i18n::Lang::Ko, s)
             })
             .collect();
         assert!(raw.is_empty(), "{lang}: {raw:?}");
