@@ -16,6 +16,7 @@ x-exthost.workspace = true
 x-pal-sandbox.workspace = true
 
 [dev-dependencies]
+sha2 = "0.10"
 wat = "1"
 wit-parser = "0.264"
 wit-component = "0.264"

@@ -45,8 +45,15 @@ impl CoreViews {
     // ───────────────────────────── 시트 ─────────────────────────────
 
     pub fn show_sheet(&self, a: &Agent, vm: SheetVm) {
-        *self.sheet.lock() = vm.visible.then(|| vm.id.clone());
+        let before = std::mem::replace(&mut *self.sheet.lock(), vm.visible.then(|| vm.id.clone()));
         a.shell.view(VIEW_SHEET, to_json(&vm));
+        if let Some(b) = before.filter(|b| *b != vm.id) {
+            a.extensions.sheet_covered(&b);
+        }
+    }
+
+    pub fn sheet_open(&self) -> bool {
+        self.sheet.lock().is_some()
     }
 
     pub fn close_sheet(&self, a: &Agent, id: &str) {
@@ -56,6 +63,7 @@ impl CoreViews {
             *s = None;
             drop(s);
             a.shell.view(VIEW_SHEET, to_json(&SheetVm { id: id.into(), ..Default::default() }));
+            a.extensions.sheet_closed();
         }
     }
 
@@ -285,8 +293,7 @@ impl Agent {
                 self.views.close_sheet(self, id);
             }
             crate::setup::SHEET => crate::setup::sheet_button(self, button).await,
-            crate::extensions::CONSENT_SHEET => crate::extensions::consent_button(self, button),
-            crate::extensions::ASK_SHEET => crate::extensions::ask_button(self, button),
+            id if id.starts_with(crate::extensions::SHEETS) => crate::extensions::sheet_button(self, id, button),
             crate::compat::SHEET => crate::compat::sheet_button(self, button).await,
             crate::import::SHEET => crate::import::sheet_button(self, button).await,
             crate::conflicts::SHEET | crate::conflicts::ENABLE_SHEET | crate::conflicts::DISABLE_SHEET => {

@@ -17,21 +17,21 @@ use async_trait::async_trait;
 use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::mpsc;
 use x_command::CoreHandler;
 use x_core::bus::CoreEvent;
 use x_core::ext_view::*;
 use x_core::store::StateStore;
 use x_core::*;
 use x_i18n::LocalizedText;
-use x_ipc::ext::{Answer, Ask, Call, Event, Fault, FromHost, Item, View, clamp_items, clamp_line};
+use x_ipc::ext::{Answer, Ask, Call, Event, Fault, FromHost, Item, MAX_ARGS, View, clamp_items, clamp_line};
 
 use crate::Agent;
-use host::{Failure, Host};
-use manifest::Manifest;
+use host::{Failure, Host, Target, Turn};
+use manifest::{Loaded, Manifest};
 use storage::Storage;
 
-pub use page::{ASK_SHEET, CONSENT_SHEET, ask_button, consent_button, page, set_value};
+pub use page::{SHEETS, page, set_value, sheet_button};
 
 /// 개발 모드. 서명을 확인할 스토어가 없는 지금은 이것을 켜야 확장이 돈다 (docs/10 §7.3).
 pub const DEV_MODE: &str = "settings.extensions.developer_mode";
@@ -41,6 +41,8 @@ const OPEN_ITEM: &str = "ext.item.open";
 const CLOSED_MODULES: &[&str] = &["settings", "command", "context", x_command::USER_MODULE, x_command::EXT_MODULE];
 /// 클립보드 히스토리는 어떤 확장도 다룰 수 없다 (docs/10 §4.2).
 const CLOSED_PREFIX: &str = "launcher.clipboard.";
+/// 처리하지 못하고 쌓아 두는 화면 이벤트의 수. 넘으면 버린다.
+const MAX_EVENTS: usize = 64;
 
 /// 이 기기의 기록. 사용자가 켜면서 본 권한과 그 뒤에 거둔 권한.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -51,12 +53,21 @@ struct Record {
     storage: u64,
     #[serde(default)]
     revoked: BTreeSet<String>,
+    /// 동의한 내용의 해시와 폴더. 옛 기록에는 없어서 비어 있고, 그러면 다시 동의를 받는다.
+    #[serde(default)]
+    digest: String,
+    #[serde(default)]
+    folder: String,
 }
 
 #[derive(Clone)]
 struct Ext {
     m: Manifest,
     dir: PathBuf,
+    /// 폴더 이름. 확장 폴더 바로 아래에만 둔다.
+    folder: String,
+    digest: String,
+    component: [u8; 32],
     rec: Record,
 }
 
@@ -78,8 +89,23 @@ impl Ext {
     fn grew(&self) -> bool {
         self.m.storage > self.rec.storage || !self.wants().is_subset(&self.rec.seen)
     }
+    /// 동의한 뒤로 파일이나 폴더가 바뀌었는가. 같은 ID를 쓰는 다른 코드가 동의를 물려받지 못한다.
+    fn changed(&self) -> bool {
+        self.rec.digest != self.digest || self.rec.folder != self.folder
+    }
     fn on(&self) -> bool {
-        self.rec.enabled && !self.grew()
+        self.rec.enabled && !self.changed() && !self.grew()
+    }
+    fn target(&self) -> Target {
+        Target {
+            ext: self.m.id.clone(),
+            file: self.dir.join(manifest::COMPONENT),
+            sha256: self.component,
+            digest: self.digest.clone(),
+        }
+    }
+    fn storage(&self, a: &Agent) -> Storage {
+        Storage::new(&a.dirs.data.join("extension-data"), &self.m.id, &self.folder, self.m.storage)
     }
     fn allows(&self, perm: &str) -> bool {
         self.on() && self.wants().contains(perm) && !self.rec.revoked.contains(perm)
@@ -90,26 +116,27 @@ impl Ext {
 struct Ui {
     /// 화면을 띄운 확장.
     owner: Option<String>,
+    /// 화면이 새로 뜰 때마다 는다. 지난 화면에서 온 이벤트를 새 화면에 전하지 않는다.
+    shown: u64,
     /// 사용자가 시킨 일을 하는 중인 확장: (겹친 수, 화면을 띄워도 되는 수).
     acting: HashMap<String, (u32, u32)>,
 }
 
-type AskReply = oneshot::Sender<bool>;
+/// 한 확장의 이벤트 통로: (화면 번호, 한 일).
+type Events = mpsc::Sender<(u64, ExtAction)>;
 
 #[derive(Default)]
 pub struct Extensions {
     pub(crate) host: Host,
-    /// 호스트 안의 번호 → 확장.
-    names: Mutex<HashMap<u32, String>>,
     list: RwLock<BTreeMap<String, Ext>>,
     /// 읽지 못한 폴더와 이유.
     issues: RwLock<Vec<(String, LocalizedText)>>,
     /// 마지막으로 읽을 때의 개발 모드.
     dev: Mutex<Option<bool>>,
     ui: Mutex<Ui>,
-    events: Mutex<Option<mpsc::UnboundedSender<ExtEvent>>>,
-    consent: Mutex<Option<String>>,
-    asking: Mutex<Option<AskReply>>,
+    /// 확장마다 따로 둔다. 한 확장이 늦어도 다른 확장의 화면은 멈추지 않는다.
+    events: Mutex<HashMap<String, Events>>,
+    asks: page::Asks,
 }
 
 impl Agent {
@@ -123,27 +150,35 @@ impl Agent {
     }
 
     #[doc(hidden)]
+    pub fn set_extension_call_limit_for_test(&self, limit: std::time::Duration) {
+        self.extensions.host.set_call_limit_for_test(limit);
+    }
+
+    #[doc(hidden)]
+    pub async fn extension_search_for_test(self: &Arc<Self>, ext: &str, query: &str) -> Vec<String> {
+        search(self, ext, query, 5).await.into_iter().map(|h| h.title).collect()
+    }
+
+    /// 호스트를 띄운 뒤로 인스턴스를 연 횟수.
+    #[doc(hidden)]
+    pub fn extension_opens_for_test(&self) -> u32 {
+        self.extensions.host.opens()
+    }
+
+    #[doc(hidden)]
     pub fn extension_host_running(&self) -> bool {
         self.extensions.host.running()
     }
 }
 
-/// 처리기와 이벤트 통로를 건다. 한 번만 부른다.
+/// 처리기를 건다. 한 번만 부른다.
 pub fn start(a: &Arc<Agent>) {
     let me = Arc::downgrade(a);
     a.dispatcher.register_core(x_command::EXT_MODULE, Arc::new(ExtHandler(me.clone())));
-    let of = me.clone();
+    let of = me;
     a.dispatcher.set_ext_declared(Arc::new(move |ext, c| {
         of.upgrade().is_some_and(|a| a.extensions.allows(ext, &call_perm(c.as_str())) && callable(&a, c.as_str()))
     }));
-    let (tx, mut rx) = mpsc::unbounded_channel::<ExtEvent>();
-    *a.extensions.events.lock() = Some(tx);
-    a.handle.spawn(async move {
-        while let Some(e) = rx.recv().await {
-            let Some(a) = me.upgrade() else { break };
-            on_event(&a, e).await;
-        }
-    });
 }
 
 pub fn dev_mode(a: &Agent) -> bool {
@@ -162,10 +197,11 @@ fn callable(a: &Agent, id: &str) -> bool {
     })
 }
 
-/// 동의만으로 부르게 해도 되는가. 나머지는 처음 부를 때 다시 묻는다 (docs/10 §4.2).
+/// 동의만으로 부르게 해도 되는가. 나머지는 부를 때마다 묻는다 (docs/10 §4.2). 넘긴 인자 때문에 묻는 것은
+/// 디스패처가 정한다.
 fn plain(a: &Agent, id: &str) -> bool {
     let reg = a.dispatcher.registry();
-    reg.get(&CommandId::new(id)).is_some_and(|e| e.spec.risk == Risk::Safe && e.spec.risk_rules.is_empty())
+    reg.get(&CommandId::new(id)).is_some_and(|e| e.spec.risk == Risk::Safe && !e.spec.guarded)
 }
 
 fn specs(e: &Ext) -> impl Iterator<Item = CommandSpec> + '_ {
@@ -191,22 +227,32 @@ pub fn refresh(a: &Arc<Agent>) {
     let dev = dev_mode(a);
     *a.extensions.dev.lock() = Some(dev);
     let active = dev && !a.safe_mode.load(Ordering::SeqCst);
-    let mut list = BTreeMap::new();
+    let mut list: BTreeMap<String, Ext> = BTreeMap::new();
     let mut issues = Vec::new();
-    let mut dirs: Vec<PathBuf> =
-        std::fs::read_dir(a.extension_dir()).into_iter().flatten().flatten().map(|e| e.path()).collect();
+    // 개발 모드가 꺼져 있으면 보일 것도 돌릴 것도 없다. 파일을 읽지 않는다.
+    let found = dev.then(|| std::fs::read_dir(a.extension_dir()).ok()).flatten();
+    let mut dirs: Vec<PathBuf> = found.into_iter().flatten().flatten().map(|e| e.path()).collect();
     dirs.sort();
     for dir in dirs.into_iter().filter(|d| d.is_dir()) {
-        let name = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
-        match manifest::load(&dir) {
-            Ok(m) if list.contains_key(&m.id) => {
-                issues.push((name, LocalizedText::new("ext.error.duplicate").arg("what", &m.id)));
+        let folder = dir.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        let Loaded { m, digest, component } = match manifest::load(&dir) {
+            Ok(l) => l,
+            Err(e) => {
+                issues.push((folder, e));
+                continue;
             }
-            Ok(m) => {
-                let rec = a.db.get(x_command::EXT_MODULE, &m.id).and_then(|v| serde_json::from_value(v).ok());
-                list.insert(m.id.clone(), Ext { m, dir, rec: rec.unwrap_or_default() });
-            }
-            Err(e) => issues.push((name, e)),
+        };
+        let rec = a.db.get(x_command::EXT_MODULE, &m.id).and_then(|v| serde_json::from_value::<Record>(v).ok());
+        let e = Ext { m, dir, folder, digest, component, rec: rec.unwrap_or_default() };
+        let id = e.m.id.clone();
+        // 같은 ID가 여럿이면 동의한 폴더의 것을, 없으면 이름이 앞서는 것을 쓴다.
+        let twin = match list.get(&id) {
+            Some(_) if e.folder == e.rec.folder => list.insert(id.clone(), e).map(|old| old.folder),
+            Some(_) => Some(e.folder),
+            None => list.insert(id.clone(), e).map(|old| old.folder),
+        };
+        if let Some(folder) = twin {
+            issues.push((folder, LocalizedText::new("ext.error.duplicate").arg("what", id)));
         }
     }
     let on: Vec<&Ext> = list.values().filter(|e| active && e.on()).collect();
@@ -224,8 +270,8 @@ pub fn refresh(a: &Arc<Agent>) {
     a.dispatcher.set_extensions(all);
     *a.extensions.list.write() = list;
     *a.extensions.issues.write() = issues;
-    // 바뀌었을 수 있는 코드를 계속 돌리지 않는다.
-    a.extensions.host.stop();
+    a.extensions.events.lock().retain(|ext, _| on.contains(ext));
+    a.extensions.host.reset();
     a.extensions.drop_view(a, |owner| !on.contains(owner));
 }
 
@@ -291,38 +337,28 @@ impl Extensions {
         }
     }
 
-    pub fn on_message(&self, a: &Arc<Agent>, epoch: u64, m: FromHost) {
-        let name = |n: u32| self.names.lock().get(&n).cloned();
+    pub fn on_message(&self, a: &Arc<Agent>, epoch: u64, ext: &str, m: FromHost) {
         match m {
-            FromHost::Ask { id, ext, ask } => {
-                let Some(ext) = name(ext) else { return };
-                let a = a.clone();
+            FromHost::Ask { id, ask, .. } => {
+                let (a, ext) = (a.clone(), ext.to_string());
                 a.handle.clone().spawn(async move {
                     let r = answer(&a, &ext, ask).await;
-                    a.extensions.host.answer(epoch, id, r);
+                    a.extensions.host.answer(epoch, id, r).await;
                 });
             }
-            FromHost::Render { ext, view } => {
-                if let Some(ext) = name(ext) {
-                    self.render(a, &ext, view);
-                }
-            }
-            FromHost::Hud { ext, message } => {
-                let Some(e) = name(ext).and_then(|x| self.get(&x)) else { return };
+            FromHost::Render { view, .. } => self.render(a, ext, view),
+            FromHost::Hud { message, .. } => {
+                let Some(e) = self.get(ext) else { return };
                 // 사용자가 시키지 않은 일(검색)로는 알림을 띄울 수 없다. 누가 띄웠는지 늘 붙인다.
                 if self.ui.lock().acting.contains_key(&e.m.id) {
                     let t = LocalizedText::new("ext.hud").arg("name", &e.m.name).arg("message", clamp_line(message));
                     a.hud.show(&Feedback::info("icon.app", t));
                 }
             }
-            FromHost::CloseView { ext } => {
-                if let Some(ext) = name(ext) {
-                    self.drop_view(a, |o| o == ext);
-                }
-            }
+            FromHost::CloseView { .. } => self.drop_view(a, |o| o == ext),
             // 확장이 쓴 글에는 개인 정보가 있을 수 있다. 내용은 기록하지 않는다.
-            FromHost::Log { ext, message } => {
-                tracing::debug!(ext = name(ext).unwrap_or_default(), bytes = message.len(), "확장 로그");
+            FromHost::Log { message, .. } => {
+                tracing::debug!(ext, bytes = message.len(), "확장 로그");
             }
             FromHost::Hello { .. } | FromHost::Done { .. } => {}
         }
@@ -336,6 +372,7 @@ impl Extensions {
             if !own && !ui.acting.get(ext).is_some_and(|(_, view)| *view > 0) {
                 return;
             }
+            ui.shown += u64::from(!own);
             ui.owner.replace(ext.into()).filter(|p| p != ext)
         };
         if let Some(p) = previous {
@@ -355,14 +392,56 @@ impl Extensions {
         emit(a, SIGNAL_EXT_VIEW, json!(vm));
     }
 
-    /// 런처가 보낸 이벤트. 온 순서대로 하나씩 처리한다.
-    pub fn on_signal(&self, value: serde_json::Value) {
-        if let Ok(e) = serde_json::from_value::<ExtEvent>(value)
-            && let Some(tx) = self.events.lock().as_ref()
-        {
-            let _ = tx.send(e);
+    /// 런처가 보낸 이벤트. 확장마다 온 순서대로 하나씩 처리한다.
+    pub fn on_signal(&self, a: &Arc<Agent>, value: serde_json::Value) {
+        let Ok(e) = serde_json::from_value::<ExtEvent>(value) else { return };
+        let shown = {
+            let mut ui = self.ui.lock();
+            if ui.owner.as_deref() != Some(e.ext.as_str()) {
+                return;
+            }
+            if e.action == ExtAction::Close {
+                ui.owner = None;
+            }
+            ui.shown
+        };
+        if e.action == ExtAction::Close {
+            // 앞의 일이 끝나기를 기다리지 않는다. 도는 중이면 그 일이 끝날 때 내린다.
+            self.release(&e.ext);
+            self.host.arm_idle(a);
+            return;
+        }
+        let mut events = self.events.lock();
+        let tx = events.entry(e.ext.clone()).or_insert_with(|| listen(a, e.ext.clone()));
+        if tx.try_send((shown, e.action)).is_err() {
+            tracing::debug!(ext = e.ext, "확장이 밀려 이벤트를 버림");
         }
     }
+}
+
+/// 한 확장의 이벤트를 차례로 전하는 태스크. 통로를 버리면 끝난다.
+fn listen(a: &Arc<Agent>, ext: String) -> Events {
+    let (tx, mut rx) = mpsc::channel(MAX_EVENTS);
+    let me = Arc::downgrade(a);
+    a.handle.spawn(async move {
+        let mut next = rx.recv().await;
+        while let Some((shown, action)) = next {
+            let later = rx.try_recv().ok();
+            // 잇달아 친 검색어는 마지막 것만 전한다.
+            if matches!((&action, &later), (ExtAction::Query(_), Some((_, ExtAction::Query(_))))) {
+                next = later;
+                continue;
+            }
+            let Some(a) = me.upgrade() else { return };
+            on_event(&a, &ext, shown, action).await;
+            drop(a);
+            next = match later {
+                Some(e) => Some(e),
+                None => rx.recv().await,
+            };
+        }
+    });
+    tx
 }
 
 /// 값을 남기지 않고 알린다.
@@ -370,42 +449,46 @@ fn emit(a: &Agent, id: &str, value: serde_json::Value) {
     a.manager.env().bus.emit(CoreEvent::Signal { id: id.into(), value });
 }
 
-async fn on_event(a: &Arc<Agent>, e: ExtEvent) {
-    let owns = a.extensions.ui.lock().owner.as_deref() == Some(e.ext.as_str());
-    if !owns {
-        return;
-    }
-    let call = match e.action {
-        ExtAction::Query(q) => Event::Query(q),
-        ExtAction::Select(id) => Event::Select(id),
-        ExtAction::Close => {
-            a.extensions.ui.lock().owner = None;
-            a.extensions.release(&e.ext);
-            a.extensions.host.arm_idle(a);
+async fn on_event(a: &Arc<Agent>, ext: &str, shown: u64, action: ExtAction) {
+    {
+        let ui = a.extensions.ui.lock();
+        if ui.owner.as_deref() != Some(ext) || ui.shown != shown {
             return;
         }
+    }
+    let call = match action {
+        ExtAction::Query(q) => Event::Query(q),
+        ExtAction::Select(id) => Event::Select(id),
+        ExtAction::Close => return,
     };
-    if let Err(err) = act(a, &e.ext, Call::Event(call), true).await {
-        a.extensions.drop_view(a, |o| o == e.ext);
+    if let Err(err) = act(a, ext, Call::Event(call), true).await {
+        a.extensions.drop_view(a, |o| o == ext);
         a.hud.show(&Feedback::warning("icon.warning", err.message()));
     }
 }
 
+/// 확장을 부른다. 파일이 동의한 것과 달라졌으면 다시 읽어 꺼진 상태로 둔다.
+async fn call(a: &Arc<Agent>, e: &Ext, call: Call) -> Result<Vec<Item>, Failure> {
+    let r = a.extensions.host.call(a, e.target(), call).await;
+    if r == Err(Failure::Fault(Fault::Changed)) {
+        let a = a.clone();
+        a.handle.clone().spawn(async move { reload(&a) });
+    }
+    r
+}
+
 /// 사용자가 시킨 일을 확장에 맡긴다. 하는 동안에만 알림을, `view`일 때만 화면을 띄울 수 있다.
-async fn act(a: &Arc<Agent>, ext: &str, call: Call, view: bool) -> Result<Vec<Item>, CommandError> {
+async fn act(a: &Arc<Agent>, ext: &str, what: Call, view: bool) -> Result<Vec<Item>, CommandError> {
     struct Acting<'a>(&'a Extensions, &'a str, u32);
     impl Drop for Acting<'_> {
         fn drop(&mut self) {
-            {
-                let mut ui = self.0.ui.lock();
-                if let Some(n) = ui.acting.get_mut(self.1) {
-                    *n = (n.0 - 1, n.1 - self.2);
-                    if n.0 == 0 {
-                        ui.acting.remove(self.1);
-                    }
+            let mut ui = self.0.ui.lock();
+            if let Some(n) = ui.acting.get_mut(self.1) {
+                *n = (n.0 - 1, n.1 - self.2);
+                if n.0 == 0 {
+                    ui.acting.remove(self.1);
                 }
             }
-            self.0.release(self.1);
         }
     }
     let e = a.extensions.get(ext).ok_or_else(|| CommandError::failed("ext.fault.off"))?;
@@ -420,8 +503,7 @@ async fn act(a: &Arc<Agent>, ext: &str, call: Call, view: bool) -> Result<Vec<It
         *n = (n.0 + 1, n.1 + v);
     }
     let _acting = Acting(&a.extensions, ext, v);
-    let r = a.extensions.host.call(a, ext, &e.dir.join(manifest::COMPONENT), call).await;
-    r.map_err(|f| CommandError::Failed { reason: why(f).arg("name", &e.m.name) })
+    call(a, &e, what).await.map_err(|f| CommandError::Failed { reason: why(f).arg("name", &e.m.name) })
 }
 
 fn why(f: Failure) -> LocalizedText {
@@ -432,14 +514,15 @@ fn why(f: Failure) -> LocalizedText {
         Failure::Fault(Fault::TimedOut) => "ext.fault.timed_out",
         Failure::Fault(Fault::OutOfMemory) => "ext.fault.out_of_memory",
         Failure::Fault(Fault::Crashed) => "ext.fault.crashed",
+        Failure::Fault(Fault::Changed) => "ext.fault.changed",
     })
 }
 
 /// 통합 검색의 후보 (FR-LAU-048). 고르면 확장에 `select`로 알린다.
 pub async fn search(a: &Arc<Agent>, ext: &str, query: &str, limit: usize) -> Vec<ProviderHit> {
     let Some(e) = a.extensions.get(ext).filter(|e| e.m.search && !query.is_empty()) else { return Vec::new() };
-    let call = Call::Search { query: query.into(), limit: limit as u32 };
-    let mut found = match a.extensions.host.call(a, ext, &e.dir.join(manifest::COMPONENT), call).await {
+    let what = Call::Search { query: query.into(), limit: limit as u32 };
+    let mut found = match call(a, &e, what).await {
         Ok(f) => f,
         Err(f) => {
             tracing::warn!(ext, reason = ?f, "확장 검색 실패");
@@ -470,14 +553,21 @@ pub async fn search(a: &Arc<Agent>, ext: &str, query: &str, limit: usize) -> Vec
 async fn answer(a: &Arc<Agent>, ext: &str, ask: Ask) -> Result<Answer, String> {
     let denied = || "denied".to_string();
     let e = a.extensions.get(ext).ok_or_else(denied)?;
-    let store = |f: fn(&Storage, String, Vec<u8>) -> Result<Answer, &'static str>, k: String, v: Vec<u8>| {
-        let s = Storage::new(&a.dirs.data.join("extension-data"), &e.m.id, e.m.storage);
-        async move { tokio::task::spawn_blocking(move || f(&s, k, v)).await.unwrap_or(Err("io")).map_err(String::from) }
-    };
+    // 맡긴 일이 없는데 온 부탁은 받지 않는다.
+    let turn = a.extensions.host.turn(ext).ok_or_else(denied)?;
+    if !turn.count() {
+        return Err("limit".into());
+    }
     match ask {
-        Ask::StorageGet(k) => store(|s, k, _| Ok(s.get(&k).map_or(Answer::None, Answer::Bytes)), k, vec![]).await,
-        Ask::StorageSet(k, v) => store(|s, k, v| s.set(k, v).map(|()| Answer::None), k, v).await,
-        Ask::StorageRemove(k) => store(|s, k, _| s.remove(&k).map(|()| Answer::None), k, vec![]).await,
+        Ask::StorageGet(k) => store(turn, move |s| Ok(s.get(&k).map_or(Answer::None, Answer::Bytes))).await,
+        Ask::StorageSet(k, v) => store(turn, move |s| s.set(k, v).map(|()| Answer::None)).await,
+        Ask::StorageRemove(k) => {
+            let remove = move |s: &mut Storage| {
+                s.remove(&k);
+                Ok(Answer::None)
+            };
+            store(turn, remove).await
+        }
         Ask::Signal(id) => {
             // `ui.*`에는 화면에 보인 내용이 들어 있다.
             if id.starts_with("ui.") || !e.allows(&signal_perm(&id)) {
@@ -486,13 +576,28 @@ async fn answer(a: &Arc<Agent>, ext: &str, ask: Ask) -> Result<Answer, String> {
             Ok(a.manager.env().bus.get(&id).map_or(Answer::None, |v| Answer::Text(v.to_string())))
         }
         Ask::Command { id, args } => {
+            if args.iter().map(|(k, v)| k.len() + v.len()).sum::<usize>() > MAX_ARGS {
+                return Err("too-large".into());
+            }
             let mut inv = Invocation::new(id, Origin::Extension(ext.into()));
             inv.args = args.into_iter().map(|(k, v)| (k, ArgValue::Str(v))).collect();
             let mut r = a.dispatcher.run(inv.clone()).await;
             if matches!(r, Err(CommandError::NeedsConfirmation)) && a.extensions.ui.lock().acting.contains_key(ext) {
-                if !page::ask_command(a, &e, &inv).await {
+                // 보여 준 것이 곧 실행할 것이 되게, 인자를 해석하고 대상을 고정한 뒤에 묻는다.
+                if let Some((_, args, _)) = a.dispatcher.targets_with_args(&inv.command, &inv.args).into_iter().next() {
+                    inv.args = args;
+                }
+                a.manager.pin(&mut inv).await;
+                if !page::ask_command(a, &e, &inv, &turn).await {
                     return Err(denied());
                 }
+                // 묻는 사이 확장이 꺼지거나 바뀌었으면 그 허락은 쓰지 않는다.
+                if a.extensions.get(ext).is_none_or(|now| now.digest != e.digest) {
+                    return Err(denied());
+                }
+                inv.context.confirmed = true;
+                // 사용자가 허락한 일(영역 고르기, 큰 압축 풀기)이 걸리는 시간도 확장의 탓이 아니다.
+                let _paused = turn.wait_for_user();
                 r = a.dispatcher.run(inv).await;
             }
             match r {
@@ -502,6 +607,14 @@ async fn answer(a: &Arc<Agent>, ext: &str, ask: Ask) -> Result<Answer, String> {
             }
         }
     }
+}
+
+async fn store(
+    turn: Arc<Turn>,
+    f: impl FnOnce(&mut Storage) -> Result<Answer, &'static str> + Send + 'static,
+) -> Result<Answer, String> {
+    let r = tokio::task::spawn_blocking(move || turn.store(f).unwrap_or(Err("closed"))).await;
+    r.unwrap_or(Err("io")).map_err(String::from)
 }
 
 struct ExtHandler(Weak<Agent>);
@@ -526,5 +639,32 @@ impl CoreHandler for ExtHandler {
         let c = e.m.commands.iter().find(|c| c.id == command).ok_or_else(unknown)?;
         act(&a, ext, Call::Run { command: command.into(), args: Vec::new() }, c.view).await?;
         Ok(Done::ok())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 해시가 없던 때의 동의 기록은 읽히되 동의로 치지 않는다.
+    #[test]
+    fn fr_cmd_044_old_consent_records_need_a_new_consent() {
+        let old = json!({ "enabled": true, "seen": [], "storage": 1 << 20, "revoked": [] });
+        let m = manifest::parse("id = \"dev.a\"\nname = \"A\"\nversion = \"1\"\napi = \"1\"").unwrap();
+        let mut e = Ext {
+            m,
+            dir: PathBuf::new(),
+            folder: "a".into(),
+            digest: "d1".into(),
+            component: [0; 32],
+            rec: serde_json::from_value(old).unwrap(),
+        };
+        assert!(e.rec.enabled && e.changed() && !e.on());
+        e.rec = Record { digest: "d1".into(), folder: "a".into(), ..e.rec };
+        assert!(e.on());
+        e.folder = "b".into();
+        assert!(!e.on(), "다른 폴더");
+        (e.folder, e.digest) = ("a".into(), "d2".into());
+        assert!(!e.on(), "다른 내용");
     }
 }

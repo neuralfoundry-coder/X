@@ -41,3 +41,13 @@ pub fn calling(command: &str) -> Vec<u8> {
     assert!(command.len() <= 32);
     encode(&wat, WIT)
 }
+
+/// 메모리가 `n`개 더 있는 확장. `many`가 첫째와 둘째를 5 MB씩 늘린다.
+#[allow(dead_code)]
+pub fn memories(n: usize) -> Vec<u8> {
+    let more: String = (0..n).map(|i| format!("  (memory $m{i} 1)\n")).collect();
+    let wat = include_str!("example.wat")
+        .replacen("  (global $top", &format!("{more}  (global $top"), 1)
+        .replace("(;MORE;)", "(drop (memory.grow $m0 (i32.const 80)))");
+    encode(&wat, WIT)
+}

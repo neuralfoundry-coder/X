@@ -990,7 +990,7 @@ impl Agent {
                         }
                     }
                     CoreEvent::Signal { id, value } if id == x_core::ext_view::SIGNAL_EXT_EVENT => {
-                        a.extensions.on_signal(value)
+                        a.extensions.on_signal(&a, value)
                     }
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") || id.starts_with("ui.ext.") => {}
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
@@ -1306,7 +1306,7 @@ impl Agent {
     pub fn shutdown(&self) {
         let m = self.manager.clone();
         let input = self.input.clone();
-        self.extensions.host.stop();
+        self.extensions.host.shut_down();
         if let Some(e) = self.context.engine() {
             e.stop();
         }
