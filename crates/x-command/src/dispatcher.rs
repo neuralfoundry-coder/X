@@ -282,7 +282,8 @@ impl Dispatcher {
             }
             None => {}
         }
-        let reg = self.registry.read();
+        // `registry()`를 쥔 채 부르는 곳이 많다. 그 사이에 쓰기가 기다려도 멈추지 않게 겹쳐 읽는다.
+        let reg = self.registry.read_recursive();
         let e = reg.get(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
         if e.spec.availability.grade(self.os) == Grade::X {
             return Err(CommandError::Unavailable {

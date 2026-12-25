@@ -346,3 +346,23 @@ async fn fr_cmd_035_ignore_policy() {
     job.await.unwrap().unwrap();
     r.d.run(inv("t.job.polite", Origin::Cli)).await.expect("끝나면 다시 실행된다");
 }
+
+/// 목록을 쥔 채 쓸 수 있는지 물을 때, 그 사이에 쓰기가 기다리고 있어도 멈추지 않는다.
+#[tokio::test(flavor = "multi_thread")]
+async fn availability_is_safe_while_a_writer_waits() {
+    let r = rig();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let d = r.d.clone();
+    std::thread::spawn(move || {
+        let reg = d.registry();
+        let w = d.clone();
+        let writer = std::thread::spawn(move || w.set_absent("t", Vec::new()));
+        // 쓰기가 줄을 설 때까지 기다린다.
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        let ok = d.availability(&CommandId::new("t.level.set")).is_ok();
+        drop(reg);
+        writer.join().unwrap();
+        tx.send(ok).unwrap();
+    });
+    assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok(true));
+}
