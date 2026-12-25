@@ -9,8 +9,8 @@ use objc2_app_kit::{
 };
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
 use x_pal::{
-    Capability, ClipContent, ClipFormats, ClipSnapshot, Clipboard, InputState, PalError, PalResult, Permission, Remedy, Secrets, SystemAction, SystemActions,
-    TextInjection,
+    Capability, ClipContent, ClipFormats, ClipSnapshot, Clipboard, InputState, PalError, PalResult, Permission, Remedy,
+    Secrets, SystemAction, SystemActions, TextInjection,
 };
 
 use crate::ffi::*;
@@ -324,9 +324,7 @@ impl SystemActions for MacSystemActions {
             }
             SystemAction::Sleep => run("/usr/bin/pmset", &["sleepnow"]),
             // 이미 음소거면 푼다 (specs/01 §5 "음소거/해제").
-            SystemAction::Mute => {
-                osascript("set volume output muted (not (output muted of (get volume settings)))")
-            }
+            SystemAction::Mute => osascript("set volume output muted (not (output muted of (get volume settings)))"),
             SystemAction::Restart => osascript("tell application \"System Events\" to restart"),
             SystemAction::Shutdown => osascript("tell application \"System Events\" to shut down"),
             SystemAction::Logout => osascript("tell application \"System Events\" to log out"),

@@ -13,7 +13,7 @@ use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, CommandCatalog, CommandEntry, CommandError, CommandSpec, Invocation, Invoker,
-    Localizer, ModuleContext, ModuleEnv, ModuleFactory, Origin, Outcome, OutcomeStatus,
+    Localizer, ModuleContext, ModuleEnv, ModuleFactory, Origin, Outcome, OutcomeStatus, ProviderHit, ProviderInfo,
 };
 use x_i18n::{Catalog, Lang, LocalizedText};
 use x_pal::{AppEntry, ClipContent, FileHit};
@@ -28,6 +28,8 @@ use crate::clipboard::Inserted;
 use crate::index::{Engine, SearchOpts};
 use crate::instance::Shared;
 use crate::usage::Usage;
+
+mod services;
 
 // ───────────────────────────── 시험 도구 ─────────────────────────────
 
@@ -73,11 +75,45 @@ impl Invoker for RecInvoker {
     }
 }
 
-struct TestCatalog(Vec<CommandEntry>);
+/// 시험용 검색 제공자.
+#[derive(Clone)]
+struct TestProvider {
+    id: &'static str,
+    title: &'static str,
+    hits: Vec<ProviderHit>,
+    delay: Duration,
+}
 
+#[derive(Default)]
+struct TestCatalog {
+    entries: Vec<CommandEntry>,
+    providers: Mutex<Vec<TestProvider>>,
+    /// 제공자가 받은 질의.
+    asked: Mutex<Vec<(String, String)>>,
+    dir: Option<std::path::PathBuf>,
+    pro: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait]
 impl CommandCatalog for TestCatalog {
     fn entries(&self) -> Vec<CommandEntry> {
-        self.0.clone()
+        self.entries.clone()
+    }
+    fn providers(&self) -> Vec<ProviderInfo> {
+        let title = |t: &str| LocalizedText::new(t);
+        self.providers.lock().iter().map(|p| ProviderInfo { id: p.id.into(), title: title(p.title) }).collect()
+    }
+    async fn search(&self, provider: &str, query: &str, _limit: usize) -> Vec<ProviderHit> {
+        self.asked.lock().push((provider.into(), query.into()));
+        let p = self.providers.lock().iter().find(|p| p.id == provider).cloned().unwrap();
+        tokio::time::sleep(p.delay).await;
+        p.hits
+    }
+    fn pro(&self) -> bool {
+        self.pro.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn config_dir(&self) -> Option<std::path::PathBuf> {
+        self.dir.clone()
     }
 }
 
@@ -152,6 +188,7 @@ struct Harness {
     sink: Arc<RecSink>,
     invoker: Arc<RecInvoker>,
     inst: Arc<LauncherInstance>,
+    catalog: Arc<TestCatalog>,
 }
 
 impl Harness {
@@ -160,8 +197,14 @@ impl Harness {
     }
 
     async fn with(config: &str, apps: Vec<AppEntry>, commands: Vec<CommandEntry>) -> Self {
+        let dir = temp_dir("config");
+        Self::build(config, apps, TestCatalog { entries: commands, dir: Some(dir), ..Default::default() }).await
+    }
+
+    async fn build(config: &str, apps: Vec<AppEntry>, catalog: TestCatalog) -> Self {
         let fake = Fake::new(Profile::Macos);
         fake.with(|w| w.apps = apps);
+        let catalog = Arc::new(catalog);
         let platform = fake.platform();
         let rt = tokio::runtime::Handle::current();
         let sink = Arc::new(RecSink::default());
@@ -182,7 +225,7 @@ impl Harness {
             cache_dir: data_dir.join("cache"),
             accounting: accounting.clone(),
             invoker: invoker.clone(),
-            commands: Arc::new(TestCatalog(commands)),
+            commands: catalog.clone(),
             runtime: rt.clone(),
         };
         let account = accounting.account("launcher");
@@ -194,7 +237,7 @@ impl Harness {
             account,
         };
         let inst = LauncherInstance::start(ctx).await;
-        let h = Self { fake, sink, invoker, inst };
+        let h = Self { fake, sink, invoker, inst, catalog };
         h.wait(|s| s.apps_ready.load(std::sync::atomic::Ordering::SeqCst)).await;
         h
     }
@@ -467,12 +510,12 @@ async fn palette_vm_holds_at_most_12_rows_fr_lau_021() {
     let h = Harness::with("", apps, Vec::new()).await;
     h.run("launcher.palette.open").await.unwrap();
     let vm = h.query("appy").await;
-    assert_eq!(vm.rows().count(), 12);
+    assert_eq!(vm.rows().count(), crate::palette::PAGE);
     assert_eq!(vm.total, 50);
     h.intent(PaletteIntent::RequestMore).await;
     let vm = h.sink.last();
-    assert_eq!(vm.rows().count(), 12);
-    assert_eq!(vm.rows().next().unwrap().title, "Appy 12");
+    assert_eq!(vm.rows().count(), crate::palette::PAGE);
+    assert_eq!(vm.rows().next().unwrap().title, "Appy 08");
     for _ in 0..30 {
         h.intent(PaletteIntent::Move { delta: 1 }).await;
     }
@@ -578,8 +621,17 @@ async fn system_actions_fr_lau_044() {
     let h = Harness::new("").await;
     h.run("launcher.system.mute").await.unwrap();
     assert!(h.fake.calls().contains(&Call::SystemAction(x_pal::SystemAction::Mute)));
-    let err = h.run("launcher.snippets.show").await.unwrap_err();
-    assert!(matches!(err, CommandError::Unavailable { .. }));
+    for (id, action) in [
+        ("lock", x_pal::SystemAction::Lock),
+        ("sleep", x_pal::SystemAction::Sleep),
+        ("restart", x_pal::SystemAction::Restart),
+        ("shutdown", x_pal::SystemAction::Shutdown),
+        ("logout", x_pal::SystemAction::Logout),
+        ("empty-trash", x_pal::SystemAction::EmptyTrash),
+    ] {
+        h.run(&format!("launcher.system.{id}")).await.unwrap();
+        assert!(h.fake.calls().contains(&Call::SystemAction(action)), "{id}");
+    }
 }
 
 // ───────────────────────────── 클립보드 ─────────────────────────────
@@ -671,7 +723,8 @@ async fn clipboard_locked_when_key_unavailable() {
 fn manifest_commands_and_locales() {
     let m = crate::LauncherModule.manifest();
     assert_eq!(m.id, "launcher");
-    assert_eq!(m.commands.len(), 24);
+    assert_eq!(m.commands.len(), 25);
+    assert!(m.commands.iter().all(|c| !c.planned), "선언만 한 커맨드가 없다");
     let c = Catalog::builtin();
     for cmd in &m.commands {
         assert!(x_core::CommandId::is_valid(cmd.id.as_str()), "{}", cmd.id);

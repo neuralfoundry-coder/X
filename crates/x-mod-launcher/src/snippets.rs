@@ -218,11 +218,8 @@ fn parse_placeholder(s: &str) -> Option<Part> {
         "cursor" => return Some(Part::Cursor),
         _ => {}
     }
-    let (default, rest) = if let Some(r) = s.strip_prefix("date") {
-        (DATE_FORMAT, r)
-    } else {
-        (TIME_FORMAT, s.strip_prefix("time")?)
-    };
+    let (default, rest) =
+        if let Some(r) = s.strip_prefix("date") { (DATE_FORMAT, r) } else { (TIME_FORMAT, s.strip_prefix("time")?) };
     if !rest.is_empty() && !rest.starts_with([':', ' ', '+', '-']) {
         return None;
     }

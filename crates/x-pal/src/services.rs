@@ -280,11 +280,8 @@ pub fn read_file_info(path: &str, head_bytes: usize) -> PalResult<FileInfo> {
         k => PalError::Os(k.to_string()),
     };
     let m = std::fs::metadata(path).map_err(os)?;
-    let modified = m
-        .modified()
-        .ok()
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map(|d| d.as_secs() as i64);
+    let modified =
+        m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64);
     let mut head = None;
     // 일반 파일만 읽는다. FIFO나 장치 파일은 여는 것만으로 막힐 수 있다.
     if head_bytes > 0 && m.is_file() {

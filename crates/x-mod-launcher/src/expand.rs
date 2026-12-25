@@ -316,11 +316,8 @@ impl Expander {
             return None;
         };
         // 이 키가 구분 문자로서 끝낸 키워드. 글자와 숫자는 구분 문자가 아니다.
-        let by_delim = if ch.is_ascii_alphanumeric() {
-            None
-        } else {
-            self.find(false).map(|(c, l)| (c.clone(), Some(ch), l))
-        };
+        let by_delim =
+            if ch.is_ascii_alphanumeric() { None } else { self.find(false).map(|(c, l)| (c.clone(), Some(ch), l)) };
         if blank.is_some() {
             self.reset();
         } else {

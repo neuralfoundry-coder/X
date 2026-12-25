@@ -1,24 +1,30 @@
-//! 런처 모듈 (specs/01). M1 범위:
+//! 런처 모듈 (specs/01):
 //!
 //! - 팔레트 컨트롤러: 질의 세대, 루트·인자·하위 화면, 선택, 액션 패널 (FR-LAU-001–012, 060)
 //! - 검색: 단계 점수 매처 + 프리컨시 + 학습, 한국어 검색 (FR-LAU-020–028, 030–036)
 //! - 소스: 커맨드, 앱, 파일, 시스템 동작, 창 전환, 폴백 (FR-LAU-040–050)
 //! - 클립보드 히스토리: 암호화 저장, 숨김·제외 앱 존중 (FR-LAU-070–081)
-//! - 계산기: 산술, 단위, 날짜 (FR-LAU-100–103, 109)
-//!
-//! 스니펫·퀵링크 편집·범용 액션·환율은 M2다. 커맨드는 선언하되 `launcher.not_in_this_version`으로 답한다.
+//! - 스니펫과 자동 확장 (FR-LAU-090–099), 퀵링크와 웹 검색 (FR-LAU-106–108)
+//! - 선택한 글·파일에 적용하는 범용 액션 (FR-LAU-062–066)
+//! - 계산기: 산술, 단위, 날짜, 환율 (FR-LAU-100–105, 109)
 #![forbid(unsafe_code)]
 
 pub mod calc;
 pub mod clipboard;
+pub mod color;
 pub mod config;
 pub mod expand;
+pub mod files;
 pub mod index;
 mod instance;
 pub mod matcher;
 pub mod palette;
+pub mod quicklinks;
 pub mod rates;
+pub mod selection;
+mod services;
 pub mod snippets;
+pub mod translit;
 pub mod usage;
 
 #[cfg(test)]
@@ -37,17 +43,6 @@ use x_pal::Permission;
 pub use instance::LauncherInstance;
 
 pub const MODULE_ID: &str = "launcher";
-
-/// 선언만 하고 이번 판에서는 `Unavailable`을 돌려주는 커맨드.
-pub const LATER: &[&str] = &[
-    "launcher.snippets.show",
-    "launcher.snippets.create",
-    "launcher.snippets.pause",
-    "launcher.selection.actions",
-    "launcher.quicklink.open",
-    "launcher.quicklink.create",
-    "launcher.calculator.update-rates",
-];
 
 /// 런처 모듈 팩토리.
 #[derive(Debug, Default)]
@@ -84,8 +79,17 @@ pub fn commands() -> Vec<CommandSpec> {
         c("launcher.clipboard.clear", "icon.launcher.trash")
             .arg(enum_arg("range", &["hour", "today", "all"]))
             .risk(Risk::Confirm),
-        c("launcher.snippets.show", "icon.launcher.snippet").arg(query_arg()),
-        c("launcher.snippets.create", "icon.launcher.snippet").arg(arg("text", ArgKind::String)),
+        c("launcher.snippets.show", "icon.launcher.snippet")
+            .arg(query_arg())
+            .keywords(&["snippet", "스니펫", "상용구"])
+            .permission(Permission::Accessibility),
+        // 본문은 활동 기록에 남기지 않는다. 키워드를 비우면 팔레트에서만 쓴다.
+        c("launcher.snippets.create", "icon.launcher.snippet")
+            .arg(arg("text", ArgKind::String).sensitive())
+            .arg(arg("name", ArgKind::String))
+            .arg(arg("keyword", ArgKind::String))
+            .arg(enum_arg("expand", &["immediate", "delimiter"]))
+            .keywords(&["snippet", "스니펫", "상용구"]),
         c("launcher.snippets.pause", "icon.launcher.pause")
             .arg(arg("duration", ArgKind::Duration))
             .signals(&["launcher.snippets.paused"]),
@@ -97,10 +101,14 @@ pub fn commands() -> Vec<CommandSpec> {
         c("launcher.quicklink.open", "icon.launcher.link")
             .arg(arg("name", ArgKind::String).required())
             .arg(query_arg()),
-        c("launcher.quicklink.create", "icon.launcher.link").arg(arg("url", ArgKind::String)),
+        c("launcher.quicklink.create", "icon.launcher.link")
+            .arg(arg("url", ArgKind::String))
+            .arg(arg("name", ArgKind::String))
+            .arg(arg("keyword", ArgKind::String)),
         c("launcher.calculator.update-rates", "icon.launcher.calc"),
         c("launcher.index.rebuild", "icon.launcher.refresh").arg(enum_arg("target", &["apps", "files", "all"])),
         c("launcher.history.clear", "icon.launcher.trash").risk(Risk::Confirm),
+        c("launcher.history.hidden", "icon.launcher.refresh").keywords(&["hidden", "숨김", "되돌리기"]),
         c("launcher.system.lock", "icon.launcher.lock").keywords(&["lock", "잠금"]),
         c("launcher.system.sleep", "icon.launcher.sleep").keywords(&["sleep", "잠자기"]),
         c("launcher.system.mute", "icon.launcher.mute").keywords(&["mute", "음소거"]),
@@ -122,10 +130,7 @@ impl ModuleFactory for LauncherModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.launcher.palette");
         m.commands = commands();
-        for c in &mut m.commands {
-            c.planned = LATER.contains(&c.id.as_str());
-        }
-        m.permissions = vec![Permission::Accessibility];
+        m.permissions = vec![Permission::Accessibility, Permission::InputMonitoring];
         m.signals = vec!["launcher.palette.visible", "launcher.clipboard.paused", "launcher.snippets.paused"];
         m.load = LoadPolicy::EagerIf(config::eager_if);
         m

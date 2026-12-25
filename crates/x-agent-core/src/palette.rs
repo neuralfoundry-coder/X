@@ -160,6 +160,7 @@ impl MinimalPalette {
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,
+            handoff: false,
         };
         drop(s);
         a.shell.palette(vm);

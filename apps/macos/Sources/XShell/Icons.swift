@@ -36,6 +36,28 @@ enum Icons {
         "icon.launcher.file": "doc",
         "icon.launcher.folder": "folder",
         "icon.launcher.web": "globe",
+        "icon.launcher.actions": "ellipsis.circle",
+        "icon.launcher.app": "app",
+        "icon.launcher.calc": "function",
+        "icon.launcher.clip-image": "photo",
+        "icon.launcher.clip-text": "text.alignleft",
+        "icon.launcher.close": "xmark",
+        "icon.launcher.color": "paintpalette",
+        "icon.launcher.link": "link",
+        "icon.launcher.lock": "lock",
+        "icon.launcher.logout": "rectangle.portrait.and.arrow.right",
+        "icon.launcher.mute": "speaker.slash",
+        "icon.launcher.open": "arrow.up.forward.app",
+        "icon.launcher.palette": "magnifyingglass",
+        "icon.launcher.paste": "doc.on.clipboard.fill",
+        "icon.launcher.pause": "pause.circle",
+        "icon.launcher.power": "power",
+        "icon.launcher.refresh": "arrow.triangle.2.circlepath",
+        "icon.launcher.restart": "arrow.clockwise",
+        "icon.launcher.sleep": "moon",
+        "icon.launcher.snippet": "text.badge.plus",
+        "icon.launcher.trash": "trash",
+        "icon.launcher.window": "macwindow",
         "icon.settings": "gearshape",
         "icon.system.lock": "lock",
         "icon.system.sleep": "moon",
@@ -52,7 +74,27 @@ enum Icons {
 
     private static var cache: [String: NSImage] = [:]
 
+    /// `#RRGGBB[AA]`
+    static func color(_ hex: String) -> NSColor? {
+        let h = hex.dropFirst()
+        guard hex.hasPrefix("#"), h.count == 6 || h.count == 8, let v = UInt32(h, radix: 16) else { return nil }
+        let rgba = h.count == 6 ? (v << 8) | 0xFF : v
+        let c = { (shift: UInt32) in CGFloat((rgba >> shift) & 0xFF) / 255 }
+        return NSColor(srgbRed: c(24), green: c(16), blue: c(8), alpha: c(0))
+    }
+
     static func image(_ name: String, size: CGFloat = 16) -> NSImage? {
+        if name.hasPrefix("color:") {
+            guard let color = color(String(name.dropFirst("color:".count))) else { return nil }
+            return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+                let path = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: Tokens.radiusSmall, yRadius: Tokens.radiusSmall)
+                color.setFill()
+                path.fill()
+                NSColor.separatorColor.setStroke()
+                path.stroke()
+                return true
+            }
+        }
         if name.hasPrefix("app:") || name.hasPrefix("file:") {
             let key = "\(name)@\(size)"
             if let c = cache[key] { return c }

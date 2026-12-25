@@ -790,14 +790,7 @@ fn parse_currency(s: &str, table: Option<&RateTable>) -> Option<(Num, String, St
     Some((v, from, to.to_string()))
 }
 
-fn convert_currency(
-    v: Num,
-    from: &str,
-    to: &str,
-    table: Option<&RateTable>,
-    now: i64,
-    decimals: u32,
-) -> CalcOutcome {
+fn convert_currency(v: Num, from: &str, to: &str, table: Option<&RateTable>, now: i64, decimals: u32) -> CalcOutcome {
     let done = || {
         let t = table?;
         let out = v.div(Num::Dec(t.rate(from)?)).mul(Num::Dec(t.rate(to)?));

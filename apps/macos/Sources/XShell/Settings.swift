@@ -96,6 +96,7 @@ struct SettingsView: View {
                 }
                 .navigationSplitViewColumnWidth(Tokens.settingsSidebarWidth)
             } detail: {
+                ScrollViewReader { proxy in
                 Form {
                     if !vm.search.isEmpty {
                         Section("검색") {
@@ -128,6 +129,8 @@ struct SettingsView: View {
                             ForEach(s.rows) { r in
                                 SettingRow(row: r, set: { k, v in bridge.settings(["intent": "set_value", "key": k, "toml_value": v]) },
                                            reset: { k in bridge.settings(["intent": "reset_key", "key": k]) })
+                                    .id(r.key)
+                                    .listRowBackground(r.key == vm.focus ? Color.accentColor.opacity(0.15) : nil)
                             }
                         }
                     }
@@ -143,6 +146,10 @@ struct SettingsView: View {
                 }
                 .formStyle(.grouped)
                 .navigationTitle(vm.page.title)
+                // 팔레트에서 고른 설정으로 옮긴다 (FR-LAU-049).
+                .onAppear { if let f = vm.focus { proxy.scrollTo(f, anchor: .center) } }
+                .onChange(of: vm.focus) { _, f in if let f { proxy.scrollTo(f, anchor: .center) } }
+                }
             }
             .searchable(text: $search.text, placement: .sidebar)
             .onChange(of: search.text) { _, v in bridge.settings(["intent": "search", "text": v]) }

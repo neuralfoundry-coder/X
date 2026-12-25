@@ -41,5 +41,9 @@ proptest.workspace = true
 criterion = { version = "0.8", default-features = false }
 tokio = { workspace = true, features = ["test-util"] }
 
+[[bench]]
+name = "budget"
+harness = false
+
 [lints]
 workspace = true

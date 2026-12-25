@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Weak};
 
 use parking_lot::{Mutex, RwLock};
-use x_core::{CommandCatalog, CommandEntry};
+use x_core::{CommandCatalog, CommandEntry, ProviderHit, ProviderInfo};
+use x_i18n::LocalizedText;
 use x_viewmodel::{PanelVm, StatusItemVm, StatusItemsVm, TileState, TileVm};
 
 use crate::Agent;
@@ -147,9 +148,53 @@ impl LateCatalog {
     }
 }
 
+/// 설정 항목 검색 제공자의 ID (FR-LAU-049).
+const SETTINGS_PROVIDER: &str = "settings";
+
+impl LateCatalog {
+    fn agent(&self) -> Option<Arc<Agent>> {
+        self.agent.read().as_ref().and_then(|w| w.upgrade())
+    }
+}
+
+#[async_trait::async_trait]
 impl CommandCatalog for LateCatalog {
+    fn providers(&self) -> Vec<ProviderInfo> {
+        let Some(a) = self.agent() else { return Vec::new() };
+        let title = |id: &str| LocalizedText::new(format!("module.{id}.title"));
+        let mut out = vec![ProviderInfo { id: SETTINGS_PROVIDER.into(), title: title(SETTINGS_PROVIDER) }];
+        // 꺼지거나 멈춘 모듈에는 묻지 않는다. 물어보느라 모듈을 올리지도 않는다.
+        out.extend(
+            a.manager
+                .manifests()
+                .iter()
+                .filter(|m| m.search_provider && a.manager.is_available(m.id) && a.manager.loaded(m.id).is_some())
+                .map(|m| ProviderInfo { id: m.id.into(), title: title(m.id) }),
+        );
+        out
+    }
+
+    async fn search(&self, provider: &str, query: &str, limit: usize) -> Vec<ProviderHit> {
+        let Some(a) = self.agent() else { return Vec::new() };
+        if provider == SETTINGS_PROVIDER {
+            return if query.is_empty() { Vec::new() } else { crate::settings_ui::provider_hits(&a, query) };
+        }
+        match a.manager.loaded(provider) {
+            Some(m) => m.search(query, limit).await,
+            None => Vec::new(),
+        }
+    }
+
+    fn pro(&self) -> bool {
+        self.agent().is_some_and(|a| a.dispatcher.is_pro())
+    }
+
+    fn config_dir(&self) -> Option<std::path::PathBuf> {
+        self.agent().map(|a| a.config.dirs().config.clone())
+    }
+
     fn entries(&self) -> Vec<CommandEntry> {
-        let Some(a) = self.agent.read().as_ref().and_then(|w| w.upgrade()) else { return Vec::new() };
+        let Some(a) = self.agent() else { return Vec::new() };
         let os = a.manager.env().platform.os;
         let km = a.keymap.read();
         let reg = a.dispatcher.registry();

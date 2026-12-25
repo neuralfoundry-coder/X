@@ -1,5 +1,6 @@
 // 팔레트 (06 팔레트, specs/01 §7). 숨겨 둔 창을 미리 만들어 둔다 (FR-LAU-001).
 import AppKit
+import QuickLookThumbnailing
 
 final class PalettePanel: NSPanel {
     override var canBecomeKey: Bool { true }
@@ -85,6 +86,90 @@ final class PaletteRowView: NSView {
     }
 }
 
+/// 미리보기: 견본·이미지·본문·정보 (FR-LAU-009, FR-LAU-083). 파일 섬네일은 OS의 별도 프로세스가 만든다.
+final class PalettePreviewView: NSStackView {
+    private let swatch = NSView()
+    private let image = NSImageView()
+    private let text = NSTextField(wrappingLabelWithString: "")
+    private let meta = NSTextField(wrappingLabelWithString: "")
+    private var thumbnailPath: String?
+    private var shown: PreviewVm?
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .vertical
+        alignment = .leading
+        spacing = Tokens.space2
+        edgeInsets = NSEdgeInsets(top: Tokens.space2, left: Tokens.space3, bottom: Tokens.space2, right: Tokens.space3)
+        swatch.wantsLayer = true
+        swatch.layer?.cornerRadius = Tokens.radiusSmall
+        image.imageScaling = .scaleProportionallyDown
+        text.font = Tokens.typeMono
+        text.maximumNumberOfLines = 14
+        text.isSelectable = false
+        meta.font = Tokens.typeCaption
+        meta.textColor = .secondaryLabelColor
+        meta.isSelectable = false
+        for v in [swatch, image, text, meta] as [NSView] {
+            v.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            addArrangedSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            swatch.widthAnchor.constraint(equalTo: widthAnchor, constant: -2 * Tokens.space3),
+            swatch.heightAnchor.constraint(equalToConstant: Tokens.paletteRowHeight),
+            image.heightAnchor.constraint(lessThanOrEqualToConstant: Tokens.paletteRowHeight * 4),
+            image.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, constant: -2 * Tokens.space3),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func apply(_ p: PreviewVm) {
+        if p == shown { return }
+        shown = p
+        let color = p.swatch.flatMap(Icons.color)
+        swatch.isHidden = color == nil
+        swatch.layer?.backgroundColor = color?.cgColor
+        text.stringValue = p.title.isEmpty ? p.body : p.body.isEmpty ? p.title : p.title + "\n\n" + p.body
+        text.isHidden = text.stringValue.isEmpty
+        meta.stringValue = p.meta.filter { $0.count == 2 }.map { "\($0[0])  \($0[1])" }.joined(separator: "\n")
+        meta.isHidden = meta.stringValue.isEmpty
+        if let png = p.imagePng {
+            setImage(NSImage(data: Data(png)))
+        } else if let path = p.thumbnailPath {
+            if path != thumbnailPath { loadThumbnail(path) }
+        } else {
+            setImage(nil)
+        }
+        thumbnailPath = p.thumbnailPath
+    }
+
+    func clear() {
+        shown = nil
+        thumbnailPath = nil
+        setImage(nil)
+        text.stringValue = ""
+        meta.stringValue = ""
+    }
+
+    private func setImage(_ i: NSImage?) {
+        image.image = i
+        image.isHidden = i == nil
+    }
+
+    private func loadThumbnail(_ path: String) {
+        setImage(nil)
+        let side = Tokens.paletteRowHeight * 4
+        let req = QLThumbnailGenerator.Request(fileAt: URL(fileURLWithPath: path), size: CGSize(width: side, height: side),
+                                               scale: window?.backingScaleFactor ?? 2, representationTypes: .thumbnail)
+        QLThumbnailGenerator.shared.generateBestRepresentation(for: req) { [weak self] rep, _ in
+            DispatchQueue.main.async {
+                guard let self, self.thumbnailPath == path, let rep else { return }
+                self.setImage(rep.nsImage)
+            }
+        }
+    }
+}
+
 final class PaletteController: NSObject, NSTextFieldDelegate {
     private let bridge: CoreBridge
     private let panel: PalettePanel
@@ -93,7 +178,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
     private let list = NSStackView()
     private let message = NSTextField(labelWithString: "")
     private let footer = NSTextField(labelWithString: "")
-    private let preview = NSTextField(wrappingLabelWithString: "")
+    private let preview = PalettePreviewView()
+    private var headings: [NSTextField] = []
     private var rowViews: [PaletteRowView] = []
     private var widths: [ObjectIdentifier: NSLayoutConstraint] = [:]
     private var vm: PaletteVm?
@@ -147,9 +233,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         message.alignment = .center
         footer.font = Tokens.typeCaption
         footer.textColor = .tertiaryLabelColor
-        preview.font = Tokens.typeMono
         preview.isHidden = true
-        preview.maximumNumberOfLines = 18
         let sep = NSBox(); sep.boxType = .separator
         let body = NSStackView(views: [list, preview])
         body.alignment = .top
@@ -206,7 +290,27 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
             rowViews.append(r)
         }
         list.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        // 구획 제목을 첫 행 앞에 넣는다. 창에 다 들어가지 않으면 행을 우선한다.
+        var titles: [Int: String] = [:]
+        var used = 0
+        for s in vm.actions == nil ? vm.sections : [] {
+            if !s.title.isEmpty, !s.rows.isEmpty { titles[used] = s.title }
+            used += s.rows.count
+        }
+        let fixed = Tokens.paletteInputHeight + (vm.message == nil ? 0 : 28) + 34
+        let headingHeight = Tokens.space5
+        if fixed + CGFloat(rows.count) * Tokens.paletteRowHeight + CGFloat(titles.count) * headingHeight > Tokens.paletteMaxHeight {
+            titles = [:]
+        }
+        var nextHeading = 0
         for (i, r) in rows.enumerated() {
+            if let t = titles[i] {
+                if nextHeading == headings.count { headings.append(makeHeading(headingHeight)) }
+                let h = headings[nextHeading]
+                nextHeading += 1
+                h.stringValue = "   " + t
+                list.addArrangedSubview(h)
+            }
             let view = rowViews[i]
             view.apply(r)
             view.selected = UInt32(i) == vm.selected
@@ -227,16 +331,25 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         footer.stringValue = vm.footer.map { "\($0.keys) \($0.label)" }.joined(separator: "    ")
         if let p = vm.preview, vm.actions == nil {
             preview.isHidden = false
-            preview.stringValue = p.title.isEmpty ? p.body : p.title + "\n\n" + p.body
+            preview.apply(p)
         } else {
             preview.isHidden = true
         }
-        let rowsHeight = CGFloat(rows.count) * Tokens.paletteRowHeight
-        let h = min(Tokens.paletteMaxHeight, Tokens.paletteInputHeight + rowsHeight + (vm.message == nil ? 0 : 28) + 34)
+        let rowsHeight = CGFloat(rows.count) * Tokens.paletteRowHeight + CGFloat(titles.count) * headingHeight
+        let previewHeight = preview.isHidden ? 0 : preview.fittingSize.height
+        let h = min(Tokens.paletteMaxHeight, fixed + max(rowsHeight, previewHeight))
         // 한 질의 안에서는 창 높이를 줄이지 않는다.
         heightConstraint.isActive = true
         heightConstraint.constant = max(h, panel.isVisible ? heightConstraint.constant : 0)
         if !panel.isVisible { show() } else { reposition(keepTop: true) }
+    }
+
+    private func makeHeading(_ height: CGFloat) -> NSTextField {
+        let t = NSTextField(labelWithString: "")
+        t.font = Tokens.typeCaption
+        t.textColor = .secondaryLabelColor
+        t.heightAnchor.constraint(equalToConstant: height).isActive = true
+        return t
     }
 
     private func isComposing() -> Bool {
@@ -272,10 +385,21 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         guard panel.isVisible else { return }
         panel.orderOut(nil)
         heightConstraint.constant = 120
+        preview.clear()
+        let previous = previousApp
+        previousApp = nil
+        if vm?.handoff == true {
+            // 다른 앱이나 창이 앞으로 온다. 이전 앱을 활성화하면 서로 겨루므로 비켜 준다.
+            // 여는 데 실패해 X가 그대로 활성이면 그때 돌려준다.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                guard let self, !self.panel.isVisible, NSApp.isActive, NSApp.keyWindow == nil else { return }
+                previous?.activate()
+            }
+            return
+        }
         // 이전 창으로 포커스를 돌려준다 (FR-LAU-003).
         // 사용자가 다른 앱을 눌러 닫혔으면 X는 이미 비활성이다. 그때 포커스를 뺏지 않는다.
-        if NSApp.isActive, let p = previousApp, p != NSRunningApplication.current { p.activate() }
-        previousApp = nil
+        if NSApp.isActive, let p = previous, p != NSRunningApplication.current { p.activate() }
     }
 
     @objc private func resigned() {
@@ -306,7 +430,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
             let secondary = NSEvent.modifierFlags.contains(.command)
             bridge.palette(["intent": "activate", "secondary": secondary]); return true
         case #selector(NSResponder.cancelOperation(_:)): bridge.palette(["intent": "back"]); return true
-        case #selector(NSResponder.insertTab(_:)): bridge.palette(["intent": "move", "delta": 1]); return true
+        case #selector(NSResponder.insertTab(_:)): bridge.palette(["intent": "complete"]); return true
         case #selector(NSResponder.insertBacktab(_:)): bridge.palette(["intent": "move", "delta": -1]); return true
         default: return false
         }

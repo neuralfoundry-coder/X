@@ -115,6 +115,10 @@ impl Dispatcher {
         *self.activity.write() = Some(f);
     }
 
+    pub fn is_pro(&self) -> bool {
+        self.policy.read().pro
+    }
+
     pub fn set_policy(&self, p: Policy) {
         *self.policy.write() = p;
     }
