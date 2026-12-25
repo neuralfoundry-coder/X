@@ -176,7 +176,7 @@ impl Agent {
                 put(self, "pro_lost_at", json!(unix_now()));
             }
         }
-        self.manager.env().bus.set("settings.license.pro", json!(pro));
+        self.manager.env().bus.set("core.license.pro", json!(pro));
         self.settings.refresh(self);
     }
 

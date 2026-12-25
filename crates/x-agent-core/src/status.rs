@@ -54,7 +54,8 @@ impl StatusComposer {
         // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
         let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
         let items = crate::menubar_host::arrange(&own, items);
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible };
+        let labels = crate::settings_ui::shell_labels(a, &["palette", "settings", "resume_input", "quit"]);
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible, labels };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {
@@ -236,6 +237,7 @@ impl StatusComposer {
             available: rest.into_iter().map(|t| (t.id, t.title)).collect(),
             as_window: a.manager.env().bus.get("ui.menubar.icon-hidden") == Some(true.into()),
             focus_tile: self.focus.lock().clone(),
+            labels: crate::settings_ui::shell_labels(a, &["edit_tiles", "done", "add_tile", "remove_tile", "settings"]),
         };
         {
             let mut last = self.last_panel.lock();

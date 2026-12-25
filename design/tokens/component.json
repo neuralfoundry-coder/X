@@ -15,5 +15,7 @@
   "radial": { "radius": 132, "item.size": 56, "icon.size": 22 },
   "grid_editor": { "handle": 8, "field.width": 140 },
   "prompt": { "width": 420 },
+  "sheet": { "width": 560, "max_height": 640 },
+  "cheatsheet": { "width": 860, "height": 560, "column.min": 240 },
   "widget": { "sparkline.width": 32, "bar.width": 8 }
 }

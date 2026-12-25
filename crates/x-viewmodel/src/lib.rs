@@ -232,6 +232,9 @@ pub struct StatusItemsVm {
     pub main_badge: String,
     /// X 아이콘을 메뉴바에 두는가 (FR-MNB-004).
     pub main_visible: bool,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -287,6 +290,9 @@ pub struct PanelVm {
     /// 상세를 펼친 채로 열 타일.
     #[serde(default)]
     pub focus_tile: Option<String>,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 // ───────────────────────────── 설정 창 ─────────────────────────────
@@ -425,6 +431,9 @@ pub struct SettingsVm {
     pub page: SettingsPageVm,
     pub search: String,
     pub search_results: Vec<RowVm>,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 /// 설정 창 의도.

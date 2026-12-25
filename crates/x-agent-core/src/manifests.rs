@@ -56,7 +56,7 @@ pub fn settings_manifest() -> ModuleManifest {
         "settings.update.available",
         "settings.sync.state",
         "settings.permissions.blocked",
-        "settings.license.pro",
+        "core.license.pro",
     ];
     let hidden = |id: &str| CommandSpec { hidden: true, ..CommandSpec::new(id, "icon.settings") };
     // 모듈이 설정 파일과 프리셋을 쓰는 통로. 코어 내부 호출만 받는다.

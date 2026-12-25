@@ -156,6 +156,11 @@ fn flatten(prefix: &str, v: &toml::Value, out: &mut Vec<(String, toml::Value)>) 
     }
 }
 
+/// 셸이 직접 그리는 문구 (`settings.ui.*`). 셸에는 문구를 두지 않는다.
+pub(crate) fn shell_labels(a: &Agent, keys: &[&str]) -> std::collections::BTreeMap<String, String> {
+    keys.iter().map(|k| (k.to_string(), a.localizer.text(&format!("settings.ui.{k}")))).collect()
+}
+
 impl SettingsUi {
     pub fn open(&self, a: &Arc<Agent>, path: Option<&str>) {
         let to = path.filter(|p| !p.is_empty()).map(|p| {
@@ -730,7 +735,29 @@ impl SettingsUi {
         page_vm.link = format!("x://settings/{page}");
         page_vm.highlight = highlight.filter(|h| page_vm.sections.iter().any(|s| s.rows.iter().any(|r| r.key == *h)));
         let search_results = if search.trim().is_empty() { vec![] } else { self.search(a, &search) };
-        a.shell.settings(SettingsVm { visible, nav, page: page_vm, search, search_results });
+        a.shell.settings(SettingsVm {
+            visible,
+            nav,
+            page: page_vm,
+            search,
+            search_results,
+            labels: shell_labels(
+                a,
+                &[
+                    "window",
+                    "search",
+                    "reset",
+                    "modified",
+                    "copy_key",
+                    "copy_link",
+                    "reveal",
+                    "local",
+                    "base",
+                    "reset_section",
+                    "shortcut_hint",
+                ],
+            ),
+        });
     }
 
     /// 설정 검색 (FR-SET-051): 이름, 설명, 키, 키워드를 모든 언어로 찾는다. 런처와 같은 한글 규칙이다.

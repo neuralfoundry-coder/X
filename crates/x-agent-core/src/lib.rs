@@ -373,13 +373,6 @@ impl Agent {
         agent.handle.spawn(async move {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
-                if json.get("view").is_some() {
-                    match serde_json::from_value(json) {
-                        Ok(i) => a.views.intent(&a, i).await,
-                        Err(e) => tracing::warn!(error = %e, "모르는 화면 의도"),
-                    }
-                    continue;
-                }
                 a.on_shell_intent(json).await;
             }
         });
@@ -998,8 +991,16 @@ impl Agent {
         self.palette.intent(self, json).await;
     }
 
-    /// 설정 창 의도와, 모듈 화면(`{"intent":"module","module","surface","payload"}`)의 의도.
-    async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+    /// 코어 화면(`view`)과 설정 창 의도, 모듈 화면(`{"intent":"module","module","surface","payload"}`)의 의도.
+    /// 처리가 끝나야 돌아온다. 셸은 기다리지 않는 [`Agent::settings_intent`]를 쓴다.
+    #[doc(hidden)]
+    pub async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+        if json.get("view").is_some() {
+            return match serde_json::from_value(json) {
+                Ok(i) => self.views.intent(self, i).await,
+                Err(e) => tracing::warn!(error = %e, "모르는 화면 의도"),
+            };
+        }
         let text = |k: &str| json[k].as_str().unwrap_or_default();
         match text("intent") {
             "module" => {

@@ -688,8 +688,7 @@ async fn fr_set_103_blamed_module_is_turned_off() {
     let (a, rec) = start_with(&fake, dirs.clone()).await;
     let ids: Vec<_> = rec.safe_modes.lock().last().unwrap().buttons.iter().map(|b| b.id.clone()).collect();
     assert_eq!(ids, ["diagnostics", "all", "start"], "되돌릴 이전 버전이 없으면 버튼도 없다");
-    a.settings_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true}));
-    settle().await;
+    a.on_shell_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true})).await;
     // 정상 종료 없이 끝난 것처럼 실행 표식과 기록을 되살린다.
     let state = std::fs::read(dirs.data.join("launches.json")).unwrap();
     a.shutdown();
@@ -702,14 +701,8 @@ async fn fr_set_103_blamed_module_is_turned_off() {
     assert!(vm.note.as_deref().is_some_and(|n| n.contains("창")), "{:?}", vm.note);
     assert!(!a.manager().is_enabled("window") && a.manager().is_enabled("power"));
     assert!(vm.buttons.iter().any(|b| b.id == "rollback"), "FR-SET-104");
-    a.settings_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"}));
-    // 모듈을 하나씩 올리므로 조금 걸린다.
-    for _ in 0..20 {
-        if a.manager().is_available("power") {
-            break;
-        }
-        settle().await;
-    }
+    // 모듈을 하나씩 올리는 일이라 시간이 아니라 처리가 끝나기를 기다린다.
+    a.on_shell_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"})).await;
     assert!(a.manager().is_available("power") && !a.manager().is_available("window"));
     a.shutdown();
 }
