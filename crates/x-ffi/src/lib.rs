@@ -18,6 +18,8 @@ use x_viewmodel::*;
 
 uniffi::setup_scaffolding!();
 
+pub mod capture;
+
 /// 셸이 구현하는 콜백. 임의 스레드에서 불린다.
 #[uniffi::export(callback_interface)]
 pub trait ShellCallbacks: Send + Sync {
@@ -167,6 +169,16 @@ impl XCore {
         let _ = catch_unwind(AssertUnwindSafe(|| {
             if let Ok(v) = serde_json::from_str(&json) {
                 a.settings_intent(v);
+            }
+        }));
+    }
+
+    /// 모듈이 `on_view`로 띄운 화면의 의도.
+    pub fn module_intent(&self, module: String, surface: String, json: String) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Ok(v) = serde_json::from_str(&json) {
+                a.module_intent(&module, &surface, v);
             }
         }));
     }

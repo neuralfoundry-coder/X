@@ -673,3 +673,36 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
     a.shutdown();
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fr_cap_042_capture_loads_on_demand_and_takes_intents() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("capture");
+    let (a, _) = start_with(&fake, dirs.clone()).await;
+    assert!(a.manager().loaded("capture").is_none(), "쓰기 전에는 올리지 않는다");
+    a.module_intent("capture", "pin", serde_json::json!({"id": 1, "action": "close"}));
+    let args = serde_json::json!({"after": "pin"});
+    a.invoke_async("capture.screenshot.screen", args, Origin::Palette, false).await.unwrap();
+    let count = |a: &Agent| a.manager().env().bus.get("capture.pin.count");
+    assert_eq!(count(&a), Some(serde_json::json!(1)));
+    a.shutdown();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    drop(a);
+    // 되살릴 고정 창이 있으면 시작할 때 올린다.
+    let (a, _) = start_with(&fake, dirs).await;
+    for _ in 0..500 {
+        if count(&a) == Some(serde_json::json!(1)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(count(&a), Some(serde_json::json!(1)));
+    a.module_intent("capture", "pin", serde_json::json!({"id": 1, "action": "close"}));
+    for _ in 0..500 {
+        if count(&a) == Some(serde_json::json!(0)) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("의도가 모듈에 닿지 않았다");
+}

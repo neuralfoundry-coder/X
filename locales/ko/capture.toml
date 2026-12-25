@@ -345,3 +345,90 @@ month = "최근 30일"
 empty = "아직 캡처가 없습니다"
 no_match = "맞는 캡처가 없습니다"
 off = "캡처 기록이 꺼져 있습니다. 설정에서 켤 수 있습니다"
+
+[settings.key.capture]
+after_capture = "캡처 후 동작"
+save_dir = "저장 폴더"
+name_template = "파일 이름 틀"
+format = "이미지 형식"
+quality = "압축 품질 (JPEG·WebP)"
+scale = "해상도"
+shutter_sound = "셔터 소리"
+
+[settings.key.capture.area]
+confirm = "영역을 정하는 때"
+freeze = "화면을 멈추고 고르기"
+magnifier = "돋보기"
+snap = "맞춤 대상"
+color_format = "색상 표기"
+ratios = "비율과 고정 크기"
+
+[settings.key.capture.include]
+cursor = "포인터"
+window_shadow = "창 그림자"
+desktop_icons = "데스크톱 아이콘"
+pins = "고정 창"
+
+[settings.key.capture.thumbnail]
+corner = "썸네일 위치"
+timeout = "썸네일을 닫는 시간"
+
+[settings.key.capture.record]
+format = "녹화 형식"
+codec = "영상 코덱"
+fps = "초당 프레임"
+gif_fps = "GIF 초당 프레임"
+gif_max_width = "GIF 최대 너비"
+system_audio = "시스템 오디오"
+microphone = "마이크"
+cursor = "포인터"
+countdown = "카운트다운"
+show_clicks = "클릭 표시 (Pro)"
+show_keys = "키 표시 (Pro)"
+webcam = "웹캠 (Pro)"
+scale = "녹화 해상도"
+webcam_shape = "웹캠 모양"
+webcam_corner = "웹캠 위치"
+webcam_size = "웹캠 크기 (%)"
+webcam_mirror = "웹캠 좌우 뒤집기"
+
+[settings.key.capture.ocr]
+languages = "인식할 언어"
+merge_lines = "줄바꿈을 합치기"
+
+[settings.key.capture.history]
+enabled = "캡처 기록 남기기"
+retention_days = "보관 일수 (0이면 제한 없음)"
+max_size_mb = "최대 용량 (MB)"
+
+[settings.key.capture.redact]
+suggest = "민감 정보 제안 (Pro)"
+patterns = "찾을 종류"
+style = "가리는 방법"
+discard_original = "내보낸 뒤 원본 버리기"
+custom = "사용자 패턴 (정규식)"
+
+[settings.section.capture]
+area = "영역 선택"
+include = "캡처에 포함"
+thumbnail = "썸네일"
+record = "녹화"
+ocr = "글자 인식"
+history = "기록"
+redact = "가림"
+
+[settings.option]
+release = "손을 떼면 바로"
+adjust = "조정한 뒤 확정"
+window = "창"
+element = "화면 요소"
+native = "원본"
+bottom-right = "오른쪽 아래"
+bottom-left = "왼쪽 아래"
+top-right = "오른쪽 위"
+top-left = "왼쪽 위"
+circle = "원"
+rounded = "둥근 사각형"
+fill = "단색"
+pixelate = "모자이크"
+blur = "흐림"

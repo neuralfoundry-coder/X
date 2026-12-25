@@ -2751,6 +2751,7 @@ dependencies = [
  "x-core",
  "x-hangul",
  "x-i18n",
+ "x-mod-capture",
  "x-mod-input",
  "x-mod-launcher",
  "x-mod-monitor",

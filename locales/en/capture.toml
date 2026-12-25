@@ -345,3 +345,90 @@ month = "Last 30 Days"
 empty = "No captures yet"
 no_match = "No matching captures"
 off = "Capture history is off. You can turn it on in Settings"
+
+[settings.key.capture]
+after_capture = "After capture"
+save_dir = "Save folder"
+name_template = "File name template"
+format = "Image format"
+quality = "Quality (JPEG and WebP)"
+scale = "Resolution"
+shutter_sound = "Shutter sound"
+
+[settings.key.capture.area]
+confirm = "Finish selecting"
+freeze = "Freeze the screen while selecting"
+magnifier = "Magnifier"
+snap = "Snap to"
+color_format = "Color format"
+ratios = "Ratios and fixed sizes"
+
+[settings.key.capture.include]
+cursor = "Pointer"
+window_shadow = "Window shadow"
+desktop_icons = "Desktop icons"
+pins = "Pinned images"
+
+[settings.key.capture.thumbnail]
+corner = "Thumbnail corner"
+timeout = "Close thumbnail after"
+
+[settings.key.capture.record]
+format = "Recording format"
+codec = "Video codec"
+fps = "Frames per second"
+gif_fps = "GIF frames per second"
+gif_max_width = "GIF maximum width"
+system_audio = "System audio"
+microphone = "Microphone"
+cursor = "Pointer"
+countdown = "Countdown"
+show_clicks = "Show clicks (Pro)"
+show_keys = "Show keys (Pro)"
+webcam = "Webcam (Pro)"
+scale = "Recording resolution"
+webcam_shape = "Webcam shape"
+webcam_corner = "Webcam corner"
+webcam_size = "Webcam size (%)"
+webcam_mirror = "Mirror webcam"
+
+[settings.key.capture.ocr]
+languages = "Languages"
+merge_lines = "Join lines"
+
+[settings.key.capture.history]
+enabled = "Keep capture history"
+retention_days = "Days to keep (0 for no limit)"
+max_size_mb = "Maximum size (MB)"
+
+[settings.key.capture.redact]
+suggest = "Suggest sensitive content (Pro)"
+patterns = "Kinds to look for"
+style = "Redaction style"
+discard_original = "Discard the original after export"
+custom = "Custom patterns (regex)"
+
+[settings.section.capture]
+area = "Area selection"
+include = "Include in captures"
+thumbnail = "Thumbnail"
+record = "Recording"
+ocr = "Text recognition"
+history = "History"
+redact = "Redaction"
+
+[settings.option]
+release = "On release"
+adjust = "After adjusting"
+window = "Window"
+element = "Interface element"
+native = "Native"
+bottom-right = "Bottom right"
+bottom-left = "Bottom left"
+top-right = "Top right"
+top-left = "Top left"
+circle = "Circle"
+rounded = "Rounded rectangle"
+fill = "Solid"
+pixelate = "Pixelate"
+blur = "Blur"

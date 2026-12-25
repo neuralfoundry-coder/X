@@ -20,7 +20,7 @@ const NAV: &[(&str, &str, bool)] = &[
     ("monitor", "icon.monitor", false),
     ("power", "icon.power", false),
     ("input", "icon.input", false),
-    ("capture", "icon.app", false),
+    ("capture", "icon.module.capture", false),
     ("automation", "icon.command", true),
     ("keymap", "icon.command", false),
     ("extensions", "icon.app", false),
@@ -29,7 +29,7 @@ const NAV: &[(&str, &str, bool)] = &[
 ];
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["menubar", "archive", "automation", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -50,6 +50,18 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
         "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
+        "capture.format" => &["png", "jpeg", "webp"],
+        "capture.scale" | "capture.record.scale" => &["native", "1x"],
+        "capture.area.confirm" => &["release", "adjust"],
+        "capture.area.snap" => &["off", "window", "element"],
+        "capture.area.color_format" => &["hex", "rgb", "hsl"],
+        "capture.thumbnail.corner" | "capture.record.webcam_corner" => {
+            &["bottom-right", "bottom-left", "top-right", "top-left"]
+        }
+        "capture.record.format" => &["mp4", "gif"],
+        "capture.record.codec" => &["h264", "hevc"],
+        "capture.record.webcam_shape" => &["circle", "rounded"],
+        "capture.redact.style" => &["fill", "pixelate", "blur"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
         _ => return None,
     })
@@ -307,6 +319,10 @@ impl SettingsUi {
         let mut availability = Vec::new();
         if id == "window" {
             availability.push(cap_vm(a, a.manager.env().platform.windows.capabilities(), Permission::Accessibility));
+        }
+        if id == "capture" {
+            let c = a.manager.env().platform.capture.capabilities();
+            availability.push(cap_vm(a, c, Permission::ScreenRecording));
         }
         if id == "input" {
             availability.push(cap_vm(a, a.input.capabilities(), Permission::InputMonitoring));

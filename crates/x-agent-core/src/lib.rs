@@ -84,6 +84,8 @@ pub struct Agent {
     /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
     palette_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     settings_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    /// 모듈 화면의 의도: (모듈, 표면, 의도).
+    module_tx: tokio::sync::mpsc::UnboundedSender<(String, String, serde_json::Value)>,
 }
 
 impl std::fmt::Debug for Agent {
@@ -100,6 +102,7 @@ pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
+        Arc::new(x_mod_capture::CaptureModule),
     ]
 }
 
@@ -131,6 +134,13 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("capture.quality", (1.0, 100.0)),
+        ("capture.record.fps", (30.0, 60.0)),
+        ("capture.record.gif_fps", (10.0, 30.0)),
+        ("capture.record.gif_max_width", (320.0, 3840.0)),
+        ("capture.record.webcam_size", (10.0, 50.0)),
+        ("capture.history.retention_days", (0.0, 3650.0)),
+        ("capture.history.max_size_mb", (64.0, 65536.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
@@ -188,6 +198,7 @@ impl Agent {
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
+                    "capture.upload",
                 ]),
         );
         config.reload();
@@ -262,6 +273,7 @@ impl Agent {
 
         let (palette_tx, mut palette_rx) = tokio::sync::mpsc::unbounded_channel();
         let (settings_tx, mut settings_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (module_tx, mut module_rx) = tokio::sync::mpsc::unbounded_channel::<(String, String, _)>();
         let agent = Arc::new(Agent {
             runtime,
             log_level: opts.log_level,
@@ -288,6 +300,7 @@ impl Agent {
             hud,
             palette_tx,
             settings_tx,
+            module_tx,
         });
         catalog.bind(&agent);
         let me = Arc::downgrade(&agent);
@@ -302,6 +315,16 @@ impl Agent {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
                 a.settings.intent(&a, json).await;
+            }
+        });
+        let me = Arc::downgrade(&agent);
+        agent.handle.spawn(async move {
+            while let Some((module, surface, json)) = module_rx.recv().await {
+                let Some(a) = me.upgrade() else { break };
+                // 화면을 띄운 모듈만 의도를 받는다. 의도가 모듈을 올리지는 않는다.
+                if a.manager.loaded(&module).is_some() {
+                    let _ = a.manager.intent(&module, &surface, json).await;
+                }
             }
         });
         let data = agent.dirs.data.clone();
@@ -391,6 +414,16 @@ impl Agent {
         self.handle.spawn(async move {
             let _ = m.ensure_loaded("launcher").await;
         });
+        // 되살릴 고정 창이나 끝내지 못한 녹화가 있을 때만 캡처 모듈을 미리 올린다 (FR-CAP-042, 058).
+        let pending = [x_mod_capture::PINS_KEY, x_mod_capture::RECORDING_KEY]
+            .iter()
+            .any(|k| x_core::store::StateStore::get(self.db.as_ref(), x_mod_capture::MODULE_ID, k).is_some());
+        if pending && self.manager.is_available(x_mod_capture::MODULE_ID) {
+            let m = self.manager.clone();
+            self.handle.spawn(async move {
+                let _ = m.ensure_loaded(x_mod_capture::MODULE_ID).await;
+            });
+        }
         self.status.publish(&self);
         if safe {
             self.launch.lock().reverted = reverted;
@@ -743,6 +776,11 @@ impl Agent {
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
         let _ = self.settings_tx.send(json);
+    }
+
+    /// 모듈이 띄운 화면의 의도. 보낸 순서대로 전한다.
+    pub fn module_intent(&self, module: &str, surface: &str, json: serde_json::Value) {
+        let _ = self.module_tx.send((module.into(), surface.into(), json));
     }
 
     pub fn panel(self: &Arc<Self>, visible: bool) {
