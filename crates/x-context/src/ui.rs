@@ -47,8 +47,17 @@ pub fn choice(id: impl Into<String>, label: impl Into<String>) -> ChoiceVm {
     ChoiceVm { id: id.into(), label: label.into(), detail: String::new(), enabled: true }
 }
 
-fn button(x: &dyn Text, key: &str, op: &str, id: &str) -> OpVm {
-    OpVm { label: x.t(key), op: op.into(), id: id.into(), destructive: op == "delete_rule" || op == "delete_profile" }
+/// 누르면 `op`을 보내는 버튼. 지우는 일은 확인을, 이름이 필요한 일은 글자를 먼저 받는다.
+pub fn button(x: &dyn Text, key: &str, op: &str, id: &str) -> OpVm {
+    let ask = |kind: &str| x.try_t(&format!("context.{kind}.{op}")).unwrap_or_default();
+    OpVm {
+        label: x.t(key),
+        op: op.into(),
+        id: id.into(),
+        destructive: op.starts_with("delete_"),
+        confirm: ask("confirm"),
+        prompt: ask("prompt"),
+    }
 }
 
 pub fn signal_label(x: &dyn Text, id: &str) -> String {
@@ -272,6 +281,7 @@ pub fn profile_rows(e: &Engine, x: &dyn Text, protected: &dyn Fn(&str) -> bool, 
                 settings,
                 buttons: vec![
                     button(x, toggle, "toggle_profile", &p.id),
+                    button(x, "context.button.profile_set", "profile_set", &p.id),
                     button(x, "context.button.copy", "copy_profile", &p.id),
                     button(x, "context.button.delete", "delete_profile", &p.id),
                 ],
@@ -567,7 +577,7 @@ pub fn editor(e: &Engine, x: &dyn Text, commands: &[CommandEntry], s: &EditorSta
             })
             .collect(),
         add_action_label: x.t("context.editor.add_action"),
-        name_layout_label: x.t("context.editor.name_layout"),
+        name_layout: button(x, "context.editor.name_layout", "ed_name_layout", ""),
         warnings,
         can_save: errors.is_empty(),
         errors: errors.iter().map(|t| x.render(t)).collect(),

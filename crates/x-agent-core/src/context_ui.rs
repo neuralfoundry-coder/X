@@ -19,7 +19,7 @@ use x_core::command::ArgKind;
 use x_core::{CommandEntry, CommandId, Feedback, Localizer};
 use x_i18n::LocalizedText;
 use x_pal::ClipContent;
-use x_viewmodel::{ContextVm, OpVm, OverrideVm, RuleLogVm};
+use x_viewmodel::{ContextVm, OverrideVm, RuleLogVm};
 
 use crate::{Agent, context};
 
@@ -335,12 +335,14 @@ impl ContextUi {
                 let new = slug(&name, "profile", |s| all.iter().any(|p| p.id == s));
                 self.profiles_file(a, |d| edit::save_profile(d, None, &new, &name, 0, None)).await?;
             }
-            "profile_value" => {
-                let v = opt(&op.value).map(|v| x_config::parse_value_str(&v));
+            // `monitor.interval = "10s"`. 값을 비우면 그 설정을 뺀다.
+            "profile_set" => {
+                let (key, v) = op.value.split_once('=').ok_or_else(|| LocalizedText::new("context.edit.value"))?;
+                let (key, v) = (key.trim(), opt(v).map(|v| x_config::parse_value_str(&v)));
                 if let Some(v) = &v {
-                    a.config.check_value(&op.key, v).map_err(|e| e.message())?;
+                    a.config.check_value(key, v).map_err(|e| e.message())?;
                 }
-                self.profiles_file(a, |d| edit::set_profile_value(d, id, &op.key, v.as_ref())).await?;
+                self.profiles_file(a, |d| edit::set_profile_value(d, id, key, v.as_ref())).await?;
             }
             "delete_profile" => self.profiles_file(a, |d| edit::remove(d, "profile", id)).await?,
             // ── 주고받기 (FR-CTX-059) ──
@@ -538,14 +540,14 @@ impl ContextUi {
             s.observing = observe;
             e.observe_all(observe);
         }
-        let button =
-            |key: &str, op: &str| OpVm { label: x.t(key), op: op.into(), id: String::new(), destructive: false };
+        let button = |key: &str, op: &str| ui::button(&x, key, op, "");
         let mut vm = ContextVm {
             visible: true,
             title: x.t("module.automation.title"),
             tabs: TABS.iter().map(|t| choice(*t, x.t(&format!("context.tab.{t}")))).collect(),
             tab: s.tab.clone(),
             message: s.message.clone(),
+            cancel_label: x.t("context.button.cancel"),
             ..Default::default()
         };
         let dry = a.config.get("context.dry_run").and_then(|v| v.as_bool()).unwrap_or(false);

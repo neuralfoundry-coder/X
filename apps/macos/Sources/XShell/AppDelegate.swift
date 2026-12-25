@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var panel = PanelController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
+    lazy var context = ContextController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
@@ -74,6 +75,8 @@ extension AppDelegate: ViewRouter {
         case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
+        case "context": context.apply(json: json)
+        case "context_override": if let vm = VM.decode(OverrideVm.self, json) { context.ask(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
@@ -88,6 +91,7 @@ extension AppDelegate: ViewRouter {
             switch r.permission {
             case "input-monitoring": anchor = "Privacy_ListenEvent"
             case "screen-recording": anchor = "Privacy_ScreenCapture"
+            case "location": anchor = "Privacy_LocationServices"
             default: anchor = "Privacy_Accessibility"
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }

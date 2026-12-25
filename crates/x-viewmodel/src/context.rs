@@ -21,6 +21,10 @@ pub struct OpVm {
     pub op: String,
     pub id: String,
     pub destructive: bool,
+    /// 비어 있지 않으면 먼저 이 문장으로 확인을 받는다.
+    pub confirm: String,
+    /// 비어 있지 않으면 먼저 글자 하나를 받아 `value`로 보낸다.
+    pub prompt: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize)]
@@ -33,6 +37,8 @@ pub struct ContextVm {
     pub banner: Option<String>,
     pub message: Option<String>,
     pub buttons: Vec<OpVm>,
+    /// 확인과 입력을 묻는 창의 취소 단추.
+    pub cancel_label: String,
     pub empty: Option<String>,
     pub rules: Vec<RuleRowVm>,
     pub profiles: Vec<ProfileRowVm>,
@@ -156,7 +162,7 @@ pub struct RuleEditorVm {
     pub commands: Vec<ChoiceVm>,
     pub add_action_label: String,
     /// "현재 디스플레이 구성에 이름 붙이기" (specs/09 §8.6).
-    pub name_layout_label: String,
+    pub name_layout: OpVm,
     /// 저장을 막지 않는 경고 (순환 가능성).
     pub warnings: Vec<String>,
     pub errors: Vec<String>,

@@ -224,6 +224,10 @@ async fn fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile() {
     r.until("프로필이 꺼지면 고정도 풀린다", |r| r.interval() == "2s").await;
     r.run("context.profile.activate", json!({ "name": "low" })).await.unwrap();
     assert_eq!(r.interval(), "10s");
+    r.op(json!({ "op": "profile_set", "id": "low", "value": "power.awake.end_below_battery = 30" })).await;
+    assert_eq!(r.a.config().get("power.awake.end_below_battery").unwrap().as_integer(), Some(30));
+    r.op(json!({ "op": "profile_set", "id": "low", "value": "power.awake.end_below_battery =" })).await;
+    assert_ne!(r.a.config().get("power.awake.end_below_battery").unwrap().as_integer(), Some(30));
     r.op(pick("config", "\"1s\"")).await;
     assert_eq!(r.interval(), "10s");
     assert!(r.file("config.toml").contains("interval = \"1s\""));
@@ -260,6 +264,8 @@ async fn fr_ctx_055_057_editor_and_file_edit_the_same_rules() {
     // 바깥에서 고친 파일도 다시 시작하지 않고 반영한다.
     std::fs::write(r.root.join("config/rules.toml"), AWAKE.replace("데스크", "바깥")).unwrap();
     r.until("외부 편집", |r| r.view()["rules"][0]["name"] == "바깥").await;
+    let del = r.view()["rules"][0]["buttons"].as_array().unwrap().iter().find(|b| b["op"] == "delete_rule").cloned();
+    assert_ne!(del.unwrap()["confirm"], "", "지우기 전에 확인을 받는다");
     r.op(json!({ "op": "delete_rule", "id": "desk" })).await;
     assert!(r.view()["rules"].as_array().unwrap().is_empty());
     r.a.shutdown();
@@ -391,6 +397,106 @@ async fn fr_ctx_009_070_076_control_api_lists_rules_log_and_signals() {
     );
     r.a.shutdown();
     let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 구독하는 동안에만 환경 신호를 보고, 변화가 이벤트로 온다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_ctx_009_control_api_streams_env_changes() {
+    let root = std::path::PathBuf::from(format!("/tmp/xcts-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("config")).unwrap();
+    std::fs::write(root.join("config/config.toml"), FAST).unwrap();
+    let r = boot(root.clone(), true).await;
+    let sock = Dirs::with_root(root.clone()).control_socket();
+    let mut c = x_control::ControlClient::connect(&sock).unwrap();
+    c.set_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut c = tokio::task::spawn_blocking(move || c.subscribe(&["env.power.source".into()]).map(|_| c).unwrap())
+        .await
+        .unwrap();
+    r.wait().await;
+    r.fake.set_power(true);
+    // 처음 본 값이 먼저 오고, 그다음에 변화가 온다.
+    let read = move || (c.next_event().unwrap(), c.next_event().unwrap());
+    let (first, then) = tokio::task::spawn_blocking(read).await.unwrap();
+    assert_eq!(first, json!({ "signal": "env.power.source", "value": "battery" }));
+    assert_eq!(then, json!({ "signal": "env.power.source", "value": "ac" }));
+    r.a.shutdown();
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// 규칙이 매크로를 실행한다. Pro가 아니면 막히고 이유가 남는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_ctx_037_rule_runs_a_macro_only_with_pro() {
+    let root = root("macro");
+    std::fs::write(root.join("config/config.toml"), FAST).unwrap();
+    std::fs::write(
+        root.join("config/commands.toml"),
+        "[[macro]]\nname = \"desk-on\"\nsteps = [{ command = \"power.awake.start\" }]\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("config/rules.toml"),
+        "[[rule]]\nid = \"m\"\nkind = \"event\"\non = \"env.power.source == 'ac'\"\ndo = [{ run = \"command.macro.run\", args = { name = \"desk-on\" } }]\n",
+    )
+    .unwrap();
+    let r = boot(root, false).await;
+    r.run("context.rule.edit", json!({})).await.unwrap();
+    r.wait().await;
+    assert_eq!(r.state("m"), "tier_limit", "{:#}", r.view()["rules"]);
+    r.fake.set_power(true);
+    r.wait().await;
+    assert!(!r.awake());
+    r.fake.set_power(false);
+    r.a.dispatcher().set_policy(x_command::Policy { pro: true });
+    // 매크로 파일이 바뀌면 막혔던 규칙을 다시 본다.
+    let more = r.file("commands.toml") + "[[macro]]\nname = \"other\"\nsteps = [{ command = \"power.awake.stop\" }]\n";
+    std::fs::write(r.root.join("config/commands.toml"), more).unwrap();
+    r.a.invoke_async("settings.config.reload", json!({}), Origin::Settings, false).await.unwrap();
+    r.wait().await;
+    assert_eq!(r.state("m"), "idle");
+    r.fake.set_power(true);
+    r.until("매크로 실행", Rig::awake).await;
+    r.a.shutdown();
+}
+
+/// 프로필의 단축키 세트가 실제 가로채기에 쓰이고, 꺼지면 원래대로 돌아간다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_ctx_050_profile_shortcuts_reach_the_input_hook() {
+    use x_pal::input::{Decision, Key, Mods, RawEvent};
+    let profile = "[[profile]]\nid = \"game\"\nname = \"게임\"\n[profile.set.keymap.bindings]\n\"window.snap.left-half\" = \"Ctrl+Alt+Y\"\n";
+    let r = rig("hotkeys", "", profile).await;
+    let press = |key| {
+        let t = x_pal::input::monotonic_us();
+        let d = r.fake.inject(RawEvent::KeyDown { key, mods: Mods::CTRL | Mods::ALT, repeat: false }, t);
+        r.fake.inject(RawEvent::KeyUp { key, mods: Mods::CTRL | Mods::ALT }, t);
+        d
+    };
+    assert_eq!((press(Key::Left), press(Key::Y)), (Decision::Block, Decision::Pass));
+    r.run("context.profile.activate", json!({ "name": "game" })).await.unwrap();
+    r.wait().await;
+    assert_eq!((press(Key::Left), press(Key::Y)), (Decision::Pass, Decision::Block));
+    r.run("context.profile.deactivate", json!({ "name": "game" })).await.unwrap();
+    r.wait().await;
+    assert_eq!((press(Key::Left), press(Key::Y)), (Decision::Block, Decision::Pass));
+    r.a.shutdown();
+}
+
+/// 다시 시작하면 직접 켠 프로필은 남고, 상태 규칙은 지금 조건에 따라 다시 들어간다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules() {
+    let profile = "[[profile]]\nid = \"low\"\nname = \"저전력\"\n[profile.set.monitor]\ninterval = \"10s\"\n";
+    let r = rig("restart", &AWAKE.replace("'ac'", "'battery'"), profile).await;
+    r.until("진입", Rig::awake).await;
+    r.run("context.profile.activate", json!({ "name": "low" })).await.unwrap();
+    r.wait().await;
+    assert_eq!(r.interval(), "10s");
+    let root = r.root.clone();
+    r.a.shutdown();
+    r.wait().await;
+    let r = boot(root, false).await;
+    r.until("다시 진입", Rig::awake).await;
+    assert_eq!(r.interval(), "10s");
+    r.a.shutdown();
 }
 
 /// 코드가 쓰는 사전 키가 모두 있다. 조합해서 만드는 키는 값의 목록으로 확인한다.
