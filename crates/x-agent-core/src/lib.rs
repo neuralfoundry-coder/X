@@ -987,6 +987,10 @@ impl Agent {
         &self.localizer
     }
 
+    #[doc(hidden)]
+    pub fn db(&self) -> &Arc<StateDb> {
+        &self.db
+    }
     pub fn dispatcher(&self) -> &Arc<Dispatcher> {
         &self.dispatcher
     }

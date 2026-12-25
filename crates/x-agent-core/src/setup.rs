@@ -2,7 +2,7 @@
 //!
 //! 단계와 고른 것은 state.db에 두어 창을 닫거나 종료돼도 이어진다. 해당 사항이 없는 단계는 건너뛴다.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use parking_lot::Mutex;
@@ -65,6 +65,8 @@ struct Progress {
     imported: usize,
     /// 통계 항목을 이미 보여 줬다.
     asked_stats: bool,
+    /// 실제로 보여 준 단계. 진행 표시에서 건너뛴 단계를 빼는 데 쓴다.
+    visited: BTreeSet<Step>,
 }
 
 #[derive(Default)]
@@ -129,6 +131,7 @@ async fn enter(a: &Arc<Agent>, mut p: Progress, dir: isize) {
         let n = p.step as isize + dir;
         p.step = Step::ALL[n.clamp(0, 5) as usize];
     }
+    p.visited.insert(p.step);
     save(a, &p);
     *a.setup.st.lock() = Some(p);
     refresh(a);
@@ -298,8 +301,8 @@ pub fn refresh(a: &Agent) {
         Step::Conflicts => conflicts::sections(a),
         Step::Done => done_sections(a, &p),
     };
-    // 남은 단계 수는 건너뛸 단계를 빼고 센다. 지금 단계와 지난 단계는 그대로 센다.
-    let steps: Vec<_> = Step::ALL.into_iter().filter(|s| *s <= p.step || applicable(a, *s)).collect();
+    // 남은 단계 수는 건너뛸 단계를 빼고 센다. 지금 단계와 이미 본 단계는 그대로 센다.
+    let steps: Vec<_> = Step::ALL.into_iter().filter(|s| p.visited.contains(s) || (*s > p.step && applicable(a, *s))).collect();
     let at = steps.iter().position(|s| *s == p.step).unwrap_or(0) as u32 + 1;
     let mut buttons = Vec::new();
     if p.step != Step::Welcome && p.step != Step::Done {

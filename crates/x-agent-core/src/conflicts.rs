@@ -220,7 +220,7 @@ pub fn impact(a: &Agent, module: &str) -> Vec<SettingRowVm> {
 
 /// 복구 장부 항목의 이름. 사전에 없으면 모듈 이름을 쓴다.
 pub fn ledger_name(a: &Agent, module: &str, kind: &str) -> String {
-    let key = format!("ledger.{module}.{}", kind.split([':', '/']).next().unwrap_or(kind));
+    let key = format!("ledger.{module}.{}", kind.split([':', '/', '.']).next().unwrap_or(kind));
     let t = a.localizer.text(&key);
     if t != key { t } else { format!("{} · {kind}", a.localizer.text(&format!("module.{module}.title"))) }
 }

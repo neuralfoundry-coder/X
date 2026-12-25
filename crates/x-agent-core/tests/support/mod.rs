@@ -114,7 +114,58 @@ impl Rig {
     pub async fn button(&self, sheet: &str, b: &str) {
         self.intent(json!({ "view": "sheet_button", "id": sheet, "button": b })).await;
     }
+    /// 시트의 줄 값을 바꾼다. 값은 TOML 리터럴.
+    pub async fn sheet_set(&self, sheet: &str, key: &str, v: &str) {
+        self.intent(json!({ "view": "sheet_value", "id": sheet, "key": key, "toml_value": v })).await;
+    }
+    pub async fn set(&self, key: &str, v: &str) {
+        self.intent(json!({ "intent": "set_value", "key": key, "toml_value": v })).await;
+    }
+    pub fn settings_vm(&self) -> SettingsVm {
+        self.rec.settings.lock().last().cloned().expect("설정 창")
+    }
+    /// 설정 창에서 이 경로를 열고 그 화면을 준다.
+    pub async fn page(&self, path: &str) -> SettingsPageVm {
+        self.intent(json!({ "intent": "navigate", "page": path })).await;
+        self.settings_vm().page
+    }
     pub fn config_text(&self, file: &str) -> String {
         std::fs::read_to_string(self.dirs.config.join(file)).unwrap_or_default()
+    }
+}
+
+pub fn rows(sections: &[SettingSectionVm]) -> Vec<&SettingRowVm> {
+    sections.iter().flat_map(|s| &s.rows).collect()
+}
+
+pub fn row<'a>(sections: &'a [SettingSectionVm], key: &str) -> &'a SettingRowVm {
+    rows(sections).into_iter().find(|r| r.key == key).unwrap_or_else(|| {
+        panic!("{key}: {:?}", rows(sections).iter().map(|r| &r.key).collect::<Vec<_>>())
+    })
+}
+
+pub fn app(id: &str, name: &str, running: bool) -> x_pal::AppEntry {
+    x_pal::AppEntry {
+        id: id.into(),
+        name: name.into(),
+        localized_names: vec![],
+        path: format!("/Applications/{name}.app"),
+        running,
+    }
+}
+
+/// 상태를 바꿀 수 있는 권한 조회.
+#[derive(Default)]
+pub struct Perms(pub Mutex<std::collections::HashMap<x_pal::Permission, x_pal::PermissionState>>, pub Mutex<Vec<String>>);
+
+impl x_pal::Permissions for Perms {
+    fn status(&self, p: x_pal::Permission) -> x_pal::PermissionState {
+        self.0.lock().get(&p).copied().unwrap_or(x_pal::PermissionState::NotDetermined)
+    }
+    fn request(&self, p: x_pal::Permission) {
+        self.1.lock().push(p.id().into());
+    }
+    fn open_settings(&self, p: x_pal::Permission) {
+        self.1.lock().push(format!("open:{}", p.id()));
     }
 }

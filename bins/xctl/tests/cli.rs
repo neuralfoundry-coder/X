@@ -97,3 +97,29 @@ fn run_passes_args_and_exit_codes() {
     let out = xctl(t.path()).args(["config", "get", "settings.language"]).output().unwrap();
     assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "ko");
 }
+
+/// 신뢰할 수 없는 파일은 이 숨은 프로세스에서만 해석한다 (FR-SET-016, FR-SET-070).
+#[test]
+fn fr_set_016_import_parser_runs_in_its_own_process() {
+    use std::io::Write;
+    let t = tempfile::tempdir().unwrap();
+    let ask = |input: &[u8]| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_xctl"));
+        c.arg("__import").env_clear().stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+        let mut c = c.spawn().unwrap();
+        c.stdin.take().unwrap().write_all(input).unwrap();
+        c.wait_with_output().unwrap()
+    };
+    let f = t.path().join("rules.toml");
+    std::fs::write(&f, "[[snippet]]\nname = \"a\"\ntext = \"b\"\n").unwrap();
+    let req = serde_json::to_vec(&x_import::Request::Bundle { path: f.clone() }).unwrap();
+    let r: x_import::Response = serde_json::from_slice(&ask(&req).stdout).unwrap();
+    assert!(matches!(&r, x_import::Response::Ok(i) if !i.files.is_empty()), "{r:?}");
+    std::fs::write(&f, "not = [toml").unwrap();
+    let r: x_import::Response = serde_json::from_slice(&ask(&req).stdout).unwrap();
+    assert!(matches!(r, x_import::Response::Err(_)));
+    assert!(!ask(b"garbage").status.success() || !ask(b"garbage").stdout.is_empty());
+    // 도움말에는 나오지 않는다.
+    let help = xctl(t.path()).arg("--help").output().unwrap();
+    assert!(!String::from_utf8_lossy(&help.stdout).contains("__import"));
+}

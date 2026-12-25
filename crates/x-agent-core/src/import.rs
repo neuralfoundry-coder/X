@@ -314,6 +314,7 @@ fn preview(a: &Agent, sources: Vec<(String, Imported)>) -> Preview {
             }
         }
         for (name, body) in got.scripts {
+            let name = format!("scripts/{name}");
             let old = std::fs::read_to_string(a.dirs.config.join(&name)).ok();
             if old.as_deref() != Some(body.as_str()) {
                 p.scripts.push((name, body, true, old.is_some()));
@@ -424,7 +425,7 @@ pub fn sections(a: &Agent) -> (Vec<SettingSectionVm>, Option<String>) {
     if !p.scripts.is_empty() {
         let rows = p.scripts.iter().enumerate().map(|(n, (name, _, on, over))| {
             let d = if *over { "script_overwrites" } else { "script" };
-            toggle(format!("script.{n}"), name, t(d), *on)
+            toggle(format!("script.{n}"), name.trim_start_matches("scripts/"), t(d), *on)
         });
         out.push(section(t("scripts"), rows.collect()));
     }
@@ -572,6 +573,11 @@ pub async fn apply(a: &Arc<Agent>) -> CmdResult {
             let path = a.dirs.config.join(name);
             std::fs::create_dir_all(a.dirs.config.join("scripts")).map_err(io)?;
             x_config::atomic_write(&path, body.as_bytes()).map_err(io)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755));
+            }
         }
     }
     StateStore::set(a.db.as_ref(), "settings", "import_origins", json!(origins));
