@@ -616,236 +616,342 @@ status = "n/a"
 device = false
 
 ["FR-MNB-001"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled"]
 
 ["FR-MNB-002"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_002_order_and_unknown_items"]
+note = "순서는 설정의 목록 글자로 바꾼다. 실제 메뉴바에 놓이는 순서는 실기 확인 필요"
 
 ["FR-MNB-003"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_003_collapse_works_with_module_off", "fr_mnb_003_widgets_toggle_writes_setting"]
 
 ["FR-MNB-004"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_004_icon_can_be_hidden_but_not_during_emergency"]
+note = "기본·표시 안 함은 시험했다. 부하 애니메이션을 기본 아이콘 자리에 그리는 것은 모니터(specs/05 §4.8) 쪽에 달려 있다"
 
 ["FR-MNB-005"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_005_divider_exists_only_while_managing"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-006"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_006_hidden_icon_is_explained_once"]
+note = "코어의 안내는 시험했다. 가려짐 감지(NSWindow 가림 상태)가 macOS 27의 « 넘침과 '메뉴바 허용' 끔에서 오는지는 실기 확인 필요"
 
 ["FR-MNB-010"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_010_opens_os_settings", "fr_mnb_010_os_settings_open_with_module_off"]
+note = "macOS는 시스템 설정의 메뉴바 화면 URL을 연다. 실제 화면은 열어 보지 않았다"
 
 ["FR-MNB-011"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
 
 ["FR-MNB-012"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
 
 ["FR-MNB-013"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_013_asks_before_first_use"]
 
 ["FR-MNB-020"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_020_plan_is_consistent", "fr_mnb_020_sections_hide_assigned_items"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-021"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_021_simple_mode_uses_divider_position"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-022"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_022_always_hidden_needs_its_own_reveal"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-023"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_023_editor_drag_moves_item_and_saves"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다. 편집기는 읽기 전용으로 열려 이유를 보여준다"
 
 ["FR-MNB-024"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_024_new_item_stays_shown_unless_configured"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-025"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_025_assignments_round_trip", "fr_mnb_025_key_round_trips", "fr_mnb_025_names_prefer_unique_identifier"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다. 식별자는 실측 13개 중 1개만 접근성 식별자가 있어 나머지는 앱 안의 순번을 쓴다"
 
 ["FR-MNB-026"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_026_locked_items_cannot_move"]
+note = "시계·제어 센터 묶음은 실제 백엔드에서도 잠금으로 나온다"
 
 ["FR-MNB-027"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_027_relaunched_item_is_hidden_again_within_500ms"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-030"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_030_toggle_reveals_and_hides"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-031"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_031_divider_click_toggles"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-032"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_032_empty_click_respects_setting"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-033"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_033_hover_waits_for_delay"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-034"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_034_scroll_reveals_and_reverse_hides"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-035"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_035_rehide_pauses_while_pointer_or_menu_is_active", "fr_mnb_035_zero_never_rehides_and_bad_duration_fails"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-036"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_036_modifier_or_command_reveals_always_hidden"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-037"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_037_app_switch_hides_again"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-038"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_038_uses_bar_when_there_is_no_room"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-040"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_040_bar_lists_hidden_items_and_041_clicks_them"]
+note = "숨김 구역 항목은 가짜 PAL로 시험했다. macOS 27에서는 숨길 수 없어 OS가 가린 항목만 나온다. 창 모양은 실기 확인 필요"
 
 ["FR-MNB-041"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_040_bar_lists_hidden_items_and_041_clicks_them"]
+note = "가짜 PAL로 시험했다. macOS 백엔드는 가려진 항목의 일반 클릭만 되고 우클릭·⌥클릭은 화면에 보이는 항목만 된다"
 
 ["FR-MNB-042"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_042_bar_use_setting"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-043"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_043_bar_works_without_images"]
+note = "macOS 백엔드는 언제나 앱 아이콘과 제목으로 그린다"
 
 ["FR-MNB-044"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_mnb_044_bar_closes_on_intent_and_timeout"]
+note = "닫힘 처리와 시간은 fr_mnb_044 테스트로 확인했다. 포커스를 뺏지 않는 것과 바깥 클릭·Esc 감지는 셸 코드이며 실행해 보지 않았다"
 
 ["FR-MNB-045"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_045_clipped_items_are_reported_once"]
+note = "알림과 제안은 시험했다. macOS 27이 넘친 항목의 좌표를 어떻게 돌려주는지 실기 확인 필요"
 
 ["FR-MNB-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_050_minimal_palette_finds_items", "fr_mnb_050_search_by_title_and_app"]
 
 ["FR-MNB-051"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_051_hidden_item_is_shown_until_its_menu_closes", "fr_mnb_051_missing_item_fails_and_failure_rehides"]
+note = "가짜 PAL로 시험했다. macOS 백엔드는 접근성 누르기를 쓰므로 숨긴 항목을 드러냈다 되돌릴 일이 없다. 실제 항목을 누르는 시험은 하지 않았다"
 
 ["FR-MNB-052"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_052_click_kinds"]
+note = "가짜 PAL로 시험했다. macOS의 우클릭·⌥클릭은 이벤트 합성이고 화면에 보이는 항목만 된다. 실제 항목으로는 시험하지 않았다"
 
 ["FR-MNB-053"]
-status = "missing"
+status = "implemented"
 device = false
+note = "일반 클릭은 포인터를 쓰지 않는다. 우클릭·⌥클릭은 40 ms 뒤 원위치로 돌리고 설정 화면에 안내를 보인다. 실제 이벤트는 시험하지 않았다"
 
 ["FR-MNB-054"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_054_shortcut_becomes_a_preset", "fr_mnb_054_shortcut_runs_the_item"]
 
 ["FR-MNB-056"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_056_editor_order_reaches_the_menu_bar", "fr_mnb_056_place_keeps_every_item"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 옮기는 공개 API가 없어 백엔드가 reorder를 미지원으로 보고한다"
 
 ["FR-MNB-057"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_057_pinned_order_is_restored_after_relaunch"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 옮기는 공개 API가 없어 백엔드가 reorder를 미지원으로 보고한다"
 
 ["FR-MNB-060"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_mnb_060_tint_and_gradient_reach_the_layer"]
+note = "레이어 계산은 시험했다. 셸이 그린 모습은 실기 확인 필요"
 
 ["FR-MNB-061"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_mnb_061_shapes_make_segments"]
+note = "조각 계산은 시험했다. 셸이 그린 모습은 실기 확인 필요"
 
 ["FR-MNB-062"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_mnb_062_border_and_shadow"]
+note = "값 전달은 시험했다. 그림자가 메뉴바 아래로 번지는 부분은 창 높이에서 잘릴 수 있어 실기 확인 필요"
 
 ["FR-MNB-063"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_mnb_063_hidden_menu_bar_has_no_layer", "fr_mnb_063_layer_follows_the_bar"]
+note = "숨김·화면 변경을 따라가는 것은 시험했다. 클릭 통과와 전체 화면 제외는 창 속성으로 넣었고 실기 확인 필요"
 
 ["FR-MNB-064"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_064_spacing_is_recorded_and_restored"]
+note = "코어는 가짜 PAL로 시험했다. macOS는 항목 간격을 바꾸는 공개 API가 없다. 문서화되지 않은 전역 기본값을 쓰는 방법은 넣지 않았다"
 
 ["FR-MNB-070"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_070_override_does_not_touch_config"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-071"]
-status = "missing"
+status = "external"
 device = false
+tests = ["fr_mnb_071_override_ends_by_time_reset_or_restart", "fr_mnb_071_simple_mode_reset_returns_to_original_place"]
+note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
 
 ["FR-MNB-072"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_072_config_override_applies_without_restart"]
+note = "설정이 바뀌면 재시작 없이 반영하는 것은 시험했다. 프로필은 컨텍스트 모듈이 맡고, 구역 배정은 macOS 27에서 적용할 수 없다"
 
 ["FR-MNB-073"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_mnb_073_templates_use_real_commands"]
+note = "템플릿 데이터와 커맨드 유효성은 시험했다. 규칙 편집기에 보이는 것은 컨텍스트 모듈이 맡고, 항목 숨기기는 macOS 27에서 적용할 수 없다"
 
 ["FR-MNB-080"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_080_no_ledger_no_change"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-081"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_081_crash_during_apply_restores_and_holds", "fr_mnb_081_disabling_module_restores", "fr_mnb_081_every_exit_restores", "fr_mnb_081_items_hidden_before_x_stay_as_they_were"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-082"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_082_show_all_with_module_disabled", "fr_mnb_082_show_all_works_everywhere_and_holds"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-083"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_083_bad_result_reverts_and_pauses", "fr_mnb_083_restore_retries_then_reports"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-084"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_084_only_listed_builds_are_verified", "fr_mnb_084_unverified_build_stays_off_until_confirmed"]
+note = "macOS 백엔드의 호환 표에는 27.2.1(26B131)만 있다"
 
 ["FR-MNB-085"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_085_table_update_stops_a_running_backend"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-086"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_086_crash_restart_restores_even_when_disabled", "fr_mnb_086_leftover_journal_is_restored_before_anything"]
+note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-087"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
 
 ["FR-MNB-088"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mnb_088_only_images_need_screen_recording"]
 
 ["FR-ARC-001"]
 status = "missing"

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var status = StatusBarController(bridge: bridge)
     lazy var panel = PanelController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
+    lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
@@ -71,10 +72,11 @@ extension AppDelegate: ViewRouter {
         case "palette": if let vm = VM.decode(PaletteVm.self, json) { palette.apply(vm) }
         case "hud": if let vm = VM.decode(HudVm.self, json) { hud.show(vm) }
         case "status_items": if let vm = VM.decode(StatusItemsVm.self, json) { status.apply(vm) }
-        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
+        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.panelAnchor) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
     }

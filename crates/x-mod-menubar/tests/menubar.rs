@@ -94,6 +94,9 @@ async fn fr_mnb_026_locked_items_cannot_move() {
     t.run("menubar.layout.edit", &[]).await.unwrap();
     let ed = t.view("menubar.editor").to_string();
     assert!(ed.contains("\"locked\":true"));
+    assert!(ed.contains("\"id\":\"x\""), "X 아이콘도 잠금으로 보인다");
+    let r = t.run("menubar.item.set-section", &[(ITEM, json!("x")), ("section", json!("hidden"))]).await;
+    assert!(r.is_err());
 }
 
 #[tokio::test]

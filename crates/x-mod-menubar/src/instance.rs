@@ -1244,6 +1244,15 @@ impl Inner {
                             String::new()
                         },
                     })
+                    // X 아이콘도 메뉴바의 항목이다. 백엔드는 자기 앱을 세지 않으므로 여기서 더한다 (FR-MNB-026).
+                    .chain((z == Zone::Shown).then(|| EditorItemVm {
+                        id: "x".into(),
+                        title: "X".into(),
+                        app_name: "X".into(),
+                        locked: true,
+                        note: self.text("menubar.editor.locked"),
+                        ..Default::default()
+                    }))
                     .collect(),
             })
             .collect();

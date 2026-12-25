@@ -65,7 +65,24 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var widgets: [String: (NSStatusItem, WidgetView)] = [:]
     private var commands: [String: (id: String, args: String)] = [:]
-    var mainButton: NSStatusBarButton? { main.button }
+    /// 지금 놓인 위젯 순서 (왼쪽 → 오른쪽).
+    private var order: [String] = []
+    private var fallbackAnchor: NSWindow?
+
+    /// X 패널을 붙일 곳. X 아이콘을 감췄으면 위젯, 위젯도 없으면 메뉴바 오른쪽 끝 (FR-MNB-004).
+    var panelAnchor: NSView? {
+        if main.isVisible { return main.button }
+        if let b = widgets.values.first?.0.button { return b }
+        let w = fallbackAnchor ?? NSWindow(contentRect: .zero, styleMask: .borderless, backing: .buffered, defer: false)
+        fallbackAnchor = w
+        w.isReleasedWhenClosed = false
+        w.ignoresMouseEvents = true
+        w.alphaValue = 0
+        let area = NSScreen.main?.visibleFrame ?? .zero
+        w.setFrame(NSRect(x: area.maxX - 40, y: area.maxY, width: 1, height: 1), display: false)
+        w.orderFrontRegardless()
+        return w.contentView
+    }
 
     init(bridge: CoreBridge) {
         self.bridge = bridge
@@ -76,6 +93,14 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         main.button?.action = #selector(mainClicked(_:))
         main.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         main.button?.setAccessibilityLabel("X")
+        // OS가 X 아이콘을 가렸는지 알린다 (FR-MNB-006). 판단과 안내는 코어가 한다.
+        NotificationCenter.default.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self, let w = self.main.button?.window, n.object as? NSWindow === w else { return }
+            // 화면이 꺼졌거나 잠겼을 때도 가려진 것으로 나온다. 그때는 알리지 않는다.
+            let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+            let away = CGDisplayIsAsleep(CGMainDisplayID()) != 0 || session?["CGSSessionScreenIsLocked"] as? Bool == true
+            self.bridge.settings(["intent": "status_icon", "visible": away || !self.main.isVisible || w.occlusionState.contains(.visible)])
+        }
     }
 
     @objc private func mainClicked(_ sender: NSStatusBarButton) {
@@ -105,12 +130,17 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         main.button?.image = Icons.image(symbol, size: 18)
         main.button?.image?.isTemplate = true
         main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"
-        let ids = Set(vm.items.map { $0.id })
+        if main.isVisible != vm.mainVisible { main.isVisible = vm.mainVisible }
+        // 새 항목은 언제나 왼쪽 끝에 생긴다. 그래서 오른쪽부터 만들고, 남은 것의 순서가 다르면 모두 다시 만든다.
+        let want = vm.items.map { $0.id }
+        let kept = order.filter(want.contains)
+        let ids = Array(want.suffix(kept.count)) == kept ? Set(want) : []
+        order = want
         for (id, (item, _)) in widgets where !ids.contains(id) {
             NSStatusBar.system.removeStatusItem(item)
             widgets[id] = nil
         }
-        for w in vm.items {
+        for w in vm.items.reversed() {
             if widgets[w.id] == nil {
                 let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
                 let view = WidgetView()
