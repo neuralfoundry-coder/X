@@ -142,10 +142,16 @@ async fn fr_arc_007_part_names_match_in_either_normal_form() {
     let nfd: String = nfc.nfd().collect();
     let body = zip(&[("a", "1"), ("b", "2")]);
     let (x, y) = body.split_at(40);
-    for (disk, asked) in [(nfd.as_str(), nfc), (nfc, nfd.as_str())] {
+    let nfd = nfd.as_str();
+    // (첫 조각, 둘째 조각, 고른 이름). 고른 이름의 형식까지 다르면 파일 시스템이 같은 이름으로 볼 때만 열린다.
+    let mut cases = vec![(nfd, nfc, nfc), (nfc, nfd, nfd), (nfd, nfd, nfd)];
+    if cfg!(target_os = "macos") {
+        cases.extend([(nfd, nfd, nfc), (nfc, nfc, nfd)]);
+    }
+    for (first, second, asked) in cases {
         let (t, r) = (Tmp::new(), Rig::new().await);
-        t.write(&format!("{disk}.001"), x);
-        t.write(&format!("{disk}.002"), y);
+        t.write(&format!("{first}.001"), x);
+        t.write(&format!("{second}.002"), y);
         r.run("archive.verify.run", &[t.path(&format!("{asked}.002"))], Origin::Cli).await.unwrap();
     }
 }

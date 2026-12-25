@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 serde.workspace = true
+serde_json.workspace = true
+x-pal.workspace = true
 postcard.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true

@@ -820,7 +820,7 @@ note = "명세의 Windows 등급이 X"
 ["FR-MNB-001"]
 status = "implemented"
 device = false
-tests = ["fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled"]
+tests = ["fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on"]
 note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-MNB-002"]
@@ -1444,7 +1444,7 @@ note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. W
 ["FR-ARC-063"]
 status = "implemented"
 device = false
-tests = ["fr_arc_063_a_failed_publish_leaves_nothing", "fr_arc_060_061_062_progress_pause_and_cancel"]
+tests = ["fr_arc_063_a_failure_at_any_point_restores_everything", "fr_arc_060_061_062_progress_pause_and_cancel"]
 note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-ARC-064"]

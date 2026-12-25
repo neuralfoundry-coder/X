@@ -696,7 +696,11 @@ impl InputService {
         let display_changed = self.shared.track_display.swap(track_display, Ordering::AcqRel) != track_display;
         let device_changed = self.shared.track_device.swap(track_device, Ordering::AcqRel) != track_device;
         let reinstall = (display_changed || device_changed) && self.hub.installed();
+        let needs_transform = self.contrib.lock().input.is_some();
         self.apply_locked()?;
+        if needs_transform {
+            self.hub.transform_capabilities().require()?;
+        }
         if release {
             self.hub.release_synthesized();
         }
@@ -730,6 +734,7 @@ impl InputService {
     /// 스크롤·버튼 변환만 잠시 멈춘다 (전체 화면 앱, FR-INP-034).
     pub fn set_suspended(&self, suspended: bool) {
         self.shared.suspended.store(suspended, Ordering::Release);
+        self.hub.refresh();
     }
 
     /// 잠자기에서 깨어난 뒤 훅이 살아 있는지 한 번 확인하고, 끊겼으면 다시 설치한다 (specs/07 §11).
@@ -752,6 +757,7 @@ impl InputService {
     pub fn set_active_app(&self, app_id: &str) {
         let slot = self.slot(app_id);
         self.shared.set_active_app_slot(slot);
+        self.hub.refresh();
     }
 
     pub fn bypassed(&self) -> bool {
@@ -761,6 +767,7 @@ impl InputService {
     /// 비상 해제를 푼다. 같은 조합으로는 켜지지 않고 이 경로로만 다시 켠다 (FR-INP-064).
     pub fn resume(&self) {
         self.shared.bypass.store(false, Ordering::Release);
+        self.hub.refresh();
     }
 
     /// 재시작 후 "bypassed" 표식이 있으면 해제 상태로 시작한다.
@@ -842,6 +849,10 @@ impl InputService {
             (true, false) => self.install(),
             (false, true) => {
                 self.uninstall();
+                Ok(())
+            }
+            (true, true) => {
+                self.hub.refresh();
                 Ok(())
             }
             _ => Ok(()),

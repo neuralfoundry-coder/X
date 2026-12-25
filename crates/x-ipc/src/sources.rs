@@ -223,9 +223,14 @@ fn follow(reach: &mut Vec<PathBuf>) {
     }
 }
 
-/// 링크를 따라갈 때 거치는 다른 링크들 (`/tmp`, `/var`처럼 중간에 있는 것 포함). 격리된 워커는 허용한 링크만
-/// 지나갈 수 있다. 링크의 경로를 허용해도 열리는 것은 링크 자신뿐이다.
+/// 링크를 따라갈 때 거치는 다른 링크들 (`/tmp`, `/var`처럼 중간에 있는 것 포함). macOS의 격리된 워커는 허용한
+/// 링크만 지나갈 수 있다. 링크의 경로를 허용해도 열리는 것은 링크 자신뿐이다.
+///
+/// Linux의 Landlock은 링크를 지나는 것을 막지 않는다. 링크의 경로를 허용하면 그 대상 전체가 열리므로 넘기지 않는다.
 fn hops(link: &Path) -> Vec<PathBuf> {
+    if !cfg!(target_os = "macos") {
+        return Vec::new();
+    }
     let mut left: Vec<PathBuf> = link.components().rev().map(|c| PathBuf::from(c.as_os_str())).collect();
     let (mut at, mut out) = (PathBuf::new(), Vec::new());
     while let Some(c) = left.pop() {

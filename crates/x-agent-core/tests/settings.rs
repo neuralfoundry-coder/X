@@ -487,6 +487,17 @@ async fn fr_set_101_diagnostics_preview_and_redaction() {
     r.a.shutdown();
 }
 
+/// 제거 결과 화면이 뜰 때까지 기다린다. 모듈을 모두 내리는 일이라 부하가 있으면 고정 대기로는 모자란다.
+async fn uninstalled(r: &Rig) {
+    for _ in 0..500 {
+        if r.rec.sheet().title != "X 제거" {
+            return;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    panic!("제거가 끝나지 않음: {:?}", r.rec.sheet());
+}
+
 /// FR-SET-110, 111, 112: 되돌릴 것을 보이고, 항목별 결과를 알리고, 고른 때만 데이터를 지운다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_111_uninstall_reports_each_item() {
@@ -498,7 +509,7 @@ async fn fr_set_111_uninstall_reports_each_item() {
     assert!(labels(&s).contains(&"포인터 속도와 가속"), "{:?}", labels(&s));
     r.sheet_set("uninstall", "erase", "true").await;
     r.button("uninstall", "uninstall").await;
-    settle().await;
+    uninstalled(&r).await;
     let s = r.rec.sheet();
     assert_eq!(s.title, "정리했습니다");
     assert!(rows(&s.sections).iter().all(|x| x.error.is_none()), "{s:?}");
@@ -516,7 +527,7 @@ async fn fr_set_112_uninstall_failure_is_reported() {
     r.run("settings.app.uninstall", json!({}), Origin::Palette).await.unwrap();
     r.sheet_set("uninstall", "erase", "true").await;
     r.button("uninstall", "uninstall").await;
-    settle().await;
+    uninstalled(&r).await;
     let s = r.rec.sheet();
     let failed = rows(&s.sections).iter().filter(|x| x.error.is_some()).count();
     assert!(failed >= 1, "{s:?}");

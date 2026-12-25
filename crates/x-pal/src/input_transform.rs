@@ -59,7 +59,7 @@ pub enum ScrollModifier {
 }
 
 /// 버튼 하나의 동작.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ButtonAction {
     #[default]
     Pass,
@@ -72,7 +72,7 @@ pub enum ButtonAction {
 }
 
 /// 제스처 버튼 (FR-INP-055). `dirs`는 위·아래·왼쪽·오른쪽의 동작 번호.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GestureRule {
     pub button: u8,
     pub threshold: f32,
@@ -80,7 +80,7 @@ pub struct GestureRule {
 }
 
 /// 콜백이 읽는 최종 값.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Resolved {
     pub scroll: ScrollParams,
     /// 보간 매개변수 번호. [`HookMsg::SmoothScroll`]에 그대로 실린다.
@@ -112,7 +112,7 @@ pub fn class_slot(c: DeviceClass) -> usize {
 }
 
 /// 미리 풀어 둔 판정 테이블. (장치 칸 × 앱 칸 × 디스플레이 칸) → [`Resolved`].
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct InputTable {
     /// 연결된 장치 → 장치 칸.
     pub devices: HashMap<u64, u16>,
