@@ -615,11 +615,11 @@ async fn fr_set_105_fault_tile_tells_why() {
 async fn fr_set_111_uninstall_restores_the_pointer() {
     let r = rig("a-un", "[window]\ngap = 2\n").await;
     r.a.db().record("input", "pointer", json!({ "speed": 0.7, "acceleration": true })).unwrap();
-    let before = r.fake.with(|w| w.pointer.clone());
+    let before = r.fake.with(|w| w.pointer);
     r.run("settings.app.uninstall", json!({}), Origin::Palette).await.unwrap();
     r.button("uninstall", "uninstall").await;
     settle().await;
-    let after = r.fake.with(|w| w.pointer.clone());
+    let after = r.fake.with(|w| w.pointer);
     assert_ne!(format!("{before:?}"), format!("{after:?}"));
     assert!(format!("{after:?}").contains("0.7"), "{after:?}");
     assert!(r.fake.with(|w| w.host.unregistered));

@@ -3265,7 +3265,7 @@ tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks
 ["FR-CMD-042"]
 status = "tested"
 device = false
-tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_outside_path_is_shown_and_always_asked", "fr_cmd_042_outside_paths_always_ask", "fr_cmd_042_undo_asks_untrusted_callers"]
+tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_outside_path_is_shown_and_always_asked", "fr_cmd_042_every_path_command_asks_outside_callers", "fr_cmd_042_outside_paths_always_ask", "fr_cmd_042_undo_asks_untrusted_callers"]
 
 ["FR-CMD-043"]
 status = "tested"
