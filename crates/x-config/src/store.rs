@@ -566,6 +566,18 @@ impl ConfigStore {
         self.edit_file(target.file(), move |doc| Ok(doc.as_table_mut().remove(&section).is_some()))
     }
 
+    /// 파일 하나를 기본 상태로 되돌린다 (단축키 구획 초기화). 변경 전 내용은 백업에 남는다.
+    pub fn reset_file(&self, file: ConfigFile) -> Result<ConfigChange, ConfigError> {
+        self.edit_file(file, |doc| {
+            let keys: Vec<String> =
+                doc.as_table().iter().map(|(k, _)| k.to_string()).filter(|k| k != "schema").collect();
+            for k in &keys {
+                doc.as_table_mut().remove(k);
+            }
+            Ok(!keys.is_empty())
+        })
+    }
+
     fn edit_file(
         &self,
         f: ConfigFile,

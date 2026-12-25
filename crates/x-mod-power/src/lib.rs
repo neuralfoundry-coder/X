@@ -154,6 +154,22 @@ impl ModuleFactory for PowerModule {
                 tasks.spawn(async move { i.on_system(ev).await });
             }
         }));
+        let mut bus = inner.ctx.env.bus.subscribe();
+        let weak = Arc::downgrade(&inner);
+        inner.ctx.tasks.spawn(async move {
+            loop {
+                match bus.recv().await {
+                    Ok(x_core::bus::CoreEvent::Signal { id, value }) if id == "ui.panel.visible" => {
+                        let Some(i) = weak.upgrade() else { break };
+                        let mut st = i.st.lock().await;
+                        st.panel = value == json!(true);
+                        i.reconcile(&mut st).await;
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                    _ => {}
+                }
+            }
+        });
         inner.restore().await;
         Ok(Arc::new(PowerInstance(inner)))
     }
@@ -216,6 +232,9 @@ struct Awake {
     expiry: Option<(TimerId, i64)>,
     /// 조건 확인 주기 타이머와 주기.
     watch: Option<(TimerId, Duration)>,
+    /// 남은 시간 글자를 갱신하는 타이머. 보이는 동안만 돈다 (§10).
+    refresh: Option<TimerId>,
+    panel: bool,
     on_ac: Option<bool>,
     /// 배터리 하한 미만이라 규칙 소유 요청을 보류 중 (FR-PWR-006).
     battery_low: bool,
@@ -336,6 +355,23 @@ impl Inner {
                 let f = self.timer_fn(|i| Box::pin(async move { i.check_conditions().await }));
                 let id = self.ctx.env.scheduler.every(p, Some(self.ctx.account.clone()), f);
                 st.watch = Some((id, p));
+            }
+        }
+
+        let ticking = st.expiry.is_some() && (st.panel || self.cfg.read().awake.show_remaining);
+        if ticking != st.refresh.is_some() {
+            if let Some(t) = st.refresh.take() {
+                self.ctx.env.scheduler.cancel(t);
+            }
+            if ticking {
+                let f = self.timer_fn(|i| {
+                    Box::pin(async move {
+                        let st = i.st.lock().await;
+                        i.publish(&st, i.clock.now()).await;
+                    })
+                });
+                let period = Duration::from_secs(60);
+                st.refresh = Some(self.ctx.env.scheduler.every(period, Some(self.ctx.account.clone()), f));
             }
         }
 
@@ -795,6 +831,9 @@ impl Inner {
             self.ctx.env.scheduler.cancel(t);
         }
         if let Some((t, _)) = st.watch.take() {
+            self.ctx.env.scheduler.cancel(t);
+        }
+        if let Some(t) = st.refresh.take() {
             self.ctx.env.scheduler.cancel(t);
         }
         if let Some((id, _, _)) = st.assertion.take() {

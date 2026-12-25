@@ -287,6 +287,9 @@ pub struct CommandSpec {
     pub affects_signals: Vec<String>,
     /// 팔레트에 보이지 않는 내부 커맨드.
     pub hidden: bool,
+    /// 선언만 하고 아직 구현하지 않았다. 사용할 수 없음으로 답하고 단축키도 가로채지 않는다.
+    #[serde(default)]
+    pub planned: bool,
 }
 
 impl CommandSpec {
@@ -310,6 +313,7 @@ impl CommandSpec {
             uses_os_grants: false,
             affects_signals: Vec::new(),
             hidden: false,
+            planned: false,
         }
     }
     pub fn arg(mut self, a: ArgSpec) -> Self {
@@ -347,6 +351,10 @@ impl CommandSpec {
     }
     pub fn signals(mut self, s: &[&str]) -> Self {
         self.affects_signals.extend(s.iter().map(|s| s.to_string()));
+        self
+    }
+    pub fn planned(mut self) -> Self {
+        self.planned = true;
         self
     }
     pub fn hidden(mut self) -> Self {

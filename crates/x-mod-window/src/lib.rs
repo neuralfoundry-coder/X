@@ -53,6 +53,9 @@ impl ModuleFactory for WindowModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.window");
         m.commands = commands::all();
+        for c in &mut m.commands {
+            c.planned = commands::not_in_this_version(c.id.as_str());
+        }
         m.permissions = vec![Permission::Accessibility];
         m.signals = vec!["window.layout.active", "window.drag.active", "window.ignore.apps"];
         // 드래그 스냅은 M1에 없으므로 첫 호출 시 로드한다 (§8.1).

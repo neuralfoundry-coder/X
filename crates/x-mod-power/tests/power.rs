@@ -391,3 +391,28 @@ fn manifest_is_complete_and_localized() {
     }
     assert!(cat.has(Lang::Ko, "module.power.title") && cat.has(Lang::En, "module.power.title"));
 }
+
+/// FR-PWR-016: 패널이 열려 있는 동안만 남은 시간이 갱신되고, 모듈이 내려가면 상태가 비워진다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.on_ac = Some(true));
+    let (inst, te) = start(&fake, "").await;
+    run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(7200))).await.unwrap();
+    let subtitle = || {
+        let t: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+        t[0].subtitle.clone()
+    };
+    let before = subtitle();
+    te.env.bus.set("ui.panel.visible", json!(true));
+    advance(1).await;
+    assert_eq!(te.env.scheduler.active(), 2);
+    advance(3600).await;
+    assert_ne!(subtitle(), before);
+    te.env.bus.set("ui.panel.visible", json!(false));
+    advance(1).await;
+    assert_eq!(te.env.scheduler.active(), 1, "닫으면 만료 타이머만 남는다");
+    inst.stop().await;
+    assert_eq!(te.env.bus.get("power.awake.active"), Some(json!(false)));
+    assert_eq!(te.env.bus.get("ui.tiles.power"), Some(json!([])));
+}

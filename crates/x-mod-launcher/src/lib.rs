@@ -35,6 +35,17 @@ pub use instance::LauncherInstance;
 
 pub const MODULE_ID: &str = "launcher";
 
+/// 선언만 하고 이번 판에서는 `Unavailable`을 돌려주는 커맨드.
+pub const LATER: &[&str] = &[
+    "launcher.snippets.show",
+    "launcher.snippets.create",
+    "launcher.snippets.pause",
+    "launcher.selection.actions",
+    "launcher.quicklink.open",
+    "launcher.quicklink.create",
+    "launcher.calculator.update-rates",
+];
+
 /// 런처 모듈 팩토리.
 #[derive(Debug, Default)]
 pub struct LauncherModule;
@@ -108,6 +119,9 @@ impl ModuleFactory for LauncherModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.launcher.palette");
         m.commands = commands();
+        for c in &mut m.commands {
+            c.planned = LATER.contains(&c.id.as_str());
+        }
         m.permissions = vec![Permission::Accessibility];
         m.signals = vec!["launcher.palette.visible", "launcher.clipboard.paused", "launcher.snippets.paused"];
         m.load = LoadPolicy::EagerIf(config::eager_if);

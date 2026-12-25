@@ -141,6 +141,12 @@ impl Dispatcher {
         {
             return Err(CommandError::ModuleDisabled { module: e.module.to_string() });
         }
+        if e.spec.planned {
+            return Err(CommandError::Unavailable {
+                reason: LocalizedText::new("command.not_in_this_version"),
+                capability: Capability::unsupported("command.not_in_this_version"),
+            });
+        }
         Ok(())
     }
 

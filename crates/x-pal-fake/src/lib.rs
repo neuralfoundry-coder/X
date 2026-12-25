@@ -224,6 +224,11 @@ impl Fake {
         self.emit_window(WindowEvent::Closed(id));
     }
 
+    /// 창 없이 앱만 활성화한다.
+    pub fn activate(&self, app_id: &str) {
+        self.emit_window(WindowEvent::AppActivated(app_id.to_string()));
+    }
+
     pub fn focus_window(&self, id: Option<WindowId>) {
         let app = {
             let mut w = self.world.lock();

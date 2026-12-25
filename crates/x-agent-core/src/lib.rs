@@ -50,10 +50,15 @@ pub struct AgentOptions {
     pub control_api: bool,
     /// 감시 스레드 (테스트에서 끔).
     pub watchdog: bool,
+    /// 로그 수준 바꾸기 (`settings.diagnostics.log_level`). 로그 구독자는 셸 경계가 가진다.
+    pub log_level: Option<LogLevelFn>,
 }
+
+pub type LogLevelFn = Arc<dyn Fn(&str) + Send + Sync>;
 
 pub struct Agent {
     pub(crate) runtime: Option<tokio::runtime::Runtime>,
+    log_level: Option<LogLevelFn>,
     pub(crate) handle: tokio::runtime::Handle,
     pub(crate) dirs: Dirs,
     pub(crate) config: Arc<ConfigStore>,
@@ -251,6 +256,7 @@ impl Agent {
         let (settings_tx, mut settings_rx) = tokio::sync::mpsc::unbounded_channel();
         let agent = Arc::new(Agent {
             runtime,
+            log_level: opts.log_level,
             handle,
             dirs,
             config,
@@ -341,9 +347,33 @@ impl Agent {
                 }
             }
         });
+        // 활성 앱: 단축키 통과와 앱별 규칙이 본다. 입력 모듈이 꺼져 있어도 따라가야 하므로 코어가 맡는다.
+        {
+            let input = Arc::downgrade(&self.input);
+            self.manager.env().platform.windows.watch(Box::new(move |ev| {
+                if let (x_pal::WindowEvent::AppActivated(id), Some(i)) = (ev, input.upgrade()) {
+                    i.set_active_app(&id);
+                }
+            }));
+            let p = self.manager.env().platform.clone();
+            if let Ok(Ok(Some(w))) = tokio::task::spawn_blocking(move || p.windows.focused()).await {
+                self.input.set_active_app(&w.app_id);
+            }
+        }
+        self.apply_core_settings();
         self.apply_keymap();
         self.watch_bus();
         self.watch_config();
+        let me = Arc::downgrade(&self);
+        self.manager.env().scheduler.every(
+            std::time::Duration::from_secs(24 * 3600),
+            None,
+            Arc::new(move || {
+                if let Some(a) = me.upgrade() {
+                    a.purge_activity();
+                }
+            }),
+        );
         self.manager.start_eager().await;
         // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
         let m = self.manager.clone();
@@ -403,12 +433,63 @@ impl Agent {
             reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
         });
         drop(reg);
-        let pass = km.passthrough();
+        let mut pass = km.passthrough();
+        // 창 관리에서 제외한 앱이 활성이면 창 단축키를 가로채지 않는다 (FR-WIN-012).
+        let ignored = self.window_ignored();
+        for (chord, slot) in &map {
+            if slots[*slot as usize].as_str().starts_with("window.") {
+                pass.extend(ignored.iter().map(|app| (app.clone(), Some(*chord))));
+            }
+        }
         *self.hotkey_slots.write() = slots;
         *self.keymap.write() = km;
         if let Err(e) = self.input.set_hotkeys(map, pass) {
             tracing::warn!(error = %e, "단축키 훅 설치 실패 (권한 확인 필요)");
         }
+    }
+
+    /// 창 관리에서 제외한 앱. 창 모듈은 첫 호출 때 로드되므로 그 전에는 설정과 저장된 기록에서 읽는다.
+    fn window_ignored(&self) -> Vec<String> {
+        let strings = |v: serde_json::Value| serde_json::from_value::<Vec<String>>(v).unwrap_or_default();
+        if let Some(v) = self.manager.env().bus.get("window.ignore.apps") {
+            return strings(v);
+        }
+        let stored = |k| x_core::store::StateStore::get(self.db.as_ref(), "window", k).map(strings).unwrap_or_default();
+        let mut apps: Vec<String> = self
+            .config
+            .get("window.ignore")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        let removed = stored("ignore_removed");
+        apps.retain(|a| !removed.contains(a));
+        apps.extend(stored("ignore_added"));
+        apps
+    }
+
+    /// 코어가 직접 쓰는 설정: 백업 보관, 활동 기록 보관, 화면 모드, 로그 수준.
+    fn apply_core_settings(&self) {
+        let int = |k: &str, d: i64| self.config.get(k).and_then(|v| v.as_integer()).unwrap_or(d);
+        self.config.set_history_policy(x_config::HistoryPolicy {
+            max_count: int("settings.backup.history_count", 30) as usize,
+            max_days: int("settings.backup.history_days", 90) as u64,
+        });
+        self.purge_activity();
+        let text = |k: &str| self.config.get(k).and_then(|v| v.as_str().map(String::from));
+        if let Some(theme) = text("settings.theme") {
+            self.shell.request(x_viewmodel::ShellRequest::SetTheme { theme });
+        }
+        if let (Some(f), Some(level)) = (&self.log_level, text("settings.diagnostics.log_level")) {
+            f(&level);
+        }
+    }
+
+    fn purge_activity(&self) {
+        use x_store::ActivityLog;
+        let days = self.config.get("command.activity_retention_days").and_then(|v| v.as_integer()).unwrap_or(30);
+        self.db.purge_older_than(days as u32);
     }
 
     fn watch_bus(self: &Arc<Self>) {
@@ -426,6 +507,7 @@ impl Agent {
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
+                    CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
@@ -461,6 +543,7 @@ impl Agent {
         for s in &change.sections {
             match s.as_str() {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
+                "command" => self.apply_core_settings(),
                 "settings" => {
                     let l = self
                         .config
@@ -468,6 +551,7 @@ impl Agent {
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_default();
                     self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
+                    self.apply_core_settings();
                 }
                 "input" => {
                     let _ = self.input.set_emergency_combo(

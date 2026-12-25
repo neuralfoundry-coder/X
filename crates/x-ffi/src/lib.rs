@@ -86,10 +86,22 @@ fn platform() -> (x_pal::Platform, Option<Arc<dyn x_pal::Permissions>>) {
     (x_pal_linux::platform(), None)
 }
 
-fn init_logging() {
+/// 로그를 켜고 수준을 바꾸는 함수를 돌려준다. `X_LOG`가 있으면 설정보다 앞선다.
+fn init_logging() -> Option<x_agent_core::LogLevelFn> {
     use tracing_subscriber::EnvFilter;
-    let filter = EnvFilter::try_from_env("X_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
-    let _ = tracing_subscriber::fmt().with_env_filter(filter).with_writer(std::io::stderr).try_init();
+    let from_env = EnvFilter::try_from_env("X_LOG").ok();
+    let fixed = from_env.is_some();
+    let builder = tracing_subscriber::fmt()
+        .with_env_filter(from_env.unwrap_or_else(|| EnvFilter::new("info")))
+        .with_writer(std::io::stderr)
+        .with_filter_reloading();
+    let handle = builder.reload_handle();
+    if builder.try_init().is_err() || fixed {
+        return None;
+    }
+    Some(Arc::new(move |level: &str| {
+        let _ = handle.reload(EnvFilter::new(level));
+    }))
 }
 
 #[derive(uniffi::Object)]
@@ -102,7 +114,7 @@ impl XCore {
     /// 에이전트를 띄운다. 실패하면 아무것도 하지 않는 객체를 돌려준다(셸이 죽지 않게).
     #[uniffi::constructor]
     pub fn new(callbacks: Box<dyn ShellCallbacks>, lang: String) -> Arc<Self> {
-        init_logging();
+        let log_level = init_logging();
         let r = catch_unwind(AssertUnwindSafe(|| {
             let (platform, permissions) = platform();
             Agent::start(AgentOptions {
@@ -113,6 +125,7 @@ impl XCore {
                 dirs: None,
                 control_api: true,
                 watchdog: true,
+                log_level,
             })
         }));
         let agent = match r {

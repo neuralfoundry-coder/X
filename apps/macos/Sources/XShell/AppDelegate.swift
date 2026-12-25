@@ -10,8 +10,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var safeMode = SafeModeController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
+    /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
+    private var pendingURLs: [String]? = []
+
+    /// URL로 실행되면 이벤트가 didFinishLaunching보다 먼저 온다. 그래서 여기서 등록한다.
+    func applicationWillFinishLaunching(_ n: Notification) {
+        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
+                                                     forEventClass: AEEventClass(kInternetEventClass),
+                                                     andEventID: AEEventID(kAEGetURL))
+    }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        if handOffToLaunchd(urls: pendingURLs ?? []) { exit(0) }
         bridge.router = self
         // SIGTERM(로그아웃, 설치 프로그램, pkill)은 정상 종료로 처리한다. 크래시로 세지 않는다.
         signal(SIGTERM, SIG_IGN)
@@ -24,9 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         termSource = src
         _ = status
         bridge.start()
-        NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
-                                                     forEventClass: AEEventClass(kInternetEventClass),
-                                                     andEventID: AEEventID(kAEGetURL))
+        let urls = pendingURLs ?? []
+        pendingURLs = nil
+        urls.forEach(open(link:))
     }
 
     func applicationWillTerminate(_ n: Notification) {
@@ -35,7 +45,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052)
     @objc func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
-        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue, let url = URLComponents(string: s) else { return }
+        guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue else { return }
+        if pendingURLs != nil { pendingURLs?.append(s) } else { open(link: s) }
+    }
+
+    private func open(link: String) {
+        guard let url = URLComponents(string: link) else { return }
         switch url.host {
         case "run":
             let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
@@ -75,6 +90,12 @@ extension AppDelegate: ViewRouter {
             default: anchor = "Privacy_Accessibility"
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }
+        case "set_theme":
+            switch r.theme {
+            case "light": NSApp.appearance = NSAppearance(named: .aqua)
+            case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+            default: NSApp.appearance = nil
+            }
         case "quit": NSApp.terminate(nil)
         case "restart":
             bridge.shutdown()

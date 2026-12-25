@@ -117,6 +117,9 @@ impl ModuleFactory for MonitorModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.monitor");
         m.commands = commands();
+        for c in &mut m.commands {
+            c.planned = LATER.contains(&c.id.as_str());
+        }
         m.signals = vec![
             "monitor.cpu.percent",
             "monitor.memory.percent",

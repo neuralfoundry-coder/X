@@ -22,11 +22,12 @@ pub fn command_manifest() -> ModuleManifest {
         CommandSpec::new("command.panel.toggle", "icon.x")
             .arg(ArgSpec::new("tile", ArgKind::String))
             .concurrency(Concurrency::Ignore),
-        CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)),
+        CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)).planned(),
         CommandSpec::new("command.macro.run", "icon.command")
             .arg(ArgSpec::new("name", ArgKind::String).required())
-            .tier(Tier::Pro),
-        CommandSpec::new("command.script.reload", "icon.command"),
+            .tier(Tier::Pro)
+            .planned(),
+        CommandSpec::new("command.script.reload", "icon.command").planned(),
     ];
     m
 }
@@ -48,7 +49,9 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
-        CommandSpec::new("settings.onboarding.start", "icon.settings").arg(ArgSpec::new("step", ArgKind::String)),
+        CommandSpec::new("settings.onboarding.start", "icon.settings")
+            .arg(ArgSpec::new("step", ArgKind::String))
+            .planned(),
         CommandSpec::new("settings.permissions.show", "icon.settings")
             .arg(ArgSpec::new("permission", ArgKind::String))
             .keywords(&["permissions", "권한"]),
@@ -65,9 +68,10 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.safe-mode.exit", "icon.settings").risk(Risk::Confirm),
         CommandSpec::new("settings.app.restart", "icon.system.restart").keywords(&["restart x", "다시 시작"]),
         CommandSpec::new("settings.app.quit", "icon.system.shutdown").risk(Risk::Confirm).keywords(&["quit x", "종료"]),
-        CommandSpec::new("settings.update.check", "icon.settings"),
+        CommandSpec::new("settings.update.check", "icon.settings").planned(),
         CommandSpec::new("settings.license.activate", "icon.settings")
-            .arg(ArgSpec::new("key", ArgKind::String).required().sensitive()),
+            .arg(ArgSpec::new("key", ArgKind::String).required().sensitive())
+            .planned(),
     ];
     m
 }

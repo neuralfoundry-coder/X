@@ -18,6 +18,7 @@ struct Recorder {
     palettes: Mutex<Vec<PaletteVm>>,
     panels: Mutex<Vec<PanelVm>>,
     safe_modes: Mutex<Vec<SafeModeVm>>,
+    requests: Mutex<Vec<ShellRequest>>,
 }
 
 impl ShellSink for Recorder {
@@ -35,7 +36,9 @@ impl ShellSink for Recorder {
     fn safe_mode(&self, vm: SafeModeVm) {
         self.safe_modes.lock().push(vm)
     }
-    fn request(&self, _: ShellRequest) {}
+    fn request(&self, r: ShellRequest) {
+        self.requests.lock().push(r)
+    }
 }
 
 fn tmp_dirs(name: &str) -> Dirs {
@@ -58,6 +61,7 @@ async fn start_with(fake: &Fake, dirs: Dirs) -> (Arc<Agent>, Arc<Recorder>) {
         dirs: Some(dirs),
         control_api: false,
         watchdog: false,
+        log_level: None,
     })
     .await
     .unwrap();
@@ -415,5 +419,96 @@ async fn fr_inp_040_pointer_speed_from_config() {
     assert!(a.config().set(key, "1.5", x_config::Target::Config).is_err(), "범위 밖");
     a.config().set(key, "\"system\"", x_config::Target::Config).unwrap();
     assert!(a.config().issues().iter().all(|i| !i.is_error()));
+    a.shutdown();
+}
+
+/// FR-SET-053: 구획 초기화는 확인을 받고, "일반"과 단축키 화면에서도 실제로 되돌린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_053_section_reset() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "reset").await;
+    let set = |k: &str, v: &str| a.config().set(k, v, x_config::Target::Config).unwrap();
+    set("settings.backup.history_count", "50");
+    set("command.activity_retention_days", "7");
+    set("window.gap", "8");
+    a.settings_intent(serde_json::json!({"intent": "reset_section", "section": "general"}));
+    settle().await;
+    let get = |k: &str| a.config().get(k).and_then(|v| v.as_integer());
+    assert_eq!(get("settings.backup.history_count"), Some(50), "확인 전에는 바꾸지 않는다");
+    let action = rec.huds.lock().last().unwrap().action.clone().expect("확인 버튼");
+    let args = serde_json::from_str(&action.args_json).unwrap();
+    a.invoke_async(&action.command, args, Origin::Hud, false).await.unwrap();
+    assert_eq!(get("settings.backup.history_count"), Some(30));
+    assert_eq!(get("command.activity_retention_days"), Some(30));
+    assert_eq!(get("window.gap"), Some(8), "다른 구획은 그대로");
+
+    let cmd = "keymap.window.snap.left-half";
+    a.settings_intent(serde_json::json!({"intent": "set_value", "key": cmd, "toml_value": "\"Ctrl+Alt+Y\""}));
+    settle().await;
+    let bound = || std::fs::read_to_string(a.config().file_path(x_config::ConfigFile::Keymap)).unwrap_or_default();
+    assert!(bound().contains("left-half"));
+    a.invoke_async("settings.config.reset", NONE(), Origin::Settings, true).await.unwrap();
+    assert!(!bound().contains("left-half"), "전체 초기화는 단축키도 되돌린다");
+    assert_eq!(get("window.gap"), Some(0));
+    a.shutdown();
+}
+
+/// FR-WIN-012: 제외한 앱이 활성이면 창 단축키를 앱에 넘긴다. 입력 모듈이 꺼져 있어도 같다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_012_ignored_app_receives_snap_keys() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("ignored");
+    dirs.ensure().unwrap();
+    std::fs::write(
+        dirs.config.join("config.toml"),
+        "[window]\nignore = [\"com.example.game\"]\n[input]\nenabled = false\n",
+    )
+    .unwrap();
+    let (a, _) = start_with(&fake, dirs).await;
+    let press = || {
+        let t = x_pal::input::monotonic_us();
+        fake.inject(RawEvent::KeyDown { key: Key::Left, mods: Mods::CTRL | Mods::ALT, repeat: false }, t)
+    };
+    assert_eq!(press(), Decision::Block);
+    fake.activate("com.example.game");
+    assert_eq!(press(), Decision::Pass);
+    fake.activate("com.example.editor");
+    assert_eq!(press(), Decision::Block);
+    a.shutdown();
+}
+
+/// FR-CMD-021: 아직 구현하지 않은 커맨드는 이유를 알리고 단축키를 가로채지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn planned_commands_do_not_take_hotkeys() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("planned");
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"command.script.reload\" = \"Ctrl+Alt+Y\"\n")
+        .unwrap();
+    let (a, _) = start_with(&fake, dirs).await;
+    let t = x_pal::input::monotonic_us();
+    let d = fake.inject(RawEvent::KeyDown { key: Key::Y, mods: Mods::CTRL | Mods::ALT, repeat: false }, t);
+    assert_eq!(d, Decision::Pass);
+    let r = a.invoke_async("command.script.reload", NONE(), Origin::Palette, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::Unavailable { .. })), "{r:?}");
+    a.shutdown();
+}
+
+/// 화면 모드와 백업 보관 설정이 실제로 쓰인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_059_core_settings_take_effect() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "core-settings").await;
+    a.settings_intent(serde_json::json!({"intent": "set_value", "key": "settings.theme", "toml_value": "\"dark\""}));
+    a.settings_intent(
+        serde_json::json!({"intent": "set_value", "key": "settings.backup.history_count", "toml_value": "10"}),
+    );
+    settle().await;
+    assert!(rec.requests.lock().contains(&ShellRequest::SetTheme { theme: "dark".into() }));
+    for i in 0..15 {
+        a.config().set("window.gap", &i.to_string(), x_config::Target::Config).unwrap();
+        tokio::time::sleep(Duration::from_millis(3)).await;
+    }
+    assert!(a.config().backups().len() <= 10, "{}", a.config().backups().len());
     a.shutdown();
 }

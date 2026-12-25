@@ -11,11 +11,11 @@ device = false
 tests = ["palette_toggle_and_query_fr_lau_001_020"]
 
 ["FR-LAU-002"]
-status = "partial"
+status = "implemented"
 device = false
 
 ["FR-LAU-003"]
-status = "partial"
+status = "implemented"
 device = false
 
 ["FR-LAU-004"]
@@ -53,7 +53,7 @@ status = "partial"
 device = false
 
 ["FR-LAU-012"]
-status = "partial"
+status = "tested"
 device = false
 tests = ["fr_lau_012_generation_never_goes_back"]
 
@@ -188,9 +188,9 @@ status = "missing"
 device = false
 
 ["FR-LAU-060"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_012_generation_never_goes_back", "fr_lau_060_action_panel_select_filter_click"]
+tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
 
 ["FR-LAU-062"]
 status = "missing"
@@ -402,7 +402,7 @@ tests = ["window_argument_selects_target"]
 ["FR-WIN-012"]
 status = "partial"
 device = false
-tests = ["ignore_list_and_toggle"]
+tests = ["fr_win_012_ignored_app_receives_snap_keys", "ignore_list_and_toggle"]
 
 ["FR-WIN-013"]
 status = "tested"
@@ -1288,7 +1288,7 @@ status = "partial"
 device = false
 
 ["FR-MON-041"]
-status = "partial"
+status = "tested"
 device = false
 tests = ["fr_mon_041_panel_tiles_follow_module", "panel_toggle_publishes_tiles"]
 
@@ -1506,9 +1506,9 @@ status = "partial"
 device = false
 
 ["FR-PWR-016"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["toggle_acquires_and_releases"]
+tests = ["fr_pwr_016_remaining_refreshes_while_panel_open", "toggle_acquires_and_releases"]
 
 ["FR-PWR-017"]
 status = "partial"
@@ -1782,9 +1782,9 @@ status = "partial"
 device = false
 
 ["FR-INP-040"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_inp_040_pointer_speed_from_config"]
+tests = ["fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
 
 ["FR-INP-041"]
 status = "partial"
@@ -2794,6 +2794,7 @@ device = false
 ["FR-SET-053"]
 status = "partial"
 device = false
+tests = ["fr_set_053_section_reset"]
 
 ["FR-SET-054"]
 status = "partial"

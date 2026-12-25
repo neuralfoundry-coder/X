@@ -133,9 +133,10 @@ impl SettingsUi {
                 }
             }
             SettingsIntent::ResetSection { section } => {
-                if let Ok(change) = a.config.reset_section(&section, Target::Config) {
-                    a.on_config_change(change).await;
-                }
+                // 확인을 받아야 하므로 커맨드로 부른다. 확인 버튼은 HUD에 뜬다.
+                let inv = x_core::Invocation::new("settings.config.reset", x_core::Origin::Settings)
+                    .with_arg("section", x_core::ArgValue::Str(section));
+                let _ = a.dispatcher.run(inv).await;
             }
             SettingsIntent::SetModuleEnabled { module, enabled } => {
                 set_module_enabled(a, &module, enabled).await;
@@ -220,6 +221,7 @@ impl SettingsUi {
             control,
             modified: source != Source::Default && default.as_ref() != Some(value),
             source: Self::source_label(a, source),
+            show_key: a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(true),
             disabled_reason: None,
             pro: false,
         }
@@ -357,6 +359,7 @@ impl SettingsUi {
                     != Some(Some(value.clone()))
                     && !(default.is_none() && value.is_empty()),
                 source: a.localizer.text("settings.source.keymap"),
+                show_key: true,
                 disabled_reason: None,
                 pro: false,
             };

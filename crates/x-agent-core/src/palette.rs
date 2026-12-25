@@ -158,6 +158,8 @@ impl MinimalPalette {
             footer: vec![HintVm { keys: "↵".into(), label: a.localizer.text("palette.hint.run") }],
             message: s.rows.is_empty().then(|| a.localizer.text("palette.empty")),
             actions: None,
+            keep_on_blur: false,
+            on_pointer_display: false,
         };
         drop(s);
         a.shell.palette(vm);

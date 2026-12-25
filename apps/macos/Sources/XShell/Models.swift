@@ -55,6 +55,8 @@ struct PaletteVm: Codable {
     var footer: [HintVm]
     var message: String?
     var actions: [RowVm]?
+    var keepOnBlur: Bool
+    var onPointerDisplay: Bool
 
     var rows: [RowVm] { sections.flatMap { $0.rows } }
 }
@@ -124,6 +126,7 @@ struct SettingRowVm: Codable, Hashable, Identifiable {
     var control: ControlVm
     var modified: Bool
     var source: String
+    var showKey: Bool
     var disabledReason: String?
     var pro: Bool
     var id: String { key }
@@ -159,6 +162,7 @@ struct ShellRequest: Codable {
     var url: String?
     var path: String?
     var permission: String?
+    var theme: String?
 }
 
 enum VM {

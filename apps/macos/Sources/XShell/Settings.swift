@@ -31,7 +31,7 @@ struct SettingRow: View {
                     if row.modified { Circle().fill(Color.accentColor).frame(width: 6, height: 6).accessibilityLabel("modified") }
                 }
                 if !row.description.isEmpty { Text(row.description).font(.caption).foregroundStyle(.secondary) }
-                Text("\(row.key) · \(row.source)").font(.caption2.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled)
+                Text(row.showKey ? "\(row.key) · \(row.source)" : row.source).font(.caption2.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled)
                 if let r = row.disabledReason { Text(r).font(.caption).foregroundStyle(.orange) }
             }
             Spacer()

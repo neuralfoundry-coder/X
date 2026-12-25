@@ -247,6 +247,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         previousApp = NSWorkspace.shared.frontmostApplication
         // X가 활성화되기 전의 NSScreen.main은 활성 창이 있는 디스플레이다. 열려 있는 동안 바꾸지 않는다.
         screen = NSScreen.main
+        if vm?.onPointerDisplay == true, let s = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) {
+            screen = s
+        }
         heightConstraint.constant = max(heightConstraint.constant, 120)
         reposition(keepTop: false)
         panel.makeKeyAndOrderFront(nil)
@@ -276,7 +279,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
     }
 
     @objc private func resigned() {
-        if panel.isVisible { bridge.palette(["intent": "close"]) }
+        if panel.isVisible, vm?.keepOnBlur != true { bridge.palette(["intent": "close"]) }
     }
 
     @objc private func clicked(_ g: NSClickGestureRecognizer) {

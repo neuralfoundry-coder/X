@@ -211,7 +211,6 @@ impl InputInstance {
         }
         // 활성 앱 변화: 컨텍스트 워드 갱신(콜백은 OS에 묻지 않는다), 보간 취소(FR-INP-029).
         {
-            let input = inner.ctx.env.input.clone();
             let app = inner.active_app.clone();
             let alive = inner.alive.clone();
             let tx = tx.clone();
@@ -220,7 +219,6 @@ impl InputInstance {
                     return;
                 }
                 if let WindowEvent::AppActivated(id) = ev {
-                    input.set_active_app(&id);
                     *app.lock() = Some(id);
                     let _ = tx.send(Event::AppActivated);
                 }
@@ -247,7 +245,6 @@ impl InputInstance {
         }
 
         if let Ok(Some(w)) = inner.ctx.blocking(|p| p.windows.focused()).await {
-            inner.ctx.env.input.set_active_app(&w.app_id);
             *inner.active_app.lock() = Some(w.app_id);
         }
         inner.publish_mouse().await;

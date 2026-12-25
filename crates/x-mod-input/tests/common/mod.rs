@@ -87,6 +87,16 @@ impl Harness {
             runtime: rt,
         };
         let _ = NullSink;
+        // 활성 앱을 입력 서비스에 알리는 일은 코어(에이전트)가 한다. 여기서는 그 역할을 흉내 낸다.
+        let input = env.input.clone();
+        env.platform.windows.watch(Box::new(move |ev| {
+            if let x_pal::WindowEvent::AppActivated(id) = ev {
+                input.set_active_app(&id);
+            }
+        }));
+        if let Ok(Some(w)) = env.platform.windows.focused() {
+            env.input.set_active_app(&w.app_id);
+        }
         Self { fake, store, sink, env, accounting }
     }
 

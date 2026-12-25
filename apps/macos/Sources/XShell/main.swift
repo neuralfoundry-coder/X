@@ -12,35 +12,60 @@ func otherInstances() -> [NSRunningApplication] {
     NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).filter { $0 != NSRunningApplication.current }
 }
 
-if Bundle.main.bundleURL.pathExtension == "app" {
-    if launchedByLaunchd {
-        // 직접 연 사본이 물러날 때까지 잠깐 기다린다 (시작 시 한 번).
-        var waited = 0
-        while !otherInstances().isEmpty && waited < 30 { usleep(100_000); waited += 1 }
-        if !otherInstances().isEmpty { exit(0) }
-    } else {
-        if !otherInstances().isEmpty { exit(0) }
-        func kickstart() -> Bool {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
-            p.arguments = ["kickstart", "gui/\(getuid())/\(bundleID)"]
-            p.standardError = FileHandle.nullDevice
-            p.standardOutput = FileHandle.nullDevice
-            guard (try? p.run()) != nil else { return false }
-            p.waitUntilExit()
-            return p.terminationStatus == 0
-        }
-        let agent = SMAppService.agent(plistName: "\(bundleID).plist")
-        if agent.status != .enabled { try? agent.register() }
-        if agent.status == .enabled {
-            if kickstart() { exit(0) }
-            // 등록은 돼 있는데 launchd에 작업이 없다: 다시 등록한다.
-            try? agent.unregister()
-            try? agent.register()
-            if agent.status == .enabled && kickstart() { exit(0) }
-        }
-        // 등록할 수 없으면(승인 대기 등) 이 사본이 직접 돈다.
+/// 받은 URL을 떠 있는 사본에 넘긴다.
+private func forward(_ urls: [String], to pid: pid_t) {
+    for u in urls {
+        let e = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
+                                       targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                                       returnID: AEReturnID(kAutoGenerateReturnID),
+                                       transactionID: AETransactionID(kAnyTransactionID))
+        e.setParam(NSAppleEventDescriptor(string: u), forKeyword: keyDirectObject)
+        do { _ = try e.sendEvent(options: [.noReply], timeout: 5) } catch { NSLog("X: URL 전달 실패 \(error)") }
     }
+}
+
+private func kickstart() -> Bool {
+    let p = Process()
+    p.executableURL = URL(fileURLWithPath: "/bin/launchctl")
+    p.arguments = ["kickstart", "gui/\(getuid())/\(bundleID)"]
+    p.standardError = FileHandle.nullDevice
+    p.standardOutput = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return false }
+    p.waitUntilExit()
+    return p.terminationStatus == 0
+}
+
+/// 사용자가 직접 연 사본이면 launchd 사본에 URL을 넘기고 true. 이 사본이 계속 돌아야 하면 false.
+func handOffToLaunchd(urls: [String]) -> Bool {
+    guard Bundle.main.bundleURL.pathExtension == "app", !launchedByLaunchd else { return false }
+    if let other = otherInstances().first {
+        forward(urls, to: other.processIdentifier)
+        return true
+    }
+    let agent = SMAppService.agent(plistName: "\(bundleID).plist")
+    if agent.status != .enabled { try? agent.register() }
+    var started = agent.status == .enabled && kickstart()
+    if agent.status == .enabled && !started {
+        // 등록은 돼 있는데 launchd에 작업이 없다: 다시 등록한다.
+        try? agent.unregister()
+        try? agent.register()
+        started = agent.status == .enabled && kickstart()
+    }
+    // 등록할 수 없으면(승인 대기 등) 이 사본이 직접 돈다.
+    guard started else { return false }
+    if !urls.isEmpty {
+        var waited = 0
+        while otherInstances().isEmpty && waited < 30 { usleep(100_000); waited += 1 }
+        if let other = otherInstances().first { forward(urls, to: other.processIdentifier) }
+    }
+    return true
+}
+
+if Bundle.main.bundleURL.pathExtension == "app", launchedByLaunchd {
+    // 직접 연 사본이 물러날 때까지 잠깐 기다린다 (시작 시 한 번).
+    var waited = 0
+    while !otherInstances().isEmpty && waited < 50 { usleep(100_000); waited += 1 }
+    if !otherInstances().isEmpty { exit(0) }
 }
 
 let app = NSApplication.shared

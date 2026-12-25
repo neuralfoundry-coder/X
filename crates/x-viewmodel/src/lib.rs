@@ -114,6 +114,12 @@ pub struct PaletteVm {
     pub message: Option<String>,
     /// 액션 패널이 열려 있으면 그 목록.
     pub actions: Option<Vec<RowVm>>,
+    /// 포커스를 잃어도 닫지 않는다 (`launcher.palette.close_on_blur = false`).
+    #[serde(default)]
+    pub keep_on_blur: bool,
+    /// 활성 창이 아니라 포인터가 있는 디스플레이에 띄운다 (`launcher.palette.display`).
+    #[serde(default)]
+    pub on_pointer_display: bool,
 }
 
 impl PaletteVm {
@@ -131,6 +137,8 @@ impl PaletteVm {
             footer: Vec::new(),
             message: None,
             actions: None,
+            keep_on_blur: false,
+            on_pointer_display: false,
         }
     }
 
@@ -295,6 +303,9 @@ pub struct SettingRowVm {
     pub modified: bool,
     /// 값의 출처 층 ("기본값", "config.toml", "local.toml" …) (FR-SET-060).
     pub source: String,
+    /// 설정 키를 행에 함께 보일지 (`settings.show_config_keys`).
+    #[serde(default)]
+    pub show_key: bool,
     pub disabled_reason: Option<String>,
     pub pro: bool,
 }
@@ -411,10 +422,22 @@ pub trait ShellSink: Send + Sync {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "request", rename_all = "snake_case")]
 pub enum ShellRequest {
-    OpenUrl { url: String },
-    RevealFile { path: String },
-    OpenPermissionSettings { permission: String },
-    RequestPermission { permission: String },
+    OpenUrl {
+        url: String,
+    },
+    RevealFile {
+        path: String,
+    },
+    OpenPermissionSettings {
+        permission: String,
+    },
+    RequestPermission {
+        permission: String,
+    },
+    /// `"system"` | `"light"` | `"dark"`
+    SetTheme {
+        theme: String,
+    },
     Quit,
     Restart,
 }

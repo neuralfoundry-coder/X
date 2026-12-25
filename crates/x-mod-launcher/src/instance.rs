@@ -721,6 +721,8 @@ impl Shared {
             footer,
             message: st.message.as_ref().map(|m| self.render(m)),
             actions: actions_vm,
+            keep_on_blur: !cfg.palette.close_on_blur,
+            on_pointer_display: cfg.palette.display == "pointer",
         }
     }
 

@@ -159,11 +159,22 @@ impl CoreHandler for SettingsHandler {
             }
             "settings.config.reset" => {
                 let section = inv.str_arg("section").unwrap_or("").to_string();
-                let sections: Vec<String> =
-                    if section.is_empty() { a.config.effective_all().keys().cloned().collect() } else { vec![section] };
-                for s in sections {
-                    if let Ok(c) = a.config.reset_section(&s, x_config::Target::Config) {
-                        a.on_config_change(c).await;
+                // 설정 창의 화면 이름도 받는다. "일반"은 두 구획이고 단축키는 다른 파일이다.
+                let mut sections: Vec<String> = match section.as_str() {
+                    "" => a.config.effective_all().keys().cloned().collect(),
+                    "general" => vec!["settings".into(), "command".into()],
+                    _ => vec![section.clone()],
+                };
+                sections.retain(|s| s != x_config::KEYMAP_SECTION);
+                let mut changes = Vec::new();
+                if section.is_empty() || section == x_config::KEYMAP_SECTION {
+                    changes.push(a.config.reset_file(x_config::ConfigFile::Keymap));
+                }
+                changes.extend(sections.iter().map(|s| a.config.reset_section(s, x_config::Target::Config)));
+                for c in changes {
+                    match c {
+                        Ok(c) => a.on_config_change(c).await,
+                        Err(e) => return Err(CommandError::Failed { reason: e.message() }),
                     }
                 }
                 Ok(Done::ok().feedback(Feedback::success("icon.settings", "settings.config.reset_done")))
