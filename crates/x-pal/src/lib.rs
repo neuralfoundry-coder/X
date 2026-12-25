@@ -12,6 +12,7 @@ pub mod charge;
 pub mod file_ops;
 pub mod geom;
 pub mod input;
+pub mod input_transform;
 pub mod menubar;
 pub mod network;
 pub mod notifications;

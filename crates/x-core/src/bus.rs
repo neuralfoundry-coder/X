@@ -23,6 +23,10 @@ pub enum CoreEvent {
         origin: String,
         ok: bool,
     },
+    /// 누르고 있는 동안 유지하는 호출(단축키, `mode = "hold"` 버튼)의 키를 뗐다 (FR-INP-052).
+    CommandReleased {
+        command: String,
+    },
     /// 입력 비상 해제가 걸렸다.
     InputBypassed,
     InputResumed,
