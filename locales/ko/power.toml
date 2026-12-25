@@ -46,6 +46,7 @@ not_charging = "전원 어댑터가 연결되어 있지 않아 충전 세션을 
 closed_lid_unavailable = "덮개 닫힘 모드는 헬퍼가 필요해 적용하지 않았습니다"
 closed_lid_not_allowed = "덮개 닫힘 모드는 설정에서 허용해야 쓸 수 있어 적용하지 않았습니다"
 on_state = "켜짐"
+refused = "OS가 잠자기 방지 요청을 받아들이지 않았습니다"
 
 [power.tile]
 awake = "잠자기 방지"

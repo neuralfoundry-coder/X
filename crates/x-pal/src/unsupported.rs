@@ -17,7 +17,7 @@ pub struct Unsupported;
 pub(crate) fn cap() -> Capability {
     Capability::unsupported(REASON)
 }
-fn err<T>() -> PalResult<T> {
+pub(crate) fn err<T>() -> PalResult<T> {
     Err(PalError::unsupported(REASON))
 }
 

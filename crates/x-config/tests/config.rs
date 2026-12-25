@@ -353,3 +353,84 @@ fn fr_set_078_conflict_copy_is_resolved() {
     assert!(std::fs::read_to_string(d.join("keymap.toml")).unwrap().contains("\"2\""));
     assert!(s.conflict_copies().is_empty());
 }
+
+fn layer(id: &str, set: &str) -> ProfileLayer {
+    ProfileLayer { id: id.into(), name: id.to_uppercase(), set: toml::from_str(set).unwrap() }
+}
+
+#[test]
+fn fr_ctx_043_045_profiles_override_files_and_are_explained() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "config.toml", "[window]\ngap = 12\nratio = 0.4\n");
+    let s = store(t.path());
+    s.reload();
+    let (low, high) = (layer("low", "[window]\ngap = 1\nratio = 0.1\n"), layer("high", "[window]\ngap = 2\n"));
+    let ch = s.set_profiles(vec![low.clone(), high]);
+    assert_eq!(ch.sections, ["window"]);
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(2)), Some(Value::Float(0.1))));
+    let e = s.get_explain("window.gap").unwrap();
+    assert_eq!(e.source, Source::Profile);
+    let who: Vec<_> = e.layers.iter().filter_map(|l| l.profile.clone()).map(|p| p.1).collect();
+    assert_eq!(who, ["LOW", "HIGH"]);
+    // "지금만 바꾸기"가 프로필보다 앞선다.
+    s.session_set("window.gap", Value::Integer(9)).unwrap();
+    assert_eq!(s.get("window.gap"), Some(Value::Integer(9)));
+    s.session_clear("window.gap");
+    // 하나를 끄면 그 프로필의 키만 돌아간다.
+    s.set_profiles(vec![low]);
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(1)), Some(Value::Float(0.1))));
+    assert_eq!(s.set_profiles(vec![]).sections, ["window"]);
+    assert_eq!(s.get("window.gap"), Some(Value::Integer(12)));
+    assert!(s.set_profiles(vec![]).sections.is_empty());
+}
+
+#[test]
+fn fr_ctx_046_protected_bad_and_unknown_profile_keys_are_skipped() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path()).with_protected(&["settings"]);
+    s.reload();
+    s.set_profiles(vec![layer(
+        "p",
+        "[settings]\nlanguage = \"en\"\n[window]\ngap = \"넓게\"\nmystery = 1\nratio = 0.9\n",
+    )]);
+    assert_eq!(s.get("settings.language"), Some(Value::String("ko".into())));
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(8)), Some(Value::Float(0.9))));
+    let kinds = s.issues();
+    assert!(kinds.iter().any(|i| matches!(&i.kind, IssueKind::Protected { profile } if profile == "P")));
+    assert!(kinds.iter().any(|i| matches!(i.kind, IssueKind::Type { .. })));
+}
+
+#[test]
+fn fr_ctx_050_profile_replaces_shortcuts() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "keymap.toml", "[bindings]\n\"a.b.c\" = \"Ctrl+A\"\n\"a.b.d\" = \"Ctrl+D\"\n");
+    let s = store(t.path());
+    s.reload();
+    let ch = s.set_profiles(vec![layer("p", "[keymap.bindings]\n\"a.b.c\" = \"Ctrl+Z\"\n")]);
+    assert_eq!(ch.sections, [KEYMAP_SECTION]);
+    let b = s.keymap()["bindings"].clone();
+    assert_eq!((b["a.b.c"].as_str(), b["a.b.d"].as_str()), (Some("Ctrl+Z"), Some("Ctrl+D")));
+    s.set_profiles(vec![]);
+    assert_eq!(s.keymap()["bindings"]["a.b.c"].as_str(), Some("Ctrl+A"));
+}
+
+#[test]
+fn fr_ctx_055_broken_rules_file_keeps_the_last_good_one() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "rules.toml", "[[rule]]\nid = \"a\"\n");
+    let s = store(t.path());
+    s.reload();
+    assert!(s.rules().contains_key("rule"));
+    write(t.path(), "rules.toml", "[[rule]\n");
+    s.reload();
+    assert!(s.rules().contains_key("rule"));
+    assert!(s.issues().iter().any(|i| matches!(i.kind, IssueKind::Syntax { used_last_good: true })));
+    write(t.path(), "rules.toml", "[[rule]]\nid = \"b\"\n");
+    assert_eq!(s.reload().sections, [RULES_SECTION]);
+    let ch = s.edit(ConfigFile::Rules, |d| {
+        d["rule"][0]["id"] = toml_edit::value("c");
+        Ok(true)
+    });
+    assert_eq!(ch.unwrap().sections, [RULES_SECTION]);
+    assert_eq!(s.rules()["rule"][0]["id"].as_str(), Some("c"));
+}

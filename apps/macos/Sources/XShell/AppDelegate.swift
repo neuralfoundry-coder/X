@@ -13,6 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var safeMode = SafeModeController(bridge: bridge)
     lazy var dialog = DialogController(bridge: bridge)
     lazy var cheatsheet = CheatsheetController(bridge: bridge)
+    lazy var context = ContextController(bridge: bridge)
     lazy var overlay = OverlayController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
@@ -97,6 +98,8 @@ extension AppDelegate: ViewRouter {
                 status.apply(vm)
                 panel.apply(vm)
             }
+        case "context": context.apply(json: json)
+        case "context_override": if let vm = VM.decode(OverrideVm.self, json) { context.ask(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
         case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
         case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)
@@ -120,6 +123,7 @@ extension AppDelegate: ViewRouter {
             switch r.permission {
             case "input-monitoring": anchor = "Privacy_ListenEvent"
             case "screen-recording": anchor = "Privacy_ScreenCapture"
+            case "location": anchor = "Privacy_LocationServices"
             default: anchor = "Privacy_Accessibility"
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }

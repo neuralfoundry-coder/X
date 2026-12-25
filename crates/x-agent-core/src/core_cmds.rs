@@ -222,6 +222,7 @@ impl CoreHandler for SettingsHandler {
                         "full-disk-access" => vec![x_pal::Permission::FullDiskAccess],
                         "automation" => vec![x_pal::Permission::Automation],
                         "notifications" => vec![x_pal::Permission::Notifications],
+                        "location" => vec![x_pal::Permission::Location],
                         _ => return Err(CommandError::invalid("permission", "error.arg.type")),
                     };
                     let missing: Vec<_> =

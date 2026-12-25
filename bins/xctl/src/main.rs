@@ -48,6 +48,9 @@ enum Cmd {
     /// 신호
     #[command(subcommand)]
     Signal(SignalCmd),
+    /// 자동화 규칙
+    #[command(subcommand)]
+    Rule(RuleCmd),
     /// 버전, 모듈 상태, 안전 모드 여부
     Status,
     /// 다음 시작을 안전 모드로
@@ -117,6 +120,21 @@ enum SignalCmd {
     Watch {
         #[arg(required = true)]
         ids: Vec<String>,
+    },
+}
+
+#[derive(Subcommand, Debug)]
+enum RuleCmd {
+    /// 규칙과 상태
+    List,
+    /// 활동 기록 (최근 것부터)
+    Log {
+        rule: Option<String>,
+        /// `entered` `exited` `fired` `manual` `skipped` `yielded` `loop_paused` `failed`
+        #[arg(long)]
+        event: Option<String>,
+        #[arg(long, default_value_t = 50)]
+        limit: usize,
     },
 }
 
@@ -322,6 +340,26 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
                         let ev = c.next_event().map_err(|e| client_error(ui, e))?;
                         println!("{ev}");
                     }
+                }
+            }
+            Ok(())
+        }
+        Cmd::Rule(rc) => {
+            let mut c = connect(ui, dirs, false)?;
+            match rc {
+                RuleCmd::List => {
+                    let v = call(ui, &mut c, "rule.list", json!({}))?;
+                    match v.as_array().filter(|_| !ui.json) {
+                        Some(items) => items.iter().for_each(|r| {
+                            let s = |k: &str| r[k].as_str().unwrap_or("").to_string();
+                            println!("{}\t{}\t{}\t{}", s("id"), s("state"), s("name"), s("reason"));
+                        }),
+                        None => ui.print(&v),
+                    }
+                }
+                RuleCmd::Log { rule, event, limit } => {
+                    let params = json!({ "rule": rule, "event": event, "limit": limit });
+                    ui.print(&call(ui, &mut c, "rule.log", params)?);
                 }
             }
             Ok(())

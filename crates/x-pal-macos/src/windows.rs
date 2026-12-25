@@ -466,6 +466,11 @@ impl Windows for MacWindows {
         Ok(())
     }
 
+    /// 접근성 권한이 없어도 알 수 있다.
+    fn frontmost_app(&self) -> PalResult<Option<String>> {
+        Ok(ws::frontmost().and_then(|a| a.bundle_id))
+    }
+
     fn watch(&self, listener: Listener<WindowEvent>) {
         self.observer.get_or_init(|| Observer::start(self.reg.clone())).listeners.lock().push(Arc::from(listener));
     }
@@ -592,6 +597,13 @@ impl Observer {
             o.task(Task::Attach { pid: a.pid, launched: false, tries: 0 });
             if let Some(b) = a.bundle_id {
                 o.emit(WindowEvent::AppActivated(b));
+            }
+        });
+        // 전체 화면은 공간이 바뀌며 들고 난다. 앱은 그대로여도 활성 창의 상태가 달라졌음을 알린다.
+        let o = me.clone();
+        ws::observe_workspace("NSWorkspaceActiveSpaceDidChangeNotification", move |_| {
+            if let Some(id) = ws::frontmost().and_then(|a| a.bundle_id) {
+                o.emit(WindowEvent::AppActivated(id));
             }
         });
         me

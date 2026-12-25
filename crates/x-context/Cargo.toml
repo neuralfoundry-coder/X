@@ -14,6 +14,9 @@ x-viewmodel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+toml_edit.workspace = true
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tokio.workspace = true
 async-trait.workspace = true
 parking_lot.workspace = true

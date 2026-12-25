@@ -11,6 +11,7 @@
 
 mod capture;
 mod charge;
+mod context;
 mod file_ops;
 pub mod host;
 pub mod input;
@@ -18,7 +19,7 @@ mod menubar;
 mod network;
 mod notifications;
 mod peripherals;
-mod selection;
+pub mod selection;
 mod sensors;
 
 pub use charge::FakeCharge;
@@ -27,6 +28,10 @@ pub use sensors::FakeSensors;
 mod window;
 
 pub use menubar::BarWorld;
+
+pub use context::ContextWorld;
+pub use network::NetworkWorld;
+pub use peripherals::PeripheralWorld;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -70,6 +75,12 @@ pub enum Call {
     Launch(String),
     ClipboardWrite,
     Paste,
+    /// 붙여넣은 순간의 클립보드 글.
+    PasteText(String),
+    CopyKey,
+    Tap(x_pal::input::Key, usize),
+    TypeText(String),
+    OpenWith(String, String),
     SystemAction(SystemAction),
     SynthScroll(f64, f64),
     Terminate(i32, bool),
@@ -131,6 +142,11 @@ pub struct World {
     pub reduce_motion: bool,
     pub nudges: u32,
     pub low_power: bool,
+    pub net: NetworkWorld,
+    pub peripherals: PeripheralWorld,
+    pub context: ContextWorld,
+    /// 런처가 쓰는 선택·입력 상태.
+    pub launcher: selection::LauncherWorld,
     pub window_extra: WindowExtra,
     pub menubar: BarWorld,
 }
@@ -384,6 +400,25 @@ impl Displays for Fake {
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().display_listeners.push(listener);
     }
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        self.check("displays")?;
+        let w = self.world.lock();
+        Ok(w.context.identities.clone().unwrap_or_else(|| {
+            let id = |d: &Display| DisplayIdentity {
+                vendor: 1,
+                model: d.id.0.bytes().map(u32::from).sum(),
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            };
+            w.displays.iter().map(id).collect()
+        }))
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Ok(self.world.lock().context.mirrored)
+    }
     fn refresh_hz(&self) -> f32 {
         self.world.lock().window_extra.refresh_hz
     }
@@ -497,6 +532,9 @@ impl Battery for Fake {
         self.check("battery")?;
         Ok(self.world.lock().battery.clone())
     }
+    fn watch(&self, listener: Listener<()>) {
+        self.world.lock().context.battery_listeners.push(listener);
+    }
 }
 
 impl Sensors for Fake {
@@ -546,6 +584,13 @@ impl Processes for Fake {
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        self.check("processes")?;
+        Ok(self.world.lock().context.running.clone())
+    }
+    fn watch_apps(&self, listener: Listener<()>) {
+        self.world.lock().context.app_run_listeners.push(listener);
+    }
 }
 
 impl Apps for Fake {
@@ -559,6 +604,11 @@ impl Apps for Fake {
     fn launch(&self, id: &str) -> PalResult<()> {
         self.check("apps")?;
         self.log(Call::Launch(id.to_string()));
+        Ok(())
+    }
+    fn open_with(&self, id: &str, target: &str) -> PalResult<()> {
+        self.check("apps")?;
+        self.log(Call::OpenWith(id.to_string(), target.to_string()));
         Ok(())
     }
     fn watch(&self, listener: Listener<()>) {
@@ -583,6 +633,12 @@ impl FileSearch for Fake {
         self.log(Call::Open(path.to_string()));
         Ok(())
     }
+    fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+        self.check("files")?;
+        let mut i = self.world.lock().launcher.file_info.get(path).cloned().ok_or(PalError::NotFound)?;
+        i.head = i.head.map(|h| h.chars().take(head_bytes).collect());
+        Ok(i)
+    }
 }
 
 impl Clipboard for Fake {
@@ -594,13 +650,39 @@ impl Clipboard for Fake {
     }
     fn read(&self) -> PalResult<ClipContent> {
         self.check("clipboard")?;
-        Ok(self.world.lock().clipboard.clone())
+        let mut w = self.world.lock();
+        w.launcher.clipboard_reads += 1;
+        Ok(w.clipboard.clone())
     }
     fn write(&self, content: &ClipContent) -> PalResult<()> {
         self.check("clipboard")?;
         self.log(Call::ClipboardWrite);
         let mut w = self.world.lock();
         w.clipboard = ClipContent { from_self: true, ..content.clone() };
+        w.clipboard_count += 1;
+        Ok(())
+    }
+    fn formats(&self) -> PalResult<ClipFormats> {
+        self.check("clipboard")?;
+        let w = self.world.lock();
+        let c = &w.clipboard;
+        Ok(ClipFormats {
+            concealed: c.concealed,
+            transient: c.transient,
+            from_self: c.from_self,
+            source_app: c.source_app.clone(),
+        })
+    }
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        self.check("clipboard")?;
+        let raw = serde_json::to_vec(&self.world.lock().clipboard).map_err(|e| PalError::Os(e.to_string()))?;
+        Ok(ClipSnapshot(vec![vec![("fake".into(), raw)]]))
+    }
+    fn restore(&self, snapshot: &ClipSnapshot) -> PalResult<()> {
+        self.check("clipboard")?;
+        let raw = snapshot.0.first().and_then(|i| i.first()).ok_or(PalError::NotFound)?;
+        let mut w = self.world.lock();
+        w.clipboard = serde_json::from_slice(&raw.1).map_err(|e| PalError::Os(e.to_string()))?;
         w.clipboard_count += 1;
         Ok(())
     }
@@ -622,7 +704,35 @@ impl TextInjection for Fake {
     fn paste(&self) -> PalResult<()> {
         self.check("text")?;
         self.log(Call::Paste);
+        let mut w = self.world.lock();
+        if w.launcher.record_text
+            && let Some(t) = w.clipboard.text.clone()
+        {
+            w.calls.push(Call::PasteText(t));
+        }
         Ok(())
+    }
+    fn copy(&self) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::CopyKey);
+        let next = self.world.lock().launcher.copy_yields.clone();
+        if let Some(c) = next {
+            self.external_copy(c);
+        }
+        Ok(())
+    }
+    fn tap(&self, key: x_pal::input::Key, count: usize) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::Tap(key, count));
+        Ok(())
+    }
+    fn type_text(&self, text: &str) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::TypeText(text.to_string()));
+        Ok(())
+    }
+    fn input_state(&self) -> PalResult<InputState> {
+        Ok(self.world.lock().launcher.input_state)
     }
 }
 
@@ -663,6 +773,22 @@ impl SystemState for Fake {
     }
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.world.lock().system_listeners.push(listener);
+    }
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(self.world.lock().context.locked)
+    }
+    fn focus_active(&self) -> PalResult<bool> {
+        self.world.lock().context.focus.ok_or_else(|| PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, listener: Listener<()>) {
+        self.world.lock().context.focus_listeners.push(listener);
+    }
+    fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        self.world.lock().context.activity.push(listener);
+        Ok(())
+    }
+    fn watch_clock(&self, listener: Listener<()>) {
+        self.world.lock().context.clock_listeners.push(listener);
     }
 }
 

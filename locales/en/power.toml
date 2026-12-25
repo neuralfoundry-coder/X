@@ -32,6 +32,7 @@ battery_low = "Keep awake ended because the battery dropped to {percent}%"
 lid_closed = "Keep awake ended because the lid was closed"
 
 [power.awake]
+refused = "The system did not accept the keep-awake request"
 held = "On hold: battery low"
 off_state = "Off"
 on = "Keep awake on · {detail}"

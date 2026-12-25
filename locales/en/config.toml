@@ -7,6 +7,7 @@ type = "{key} has the wrong type; using the default (expected {expected}, found 
 range = "{key} is out of range ({min}–{max}); using the default"
 unknown = "Unknown setting: {key}"
 unknown_suggest = "Unknown setting: {key}. Did you mean {suggestion}?"
+protected = "Ignored {key} in profile '{profile}': a profile cannot change this setting"
 newer_schema = "{file} was written by a newer version of {product}; opening it read-only"
 
 [config.error]

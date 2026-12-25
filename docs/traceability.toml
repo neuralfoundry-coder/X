@@ -6,17 +6,21 @@
 # 초기 판정은 2026-12-25 정적 감사 결과다.
 
 ["FR-LAU-001"]
-status = "partial"
+status = "implemented"
 device = false
-tests = ["palette_toggle_and_query_fr_lau_001_020"]
+tests = ["launcher_reads_user_files_and_toggles_fr_lau_090_001", "palette_toggle_and_query_fr_lau_001_020"]
+note = "여닫기는 테스트함. 창을 미리 만들어 두는 것과 첫 프레임 시간은 셸 몫이라 자동 테스트가 없다"
 
 ["FR-LAU-002"]
 status = "implemented"
 device = false
+note = "위치와 즉시 입력은 셸(AppKit) 코드라 자동 테스트가 없다"
 
 ["FR-LAU-003"]
 status = "implemented"
 device = false
+tests = ["focus_is_handed_over_only_when_opening_something_fr_lau_003"]
+note = "코어의 넘김 신호는 테스트함. 포커스 복귀와 바깥 클릭으로 닫기는 셸 코드라 자동 테스트가 없다"
 
 ["FR-LAU-004"]
 status = "tested"
@@ -24,33 +28,39 @@ device = false
 tests = ["esc_steps_back_one_level_fr_lau_004"]
 
 ["FR-LAU-005"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["tab_completes_or_enters_args_fr_lau_005", "nine_rows_for_number_keys_fr_lau_005"]
 
 ["FR-LAU-006"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["unavailable_commands_carry_a_badge_fr_lau_040_006"]
 
 ["FR-LAU-007"]
 status = "tested"
 device = false
-tests = ["command_with_required_arg_enters_args_mode_fr_lau_007", "inline_args_invoke_directly_fr_lau_007", "inline_args_parse_fr_lau_007"]
+tests = ["argument_candidates_come_from_signal_fr_lau_007", "command_with_required_arg_enters_args_mode_fr_lau_007", "inline_args_invoke_directly_fr_lau_007", "inline_args_parse_fr_lau_007"]
 
 ["FR-LAU-008"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
 
 ["FR-LAU-009"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["file_view_filters_and_previews_fr_lau_042_009", "snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
 
 ["FR-LAU-010"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["reopening_restores_recent_state_fr_lau_010"]
 
 ["FR-LAU-011"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["providers_are_sources_fr_lau_047_011"]
 
 ["FR-LAU-012"]
 status = "tested"
@@ -58,14 +68,14 @@ device = false
 tests = ["fr_lau_012_generation_never_goes_back"]
 
 ["FR-LAU-020"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["palette_toggle_and_query_fr_lau_001_020"]
+tests = ["palette_toggle_and_query_fr_lau_001_020", "search_continues_in_slices_fr_lau_021_020"]
 
 ["FR-LAU-021"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021"]
+tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
 
 ["FR-LAU-022"]
 status = "tested"
@@ -75,85 +85,91 @@ tests = ["late_results_do_not_jump_above_selection_fr_lau_022"]
 ["FR-LAU-023"]
 status = "tested"
 device = false
-tests = ["ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024"]
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024"]
 
 ["FR-LAU-024"]
 status = "tested"
 device = false
-tests = ["ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024", "tiers_fr_lau_024"]
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024", "tiers_fr_lau_024"]
 
 ["FR-LAU-025"]
-status = "partial"
+status = "tested"
 device = false
 tests = ["frecency_and_learning_fr_lau_025_026", "learning_fr_lau_025"]
 
 ["FR-LAU-026"]
 status = "tested"
 device = false
-tests = ["frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026"]
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026"]
 
 ["FR-LAU-027"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["hidden_results_can_be_restored_fr_lau_027", "records_of_missing_targets_expire_fr_lau_027"]
 
 ["FR-LAU-028"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["sources_follow_settings_fr_lau_028"]
 
 ["FR-LAU-030"]
 status = "tested"
 device = false
-tests = ["korean_forms_fr_lau_030_033", "korean_search_fr_lau_030_034"]
+tests = ["korean_forms_fr_lau_030_033", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "korean_search_fr_lau_030_034"]
 
 ["FR-LAU-031"]
 status = "tested"
 device = false
-tests = ["fr_lau_031_intents_keep_order"]
+tests = ["fr_lau_031_intents_keep_order", "target_never_disappears_while_composing_fr_lau_031_032"]
 
 ["FR-LAU-032"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["target_never_disappears_while_composing_fr_lau_031_032"]
 
 ["FR-LAU-033"]
 status = "tested"
 device = false
-tests = ["korean_forms_fr_lau_030_033"]
+tests = ["korean_forms_fr_lau_030_033", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "shifted_keys_survive_correction_fr_lau_033"]
 
 ["FR-LAU-034"]
 status = "tested"
 device = false
-tests = ["korean_search_fr_lau_030_034"]
+tests = ["korean_ranking_is_pinned_fr_lau_023_030_033_034", "korean_search_fr_lau_030_034"]
 
 ["FR-LAU-035"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["commands_found_in_both_languages_fr_lau_035"]
+tests = ["commands_found_in_both_languages_fr_lau_035", "settings_are_searchable_from_palette_fr_lau_049_035"]
 
 ["FR-LAU-036"]
 status = "implemented"
 device = false
+tests = ["enter_while_composing_runs_once_fr_lau_036"]
+note = "한 번만 실행하는 것은 테스트함. 입력기의 조합 확정과 Enter의 순서는 셸에서 실기로 확인해야 한다"
 
 ["FR-LAU-037"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["transliteration_and_user_aliases_fr_lau_037", "word_and_full_forms_fr_lau_037"]
 
 ["FR-LAU-040"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["disabled_command_shows_reason_fr_lau_040"]
+tests = ["disabled_command_shows_reason_fr_lau_040", "unavailable_commands_carry_a_badge_fr_lau_040_006"]
 
 ["FR-LAU-041"]
 status = "tested"
 device = false
-tests = ["activate_app_launches_and_records_usage_fr_lau_041"]
+tests = ["activate_app_launches_and_records_usage_fr_lau_041", "removed_app_leaves_the_index_fr_lau_041"]
 
 ["FR-LAU-042"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["files_in_root_after_three_chars_fr_lau_042"]
+tests = ["file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042"]
 
 ["FR-LAU-044"]
-status = "partial"
+status = "tested"
 device = false
 tests = ["system_actions_fr_lau_044"]
 
@@ -163,29 +179,36 @@ device = false
 tests = ["window_switch_focuses_fr_lau_045"]
 
 ["FR-LAU-046"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["launcher_root_finds_menubar_items_fr_lau_046"]
 
 ["FR-LAU-047"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["providers_are_sources_fr_lau_047_011", "silent_provider_is_dropped_and_warned_fr_lau_047"]
 
 ["FR-LAU-048"]
-status = "missing"
-device = false
-
-["FR-LAU-049"]
-status = "missing"
-device = false
-
-["FR-LAU-050"]
 status = "partial"
 device = false
-tests = ["fallback_opens_web_search_fr_lau_050"]
+tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048"]
+note = "ext.* 소스의 응답 시한과 순서는 구현함. 확장 호스트가 없어 확장의 검색 소스와 목록 뷰는 없다"
+
+["FR-LAU-049"]
+status = "tested"
+device = false
+tests = ["settings_are_searchable_from_palette_fr_lau_049_035"]
+
+["FR-LAU-050"]
+status = "tested"
+device = false
+tests = ["fallback_opens_web_search_fr_lau_050", "fallbacks_are_configurable_fr_lau_050_051"]
 
 ["FR-LAU-051"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fallbacks_are_configurable_fr_lau_050_051"]
+note = "커맨드 목록에 ext.* 커맨드가 있으면 폴백으로 동작함을 테스트함. 확장 호스트는 아직 없다"
 
 ["FR-LAU-060"]
 status = "tested"
@@ -193,48 +216,55 @@ device = false
 tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
 
 ["FR-LAU-062"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["selection_actions_by_kind_fr_lau_062_063_064", "selection_failure_is_explained_fr_lau_062_066"]
+note = "가짜 PAL로 테스트함. 앱별 접근성 선택과 복사 합성은 실기 확인이 필요하다"
 
 ["FR-LAU-063"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["classification_fr_lau_063", "selection_actions_by_kind_fr_lau_062_063_064"]
 
 ["FR-LAU-064"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["accepting_commands_get_args_fr_lau_064", "selection_actions_by_kind_fr_lau_062_063_064"]
 
 ["FR-LAU-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["results_offer_universal_actions_fr_lau_065"]
 
 ["FR-LAU-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["copy_fallback_restores_clipboard_fr_lau_066", "selection_failure_is_explained_fr_lau_062_066"]
 
 ["FR-LAU-070"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "dedupe_moves_to_top_fr_lau_070"]
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "dedupe_moves_to_top_fr_lau_070", "rich_text_is_kept_encrypted_fr_lau_070", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
 
 ["FR-LAU-071"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072"]
+tests = ["clipboard_off_is_explained_fr_lau_071", "clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "full_history_search_filter_and_pin_fr_lau_071_073", "old_store_is_upgraded_fr_lau_071", "searches_whole_body_beyond_cache_fr_lau_071"]
 
 ["FR-LAU-072"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072"]
+tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
 
 ["FR-LAU-073"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["full_history_search_filter_and_pin_fr_lau_071_073"]
 
 ["FR-LAU-074"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "skip_rules_fr_lau_074_075"]
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "concealed_content_is_never_read_fr_lau_074", "keyword_expands_and_restores_clipboard_fr_lau_091_074", "new_copy_during_paste_is_kept_fr_lau_074", "skip_rules_fr_lau_074_075"]
 
 ["FR-LAU-075"]
 status = "tested"
@@ -244,7 +274,7 @@ tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "sk
 ["FR-LAU-076"]
 status = "tested"
 device = false
-tests = ["encryption_round_trip_fr_lau_076"]
+tests = ["encryption_round_trip_fr_lau_076", "lost_key_locks_history_until_user_starts_over_fr_lau_076"]
 
 ["FR-LAU-077"]
 status = "tested"
@@ -252,8 +282,9 @@ device = false
 tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
 
 ["FR-LAU-078"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["retention_and_grace_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
 
 ["FR-LAU-080"]
 status = "tested"
@@ -266,53 +297,66 @@ device = false
 tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
 
 ["FR-LAU-083"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["color_items_show_swatch_and_copy_notations_fr_lau_083", "never_panics_fr_lau_083", "notations_fr_lau_083", "round_trips_fr_lau_083"]
 
 ["FR-LAU-084"]
-status = "missing"
-device = false
-
-["FR-LAU-090"]
-status = "missing"
-device = false
-
-["FR-LAU-091"]
-status = "missing"
-device = false
-
-["FR-LAU-092"]
-status = "missing"
-device = false
-
-["FR-LAU-093"]
-status = "missing"
-device = false
-
-["FR-LAU-094"]
-status = "missing"
-device = false
-
-["FR-LAU-095"]
-status = "missing"
-device = false
-
-["FR-LAU-096"]
-status = "missing"
-device = false
-
-["FR-LAU-097"]
-status = "missing"
-device = false
-
-["FR-LAU-099"]
-status = "missing"
-device = false
-
-["FR-LAU-100"]
 status = "partial"
 device = false
-tests = ["arithmetic_fr_lau_100", "calculator_row_on_top_fr_lau_100"]
+tests = ["clipboard_is_hidden_while_sharing_fr_lau_084"]
+note = "X의 녹화 신호(capture.record.active)에는 가린다. 다른 앱의 화면 공유를 알리는 신호가 없다"
+
+["FR-LAU-090"]
+status = "tested"
+device = false
+tests = ["create_snippet_asks_step_by_step_fr_lau_090_099", "launcher_reads_user_files_and_toggles_fr_lau_090_001", "snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
+
+["FR-LAU-091"]
+status = "tested"
+device = false
+tests = ["immediate_and_delimiter_fr_lau_091_094", "keyword_expands_and_restores_clipboard_fr_lau_091_074"]
+note = "가짜 PAL로 테스트함. 실제 앱에서의 치환은 실기 확인이 필요하다"
+
+["FR-LAU-092"]
+status = "tested"
+device = false
+tests = ["cursor_placeholder_and_undo_fr_lau_092_097", "escaped_text_is_verbatim_fr_lau_092", "parser_never_panics_fr_lau_092", "placeholders_fr_lau_092", "unknown_placeholders_are_errors_fr_lau_092"]
+
+["FR-LAU-093"]
+status = "tested"
+device = false
+tests = ["hangul_keyword_waits_for_delimiter_fr_lau_093_094", "never_during_composition_fr_lau_093", "replacement_never_corrupts_text_fr_lau_093", "typing_on_cancels_expansion_fr_lau_093", "unknown_layout_only_with_delimiter_fr_lau_093"]
+
+["FR-LAU-094"]
+status = "tested"
+device = false
+tests = ["hangul_keyword_needs_delimiter_fr_lau_094", "hangul_keyword_waits_for_delimiter_fr_lau_093_094", "immediate_and_delimiter_fr_lau_091_094"]
+
+["FR-LAU-095"]
+status = "tested"
+device = false
+tests = ["matches_across_layouts_fr_lau_095"]
+
+["FR-LAU-096"]
+status = "tested"
+device = false
+tests = ["buffer_is_bounded_and_cleared_fr_lau_096", "fr_lau_096_key_copy_passes_and_respects_exclusion", "never_expands_where_forbidden_fr_lau_096", "turning_off_unsubscribes_fr_lau_096"]
+
+["FR-LAU-097"]
+status = "tested"
+device = false
+tests = ["backspace_right_after_undoes_once_fr_lau_097", "cursor_placeholder_and_undo_fr_lau_092_097"]
+
+["FR-LAU-099"]
+status = "tested"
+device = false
+tests = ["create_snippet_asks_step_by_step_fr_lau_090_099", "edited_file_is_reloaded_fr_lau_099", "file_round_trip_keeps_comments_fr_lau_099", "save_warnings_fr_lau_099"]
+
+["FR-LAU-100"]
+status = "tested"
+device = false
+tests = ["arithmetic_fr_lau_100", "calculator_row_on_top_fr_lau_100", "decimal_addition_matches_integers_fr_lau_100", "decimal_is_exact_fr_lau_100", "never_panics_fr_lau_100"]
 
 ["FR-LAU-101"]
 status = "tested"
@@ -325,29 +369,35 @@ device = false
 tests = ["dates_fr_lau_102"]
 
 ["FR-LAU-103"]
-status = "partial"
+status = "external"
 device = false
-tests = ["currency_off_fr_lau_103"]
+tests = ["cache_round_trip_fr_lau_103", "currency_off_fr_lau_103", "currency_on_uses_table_fr_lau_103", "currency_requests_only_when_enabled_fr_lau_103", "failures_are_reported_fr_lau_103", "fetches_whole_table_without_identifiers_fr_lau_103", "missing_rates_are_reported_fr_lau_103"]
+note = "환율 제공처 미정. 클라이언트, 캐시, 표시는 로컬 모의 서버로 테스트함. launcher.calculator.rates_url만 정하면 된다"
 
 ["FR-LAU-105"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["korean_numbers_fr_lau_105", "korean_round_trip_fr_lau_105"]
 
 ["FR-LAU-106"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["create_edit_and_remove_links_fr_lau_106_107", "filled_value_cannot_escape_query_fr_lau_106", "kinds_and_validation_fr_lau_106", "non_web_links_need_first_confirmation_fr_lau_106", "quicklink_kinds_and_placeholders_fr_lau_106", "templates_fr_lau_106"]
 
 ["FR-LAU-107"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["create_edit_and_remove_links_fr_lau_106_107", "defaults_can_be_overridden_and_removed_fr_lau_107", "web_search_keywords_fr_lau_107_109"]
 
 ["FR-LAU-108"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["url_like_queries_fr_lau_108", "url_query_never_panics_fr_lau_108", "url_query_offers_browser_fr_lau_108"]
 
 ["FR-LAU-109"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["web_search_keywords_fr_lau_107_109"]
 
 ["FR-WIN-001"]
 status = "tested"
@@ -950,14 +1000,14 @@ note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴�
 ["FR-MNB-072"]
 status = "partial"
 device = false
-tests = ["fr_mnb_072_config_override_applies_without_restart"]
-note = "설정이 바뀌면 재시작 없이 반영하는 것은 시험했다. 프로필은 컨텍스트 모듈이 맡고, 구역 배정은 macOS 27에서 적용할 수 없다"
+tests = ["fr_mnb_072_config_override_applies_without_restart", "fr_mnb_072_fr_ctx_048_profile_changes_the_menu_bar_with_pro"]
+note = "프로필 덮어쓰기가 재시작 없이 백엔드까지 가는 것을 시험했다. 구역 배정은 macOS 27에서 적용할 수 없다"
 
 ["FR-MNB-073"]
 status = "partial"
 device = false
-tests = ["fr_mnb_073_templates_use_real_commands"]
-note = "템플릿 데이터와 커맨드 유효성은 시험했다. 규칙 편집기에 보이는 것은 컨텍스트 모듈이 맡고, 항목 숨기기는 macOS 27에서 적용할 수 없다"
+tests = ["fr_mnb_073_menu_bar_templates_are_in_the_gallery", "fr_mnb_073_templates_use_real_commands"]
+note = "템플릿 셋이 갤러리에 보이고 규칙이 된다. 항목 하나를 보이고 숨기는 두 템플릿은 macOS 27에서 적용할 수 없다"
 
 ["FR-MNB-080"]
 status = "tested"
@@ -1974,10 +2024,9 @@ device = false
 tests = ["fr_inp_009_012_065_settings_page", "scheme_toggle_and_show"]
 
 ["FR-INP-010"]
-status = "partial"
+status = "tested"
 device = false
-note = "스킴 켜고 끄기와 덮어쓰기용 scheme_enabled는 된다. 프로필이 실제로 덮어쓰는 경로는 자동화 모듈이 붙어야 한다"
-tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "scheme_toggle_and_show"]
+tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "scheme_toggle_and_show"]
 
 ["FR-INP-011"]
 status = "partial"
@@ -2511,248 +2560,312 @@ status = "missing"
 device = false
 
 ["FR-CTX-001"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_001_entry_keeps_value_time_and_capability"]
 
 ["FR-CTX-002"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_ctx_002_all_env_signals_are_readable_on_a_full_device", "fr_ctx_002_every_env_signal_has_a_source_group", "fr_ctx_002_network_and_peripherals_can_be_read"]
+note = '집중 모드(env.focus.active)는 별도 자격이 필요해 지원하지 않음으로 돌려준다. 블루투스는 권한 없이 보이는 입력·소리 장치만 나온다'
 
 ["FR-CTX-003"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries"]
 
 ["FR-CTX-004"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_004_only_referenced_groups_are_watched_and_permission_is_asked_once", "fr_ctx_004_ssid_without_location_permission_is_blocked"]
 
 ["FR-CTX-005"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries", "fr_ctx_005_boundaries_include_the_margin", "fr_ctx_005_changes_inside_bounds_keep_the_result", "fr_ctx_005_engine_sleeps_when_nothing_changes", "fr_ctx_005_idle_wakes_at_threshold_and_on_next_input", "fr_ctx_005_numeric_change_inside_bounds_is_silent"]
 
 ["FR-CTX-006"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_006_060_value_must_hold_for_the_settle_time", "fr_ctx_006_settle_can_be_overridden"]
 
 ["FR-CTX-007"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_007_display_identity_is_stable", "fr_ctx_007_same_setup_has_same_fingerprint"]
 
 ["FR-CTX-008"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_008_alias_edit_changes_only_this_os", "fr_ctx_008_alias_value_depends_on_os"]
 
 ["FR-CTX-009"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals", "fr_ctx_009_control_api_streams_env_changes", "fr_ctx_009_signals_can_be_read_without_rules"]
 
 ["FR-CTX-020"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_020_on_change_fires_for_each_change"]
 
 ["FR-CTX-021"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts", "fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user"]
 
 ["FR-CTX-022"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_022_continuous_signals_need_constants", "fr_ctx_022_parser_never_panics", "fr_ctx_022_parser_survives_token_soup", "fr_ctx_022_size_limits", "fr_ctx_022_spec_examples_compile_and_roundtrip", "fr_ctx_022_syntax_and_type_errors_have_position", "fr_ctx_025_022_editor_marks_irreversible_actions_and_bad_expressions"]
 
 ["FR-CTX-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_023_actions_run_in_order_and_stop_or_continue"]
 
 ["FR-CTX-024"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_024_approval_is_bound_to_the_arguments", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args"]
 
 ["FR-CTX-025"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts", "fr_ctx_025_022_editor_marks_irreversible_actions_and_bad_expressions", "fr_ctx_025_exit_actions_run_after_revert", "fr_ctx_025_plain_undo_is_skipped_after_another_run_on_the_target"]
 
 ["FR-CTX-026"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_026_higher_priority_wins_and_next_value_returns", "fr_ctx_026_same_priority_latest_wins_in_any_exit_order", "fr_ctx_026_travel_example_uses_default_operator_and_priority"]
+note = '덮인 요청은 기다렸다가 위 규칙이 끝나면 다시 적용한다'
 
 ["FR-CTX-027"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration"]
 
 ["FR-CTX-028"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_028_settle_requires_condition_to_hold"]
 
 ["FR-CTX-029"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_029_030_blocked_rules_show_state_reason_and_fix", "fr_ctx_029_056_rows_show_state_reason_and_fix_button"]
 
 ["FR-CTX-030"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_029_030_blocked_rules_show_state_reason_and_fix", "fr_ctx_030_permission_revoked_exits_then_blocks"]
 
 ["FR-CTX-031"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_031_unsupported_rule_is_left_untouched"]
 
 ["FR-CTX-032"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_032_default_keeps_rule_alive_when_signal_is_unavailable", "fr_ctx_032_default_operator_replaces_missing_value"]
 
 ["FR-CTX-033"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_033_manual_run_ignores_condition_and_does_not_hold"]
 
 ["FR-CTX-034"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_034_clock_jump_and_weekday_are_reevaluated", "fr_ctx_034_time_ranges_include_start_exclude_end_and_wrap_midnight", "fr_ctx_034_time_rules_wake_only_at_boundaries"]
 
 ["FR-CTX-035"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice"]
 
 ["FR-CTX-036"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order"]
 
 ["FR-CTX-037"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro"]
 
 ["FR-CTX-038"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_038_every_template_fills_into_a_valid_rule", "fr_ctx_059_038_copy_paste_and_gallery"]
 
 ["FR-CTX-040"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_040_profile_values_are_written_at_the_setting_path", "fr_ctx_040_profiles_parse_with_isolated_errors"]
 
 ["FR-CTX-041"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules", "fr_ctx_041_manual_profile_expires_and_is_saved"]
 
 ["FR-CTX-042"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts"]
 
 ["FR-CTX-043"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_043_045_profiles_override_files_and_are_explained", "fr_ctx_043_order_is_manual_then_priority_then_recent"]
 
 ["FR-CTX-044"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_044_exclusive_group_applies_only_the_first"]
 
 ["FR-CTX-045"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_043_045_profiles_override_files_and_are_explained"]
 
 ["FR-CTX-046"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_046_protected_bad_and_unknown_profile_keys_are_skipped"]
 
 ["FR-CTX-047"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile"]
 
 ["FR-CTX-048"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_048_menubar_and_pro_commands_need_pro", "fr_mnb_072_fr_ctx_048_profile_changes_the_menu_bar_with_pro"]
 
 ["FR-CTX-049"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown"]
 
 ["FR-CTX-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_050_profile_replaces_shortcuts", "fr_ctx_050_profile_shortcuts_reach_the_input_hook"]
 
 ["FR-CTX-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_055_057_editor_and_file_edit_the_same_rules", "fr_ctx_055_broken_rules_file_keeps_the_last_good_one", "fr_ctx_055_edit_keeps_comments_order_and_unknown_keys", "fr_ctx_055_editing_an_applied_rule_exits_then_reenters_and_leaves_others", "fr_ctx_055_saving_without_changes_keeps_every_byte"]
 
 ["FR-CTX-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_029_056_rows_show_state_reason_and_fix_button", "fr_ctx_056_field_errors_say_where", "fr_ctx_056_one_bad_rule_does_not_affect_others"]
 
 ["FR-CTX-057"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_055_057_editor_and_file_edit_the_same_rules", "fr_ctx_057_cards_and_text_save_the_same", "fr_ctx_057_cards_and_text_save_the_same_expression", "fr_ctx_057_nested_expressions_stay_text", "fr_ctx_057_printed_expression_means_the_same"]
 
 ["FR-CTX-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_058_editor_shows_current_values_schema_inputs_and_reasons", "fr_ctx_058_suggested_cards_are_valid_for_every_signal"]
 
 ["FR-CTX-059"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_059_038_copy_paste_and_gallery", "fr_ctx_059_export_then_import_adds_disabled_copies_with_aliases"]
 
 ["FR-CTX-060"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_006_060_value_must_hold_for_the_settle_time", "fr_ctx_060_200_rules_stay_in_budget", "fr_ctx_060_changes_due_together_are_one_batch", "fr_ctx_060_display_flapping_faster_than_settle_does_nothing", "fr_ctx_060_simultaneous_changes_are_evaluated_once"]
 
 ["FR-CTX-061"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_061_hysteresis_keeps_true_until_margin_is_left", "fr_ctx_061_low_battery_enters_once_while_flapping"]
 
 ["FR-CTX-062"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both"]
 
 ["FR-CTX-063"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_063_too_many_runs_in_a_window_pause_the_rule"]
 
 ["FR-CTX-064"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_064_cycle_is_warned_but_can_be_saved", "fr_ctx_064_cycles_are_found_through_declared_signals"]
 
 ["FR-CTX-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules", "fr_ctx_065_startup_enters_state_rules_but_not_events"]
 
 ["FR-CTX-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules"]
 
 ["FR-CTX-067"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted"]
+note = '"이 규칙의 요청"을 만드는 커맨드는 양보한 뒤에도 규칙이 끝날 때 그 요청만 없앤다'
 
 ["FR-CTX-068"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_068_engine_pause_and_safe_mode", "fr_ctx_068_paused_engine_and_safe_mode_run_nothing"]
 
 ["FR-CTX-069"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_069_condition_ending_during_entry_exits_after_entry_completes", "fr_ctx_069_slow_action_times_out_without_blocking_others"]
 
 ["FR-CTX-070"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals", "fr_ctx_070_every_run_has_cause_values_and_results", "fr_ctx_070_rule_activity_filters_and_purges"]
 
 ["FR-CTX-071"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode"]
 
 ["FR-CTX-072"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_072_073_simulator_window_never_runs_commands", "fr_ctx_072_explain_marks_each_part", "fr_ctx_072_simulator_explains_each_part_with_current_values"]
 
 ["FR-CTX-073"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_072_073_simulator_window_never_runs_commands", "fr_ctx_073_virtual_values_never_run_anything"]
 
 ["FR-CTX-074"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_074_dry_run_records_without_running"]
 
 ["FR-CTX-075"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_075_repeated_failures_notify_once_until_success", "fr_ctx_075_failure_goes_to_the_notification_center"]
 
 ["FR-CTX-076"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals"]
 
 ["FR-CMD-001"]
 status = "tested"
@@ -2825,10 +2938,9 @@ device = false
 tests = ["fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
 
 ["FR-CMD-015"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_038_rule_undo_belongs_to_the_rule", "fr_cmd_046_tier_depends_on_surface"]
-note = "규칙 출처의 호출·티어·되돌리기 표는 있다. 규칙 엔진은 컨텍스트 담당(fr/context)이 병합하며 연결한다"
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_cmd_046_tier_depends_on_surface"]
 
 ["FR-CMD-016"]
 status = "tested"
@@ -2878,9 +2990,9 @@ device = false
 tests = ["fr_cmd_024_exceptions_pass_through", "fr_cmd_020_keymap_page"]
 
 ["FR-CMD-025"]
-status = "missing"
+status = "tested"
 device = false
-note = "프로필이 단축키 세트를 덮어쓰는 층은 컨텍스트 담당(fr/context, FR-CTX-050)에 있다. 병합하면 키맵이 그 층을 읽는다"
+tests = ["fr_ctx_050_profile_shortcuts_reach_the_input_hook"]
 
 ["FR-CMD-026"]
 status = "tested"
@@ -2914,10 +3026,9 @@ device = false
 tests = ["fr_cmd_033_stack_keeps_fifty"]
 
 ["FR-CMD-038"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_038_rule_undo_belongs_to_the_rule"]
-note = "디스패처가 규칙의 되돌리기를 따로 두고 표(undo_token)를 준다. 이탈할 때 쓰는 쪽은 규칙 엔진(fr/context)이다"
+tests = ["fr_cmd_038_rule_undo_belongs_to_the_rule", "fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user"]
 
 ["FR-CMD-039"]
 status = "tested"
@@ -2950,10 +3061,9 @@ device = false
 tests = ["fr_cmd_040_argument_risk_is_enforced", "fr_cmd_040_risk_depends_on_args"]
 
 ["FR-CMD-041"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
-note = "화면, 명령줄, URL은 된다. 규칙이 쓸 커맨드를 미리 허용하는 화면은 규칙 편집기(fr/context)에 있다"
+tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke", "fr_ctx_024_approval_is_bound_to_the_arguments"]
 
 ["FR-CMD-042"]
 status = "tested"
@@ -3185,7 +3295,7 @@ tests = ["fr_set_045_conflicts_with_running_apps"]
 status = "partial"
 device = false
 tests = ["fr_set_051_search_and_links"]
-note = "사이드바와 화면 이동은 된다. 자동화 화면은 fr/context에 있고 확장 화면은 아직 없다"
+note = "사이드바와 화면 이동, 자동화 화면은 된다. 확장 화면은 확장 호스트가 없어 아직 없다"
 
 ["FR-SET-051"]
 status = "tested"
@@ -3233,10 +3343,9 @@ device = false
 tests = ["fr_set_059_core_settings_take_effect", "fr_set_077_local_layer_and_errors"]
 
 ["FR-SET-060"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_077_local_layer_and_errors", "precedence_and_explain"]
-note = "출처와 기본 설정 값을 보인다. 프로필 층과 편집 대상 고르기는 fr/context에 있다"
+tests = ["fr_set_077_local_layer_and_errors", "precedence_and_explain", "fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile"]
 
 ["FR-SET-061"]
 status = "tested"

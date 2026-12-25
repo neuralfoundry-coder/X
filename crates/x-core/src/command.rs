@@ -294,6 +294,16 @@ impl Origin {
     }
 }
 
+/// 범용 액션으로 받을 수 있는 선택의 종류 (specs/10 §8.2, FR-LAU-064).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SelectionKind {
+    Text,
+    Files,
+    Image,
+    Url,
+}
+
 /// 커맨드 정의 (FR-CMD-002).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CommandSpec {
@@ -322,6 +332,10 @@ pub struct CommandSpec {
     /// 선언만 하고 아직 구현하지 않았다. 사용할 수 없음으로 답하고 단축키도 가로채지 않는다.
     #[serde(default)]
     pub planned: bool,
+    /// 받을 수 있는 선택. 값은 이름과 관계없이 종류에 맞는 첫 인자로 들어간다
+    /// (파일은 `Path`·`List`, 글과 URL은 `String`).
+    #[serde(default)]
+    pub accepts: Vec<SelectionKind>,
 }
 
 impl CommandSpec {
@@ -347,6 +361,7 @@ impl CommandSpec {
             hidden: false,
             risk_rules: Vec::new(),
             planned: false,
+            accepts: Vec::new(),
         }
     }
     /// `arg`가 `when`에 맞으면 위험도가 적어도 `risk`가 된다.
@@ -403,6 +418,10 @@ impl CommandSpec {
         self.planned = true;
         self
     }
+    pub fn accepts(mut self, k: &[SelectionKind]) -> Self {
+        self.accepts.extend_from_slice(k);
+        self
+    }
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -430,6 +449,9 @@ pub struct InvocationContext {
     /// 진행률과 취소 (FR-CMD-034).
     #[serde(skip)]
     pub progress: crate::progress::Progress,
+    /// 규칙이 부른 호출이면 그 규칙의 우선순위. 모듈이 겹친 요청의 유효 값을 정할 때 쓴다 (specs/09 §8.4).
+    #[serde(default)]
+    pub rule_priority: i32,
 }
 
 /// 호출 한 건.

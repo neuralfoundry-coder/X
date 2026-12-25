@@ -240,6 +240,27 @@ async fn fr_mnb_050_minimal_palette_finds_items() {
     a.shutdown();
 }
 
+/// 런처의 루트 검색에서 메뉴바 항목을 찾아 클릭을 대행한다. 모듈을 끄면 나오지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn launcher_root_finds_menubar_items_fr_lau_046() {
+    let f = fake();
+    let d = dirs("launcher-root");
+    let (a, r) = managing(&f, &d).await;
+    let row = || r.palettes.lock().last().and_then(|p| p.rows().find(|x| x.title == "사내 VPN").cloned());
+    run(&a, "launcher.palette.open", json!({})).await.unwrap();
+    a.palette_intent(json!({"intent": "query_changed", "text": "사내", "composing": false}));
+    until("항목 행", || row().is_some()).await;
+    assert_eq!(row().unwrap().source, "메뉴바");
+    a.palette_intent(json!({"intent": "activate_row", "id": row().unwrap().id}));
+    until("클릭", || f.bar(|b| b.activated.len() == 1)).await;
+    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    run(&a, "launcher.palette.open", json!({})).await.unwrap();
+    a.palette_intent(json!({"intent": "query_changed", "text": "사내", "composing": false}));
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    assert!(row().is_none());
+    a.shutdown();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mnb_054_shortcut_runs_the_item() {
     let f = fake();

@@ -10,6 +10,8 @@
 
 mod cloud;
 mod conflicts;
+mod context;
+mod context_ui;
 mod control;
 mod core_cmds;
 mod core_views;
@@ -48,6 +50,7 @@ use x_pal::{Permissions, Platform};
 use x_store::StateDb;
 use x_viewmodel::ShellSink;
 
+pub use context::manifest as context_manifest;
 pub use x_viewmodel;
 
 /// 셸이 넘기는 시작 옵션.
@@ -89,6 +92,7 @@ pub struct Agent {
     pub(crate) palette: palette::MinimalPalette,
     pub(crate) status: status::StatusComposer,
     pub(crate) settings: settings_ui::SettingsUi,
+    pub(crate) context: context::ContextHub,
     pub(crate) safe_mode: AtomicBool,
     pub(crate) launch: Mutex<launch::LaunchInfo>,
     pub(crate) system_lang: String,
@@ -135,6 +139,21 @@ pub fn default_config() -> toml::Table {
     toml::from_str(include_str!("defaults.toml")).expect("내장 기본값은 유효해야 한다")
 }
 
+/// 프로필이 덮어쓸 수 없는 설정 (FR-CTX-046): 동의·보안·라이선스·헬퍼와 엔진 자신.
+pub const PROTECTED_KEYS: &[&str] = &[
+    "schema",
+    "context",
+    "input.safety",
+    "settings.backup",
+    "settings.diagnostics",
+    "settings.helper",
+    "settings.license",
+    "settings.security",
+    "settings.sync",
+    "settings.telemetry",
+    "settings.update",
+];
+
 /// 숫자 범위 (각 명세 §6).
 pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
     [
@@ -169,6 +188,8 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
         ("monitor.runner.max_fps", (4.0, 20.0)),
+        ("context.log_retention_days", (1.0, 365.0)),
+        ("context.limits.chain_depth", (2.0, 8.0)),
         ("menubar.reveal.hover_delay_ms", (0.0, 2000.0)),
         ("menubar.appearance.opacity", (0.0, 1.0)),
         ("menubar.appearance.border.width", (0.0, 3.0)),
@@ -254,10 +275,12 @@ impl Agent {
                     "monitor.alerts",
                     "settings.diagnostics.module_log_levels",
                     "power.charge.schedule",
+                    "context.settle",
                     "menubar.items",
                     "menubar.appearance.tint",
                     "menubar.appearance.item_spacing",
-                ]),
+                ])
+                .with_protected(PROTECTED_KEYS),
         );
         config.reload();
         let lang_setting =
@@ -305,6 +328,7 @@ impl Agent {
         let mut manifests = manager.manifests();
         manifests.push(manifests::command_manifest());
         manifests.push(manifests::settings_manifest());
+        manifests.push(context::manifest());
         let registry = Registry::from_manifests(&manifests);
         let dispatcher = Dispatcher::new(os, registry, manager.clone());
         late.bind(&dispatcher);
@@ -352,6 +376,7 @@ impl Agent {
             palette: palette::MinimalPalette::default(),
             status: status::StatusComposer::default(),
             settings: settings_ui::SettingsUi::default(),
+            context: context::ContextHub::default(),
             safe_mode: AtomicBool::new(launch.safe_mode),
             launch: Mutex::new(launch),
             system_lang: opts.system_lang,
@@ -399,6 +424,10 @@ impl Agent {
             d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
         }
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
+
+        d.register_core("context", Arc::new(context::ContextHandler(Arc::downgrade(&a))));
+        let safe = agent.safe_mode.load(Ordering::SeqCst);
+        context::build(&agent, safe);
 
         if opts.control_api {
             control::start(&agent)?;
@@ -501,6 +530,7 @@ impl Agent {
         {
             let _ = self.manager.ensure_loaded("monitor").await;
         }
+        context::start(&self);
         // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
         let m = self.manager.clone();
         self.handle.spawn(async move {
@@ -804,6 +834,8 @@ impl Agent {
         use x_store::ActivityLog;
         let days = self.config.get("command.activity_retention_days").and_then(|v| v.as_integer()).unwrap_or(30);
         self.db.purge_older_than(days as u32);
+        let days = self.config.get("context.log_retention_days").and_then(|v| v.as_integer()).unwrap_or(30);
+        self.db.rule_activity_purge(days as u32);
     }
 
     /// 알림 클릭과 저전력 모드. 어느 모듈에도 속하지 않는다.
@@ -867,6 +899,7 @@ impl Agent {
                             }
                         }
                     }
+                    CoreEvent::Signal { id, .. } if id.starts_with("env.") => a.context.ui.refresh(&a),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
@@ -913,7 +946,13 @@ impl Agent {
                 x_config::COMMANDS_SECTION => {
                     self.apply_user_commands();
                     self.apply_keymap();
+                    if let Some(e) = self.context.engine() {
+                        e.recheck();
+                    }
                 }
+                x_config::RULES_SECTION => context::reload_rules(self),
+                x_config::PROFILES_SECTION => context::reload_profiles(self),
+                "context" => context::apply_settings(self),
                 "settings" => {
                     let l = self
                         .config
@@ -958,6 +997,7 @@ impl Agent {
         self.check_permissions();
         self.sync_soon();
         self.settings.refresh(self);
+        self.context.ui.refresh(self);
     }
 
     // ───────────────────────────── 셸 의도 ─────────────────────────────
@@ -1069,6 +1109,7 @@ impl Agent {
                     self.hud.show(&Feedback::warning("icon.warning", e.message()));
                 }
             }
+            "context" => self.context.ui.intent(self, json).await,
             "status_icon" => menubar_host::on_icon_visibility(self, json["visible"].as_bool().unwrap_or(true)),
             _ => self.settings.intent(self, json).await,
         }
@@ -1121,6 +1162,9 @@ impl Agent {
     pub fn shutdown(&self) {
         let m = self.manager.clone();
         let input = self.input.clone();
+        if let Some(e) = self.context.engine() {
+            e.stop();
+        }
         let fut = async move {
             m.shutdown().await;
             input.emergency_uninstall();

@@ -8,6 +8,7 @@
 //! - [`scheduler`]: 타이머 코얼레싱 (07 §6)
 //! - [`sampler`]: 지표를 나눠 읽는 공유 샘플러 (07 §6)
 //! - [`accounting`]: 모듈별 리소스 회계 (07 §5.5)
+//! - [`signal`]: 신호의 타입과 등록부 (specs/09 §9)
 //! - [`store`]: 복구 장부와 모듈 상태 저장 인터페이스 (07 §5.1)
 #![forbid(unsafe_code)]
 
@@ -22,6 +23,7 @@ pub mod module;
 pub mod progress;
 pub mod sampler;
 pub mod scheduler;
+pub mod signal;
 pub mod store;
 pub mod tasks;
 

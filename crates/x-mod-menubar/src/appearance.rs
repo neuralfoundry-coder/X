@@ -50,6 +50,10 @@ fn segments(shape: Shape, a: &BarArea, items_start: Option<i32>) -> Vec<Rect> {
         // 두 쪽이 맞닿으면 나눌 틈이 없다.
         return vec![f];
     }
+    if menu_end == left && start == right {
+        // 양쪽 다 내용이 없으면 나눌 기준이 없다.
+        return vec![f];
+    }
     vec![Rect::new(left, f.y, menu_end - left, f.h), Rect::new(start, f.y, right - start, f.h)]
         .into_iter()
         .filter(|r| r.w > 0)
@@ -114,6 +118,12 @@ mod tests {
         let a = look("[appearance]\nenabled=true");
         let hidden = BarArea { visible: false, ..area(None, None) };
         assert_eq!(layers(&a, &[hidden, area(None, None)], |_| None).layers.len(), 1);
+    }
+
+    /// 앱 메뉴도 상태 항목도 막대 안에 없으면 막대 전체를 칠한다. 빈 목록이면 꾸미기가 사라진다.
+    #[test]
+    fn segments_never_vanish() {
+        assert_eq!(segments(Shape::Split, &area(None, Some(-8)), Some(1008)), vec![Rect::new(0, 0, 1000, 32)]);
     }
 
     proptest! {

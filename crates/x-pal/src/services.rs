@@ -16,10 +16,43 @@ pub trait Displays: Send + Sync {
     fn displays(&self) -> PalResult<Vec<Display>>;
     /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
     fn watch(&self, listener: Listener<()>);
+    /// 디스플레이마다의 식별 정보. 구성 지문을 만드는 데만 쓴다 (specs/09 §8.6).
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        Ok(self
+            .displays()?
+            .into_iter()
+            .map(|d| DisplayIdentity {
+                vendor: 0,
+                model: 0,
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            })
+            .collect())
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// 가장 빠른 디스플레이의 주사율. 창 이동 요청을 프레임에 맞춰 합치는 데 쓴다 (FR-WIN-057).
     fn refresh_hz(&self) -> f32 {
         60.0
     }
+}
+
+/// 디스플레이 한 대의 식별 정보. 일련번호는 저장하거나 로그에 남기지 않는다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayIdentity {
+    pub vendor: u32,
+    pub model: u32,
+    /// 기기가 일련번호를 주지 않으면 `None`.
+    pub serial: Option<u32>,
+    /// 기본 해상도 (픽셀).
+    pub native: (i32, i32),
+    pub frame: Rect,
+    pub primary: bool,
+    pub builtin: bool,
 }
 
 /// 위치와 크기를 쓰는 순서 (specs/02 §8.5 `position-last`).
@@ -61,6 +94,10 @@ pub trait Windows: Send + Sync {
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
     fn watch(&self, listener: Listener<WindowEvent>);
+    /// 활성 앱 식별자. 창을 다루는 권한이 없어도 알 수 있는 OS는 따로 구현한다.
+    fn frontmost_app(&self) -> PalResult<Option<String>> {
+        Ok(self.focused()?.map(|w| w.app_id))
+    }
     fn set_frame_ordered(&self, id: WindowId, frame: Rect, _order: FrameOrder) -> PalResult<()> {
         self.set_frame(id, frame)
     }
@@ -136,6 +173,8 @@ pub enum BatteryCondition {
 pub trait Battery: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn read(&self) -> PalResult<BatteryState>;
+    /// 잔량이나 충전 상태가 바뀌면 알린다. 폴링하지 않는다.
+    fn watch(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 센서·프로세스 ─────────────────────────────
@@ -295,6 +334,12 @@ pub trait Processes: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn list(&self) -> PalResult<Vec<ProcessSample>>;
     fn terminate(&self, pid: i32, force: bool) -> PalResult<()>;
+    /// 실행 중인 앱의 식별자.
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 앱이 시작하거나 끝날 때 알린다.
+    fn watch_apps(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 입력 장치·포인터 ─────────────────────────────
@@ -404,6 +449,10 @@ pub trait Apps: Send + Sync {
     fn list(&self) -> PalResult<Vec<AppEntry>>;
     /// 실행 중이면 앞으로 가져온다 (FR-LAU-041).
     fn launch(&self, id: &str) -> PalResult<()>;
+    /// 파일 경로나 URL을 지정한 앱으로 연다 (FR-LAU-063, 106).
+    fn open_with(&self, _id: &str, _target: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// 설치·삭제 감시.
     fn watch(&self, listener: Listener<()>);
 }
@@ -415,11 +464,58 @@ pub struct FileHit {
     pub is_dir: bool,
 }
 
+/// 파일 하나의 정보와 텍스트 앞부분 (FR-LAU-009, 042).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FileInfo {
+    pub is_dir: bool,
+    pub size: u64,
+    /// 마지막 수정 시각 (유닉스 초).
+    pub modified: Option<i64>,
+    /// 앞부분이 UTF-8 텍스트일 때만. 다른 형식은 해석하지 않는다.
+    pub head: Option<String>,
+}
+
+/// 파일 앞부분을 읽어 정보를 만든다. `head_bytes`가 0이면 내용을 읽지 않는다.
+pub fn read_file_info(path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+    use std::io::Read;
+    let os = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::NotFound => PalError::NotFound,
+        k => PalError::Os(k.to_string()),
+    };
+    let m = std::fs::metadata(path).map_err(os)?;
+    let modified =
+        m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64);
+    let mut head = None;
+    // 일반 파일만 읽는다. FIFO나 장치 파일은 여는 것만으로 막힐 수 있다.
+    if head_bytes > 0 && m.is_file() {
+        let mut buf = Vec::new();
+        std::fs::File::open(path).map_err(os)?.take(head_bytes as u64).read_to_end(&mut buf).map_err(os)?;
+        head = text_head(&buf);
+    }
+    Ok(FileInfo { is_dir: m.is_dir(), size: m.len(), modified, head })
+}
+
+/// UTF-8 텍스트면 그 앞부분. 끝에서 잘린 글자는 버린다.
+fn text_head(buf: &[u8]) -> Option<String> {
+    if buf.is_empty() || buf.contains(&0) {
+        return None;
+    }
+    match std::str::from_utf8(buf) {
+        Ok(s) => Some(s.to_string()),
+        Err(e) if e.error_len().is_none() => std::str::from_utf8(&buf[..e.valid_up_to()]).ok().map(str::to_string),
+        Err(_) => None,
+    }
+}
+
 pub trait FileSearch: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
     fn open(&self, path: &str) -> PalResult<()>;
     fn reveal(&self, path: &str) -> PalResult<()>;
+    /// 파일 정보와 텍스트 앞부분 (최대 `head_bytes`).
+    fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+        read_file_info(path, head_bytes)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -428,6 +524,11 @@ pub struct ClipContent {
     pub image_png: Option<Vec<u8>>,
     pub files: Vec<String>,
     pub color: Option<String>,
+    /// 서식 표현 (FR-LAU-070). `text`와 함께 보관한다.
+    #[serde(default)]
+    pub rtf: Option<Vec<u8>>,
+    #[serde(default)]
+    pub html: Option<String>,
     /// 암호 관리자 등이 표시한 숨김 항목 (FR-LAU-074).
     pub concealed: bool,
     /// 임시 항목.
@@ -437,18 +538,86 @@ pub struct ClipContent {
     pub source_app: Option<String>,
 }
 
+/// 형식 목록만으로 알 수 있는 것 (FR-LAU-074). 내용은 읽지 않는다.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClipFormats {
+    pub concealed: bool,
+    pub transient: bool,
+    pub from_self: bool,
+    pub source_app: Option<String>,
+}
+
+/// 클립보드 전체의 사본. 잠깐 바꿨다가 되돌릴 때만 쓰고 저장하지 않는다 (FR-LAU-066).
+/// 항목마다 (형식, 바이트) 목록이다.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ClipSnapshot(pub Vec<Vec<(String, Vec<u8>)>>);
+
+impl std::fmt::Debug for ClipSnapshot {
+    /// 내용을 남기지 않는다.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ClipSnapshot({} items)", self.0.len())
+    }
+}
+
 pub trait Clipboard: Send + Sync {
     fn capabilities(&self) -> Capability;
     /// 변경 횟수. 알림이 없는 OS에서는 스케줄러 주기로 이 값만 확인한다.
     fn change_count(&self) -> PalResult<u64>;
     fn read(&self) -> PalResult<ClipContent>;
     fn write(&self, content: &ClipContent) -> PalResult<()>;
+    /// 형식 목록만 본다. 내용을 읽기 전에 기록할지 정하는 데 쓴다 (specs/01 §8.5).
+    fn formats(&self) -> PalResult<ClipFormats> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 모든 형식을 그대로 떠 둔다. [`Clipboard::restore`]와 짝이다.
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn restore(&self, _snapshot: &ClipSnapshot) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+}
+
+/// 키 위치가 어떤 글자가 되는가. 스니펫은 US 배열과 두벌식만 다룬다 (specs/01 §8.6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputLayout {
+    /// US 배열과 글자 위치가 같은 로마자 자판.
+    Latin,
+    /// 한글 두벌식.
+    Dubeolsik,
+    /// 그 밖의 자판과 입력기. 화면에 찍힌 글자 수를 알 수 없다.
+    Other,
+    #[default]
+    Unknown,
+}
+
+/// 지금 키 입력이 어떻게 해석되는가 (specs/01 §8.6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InputState {
+    /// 보안 입력(비밀번호 입력란) 상태.
+    pub secure: bool,
+    pub layout: InputLayout,
 }
 
 pub trait TextInjection: Send + Sync {
     fn capabilities(&self) -> Capability;
     /// 활성 앱에 붙여넣기 단축키를 합성한다.
     fn paste(&self) -> PalResult<()>;
+    /// 활성 앱에 복사 단축키를 합성한다 (FR-LAU-066).
+    fn copy(&self) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 키를 `count`번 눌렀다 뗀다 (Backspace, 화살표).
+    fn tap(&self, _key: crate::input::Key, _count: usize) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 글자를 자판 상태와 무관하게 그대로 넣는다.
+    fn type_text(&self, _text: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn input_state(&self) -> PalResult<InputState> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -502,6 +671,20 @@ pub trait SystemState: Send + Sync {
         Ok(None)
     }
     fn watch(&self, listener: Listener<SystemEvent>);
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
+    /// OS 집중 모드가 켜져 있는가 (어떤 모드인지는 알 수 없다).
+    fn focus_active(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, _listener: Listener<()>) {}
+    /// 다음 사용자 입력을 한 번만 알린다. 유휴가 끝나는 순간을 주기 확인 없이 알기 위한 것이다.
+    fn on_next_activity(&self, _listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 시스템 시각이나 시간대가 바뀌면 알린다.
+    fn watch_clock(&self, _listener: Listener<()>) {}
 }
 
 pub trait Secrets: Send + Sync {

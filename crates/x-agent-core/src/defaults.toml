@@ -53,6 +53,8 @@ frecency_half_life_days = 14  # 1–90
 layout_correction = true
 choseong = true
 transliteration_aliases = true
+fallbacks = ["quicklink:google", "quicklink:naver", "launcher.files.search"]  # 커맨드 ID 또는 quicklink:<이름>
+app_aliases = []              # "앱 ID=이름"
 
 [launcher.sources.apps]
 enabled = true
@@ -72,6 +74,21 @@ enabled = true
 in_root = true
 max_in_root = 5
 
+[launcher.sources.snippets]
+enabled = true
+in_root = true
+max_in_root = 5
+
+[launcher.sources.quicklinks]
+enabled = true
+in_root = true
+max_in_root = 5
+
+[launcher.sources.providers]
+enabled = true
+in_root = true
+max_in_root = 5
+
 [launcher.clipboard]
 enabled = true
 retention_days = 90           # 1–90 (0 = 무제한, Pro)
@@ -82,8 +99,14 @@ default_action = "paste"      # "paste" | "copy"
 exclude_apps = []
 hide_when_sharing = false
 
+[launcher.snippets]
+auto_expand = true
+match_across_layouts = true
+exclude_apps = []
+
 [launcher.calculator]
 currency = false
+rates_url = ""                # 전체 환율표를 주는 https 주소. 비어 있으면 받지 않는다
 decimal_places = 6            # 0–12
 
 [launcher.files]
@@ -331,3 +354,18 @@ shape = "full"                # "full" | "split" | "rounded"
 border = { color = "#FFFFFF", width = 0 }   # width 0–3
 shadow = false
 item_spacing = "system"       # "system" | 0–24
+
+[context]
+dry_run = false               # 엔진 전체 드라이런
+startup_settle = "5s"         # 0s–60s
+wake_settle = "3s"            # 0s–30s
+action_timeout = "10s"
+log_retention_days = 30       # 1–365
+
+[context.limits]
+chain_depth = 4               # 2–8
+rate_count = 5
+rate_window = "60s"
+causal_window = "2s"
+
+[context.settle]

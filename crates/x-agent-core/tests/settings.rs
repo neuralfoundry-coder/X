@@ -444,10 +444,10 @@ async fn fr_set_101_diagnostics_preview_and_redaction() {
     let mut z = zip::ZipArchive::new(std::fs::File::open(path.unwrap()).unwrap()).unwrap();
     let names: Vec<String> = (0..z.len()).map(|n| z.by_index(n).unwrap().name().unwrap().into_owned()).collect();
     assert!(names.contains(&"config/config.toml".to_string()) && !names.contains(&"logs/x.log".to_string()));
-    for n in 0..z.len() {
+    for (n, name) in names.iter().enumerate() {
         let mut b = String::new();
         std::io::Read::read_to_string(&mut z.by_index(n).unwrap(), &mut b).unwrap();
-        assert!(!b.contains("비밀"), "{}", names[n]);
+        assert!(!b.contains("비밀"), "{name}");
     }
     r.a.shutdown();
 }

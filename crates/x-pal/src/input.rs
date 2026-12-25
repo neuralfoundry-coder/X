@@ -429,6 +429,16 @@ pub enum HookMsg {
     },
     /// 부드러운 스크롤 취소 조건 (FR-INP-029).
     CancelSmooth,
+    /// 누른 키의 사본 (스니펫 자동 확장, specs/01 §8.6). 이벤트는 그대로 통과한다.
+    /// `context`는 활성 앱이 바뀔 때마다 달라진다.
+    Key {
+        key: Key,
+        mods: Mods,
+        repeat: bool,
+        context: u32,
+    },
+    /// 마우스 버튼을 눌렀다. 입력 위치가 바뀌었을 수 있다.
+    KeyReset,
     /// 비상 해제가 걸렸다 (07 §6.1 규칙 7).
     Bypassed,
     /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
@@ -512,6 +522,10 @@ pub struct HookTable {
     pub hotkeys_paused: bool,
     /// 앱 슬롯별 통과시킬 조합 (FR-CMD-024, FR-WIN-012). `None` 조합은 전부.
     pub passthrough: HashSet<(u32, Option<Chord>)>,
+    /// 키 사본을 코어에 넘기는가 (스니펫 자동 확장이 켜졌을 때만).
+    pub key_copy: bool,
+    /// 키 사본을 넘기지 않을 앱 슬롯 (FR-LAU-096).
+    pub key_copy_excluded: HashSet<u32>,
     /// 수식키 + 마우스 버튼 단축키 (FR-INP-057).
     pub mouse_hotkeys: HashMap<MouseChord, u32>,
     /// 입력 모듈의 변환 표. 바꿀 것이 없으면 `None`.
@@ -528,6 +542,7 @@ impl HookTable {
             || !self.mouse_hotkeys.is_empty()
             || self.input.is_some()
             || self.drag.active()
+            || self.key_copy
     }
 }
 
@@ -789,7 +804,20 @@ impl HookCore {
         }
         // (4) 테이블과 문맥 단어를 한 번씩 읽는다.
         let table = self.shared.table.load();
-        let app_slot = (self.shared.context.load(Ordering::Acquire) & 0xFFFF_FFFF) as u32;
+        let context = self.shared.context.load(Ordering::Acquire);
+        let app_slot = (context & 0xFFFF_FFFF) as u32;
+        // 키 사본. 차단하지 않으며 제외 앱에서는 넘기지 않는다 (FR-LAU-096).
+        if table.key_copy && !table.key_copy_excluded.contains(&app_slot) {
+            match *ev {
+                RawEvent::KeyDown { key, mods, repeat } => {
+                    self.push(HookMsg::Key { key, mods, repeat, context: (context >> 32) as u32 }, now_us);
+                }
+                RawEvent::MouseButton { down: true, .. } => {
+                    self.push(HookMsg::KeyReset, now_us);
+                }
+                _ => {}
+            }
+        }
 
         match *ev {
             RawEvent::KeyDown { key, mods, repeat } => {
@@ -1132,6 +1160,26 @@ mod tests {
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 10), Decision::Block);
         assert_eq!(rx.pop().unwrap(), HookMsg::Hotkey { slot: 7, repeat: false });
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL), false, 11), Decision::Pass);
+    }
+
+    /// 스니펫용 키 사본: 켰을 때만, 제외 앱에서는 넘기지 않고, 이벤트는 막지 않는다.
+    #[test]
+    fn fr_lau_096_key_copy_passes_and_respects_exclusion() {
+        let mut t = table_with_hotkey();
+        t.key_copy = true;
+        t.key_copy_excluded.insert(9);
+        let (mut core, mut rx, shared) = setup(t);
+        shared.set_active_app_slot(1);
+        assert_eq!(core.on_event(&kd(Key::A, Mods::NONE), false, 10), Decision::Pass);
+        assert!(matches!(rx.pop().unwrap(), HookMsg::Key { key: Key::A, context: 1, .. }));
+        // X가 합성한 이벤트는 사본도 만들지 않는다.
+        core.on_event(&kd(Key::A, Mods::NONE), true, 11);
+        assert!(rx.pop().is_err());
+        shared.set_active_app_slot(9);
+        assert_eq!(core.on_event(&kd(Key::A, Mods::NONE), false, 12), Decision::Pass);
+        assert!(rx.pop().is_err());
+        assert!(HookTable { key_copy: true, ..Default::default() }.needs_hook());
+        assert!(!HookTable::default().needs_hook());
     }
 
     /// FR-CMD-018: 첫 조합 뒤 다음 키로 실행한다. 시간이 지나거나 다른 키가 오면 취소하고 그 키는 통과시킨다.

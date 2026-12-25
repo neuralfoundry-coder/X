@@ -1,16 +1,20 @@
 //! 팔레트 상태와 결과별 액션 (FR-LAU-001–012, 022, 060, §7.2).
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use x_core::{ArgValues, CommandSpec};
+use x_core::args::first_missing;
+use x_core::{ArgSpec, ArgValues, CommandSpec};
 use x_i18n::LocalizedText;
-use x_pal::OsKind;
+use x_pal::{FileInfo, OsKind};
 
-use crate::index::{Hit, Target};
+use crate::clipboard::ClipMeta;
+use crate::index::{Apply, Hit, Scan, Target};
+use crate::selection::Subject;
 
 /// 한 번에 뷰 모델에 싣는 행 수 (§8.2-6).
-pub const PAGE: usize = 12;
+pub const PAGE: usize = 9;
 /// 늦은 결과가 순서를 바꿀 수 있는 시간 (FR-LAU-022).
 pub const LATE_MS: u128 = 100;
 
@@ -19,6 +23,15 @@ pub enum SubKind {
     Clipboard,
     Files,
     Windows,
+    Snippets,
+    /// 선택한 대상에 적용할 액션 (FR-LAU-062, 065).
+    Selection,
+    /// 선택한 파일을 열 앱 고르기.
+    OpenWith,
+    /// 처음 여는 비웹 링크 확인 (§12).
+    ConfirmLink,
+    /// 숨긴 결과 되돌리기 (FR-LAU-027).
+    Hidden,
 }
 
 impl SubKind {
@@ -27,6 +40,11 @@ impl SubKind {
             SubKind::Clipboard => "launcher.sub.clipboard",
             SubKind::Files => "launcher.sub.files",
             SubKind::Windows => "launcher.sub.windows",
+            SubKind::Snippets => "launcher.sub.snippets",
+            SubKind::Selection => "launcher.sub.selection",
+            SubKind::OpenWith => "launcher.sub.open_with",
+            SubKind::ConfirmLink => "launcher.sub.confirm_link",
+            SubKind::Hidden => "launcher.sub.hidden",
         }
     }
     pub fn placeholder_key(self) -> &'static str {
@@ -34,6 +52,10 @@ impl SubKind {
             SubKind::Clipboard => "launcher.clipboard.placeholder",
             SubKind::Files => "launcher.files.placeholder",
             SubKind::Windows => "launcher.windows.placeholder",
+            SubKind::Snippets => "launcher.snippets.placeholder",
+            SubKind::Selection | SubKind::ConfirmLink => "launcher.hint.actions_placeholder",
+            SubKind::OpenWith => "launcher.selection.app_placeholder",
+            SubKind::Hidden => "launcher.hidden.placeholder",
         }
     }
 }
@@ -48,6 +70,39 @@ pub struct ArgsState {
     pub collected: ArgValues,
     /// 학습 기록용 질의 (인자 부분 제외).
     pub learn_query: String,
+    /// 필수 인자를 다 받은 뒤 더 물을 인자 (스니펫 이름, 키워드 …).
+    pub ask: Vec<Ask>,
+    /// Tab으로 들어왔을 때 먼저 물을 인자. 건너뛸 수 있다.
+    pub ask_first: Option<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Ask {
+    pub name: &'static str,
+    pub skippable: bool,
+}
+
+impl ArgsState {
+    /// 다음에 받을 인자와 건너뛸 수 있는지.
+    pub fn next(&self) -> Option<(&ArgSpec, bool)> {
+        if let Some(s) = first_missing(&self.spec.args, &self.collected) {
+            return Some((s, false));
+        }
+        if let Some(s) = self.ask_first.as_ref().and_then(|n| self.spec.args.iter().find(|s| s.name == *n)) {
+            return Some((s, true));
+        }
+        self.ask
+            .iter()
+            .filter(|a| !self.collected.contains_key(a.name))
+            .find_map(|a| self.spec.args.iter().find(|s| s.name == a.name).map(|s| (s, a.skippable)))
+    }
+}
+
+/// 확인을 기다리는 링크.
+#[derive(Clone, Debug)]
+pub struct PendingLink {
+    pub name: String,
+    pub url: String,
 }
 
 #[derive(Clone, Debug)]
@@ -80,6 +135,21 @@ pub struct PaletteState {
     pub message: Option<LocalizedText>,
     /// 비동기 파일 결과 (세대, 결과).
     pub file_hits: Option<(u64, Vec<Hit>)>,
+    /// 진행 중인 메모리 검색 (FR-LAU-021).
+    pub scan: Option<Scan>,
+    /// 클립보드 전체 검색 결과 (세대, 결과).
+    pub clips: Option<(u64, Vec<ClipMeta>)>,
+    /// 제공자별 결과 (세대, 결과).
+    pub provider_hits: BTreeMap<String, (u64, Vec<Hit>)>,
+    /// 선택한 파일의 미리보기 정보.
+    pub file_info: Option<(String, FileInfo)>,
+    /// 범용 액션의 대상. 화면을 나가면 버린다.
+    pub subject: Option<Subject>,
+    /// 대상을 가져오지 못한 이유.
+    pub subject_note: Option<LocalizedText>,
+    pub pending_link: Option<PendingLink>,
+    /// 닫으면서 다른 앱을 앞으로 가져온다. 셸은 이전 앱으로 포커스를 돌려주지 않는다.
+    pub handoff: bool,
 }
 
 impl Default for PaletteState {
@@ -98,6 +168,14 @@ impl Default for PaletteState {
             closed_at: None,
             message: None,
             file_hits: None,
+            scan: None,
+            clips: None,
+            provider_hits: BTreeMap::new(),
+            file_info: None,
+            subject: None,
+            subject_note: None,
+            pending_link: None,
+            handoff: false,
         }
     }
 }
@@ -137,7 +215,9 @@ impl PaletteState {
             return;
         }
         let keep = (self.selected + 1).min(self.hits.len());
-        let head: Vec<Hit> = self.hits[..keep].to_vec();
+        // 자리는 지키되 내용은 새로 계산한 것으로 바꾼다 (가림, 고정 상태 등이 바로 반영된다).
+        let current = |h: &Hit| fresh.iter().find(|f| f.data.id == h.data.id).unwrap_or(h).clone();
+        let head: Vec<Hit> = self.hits[..keep].iter().map(current).collect();
         let mut out = head.clone();
         out.extend(fresh.into_iter().filter(|h| !head.iter().any(|k| k.data.id == h.data.id)));
         self.hits = out;
@@ -170,6 +250,18 @@ pub enum Action {
     OpenUrl,
     CopyUrl,
     Choose,
+    OpenWith,
+    /// 범용 액션 화면으로 (FR-LAU-065).
+    Universal,
+    SaveSnippet,
+    Edit,
+    Unhide,
+    CopyHex,
+    CopyRgb,
+    CopyHsl,
+    AssignShortcut,
+    /// 제공자가 정의한 보조 액션.
+    Extra(usize),
 }
 
 impl Action {
@@ -197,6 +289,17 @@ impl Action {
             Action::OpenUrl => "launcher.action.open",
             Action::CopyUrl => "launcher.action.copy_url",
             Action::Choose => "launcher.action.choose",
+            Action::OpenWith => "launcher.action.open_with",
+            Action::Universal => "launcher.action.universal",
+            Action::SaveSnippet => "launcher.action.save_snippet",
+            Action::Edit => "launcher.action.edit",
+            Action::Unhide => "launcher.action.unhide",
+            Action::CopyHex => "launcher.action.copy_hex",
+            Action::CopyRgb => "launcher.action.copy_rgb",
+            Action::CopyHsl => "launcher.action.copy_hsl",
+            Action::AssignShortcut => "launcher.action.assign_shortcut",
+            // 이름은 제공자가 준다.
+            Action::Extra(_) => "launcher.action.run",
         }
     }
 
@@ -205,30 +308,88 @@ impl Action {
     }
 }
 
+/// 클립보드 항목의 상태.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ClipState {
+    pub pinned: bool,
+    pub color: bool,
+    /// 글이나 파일이라 범용 액션을 쓸 수 있다.
+    pub has_subject: bool,
+}
+
 /// 결과의 액션 목록. 0번이 Enter, 1번이 ⌘Enter다 (FR-LAU-060).
-pub fn actions_for(hit: &Hit, paste_default: bool, pinned: bool) -> Vec<Action> {
+pub fn actions_for(hit: &Hit, paste_default: bool, clip: ClipState) -> Vec<Action> {
     match &hit.data.target {
-        Target::Command { .. } => vec![Action::Run, Action::CopyId, Action::HideResult, Action::Forget],
+        Target::Command { .. } => {
+            vec![Action::Run, Action::CopyId, Action::AssignShortcut, Action::HideResult, Action::Forget]
+        }
         Target::App { .. } => {
             vec![Action::Open, Action::Reveal, Action::Quit, Action::ForceQuit, Action::HideResult, Action::Forget]
         }
-        Target::File { .. } => vec![Action::Open, Action::Reveal, Action::CopyPath],
+        Target::File { .. } => {
+            vec![Action::Open, Action::OpenWith, Action::Reveal, Action::CopyPath, Action::Universal]
+        }
         Target::Window { .. } => vec![Action::Focus],
         Target::Clip { .. } => {
-            let pin = if pinned { Action::Unpin } else { Action::Pin };
-            if paste_default {
-                vec![Action::Paste, Action::PastePlain, Action::Copy, pin, Action::Delete]
+            let mut v = if paste_default {
+                vec![Action::Paste, Action::PastePlain, Action::Copy]
             } else {
-                vec![Action::Copy, Action::PastePlain, Action::Paste, pin, Action::Delete]
+                vec![Action::Copy, Action::PastePlain, Action::Paste]
+            };
+            if clip.color {
+                v.extend([Action::CopyHex, Action::CopyRgb, Action::CopyHsl]);
             }
+            v.push(if clip.pinned { Action::Unpin } else { Action::Pin });
+            v.push(Action::Delete);
+            if clip.has_subject {
+                v.extend([Action::SaveSnippet, Action::Universal]);
+            }
+            v
         }
+        Target::Snippet { .. } => vec![
+            Action::Paste,
+            Action::Copy,
+            Action::Edit,
+            Action::Delete,
+            Action::Universal,
+            Action::HideResult,
+            Action::Forget,
+        ],
+        Target::Link { .. } => {
+            vec![Action::OpenUrl, Action::CopyUrl, Action::Edit, Action::Delete, Action::HideResult, Action::Forget]
+        }
+        Target::Url { .. } => vec![Action::OpenUrl, Action::CopyUrl, Action::Universal],
+        Target::Provider { actions, .. } => std::iter::once(Action::Run)
+            .chain((0..actions.len()).map(Action::Extra))
+            .chain([Action::HideResult, Action::Forget])
+            .collect(),
         Target::Calc { .. } => vec![Action::CopyResult, Action::PasteResult, Action::CopyWithExpr],
         Target::Fallback { target, .. } if target.starts_with("quicklink:") => {
             vec![Action::OpenUrl, Action::CopyUrl]
         }
-        Target::Fallback { .. } => vec![Action::Run],
-        Target::ArgValue { .. } => vec![Action::Choose],
+        Target::Fallback { .. } | Target::Apply(_) => vec![Action::Run],
+        Target::ArgValue { .. } | Target::SkipArg => vec![Action::Choose],
+        Target::Hidden { .. } => vec![Action::Unhide],
         Target::None => Vec::new(),
+    }
+}
+
+impl Apply {
+    /// 범용 액션의 이름과 아이콘. 퀵링크와 앱은 자기 이름을 쓴다.
+    pub fn label(&self) -> (&'static str, &'static str) {
+        match self {
+            Apply::Link(_) => ("launcher.selection.link", "icon.launcher.link"),
+            Apply::SaveSnippet => ("launcher.action.save_snippet", "icon.launcher.snippet"),
+            Apply::SaveLink => ("launcher.selection.save_link", "icon.launcher.link"),
+            Apply::Calculate { .. } => ("launcher.selection.calculate", "icon.launcher.calc"),
+            Apply::OpenUrl | Apply::OpenFiles => ("launcher.action.open", "icon.launcher.open"),
+            Apply::CopyText => ("launcher.action.copy", "icon.launcher.clipboard"),
+            Apply::OpenWith => ("launcher.action.open_with", "icon.launcher.app"),
+            Apply::OpenIn(_) => ("launcher.action.open", "icon.launcher.app"),
+            Apply::Reveal => ("launcher.action.reveal", "icon.launcher.folder"),
+            Apply::ConfirmLink => ("launcher.action.open", "icon.launcher.link"),
+            Apply::Cancel => ("launcher.action.cancel", "icon.launcher.close"),
+        }
     }
 }
 
@@ -246,17 +407,6 @@ pub fn action_shortcut(os: OsKind, index: usize, action: Action) -> String {
     }
 }
 
-/// 내장 웹 검색 퀵링크 (FR-LAU-050, 107의 기본 목록 일부). 사용자 퀵링크는 M2.
-pub fn builtin_quicklink(name: &str) -> Option<(&'static str, &'static str)> {
-    Some(match name {
-        "google" => ("Google", "https://www.google.com/search?q={query}"),
-        "naver" => ("NAVER", "https://search.naver.com/search.naver?query={query}"),
-        "youtube" => ("YouTube", "https://www.youtube.com/results?search_query={query}"),
-        "duckduckgo" => ("DuckDuckGo", "https://duckduckgo.com/?q={query}"),
-        _ => return None,
-    })
-}
-
 /// URL 인코딩 (RFC 3986 비예약 문자 외 모두).
 pub fn url_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len() * 3);
@@ -269,10 +419,6 @@ pub fn url_encode(s: &str) -> String {
     out
 }
 
-pub fn quicklink_url(name: &str, query: &str) -> Option<String> {
-    builtin_quicklink(name).map(|(_, t)| t.replace("{query}", &url_encode(query)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -281,6 +427,5 @@ mod tests {
     fn url_encoding() {
         assert_eq!(url_encode("a b&c"), "a%20b%26c");
         assert_eq!(url_encode("한"), "%ED%95%9C");
-        assert_eq!(quicklink_url("google", "x y").unwrap(), "https://www.google.com/search?q=x%20y");
     }
 }

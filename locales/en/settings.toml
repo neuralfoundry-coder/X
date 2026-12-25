@@ -224,6 +224,7 @@ deactivated = "Deactivated"
 "receipt.title" = "Resource receipt"
 "about.title" = "About"
 "user.title" = "My commands"
+"context.title" = "Automation engine"
 
 [pal]
 "macos.not_bundled" = "Only available when running the installed app"

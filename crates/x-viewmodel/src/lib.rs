@@ -6,9 +6,11 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+mod context;
 pub mod menubar;
 pub mod overlay;
 pub mod sheet;
+pub use context::*;
 
 use serde::{Deserialize, Serialize};
 
@@ -97,6 +99,12 @@ pub struct PreviewVm {
     pub body: String,
     pub image_png: Option<Vec<u8>>,
     pub meta: Vec<(String, String)>,
+    /// 셸이 OS 섬네일 서비스로 그릴 파일 (FR-LAU-009).
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
+    /// 색 견본 `#RRGGBB[AA]` (FR-LAU-083).
+    #[serde(default)]
+    pub swatch: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -130,6 +138,9 @@ pub struct PaletteVm {
     /// 활성 창이 아니라 포인터가 있는 디스플레이에 띄운다 (`launcher.palette.display`).
     #[serde(default)]
     pub on_pointer_display: bool,
+    /// 닫으면서 다른 앱이나 창을 앞으로 가져온다. 셸은 이전 앱으로 포커스를 돌려주지 않는다 (FR-LAU-003).
+    #[serde(default)]
+    pub handoff: bool,
 }
 
 impl PaletteVm {
@@ -149,6 +160,7 @@ impl PaletteVm {
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,
+            handoff: false,
         }
     }
 
@@ -177,6 +189,8 @@ pub enum PaletteIntent {
     ActivateRow {
         id: String,
     },
+    /// Tab: 인자 입력으로 들어가거나 제목으로 완성한다 (FR-LAU-005).
+    Complete,
     /// ⌘K
     ToggleActions,
     Back,

@@ -224,6 +224,7 @@ deactivated = "활성화를 해제했습니다"
 "receipt.title" = "리소스 영수증"
 "about.title" = "정보"
 "user.title" = "내 커맨드"
+"context.title" = "자동화 엔진"
 
 [pal]
 "macos.not_bundled" = "설치된 앱으로 실행할 때만 쓸 수 있습니다"

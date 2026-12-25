@@ -19,6 +19,7 @@ struct Recorder {
     panels: Mutex<Vec<PanelVm>>,
     safe_modes: Mutex<Vec<SafeModeVm>>,
     requests: Mutex<Vec<ShellRequest>>,
+    settings: Mutex<Vec<SettingsVm>>,
 }
 
 impl ShellSink for Recorder {
@@ -32,7 +33,9 @@ impl ShellSink for Recorder {
     fn panel(&self, vm: PanelVm) {
         self.panels.lock().push(vm)
     }
-    fn settings(&self, _: SettingsVm) {}
+    fn settings(&self, vm: SettingsVm) {
+        self.settings.lock().push(vm)
+    }
     fn safe_mode(&self, vm: SafeModeVm) {
         self.safe_modes.lock().push(vm)
     }
@@ -753,6 +756,52 @@ async fn fr_mon_072_confirmation_names_the_process() {
     let hud = rec.huds.lock().last().unwrap().clone();
     assert!(hud.text.starts_with("sample"), "{}", hud.text);
     assert!(hud.action.unwrap().args_json.contains("__confirmed"));
+    a.shutdown();
+}
+
+fn titles(vm: &PaletteVm) -> Vec<String> {
+    vm.sections.iter().flat_map(|s| &s.rows).map(|r| r.title.clone()).collect()
+}
+
+/// 개별 설정을 이름으로 찾아 설정 창의 그 위치를 연다. UI 언어와 관계없이 찾는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn settings_are_searchable_from_palette_fr_lau_049_035() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "lau-settings").await;
+    for q in ["초성 검색", "Initial Consonant", "launcher.search.choseong"] {
+        a.invoke_async("launcher.palette.open", serde_json::json!({ "query": q }), Origin::Hotkey, false)
+            .await
+            .unwrap();
+        settle().await;
+        let vm = rec.palettes.lock().last().cloned().unwrap();
+        assert!(titles(&vm).contains(&"초성 검색".to_string()), "{q}: {:?}", titles(&vm));
+    }
+    let row = "prov:settings:launcher.search.choseong";
+    a.palette_intent(serde_json::json!({ "intent": "activate_row", "id": row }));
+    settle().await;
+    let vm = rec.settings.lock().last().cloned().unwrap();
+    assert!(vm.visible);
+    assert_eq!((vm.page.id.as_str(), vm.page.highlight.as_deref()), ("launcher", Some("launcher.search.choseong")));
+    assert!(vm.page.sections.iter().flat_map(|s| &s.rows).any(|r| r.key == "launcher.search.choseong"));
+    a.shutdown();
+}
+
+/// 설정 폴더의 스니펫 파일을 읽고, 단축키로 팔레트를 여닫는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn launcher_reads_user_files_and_toggles_fr_lau_090_001() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("lau-files");
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    std::fs::write(dirs.config.join("snippets.toml"), "[[snippet]]\nname = \"주소\"\nbody = \"b\"\nkeyword = \";a\"\n")
+        .unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let toggle = || a.invoke_async("launcher.palette.toggle", serde_json::json!({}), Origin::Hotkey, false);
+    toggle().await.unwrap();
+    assert!(rec.palettes.lock().last().unwrap().visible);
+    toggle().await.unwrap();
+    assert!(!rec.palettes.lock().last().unwrap().visible);
+    a.invoke_async("launcher.snippets.show", serde_json::json!({}), Origin::Hotkey, false).await.unwrap();
+    assert_eq!(titles(rec.palettes.lock().last().unwrap()), ["주소"]);
     a.shutdown();
 }
 

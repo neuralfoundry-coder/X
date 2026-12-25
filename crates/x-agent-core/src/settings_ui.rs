@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use x_config::{Source, Target};
-use x_core::CommandId;
 use x_core::manager::ModuleState;
+use x_core::{CommandId, Invocation, Origin, ProviderHit};
 use x_i18n::LocalizedText;
 use x_pal::Permission;
 use x_viewmodel::*;
@@ -46,6 +46,7 @@ const HOMES: &[(&str, &str)] = &[
     ("settings.telemetry", "diagnostics"),
     ("settings", "general"),
     ("command", "general"),
+    ("context", "automation"),
 ];
 
 fn under(key: &str, prefix: &str) -> bool {
@@ -86,7 +87,7 @@ pub fn resolve(path: &str, known: impl Fn(&str) -> bool) -> (String, Option<Stri
 }
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["archive", "capture", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -206,6 +207,9 @@ impl SettingsUi {
                         && let Some((source, command)) = rest.rsplit_once(':')
                     {
                         a.db.trust_remove(kind, source, command);
+                        if let Some(e) = a.context.engine() {
+                            e.recheck();
+                        }
                     }
                 } else if key == "shortcut-set" {
                     let name = crate::rows::literal(&toml_value).and_then(|v| v.as_str().map(String::from));
@@ -242,6 +246,8 @@ impl SettingsUi {
                         tracing::warn!(error = %e, "단축키 저장 실패");
                     }
                     a.apply_keymap();
+                } else if a.context.ui.ask_override(a, &key, &toml_value) {
+                    // 프로필이 정한 값이다. 어디에 쓸지 묻고 답을 기다린다 (FR-CTX-047).
                 } else {
                     // 이 기기의 값이 있으면 그것을 고쳐야 화면에 보이는 값이 바뀐다.
                     let local = a.config.get_explain(&key).is_some_and(|e| e.source == Source::Local);
@@ -320,8 +326,21 @@ impl SettingsUi {
             Source::File => "settings.source.file",
             Source::OsOverride => "settings.source.os",
             Source::Local => "settings.source.local",
+            Source::Profile => "settings.source.profile",
             Source::Session => "settings.source.session",
         })
+    }
+
+    /// 값의 출처. 프로필이 정했으면 어느 프로필인지와 기본 설정 값을 함께 보인다 (FR-CTX-045).
+    fn source_text(a: &Agent, e: Option<&x_config::Explain>) -> String {
+        let Some(e) = e else { return Self::source_label(a, Source::Default) };
+        let Some(p) = e.layers.iter().rev().find_map(|l| l.profile.as_ref()) else {
+            return Self::source_label(a, e.source);
+        };
+        let base = e.layers.iter().rev().find(|l| !matches!(l.source, Source::Profile | Source::Session));
+        let key = if e.source == Source::Session { "settings.source.pinned" } else { "settings.source.profile_named" };
+        let base = base.map(|l| l.value.to_string()).unwrap_or_default();
+        a.localizer.render(&LocalizedText::new(key).arg("profile", &p.1).arg("value", base))
     }
 
     fn row(a: &Agent, key: &str, value: &toml::Value) -> SettingRowVm {
@@ -378,7 +397,7 @@ impl SettingsUi {
             description: Self::describe(a, key),
             control,
             modified: source != Source::Default && default.as_ref() != Some(value),
-            source: Self::source_label(a, source),
+            source: Self::source_text(a, explain.as_ref()),
             show_key: a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(true),
             disabled_reason: None,
             pro: false,
@@ -526,10 +545,20 @@ impl SettingsUi {
                 remedy_args: "{}".into(),
             });
         }
+        if id == "automation" {
+            let (rules, paused) = a.context.engine().map(|e| (e.rules().len(), e.is_paused())).unwrap_or_default();
+            availability.push(AvailabilityVm {
+                status: a.localizer.text(if paused { "context.engine.paused" } else { "settings.status.available" }),
+                reason: a.localizer.render(&LocalizedText::new("context.settings.summary").arg("count", rules)),
+                remedy_label: Some(a.localizer.text("context.settings.open")),
+                remedy_command: Some("context.rule.edit".into()),
+                ..Default::default()
+            });
+        }
         SettingsPageVm {
             id: id.into(),
             title,
-            module_enabled: Some(a.manager.is_enabled(id)),
+            module_enabled: (id != "automation").then(|| a.manager.is_enabled(id)),
             usage: usage_line,
             sections,
             availability,
@@ -545,6 +574,8 @@ impl SettingsUi {
             a.db.trust_list()
                 .into_iter()
                 .map(|(kind, source, command)| {
+                    // 규칙의 출처에는 인자의 지문이 붙어 있다. 이름만 보인다.
+                    let who = source.split('#').next().unwrap_or_default().to_string();
                     let title = a.dispatcher.registry().get(&CommandId::new(&command)).map(|e| e.spec.title.clone());
                     SettingRowVm {
                         key: format!("trust:{kind}:{source}:{command}"),
@@ -553,7 +584,7 @@ impl SettingsUi {
                         control: ControlVm::Toggle { on: true },
                         source: a
                             .localizer
-                            .render(&LocalizedText::new(format!("command.trust.kind.{kind}")).arg("source", source)),
+                            .render(&LocalizedText::new(format!("command.trust.kind.{kind}")).arg("source", who)),
                         ..Default::default()
                     }
                 })
@@ -573,6 +604,7 @@ impl SettingsUi {
             Permission::FullDiskAccess,
             Permission::Automation,
             Permission::Notifications,
+            Permission::Location,
         ];
         let rows: Vec<_> = others
             .into_iter()
@@ -814,6 +846,31 @@ impl SettingsUi {
         hits.sort_by_key(|h| h.0);
         hits.into_iter().take(30).map(|h| h.1).collect()
     }
+}
+
+/// 팔레트의 설정 항목 검색 (FR-LAU-049). 순위는 런처가 매기므로 이름과 키를 모든 언어로 넘긴다.
+pub(crate) fn provider_hits(a: &Arc<Agent>, _query: &str) -> Vec<ProviderHit> {
+    let mut leaves = Vec::new();
+    flatten("", &toml::Value::Table(a.config.effective_all()), &mut leaves);
+    leaves
+        .into_iter()
+        .filter(|(k, _)| k.contains('.'))
+        .map(|(key, _)| {
+            let named = LocalizedText::new(format!("settings.key.{key}"));
+            let mut keywords = a.localizer.all_langs(&named);
+            keywords.extend([key.clone(), key.replace(['.', '_'], " ")]);
+            ProviderHit {
+                id: key.clone(),
+                title: SettingsUi::label(a, &key),
+                subtitle: key.clone(),
+                icon: "icon.settings".into(),
+                keywords,
+                command: Invocation::new("settings.window.open", Origin::Palette)
+                    .with_arg("path", x_core::ArgValue::Str(key)),
+                actions: Vec::new(),
+            }
+        })
+        .collect()
 }
 
 /// 이 화면에 해당하는 설정 파일 오류. 파일 전체의 문법 오류는 어디서나 보인다 (FR-SET-066).

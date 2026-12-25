@@ -25,6 +25,8 @@ pub enum IssueKind {
     UnknownKey { suggestion: Option<String> },
     /// 더 높은 `schema` 버전. 읽을 수 있는 키만 적용하고 그 파일에는 쓰지 않는다.
     NewerSchema { found: i64, supported: i64 },
+    /// 프로필이 덮어쓸 수 없는 키. 무시한다 (FR-CTX-046).
+    Protected { profile: String },
 }
 
 /// 설정 문제 하나 (FR-SET-066: 파일·줄·키·이유).
