@@ -44,7 +44,7 @@ fn sized(kind: SnapKind, size: usize, work: Rect, cfg: &WindowConfig) -> Option<
 }
 
 impl Inner {
-    fn publish_radial(&self, generation: u64, open: Option<&Open>) {
+    fn publish_radial(&self, generation: u64, open: Option<&Open>, commit: bool) {
         let cfg = self.cfg.read().clone();
         let l = &self.ctx.env.localizer;
         let entries = if open.is_some() { self.ctx.env.commands.entries() } else { Vec::new() };
@@ -79,6 +79,7 @@ impl Inner {
                 items,
                 dead_zone: cfg.radial_dead_zone,
                 hold: open.is_some_and(|o| o.hold),
+                commit,
                 motion: cfg.motion.as_str().into(),
                 cancel_label: l.text("window.radial.cancel"),
                 choose_command: "window.radial.choose".into(),
@@ -92,8 +93,18 @@ impl Inner {
         if inv.context.repeat {
             return Ok(Done::ok().result(json!({ "ignored": "repeat" })));
         }
-        if self.radial.lock().open.as_ref().is_some_and(|o| o.at.elapsed() < STALE) {
-            return self.resize_radial(1);
+        let shown = {
+            let r = self.radial.lock();
+            r.open.clone().filter(|o| o.at.elapsed() < STALE).map(|o| (r.generation, o))
+        };
+        match shown {
+            Some((_, o)) if o.hold => return self.resize_radial(1),
+            // 클릭 방식에서 다시 누르면 적용이다. 무엇을 가리키는지는 셸이 안다 (FR-WIN-049).
+            Some((generation, o)) => {
+                self.publish_radial(generation, Some(&o), true);
+                return Ok(Done::ok().result(json!({ "generation": generation })));
+            }
+            None => {}
         }
         // 대상은 여는 순간의 활성 창이고 메뉴가 떠 있는 동안 바뀌지 않는다.
         let win = self.target_window(inv).await?;
@@ -109,7 +120,7 @@ impl Inner {
             r.open = Some(open.clone());
             r.generation
         };
-        self.publish_radial(generation, Some(&open));
+        self.publish_radial(generation, Some(&open), false);
         Ok(Done::ok().result(json!({ "generation": generation })))
     }
 
@@ -122,7 +133,7 @@ impl Inner {
             o.size = (o.size as i64 + delta).rem_euclid(n) as usize;
             (g, o.clone())
         };
-        self.publish_radial(generation, Some(&open));
+        self.publish_radial(generation, Some(&open), false);
         Ok(Done::ok().result(json!({ "size": open.size })))
     }
 
@@ -143,7 +154,7 @@ impl Inner {
             (r.generation, r.open.take())
         };
         let Some(open) = open else { return Ok(Done::ok().result(json!({ "ignored": "closed" }))) };
-        self.publish_radial(generation, None);
+        self.publish_radial(generation, None, false);
         let cfg = self.cfg.read().clone();
         let cmd = inv
             .i64_arg("item")

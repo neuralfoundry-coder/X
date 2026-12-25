@@ -350,16 +350,19 @@ status = "implemented"
 device = false
 
 ["FR-WIN-001"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
 
 ["FR-WIN-002"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
 
 ["FR-WIN-003"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
 
 ["FR-WIN-004"]
 status = "tested"
@@ -367,8 +370,9 @@ device = false
 tests = ["thirds_use_rows_on_portrait"]
 
 ["FR-WIN-005"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
 
 ["FR-WIN-006"]
 status = "tested"
@@ -391,8 +395,9 @@ device = false
 tests = ["empty_cycle_disables_cycling"]
 
 ["FR-WIN-010"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps", "fr_win_063_zone_snap_uses_active_set"]
 
 ["FR-WIN-011"]
 status = "tested"
@@ -400,9 +405,9 @@ device = false
 tests = ["window_argument_selects_target"]
 
 ["FR-WIN-012"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_win_012_ignored_app_receives_snap_keys", "ignore_list_and_toggle"]
+tests = ["fr_win_012_ignored_app_has_no_drag_snap", "fr_win_012_ignored_app_receives_snap_keys", "fr_win_065_rule_places_new_window_once", "ignore_list_and_toggle"]
 
 ["FR-WIN-013"]
 status = "tested"
@@ -420,8 +425,10 @@ device = false
 tests = ["refuses_unplaceable_windows"]
 
 ["FR-WIN-016"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_016_animation_is_optional"]
+note = 'OS의 "동작 줄이기"는 코어가 읽지 못해 설정 preview.motion만 따른다'
 
 ["FR-WIN-020"]
 status = "tested"
@@ -434,177 +441,229 @@ device = false
 tests = ["display_next_previous_transfer"]
 
 ["FR-WIN-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_023_cycle_crosses_display"]
 
 ["FR-WIN-024"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_win_024_display_change_rebuilds_table"]
 
 ["FR-WIN-025"]
 status = "n/a"
 device = false
 
 ["FR-WIN-030"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_030_drag_to_edge_snaps_and_undoes"]
+note = '미리보기를 그리는 셸 쪽은 자동으로 확인하지 못한다'
 
 ["FR-WIN-031"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_031_default_edges_and_overrides"]
 
 ["FR-WIN-032"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_030_drag_to_edge_snaps_and_undoes"]
 
 ["FR-WIN-033"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_033_candidate_once_per_press", "fr_win_033_only_real_window_moves_start_a_session"]
 
 ["FR-WIN-034"]
-status = "missing"
+status = "implemented"
 device = false
+note = '셸 화면 동작이라 자동으로 확인하지 못한다. 진입·전환·이탈 모션과 동작 줄이기의 페이드는 Overlay.swift에 있다'
 
 ["FR-WIN-035"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_035_escape_and_outside_do_not_snap", "fr_win_035_escape_cancels_only_while_dragging"]
 
 ["FR-WIN-036"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_036_dragging_away_restores_free_size"]
 
 ["FR-WIN-037"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_037_shared_edge_is_thin_and_dwells"]
+note = '150 ms를 재는 것은 셸이고 테스트는 표의 값까지 본다'
 
 ["FR-WIN-038"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on"]
+note = 'macOS 설정값이 없으면 기본값을 확인하지 못해 켜진 것으로 본다'
 
 ["FR-WIN-039"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts"]
 
 ["FR-WIN-040"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_040_modifier_layer_drops_into_zone"]
+note = '수식키를 읽어 레이어를 바꾸는 셸 쪽은 자동으로 확인하지 못한다'
 
 ["FR-WIN-045"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_045_radial_hotkey_opens_menu", "fr_win_045_radial_menu_places_captured_window"]
+note = '수식키를 뗀 것을 알아채는 셸 쪽은 자동으로 확인하지 못한다'
 
 ["FR-WIN-046"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_045_radial_menu_places_captured_window", "fr_win_046_radial_cancel_and_custom_items"]
 
 ["FR-WIN-047"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_045_radial_menu_places_captured_window"]
+note = '방향 판정과 미리보기 표시는 셸이 하고 테스트는 넘긴 표까지 본다'
 
 ["FR-WIN-048"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_win_046_radial_cancel_and_custom_items"]
+note = '방향별 커맨드는 설정값으로 바꾼다. 커맨드 시스템의 방사형 메뉴 편집기 연결이 남았다'
 
 ["FR-WIN-049"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_046_radial_cancel_and_custom_items"]
 
 ["FR-WIN-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_045_radial_menu_places_captured_window"]
 
 ["FR-WIN-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_055_modifier_drag_blocks_and_throttles", "fr_win_055_modifier_drag_moves_and_snaps"]
 
 ["FR-WIN-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_056_modifier_right_drag_resizes_nearest_corner"]
 
 ["FR-WIN-057"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_055_modifier_drag_blocks_and_throttles", "fr_win_056_modifier_right_drag_resizes_nearest_corner"]
+note = '예외 목록은 활성 앱으로 판정한다'
 
 ["FR-WIN-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_055_modifier_drag_moves_and_snaps"]
 
 ["FR-WIN-060"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_060_zone_set_is_saved_to_config", "fr_win_061_editor_saves_zone_set"]
 
 ["FR-WIN-061"]
-status = "missing"
+status = "implemented"
 device = false
+tests = ["fr_win_061_editor_saves_zone_set"]
+note = '저장·검증은 테스트했다. 칸 끌기·경계 끌기·지우기는 Overlay.swift에 있고 자동으로 확인하지 못한다'
 
 ["FR-WIN-062"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_063_zone_snap_uses_active_set"]
 
 ["FR-WIN-063"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_063_zone_snap_uses_active_set"]
 
 ["FR-WIN-064"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_040_modifier_layer_drops_into_zone", "fr_win_064_boundary_merges_two_zones"]
 
 ["FR-WIN-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_065_rule_places_new_window_once"]
 
 ["FR-WIN-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_066_rule_apply_reapplies_and_undoes"]
 
 ["FR-WIN-070"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_070_layout_lives_next_to_config", "fr_win_071_layout_save_apply_undo"]
 
 ["FR-WIN-071"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_071_layout_save_apply_undo"]
 
 ["FR-WIN-072"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_072_matches_title_then_order"]
 
 ["FR-WIN-073"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_073_display_lookup_order", "fr_win_073_layout_follows_missing_display"]
 
 ["FR-WIN-074"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_074_launches_missing_apps_and_reports_timeout"]
 
 ["FR-WIN-075"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_071_layout_save_apply_undo"]
 
 ["FR-WIN-076"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_076_auto_layout_per_display_configuration"]
 
 ["FR-WIN-077"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_win_077_layout_list_rename_delete"]
 
 ["FR-WIN-080"]
 status = "partial"
 device = false
+tests = ["fr_win_080_quirk_table_merges_user_over_builtin", "fr_win_080_quirks_reach_executor"]
+note = '내장 표와 사용자 덮어쓰기는 된다. 서명된 표를 앱 업데이트 없이 받는 배포 경로가 없다'
 
 ["FR-WIN-081"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = 'macOS의 접근성 프레임이 보이는 테두리와 같다고 본다. Windows의 DWM 보정은 해당 백엔드의 일이다'
 
 ["FR-WIN-082"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_win_082_blocked_window_reports_remedy"]
 
 ["FR-WIN-083"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["wayland_is_unavailable"]
+tests = ["fr_win_083_unsupported_environment_disables_placement", "wayland_is_unavailable"]
 
 ["FR-WIN-084"]
 status = "external"

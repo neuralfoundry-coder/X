@@ -59,6 +59,78 @@ async fn left_half_cycles_and_undo_restores() {
     assert_eq!(fake.frame(W1), START);
 }
 
+/// FR-WIN-001, 002, 003, 005, 010, 081: 모든 고정 위치의 자리. 간격을 두면 이웃한 두 창의 보이는 틈이
+/// 정확히 `window.gap`이고 화면 가장자리는 `window.gap_outer`다.
+#[tokio::test]
+async fn fr_win_001_every_fixed_position_with_and_without_gaps() {
+    // (커맨드, 열 시작, 열 끝, 행 시작, 행 끝) — 작업 영역의 6분의 1과 2분의 1 단위.
+    let table = [
+        ("left-half", 0, 3, 0, 2),
+        ("right-half", 3, 6, 0, 2),
+        ("top-half", 0, 6, 0, 1),
+        ("bottom-half", 0, 6, 1, 2),
+        ("top-left", 0, 3, 0, 1),
+        ("top-right", 3, 6, 0, 1),
+        ("bottom-left", 0, 3, 1, 2),
+        ("bottom-right", 3, 6, 1, 2),
+        ("first-third", 0, 2, 0, 2),
+        ("center-third", 2, 4, 0, 2),
+        ("last-third", 4, 6, 0, 2),
+        ("first-two-thirds", 0, 4, 0, 2),
+        ("last-two-thirds", 2, 6, 0, 2),
+        ("top-left-sixth", 0, 2, 0, 1),
+        ("top-center-sixth", 2, 4, 0, 1),
+        ("top-right-sixth", 4, 6, 0, 1),
+        ("bottom-left-sixth", 0, 2, 1, 2),
+        ("bottom-center-sixth", 2, 4, 1, 2),
+        ("bottom-right-sixth", 4, 6, 1, 2),
+    ];
+    for (gap, outer) in [(0, 0), (12, 20)] {
+        let mut out = std::collections::HashMap::new();
+        for (name, c0, c1, r0, r1) in table {
+            let fake = Fake::new(Profile::Macos);
+            let (inst, _te) = start(&fake, &format!("gap = {gap}\ngap_outer = {outer}")).await;
+            run(&inst, &format!("window.snap.{name}")).await.unwrap();
+            let f = fake.frame(W1);
+            let w = MAIN_WORK;
+            // 안쪽 변은 간격의 절반만큼, 바깥 변은 가장자리 간격만큼 들어온다. 나머지 픽셀은 1 px까지.
+            let edge = |k: i32, n: i32, a: i32, len: i32, low: bool| match (k == 0, k == n) {
+                (true, _) => a + outer,
+                (_, true) => a + len - outer,
+                _ => {
+                    let mid = a + outer + (len - 2 * outer - (n - 1) * gap) * k / n + gap * (k - 1);
+                    if low { mid + gap } else { mid }
+                }
+            };
+            // 6칸이 아니라 실제로 나누는 칸 수로 센다.
+            let cols = if (c0, c1) == (0, 6) {
+                1
+            } else if c0 % 3 == 0 && c1 % 3 == 0 {
+                2
+            } else {
+                3
+            };
+            let (k0, k1) = (c0 * cols / 6, c1 * cols / 6);
+            let rows = if (r0, r1) == (0, 2) { 1 } else { 2 };
+            let (j0, j1) = (r0 * rows / 2, r1 * rows / 2);
+            let want = [
+                edge(k0, cols, w.x, w.w, true),
+                edge(k1, cols, w.x, w.w, false),
+                edge(j0, rows, w.y, w.h, true),
+                edge(j1, rows, w.y, w.h, false),
+            ];
+            let got = [f.x, f.right(), f.y, f.bottom()];
+            assert!(want.iter().zip(got).all(|(a, b)| (a - b).abs() <= 1), "{name} {gap}/{outer}: {got:?} ≠ {want:?}");
+            out.insert(name, f);
+        }
+        for (a, b) in [("left-half", "right-half"), ("first-third", "center-third"), ("first-two-thirds", "last-third")]
+        {
+            assert_eq!(out[b].x - out[a].right(), gap, "{a} | {b}");
+        }
+        assert_eq!(out["bottom-half"].y - out["top-half"].bottom(), gap);
+    }
+}
+
 /// FR-WIN-008: 오른쪽 절반은 오른쪽 변을 고정한 채 순환한다. 다른 커맨드나 사용자 이동은 순환을 끊는다.
 #[tokio::test]
 async fn cycle_keeps_anchor_and_resets() {

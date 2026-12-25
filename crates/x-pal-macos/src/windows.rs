@@ -415,8 +415,13 @@ impl Windows for MacWindows {
         }))
     }
 
-    /// "창을 화면 가장자리로 끌어 타일로 정렬"과 위 변의 설정. macOS 15부터 있고 값이 없으면 켜진 상태다.
+    /// "창을 화면 가장자리로 끌어 타일로 정렬"과 위 변의 설정. macOS 15부터 있다.
+    /// 값이 없을 때의 기본값은 문서에서 확인하지 못했다. 미리보기가 겹치지 않는 쪽으로 켜진 것으로 본다
+    /// (FR-WIN-039). 사용자가 끄면 값이 기록되므로 그때부터는 읽은 값을 쓴다.
     fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        if objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion().majorVersion < 15 {
+            return Ok(EdgeTiling { enabled: Some(false), settings_url: None });
+        }
         let on = |key: &str| {
             let key = CFString::new(key);
             let app = CFString::new("com.apple.WindowManager");

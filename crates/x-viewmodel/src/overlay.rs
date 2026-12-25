@@ -94,6 +94,8 @@ pub struct RadialVm {
     pub dead_zone: i32,
     /// 수식키를 떼면 고른 것으로 본다. 거짓이면 클릭이나 Enter로 고른다.
     pub hold: bool,
+    /// 참이면 셸이 지금 가리키는 항목을 바로 답한다. 클릭 방식에서 트리거를 다시 눌렀을 때다.
+    pub commit: bool,
     pub motion: String,
     pub cancel_label: String,
     /// 고르거나 취소할 때 부른다. 인자는 `generation`, `item`(취소면 생략).

@@ -44,6 +44,7 @@ struct RadialVm: Decodable {
     let items: [RadialItemVm]
     let deadZone: Int
     let hold: Bool
+    let commit: Bool
     let motion: String
     let cancelLabel: String
     let chooseCommand: String
@@ -442,7 +443,7 @@ final class RadialController {
         view.vm = vm
         view.needsDisplay = true
         // 크기만 바뀐 것이면 메뉴는 그대로 두고 미리보기만 새로 그린다.
-        if reopened { return preview() }
+        if reopened { return vm.commit ? choose() : preview() }
         close()
         view.vm = vm
         view.selected = nil
@@ -585,7 +586,7 @@ private final class GridView: NSView {
         let (c, r) = cell(p)
         switch drag {
         case .none: break
-        case let .new(c0, r0, at, on):
+        case let .new(c0, r0, at, _):
             // 누르기만 하면 고르기, 끌면 새 영역이다.
             guard hypot(p.x - at.x, p.y - at.y) >= Tokens.space1 else { return }
             let z = Cells(c: min(c, c0), r: min(r, r0), w: abs(c - c0) + 1, h: abs(r - r0) + 1)
@@ -594,7 +595,6 @@ private final class GridView: NSView {
                 selected = zones.count - 1
                 drag = .new(c: c0, r: r0, at: at, on: nil)
             }
-            _ = on
         case let .edge(i, side):
             guard zones.indices.contains(i) else { return }
             var z = zones[i]

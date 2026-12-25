@@ -735,6 +735,11 @@ async fn fr_win_046_radial_cancel_and_custom_items() {
     assert_eq!(vm["hold"], false, "뗀 시점을 알 수 없다");
     assert_eq!(vm["items"][2]["enabled"], false);
     let g = vm["generation"].clone();
+    // 다시 누르면 같은 메뉴에서 셸이 가리키던 항목을 답하게 한다.
+    assert_eq!(vm["commit"], false);
+    h.run("window.radial.show", json!({})).await.unwrap();
+    let again = h.last_view("overlay.radial").unwrap();
+    assert_eq!((&again["generation"], &again["commit"]), (&g, &json!(true)));
     let d = h.run("window.radial.choose", json!({ "generation": g })).await.unwrap();
     assert_eq!(d.result.unwrap()["cancelled"], true);
     assert_eq!(h.fake.frame(W1), START);
