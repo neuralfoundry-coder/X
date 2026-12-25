@@ -56,6 +56,9 @@ impl ShellSink for Sink {
     fn request(&self, request: ShellRequest) {
         self.send("request", &request)
     }
+    fn view(&self, kind: &str, vm: serde_json::Value) {
+        self.send(kind, &vm)
+    }
 }
 
 fn origin(s: &str) -> Origin {

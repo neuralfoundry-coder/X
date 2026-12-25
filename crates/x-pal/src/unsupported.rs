@@ -14,7 +14,7 @@ const REASON: &str = "pal.common.unsupported";
 #[derive(Debug, Default, Clone, Copy)]
 pub struct Unsupported;
 
-fn cap() -> Capability {
+pub(crate) fn cap() -> Capability {
     Capability::unsupported(REASON)
 }
 fn err<T>() -> PalResult<T> {
@@ -243,6 +243,14 @@ pub fn platform(os: OsKind) -> Platform {
         text: u.clone(),
         system_actions: u.clone(),
         system_state: u.clone(),
-        secrets: u,
+        secrets: u.clone(),
+        capture: u.clone(),
+        menubar: u.clone(),
+        notifications: u.clone(),
+        charge: u.clone(),
+        network: u.clone(),
+        peripherals: u.clone(),
+        selection: u.clone(),
+        file_ops: u.clone(),
     }
 }

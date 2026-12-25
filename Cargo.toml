@@ -43,7 +43,10 @@ x-mod-launcher = { path = "crates/x-mod-launcher" }
 x-mod-power = { path = "crates/x-mod-power" }
 x-mod-input = { path = "crates/x-mod-input" }
 x-mod-monitor = { path = "crates/x-mod-monitor" }
-x-mod-settings = { path = "crates/x-mod-settings" }
+x-mod-archive = { path = "crates/x-mod-archive" }
+x-mod-capture = { path = "crates/x-mod-capture" }
+x-mod-menubar = { path = "crates/x-mod-menubar" }
+x-context = { path = "crates/x-context" }
 
 # 외부
 anyhow = "1"

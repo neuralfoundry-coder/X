@@ -1,0 +1,28 @@
+[package]
+name = "x-mod-menubar"
+description = "메뉴바 모듈 (specs/03)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-core.workspace = true
+x-pal.workspace = true
+x-i18n.workspace = true
+x-viewmodel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+x-pal-fake.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+proptest.workspace = true
+
+[lints]
+workspace = true

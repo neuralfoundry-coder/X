@@ -9,6 +9,15 @@
 //! - OS별 능력 프로파일 ([`Profile`]).
 #![forbid(unsafe_code)]
 
+mod capture;
+mod charge;
+mod file_ops;
+mod menubar;
+mod network;
+mod notifications;
+mod peripherals;
+mod selection;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -188,7 +197,15 @@ impl Fake {
             text: a.clone(),
             system_actions: a.clone(),
             system_state: a.clone(),
-            secrets: a,
+            secrets: a.clone(),
+            capture: a.clone(),
+            menubar: a.clone(),
+            notifications: a.clone(),
+            charge: a.clone(),
+            network: a.clone(),
+            peripherals: a.clone(),
+            selection: a.clone(),
+            file_ops: a.clone(),
         }
     }
 

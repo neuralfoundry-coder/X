@@ -7,13 +7,29 @@
 #![forbid(unsafe_code)]
 
 pub mod capability;
+pub mod capture;
+pub mod charge;
+pub mod file_ops;
 pub mod geom;
 pub mod input;
+pub mod menubar;
+pub mod network;
+pub mod notifications;
+pub mod peripherals;
+pub mod selection;
 pub mod services;
 pub mod unsupported;
 
 pub use capability::*;
+pub use capture::*;
+pub use charge::*;
+pub use file_ops::*;
 pub use geom::*;
+pub use menubar::*;
+pub use network::*;
+pub use notifications::*;
+pub use peripherals::*;
+pub use selection::*;
 pub use services::*;
 
 use std::sync::Arc;
@@ -39,6 +55,14 @@ pub struct Platform {
     pub system_actions: Arc<dyn SystemActions>,
     pub system_state: Arc<dyn SystemState>,
     pub secrets: Arc<dyn Secrets>,
+    pub capture: Arc<dyn ScreenCapture>,
+    pub menubar: Arc<dyn MenuBarItems>,
+    pub notifications: Arc<dyn Notifications>,
+    pub charge: Arc<dyn ChargeControl>,
+    pub network: Arc<dyn Network>,
+    pub peripherals: Arc<dyn Peripherals>,
+    pub selection: Arc<dyn Selection>,
+    pub file_ops: Arc<dyn FileOps>,
 }
 
 impl std::fmt::Debug for Platform {

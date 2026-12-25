@@ -2414,6 +2414,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "x-context"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "x-core",
+ "x-i18n",
+ "x-pal",
+ "x-pal-fake",
+ "x-viewmodel",
+]
+
+[[package]]
 name = "x-control"
 version = "0.1.0"
 dependencies = [
@@ -2484,6 +2503,52 @@ dependencies = [
 ]
 
 [[package]]
+name = "x-ipc"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "x-mod-archive"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "x-core",
+ "x-i18n",
+ "x-pal",
+ "x-pal-fake",
+ "x-viewmodel",
+]
+
+[[package]]
+name = "x-mod-capture"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "x-core",
+ "x-i18n",
+ "x-pal",
+ "x-pal-fake",
+ "x-viewmodel",
+]
+
+[[package]]
 name = "x-mod-input"
 version = "0.1.0"
 dependencies = [
@@ -2521,6 +2586,25 @@ dependencies = [
  "tracing",
  "x-core",
  "x-hangul",
+ "x-i18n",
+ "x-pal",
+ "x-pal-fake",
+ "x-viewmodel",
+]
+
+[[package]]
+name = "x-mod-menubar"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "parking_lot",
+ "proptest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "toml",
+ "tracing",
+ "x-core",
  "x-i18n",
  "x-pal",
  "x-pal-fake",
@@ -2658,6 +2742,7 @@ name = "x-viewmodel"
 version = "0.1.0"
 dependencies = [
  "serde",
+ "serde_json",
 ]
 
 [[package]]

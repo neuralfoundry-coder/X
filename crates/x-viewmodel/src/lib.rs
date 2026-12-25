@@ -420,6 +420,9 @@ pub trait ShellSink: Send + Sync {
     fn safe_mode(&self, vm: SafeModeVm);
     /// 셸이 해야 하는 일 (URL 열기, 권한 설정 열기 등).
     fn request(&self, request: ShellRequest);
+    /// 모듈별 화면(오버레이, 편집기 등). `kind`는 셸 `ViewRouter`의 경로 이름이고 `vm`은 뷰 모델 JSON이다.
+    /// 화면마다 메서드를 늘리지 않기 위한 공용 통로다.
+    fn view(&self, _kind: &str, _vm: serde_json::Value) {}
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

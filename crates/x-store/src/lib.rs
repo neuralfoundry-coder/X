@@ -47,6 +47,24 @@ const MIGRATIONS: &[&str] = &[
         created_at INTEGER NOT NULL,
         PRIMARY KEY (kind, source, command)
      );",
+    // 3: 지표 기록, 배터리 건강, 영수증
+    include_str!("../migrations/003_monitor.sql"),
+    // 4: 활동 기록, 규칙 상태
+    include_str!("../migrations/004_context.sql"),
+    // 5: 캡처 기록
+    include_str!("../migrations/005_capture.sql"),
+    // 6: 메뉴바 항목
+    include_str!("../migrations/006_menubar.sql"),
+    // 7: 압축 기록
+    include_str!("../migrations/007_archive.sql"),
+    // 8: 스니펫, 퀵링크 사용 기록
+    include_str!("../migrations/008_launcher.sql"),
+    // 9: 장치
+    include_str!("../migrations/009_input.sql"),
+    // 10: 배치, 구역
+    include_str!("../migrations/010_window.sql"),
+    // 11: 커맨드·설정
+    include_str!("../migrations/011_command.sql"),
 ];
 
 /// 현재 코드가 아는 스키마 버전.

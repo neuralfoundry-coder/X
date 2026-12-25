@@ -62,6 +62,14 @@ pub fn platform() -> x_pal::Platform {
         system_actions: Arc::new(clipboard::MacSystemActions),
         system_state: Arc::new(power::MacSystemState::new()),
         secrets: Arc::new(clipboard::MacSecrets),
+        capture: Arc::new(x_pal::unsupported::Unsupported),
+        menubar: Arc::new(x_pal::unsupported::Unsupported),
+        notifications: Arc::new(x_pal::unsupported::Unsupported),
+        charge: Arc::new(x_pal::unsupported::Unsupported),
+        network: Arc::new(x_pal::unsupported::Unsupported),
+        peripherals: Arc::new(x_pal::unsupported::Unsupported),
+        selection: Arc::new(x_pal::unsupported::Unsupported),
+        file_ops: Arc::new(x_pal::unsupported::Unsupported),
     }
 }
 
