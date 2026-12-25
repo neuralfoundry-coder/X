@@ -445,14 +445,13 @@ fn context_dictionary_is_complete() {
         "editor",
         "name id kind settle cooldown priority notify dry_run at_startup on_error on_error_stop on_error_continue on_change on while if",
     ));
-    // 식 오류는 짧은 이름으로 만든다. 부른 자리의 첫 문자열이 이름이다.
-    let calls = include_str!("../../x-context/src/expr.rs").split("err(").skip(1);
-    let expr: std::collections::BTreeSet<String> = calls
-        .filter_map(|p| p.split(')').next()?.split('"').nth(1))
+    // 식 오류는 짧은 이름으로 만든다. 밑줄이 든 문자열이 그 이름이다.
+    let expr = include_str!("../../x-context/src/expr.rs").split("cfg(test)").next().unwrap().split('"');
+    let expr: std::collections::BTreeSet<String> = expr
         .filter(|w| w.contains('_') && w.chars().all(|c| c.is_ascii_lowercase() || c == '_'))
         .map(|w| format!("context.expr.{w}"))
         .collect();
-    assert!(expr.len() > 12, "{expr:?}");
+    assert!(expr.len() > 20, "{expr:?}");
     let known = |k: &str| c.has(Lang::Ko, k) && c.has(Lang::En, k);
     let mut missing: Vec<String> = keys.into_iter().filter(|k| !known(k)).collect();
     missing.extend(expr.into_iter().filter(|k| !known(k)));
