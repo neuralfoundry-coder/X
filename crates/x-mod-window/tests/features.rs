@@ -57,7 +57,7 @@ impl Invoker for Router {
         } else {
             result = inst.handle(inv).await?.result;
         }
-        Ok(Outcome { status: OutcomeStatus::Done, result, message: None, undoable: false })
+        Ok(Outcome { status: OutcomeStatus::Done, result, message: None, undoable: false, undo_token: None })
     }
 }
 

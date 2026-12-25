@@ -52,13 +52,42 @@ impl From<&str> for CommandId {
 }
 
 /// 위험도 (FR-CMD-040).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum Risk {
     #[default]
     Safe,
     Confirm,
     Privileged,
+}
+
+/// 위험도를 올리는 인자 조건.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RiskWhen {
+    /// 수치가 범위 밖이다. 수가 아닌 값도 밖으로 본다.
+    Outside(f64, f64),
+    /// 값이 같다.
+    Equals(ArgValue),
+    /// 값이 주어졌다.
+    Given,
+}
+
+impl RiskWhen {
+    fn matches(&self, v: &ArgValue) -> bool {
+        match self {
+            RiskWhen::Outside(lo, hi) => !v.as_f64().is_some_and(|x| (*lo..=*hi).contains(&x)),
+            RiskWhen::Equals(e) => e == v,
+            RiskWhen::Given => true,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RiskRule {
+    pub arg: String,
+    pub when: RiskWhen,
+    pub risk: Risk,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
@@ -265,6 +294,16 @@ impl Origin {
     }
 }
 
+/// 범용 액션으로 받을 수 있는 선택의 종류 (specs/10 §8.2, FR-LAU-064).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SelectionKind {
+    Text,
+    Files,
+    Image,
+    Url,
+}
+
 /// 커맨드 정의 (FR-CMD-002).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct CommandSpec {
@@ -287,9 +326,16 @@ pub struct CommandSpec {
     pub affects_signals: Vec<String>,
     /// 팔레트에 보이지 않는 내부 커맨드.
     pub hidden: bool,
+    /// 인자 값에 따라 위험도가 올라가는 경우 (FR-CMD-040).
+    #[serde(default)]
+    pub risk_rules: Vec<RiskRule>,
     /// 선언만 하고 아직 구현하지 않았다. 사용할 수 없음으로 답하고 단축키도 가로채지 않는다.
     #[serde(default)]
     pub planned: bool,
+    /// 받을 수 있는 선택. 값은 이름과 관계없이 종류에 맞는 첫 인자로 들어간다
+    /// (파일은 `Path`·`List`, 글과 URL은 `String`).
+    #[serde(default)]
+    pub accepts: Vec<SelectionKind>,
 }
 
 impl CommandSpec {
@@ -313,8 +359,23 @@ impl CommandSpec {
             uses_os_grants: false,
             affects_signals: Vec::new(),
             hidden: false,
+            risk_rules: Vec::new(),
             planned: false,
+            accepts: Vec::new(),
         }
+    }
+    /// `arg`가 `when`에 맞으면 위험도가 적어도 `risk`가 된다.
+    pub fn risk_when(mut self, arg: &str, when: RiskWhen, risk: Risk) -> Self {
+        self.risk_rules.push(RiskRule { arg: arg.to_string(), when, risk });
+        self
+    }
+    /// 이 인자로 부를 때의 위험도. 규칙은 위험도를 올리기만 한다.
+    pub fn effective_risk(&self, args: &ArgValues) -> Risk {
+        self.risk_rules
+            .iter()
+            .filter(|r| args.get(&r.arg).is_some_and(|v| r.when.matches(v)))
+            .map(|r| r.risk)
+            .fold(self.risk, Risk::max)
     }
     pub fn arg(mut self, a: ArgSpec) -> Self {
         self.args.push(a);
@@ -357,6 +418,10 @@ impl CommandSpec {
         self.planned = true;
         self
     }
+    pub fn accepts(mut self, k: &[SelectionKind]) -> Self {
+        self.accepts.extend_from_slice(k);
+        self
+    }
     pub fn hidden(mut self) -> Self {
         self.hidden = true;
         self
@@ -378,6 +443,12 @@ pub struct InvocationContext {
     /// 사용자가 확인 창에서 승인했다 (`confirm` 위험도, FR-CMD-041).
     #[serde(default)]
     pub confirmed: bool,
+    /// 제어 API로 부른 프로그램의 실행 파일 경로. `xctl`이면 `None` (FR-CMD-045).
+    #[serde(default)]
+    pub client: Option<String>,
+    /// 진행률과 취소 (FR-CMD-034).
+    #[serde(skip)]
+    pub progress: crate::progress::Progress,
     /// 규칙이 부른 호출이면 그 규칙의 우선순위. 모듈이 겹친 요청의 유효 값을 정할 때 쓴다 (specs/09 §8.4).
     #[serde(default)]
     pub rule_priority: i32,
@@ -606,6 +677,9 @@ pub struct Outcome {
     pub result: Option<serde_json::Value>,
     pub message: Option<String>,
     pub undoable: bool,
+    /// 규칙이 부른 커맨드의 되돌리기 표 (FR-CMD-038). [`crate::Invoker::undo`]에 넘긴다.
+    #[serde(default)]
+    pub undo_token: Option<u64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -630,6 +704,23 @@ mod tests {
         ] {
             serde_json::to_string(&e).unwrap();
         }
+    }
+
+    #[test]
+    fn fr_cmd_040_risk_depends_on_args() {
+        let s = CommandSpec::new("power.charge.set-limit", "i")
+            .arg(ArgSpec::new("percent", ArgKind::Percent))
+            .risk_when("percent", RiskWhen::Outside(80.0, 100.0), Risk::Privileged)
+            .risk_when("force", RiskWhen::Equals(ArgValue::Bool(true)), Risk::Confirm);
+        let at = |k: &str, v| s.effective_risk(&ArgValues::from([(k.to_string(), v)]));
+        assert_eq!(at("percent", ArgValue::Int(80)), Risk::Safe);
+        assert_eq!(at("percent", ArgValue::Int(60)), Risk::Privileged);
+        assert_eq!(at("percent", ArgValue::Str("x".into())), Risk::Privileged, "모르는 값은 위험한 쪽으로");
+        assert_eq!(at("force", ArgValue::Bool(true)), Risk::Confirm);
+        assert_eq!(at("force", ArgValue::Bool(false)), Risk::Safe);
+        // 규칙이 선언된 위험도를 낮추지는 못한다.
+        let p = CommandSpec::new("a.b.c", "i").risk(Risk::Privileged).risk_when("x", RiskWhen::Given, Risk::Confirm);
+        assert_eq!(p.effective_risk(&ArgValues::from([("x".into(), ArgValue::Int(1))])), Risk::Privileged);
     }
 
     #[test]

@@ -1,0 +1,71 @@
+# 커맨드 시스템 (specs/10)
+
+[cmd."command.run.cancel"]
+title = "실행 취소"
+desc = "실행 중인 커맨드를 멈춥니다"
+
+[arg]
+run = "실행 번호"
+menu = "메뉴"
+
+[command.run]
+cancel = "취소"
+finished = "이미 끝난 실행입니다"
+[command.confirm]
+client = "{source} 프로그램이 ‘{command}’을(를) 실행하려 합니다"
+[command.trust.kind]
+client = "프로그램: {source}"
+ext = "확장: {source}"
+[command.cheatsheet]
+search = "단축키 검색"
+[command.radial]
+none = "보여줄 방사형 메뉴가 없습니다. 설정의 command.radial에 메뉴를 추가하세요"
+bad_name = "방사형 메뉴 이름이 비었거나 겹칩니다 ({name})"
+bad_direction = "방사형 메뉴 {menu}: {item}은(는) 방향이 아닙니다"
+unknown_command = "방사형 메뉴 {menu}: {item}의 커맨드를 찾을 수 없습니다"
+bad_args = "방사형 메뉴 {menu}: {item}의 인자가 맞지 않습니다"
+[command.secure_input]
+badge = "암호 입력 중에는 단축키가 동작하지 않습니다"
+[command.panel]
+automation_now = "규칙이 방금 ‘{command}’을(를) 실행했습니다"
+automation_minutes = "규칙이 {n}분 전에 ‘{command}’을(를) 실행했습니다"
+automation_hours = "규칙이 {n}시간 전에 ‘{command}’을(를) 실행했습니다"
+automation_days = "규칙이 {n}일 전에 ‘{command}’을(를) 실행했습니다"
+[command.system_shortcut]
+next_window = "다음 창으로 이동"
+screenshot = "스크린샷"
+mission_control = "Mission Control"
+app_windows = "앱 윈도우 보기"
+dock = "Dock 가리기"
+input_source = "입력 소스 전환"
+spotlight = "Spotlight 검색"
+finder_search = "Finder 검색"
+space = "Space 이동"
+accessibility = "손쉬운 사용 단축키"
+app_switcher = "앱 전환"
+force_quit = "강제 종료"
+lock = "화면 잠금"
+[command.script]
+desc = "스크립트 커맨드"
+bad_header = "{line}번째 줄의 x: 선언을 읽을 수 없습니다"
+bad_name = "파일 이름에 영문자나 숫자가 있어야 합니다"
+not_text = "#!로 시작하는 1MB 이하의 텍스트 스크립트가 아닙니다"
+duplicate = "이름이 같은 스크립트가 이미 있습니다"
+missing = "스크립트 파일을 읽을 수 없습니다. 스크립트 커맨드를 다시 읽으세요"
+failed_start = "스크립트를 시작하지 못했습니다. 첫 줄의 해석기 경로를 확인하세요"
+timeout = "스크립트가 제한 시간을 넘겨 멈췄습니다"
+failed = "스크립트가 실패했습니다 (종료 코드 {code}) {detail}"
+needs_trust = "처음 실행하거나 내용이 바뀐 스크립트입니다. 내용을 확인하고 허용하세요"
+trust_title = "‘{name}’ 스크립트를 실행할까요?"
+trust_text = "이 스크립트는 내 계정의 권한으로 실행됩니다. 내용을 확인한 뒤 허용하세요. 파일이 바뀌면 다시 묻습니다."
+trust_changed = "지난번에 허용한 뒤로 파일이 바뀌었습니다. 새 내용을 확인한 뒤 허용하세요."
+trust_truncated = "파일이 길어 앞부분만 보여줍니다. 나머지는 편집기에서 확인하세요."
+output_truncated = "출력이 길어 앞부분만 보여줍니다"
+copied = "클립보드에 복사했습니다"
+reloaded = "스크립트 커맨드 {count}개를 읽었습니다 (쓸 수 없는 파일 {skipped}개)"
+
+[sheet.button]
+cancel = "취소"
+close = "닫기"
+copy = "복사"
+trust = "신뢰하고 실행"

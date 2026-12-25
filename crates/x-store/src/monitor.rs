@@ -66,6 +66,15 @@ fn write(conn: &mut Connection, batch: &[Sample], now: i64, keep: Retention) -> 
     tx.commit()
 }
 
+impl StateDb {
+    /// 남아 있는 지표 행 수 (저장 공간 화면).
+    pub fn metric_rows(&self) -> u64 {
+        let sql = "SELECT (SELECT count(*) FROM monitor_raw) + (SELECT count(*) FROM monitor_1m)
+                   + (SELECT count(*) FROM monitor_15m)";
+        self.conn.lock().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap_or(0).max(0) as u64
+    }
+}
+
 impl MetricStore for StateDb {
     fn write(&self, batch: &[Sample], now: i64, keep: Retention) -> Result<(), String> {
         write(&mut self.conn.lock(), batch, now, keep).map_err(e)

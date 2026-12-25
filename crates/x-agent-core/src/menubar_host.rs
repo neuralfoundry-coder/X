@@ -156,6 +156,7 @@ fn info(a: &Agent, key: &str, desc: LocalizedText, value: String) -> SettingRowV
         show_key: false,
         disabled_reason: None,
         pro: false,
+        ..Default::default()
     }
 }
 
@@ -190,12 +191,14 @@ pub fn availability(a: &Agent) -> Vec<AvailabilityVm> {
         reason: detail,
         remedy_label: (running || label != "menubar.action.edit").then(|| a.localizer.text(label)),
         remedy_command: (running || label != "menubar.action.edit").then(|| command.into()),
+        ..Default::default()
     }];
     out.push(AvailabilityVm {
         status: a.localizer.text("menubar.os.title"),
         reason: a.localizer.text(&format!("menubar.os.{}", platform.os.config_key())),
         remedy_label: Some(a.localizer.text("menubar.action.os_settings")),
         remedy_command: Some("menubar.system.open-settings".into()),
+        ..Default::default()
     });
     if backend.moves_pointer {
         out.push(AvailabilityVm {
@@ -203,6 +206,7 @@ pub fn availability(a: &Agent) -> Vec<AvailabilityVm> {
             reason: a.localizer.text("menubar.pointer.body"),
             remedy_label: None,
             remedy_command: None,
+            ..Default::default()
         });
     }
     out

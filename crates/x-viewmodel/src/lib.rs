@@ -6,13 +6,19 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+pub mod capture;
+pub mod capture_select;
 mod context;
+pub mod frames;
 pub mod menubar;
 pub mod overlay;
 pub mod sheet;
 pub use context::*;
 
 use serde::{Deserialize, Serialize};
+
+pub mod core_views;
+pub use core_views::*;
 
 // ───────────────────────────── HUD ─────────────────────────────
 
@@ -96,6 +102,12 @@ pub struct PreviewVm {
     pub body: String,
     pub image_png: Option<Vec<u8>>,
     pub meta: Vec<(String, String)>,
+    /// 셸이 OS 섬네일 서비스로 그릴 파일 (FR-LAU-009).
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
+    /// 색 견본 `#RRGGBB[AA]` (FR-LAU-083).
+    #[serde(default)]
+    pub swatch: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -129,6 +141,9 @@ pub struct PaletteVm {
     /// 활성 창이 아니라 포인터가 있는 디스플레이에 띄운다 (`launcher.palette.display`).
     #[serde(default)]
     pub on_pointer_display: bool,
+    /// 닫으면서 다른 앱이나 창을 앞으로 가져온다. 셸은 이전 앱으로 포커스를 돌려주지 않는다 (FR-LAU-003).
+    #[serde(default)]
+    pub handoff: bool,
 }
 
 impl PaletteVm {
@@ -148,6 +163,7 @@ impl PaletteVm {
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,
+            handoff: false,
         }
     }
 
@@ -176,6 +192,8 @@ pub enum PaletteIntent {
     ActivateRow {
         id: String,
     },
+    /// Tab: 인자 입력으로 들어가거나 제목으로 완성한다 (FR-LAU-005).
+    Complete,
     /// ⌘K
     ToggleActions,
     Back,
@@ -232,6 +250,9 @@ pub struct StatusItemsVm {
     pub main_badge: String,
     /// X 아이콘을 메뉴바에 두는가 (FR-MNB-004).
     pub main_visible: bool,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -266,6 +287,30 @@ pub struct PanelVm {
     pub visible: bool,
     pub tiles: Vec<TileVm>,
     pub recent: Vec<String>,
+    /// 가장 최근의 자동화 활동 한 줄 (FR-CMD-065). 누르면 활동 기록을 연다.
+    #[serde(default)]
+    pub automation: String,
+    /// 검색란 (FR-CMD-063). 비어 있지 않으면 타일 대신 `results`를 보인다.
+    #[serde(default)]
+    pub query: String,
+    #[serde(default)]
+    pub placeholder: String,
+    #[serde(default)]
+    pub results: Vec<RowVm>,
+    #[serde(default)]
+    pub empty: Option<String>,
+    /// 편집할 때 더할 수 있는 타일: (ID, 이름).
+    #[serde(default)]
+    pub available: Vec<(String, String)>,
+    /// 붙일 아이콘이 없으니 작은 창으로 연다 (FR-CMD-066).
+    #[serde(default)]
+    pub as_window: bool,
+    /// 상세를 펼친 채로 열 타일.
+    #[serde(default)]
+    pub focus_tile: Option<String>,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 // ───────────────────────────── 설정 창 ─────────────────────────────
@@ -301,9 +346,26 @@ pub enum ControlVm {
     Info {
         value: String,
     },
+    /// 누르는 버튼. `command`가 있으면 그 커맨드를 부르고, 없으면 행의 값을 `true`로 보낸다.
+    Button {
+        label: String,
+        #[serde(default)]
+        command: Option<String>,
+        /// 커맨드 인자 (JSON 객체).
+        #[serde(default)]
+        args_json: String,
+        #[serde(default)]
+        destructive: bool,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+impl Default for ControlVm {
+    fn default() -> Self {
+        ControlVm::Info { value: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SettingRowVm {
     /// 설정 키 (FR-SET-053). `window.gap`
     pub key: String,
@@ -319,6 +381,15 @@ pub struct SettingRowVm {
     pub show_key: bool,
     pub disabled_reason: Option<String>,
     pub pro: bool,
+    /// "이 기기에만 적용" 스위치의 상태. 없으면 고를 수 없는 행이다 (FR-SET-077).
+    #[serde(default)]
+    pub local: Option<bool>,
+    /// 다른 층이 덮어쓰고 있을 때 기본 설정 파일의 값 (FR-SET-060).
+    #[serde(default)]
+    pub base: Option<String>,
+    /// 이 항목의 설정 파일 오류 (FR-SET-066).
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -337,16 +408,19 @@ pub struct NavItemVm {
     pub group_start: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AvailabilityVm {
     /// "사용 가능", "권한 필요" …
     pub status: String,
     pub reason: String,
     pub remedy_label: Option<String>,
     pub remedy_command: Option<String>,
+    /// 해결 커맨드의 인자 (JSON 객체).
+    #[serde(default)]
+    pub remedy_args: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SettingsPageVm {
     pub id: String,
     pub title: String,
@@ -357,6 +431,15 @@ pub struct SettingsPageVm {
     pub sections: Vec<SettingSectionVm>,
     pub availability: Vec<AvailabilityVm>,
     pub errors: Vec<String>,
+    /// 모듈 전체의 요약 상태: 사용 가능, 일부 사용 가능, 사용 불가 (FR-SET-055).
+    #[serde(default)]
+    pub summary: String,
+    /// 강조하고 보이는 곳까지 옮길 행의 키 (FR-SET-051, 052).
+    #[serde(default)]
+    pub highlight: Option<String>,
+    /// 이 화면의 링크 (`x://settings/…`).
+    #[serde(default)]
+    pub link: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -366,6 +449,9 @@ pub struct SettingsVm {
     pub page: SettingsPageVm,
     pub search: String,
     pub search_results: Vec<RowVm>,
+    /// 셸이 그리는 고정 문구 (번역된 것).
+    #[serde(default)]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 /// 설정 창 의도.
@@ -384,6 +470,15 @@ pub enum SettingsIntent {
         toml_value: String,
     },
     ResetKey {
+        key: String,
+    },
+    /// "이 기기에만 적용" (FR-SET-077). 켜면 값을 `local.toml`로, 끄면 기본 설정 파일로 옮긴다.
+    SetLocal {
+        key: String,
+        local: bool,
+    },
+    /// "설정 파일에서 보기" (FR-SET-053).
+    RevealKey {
         key: String,
     },
     ResetSection {
@@ -414,6 +509,17 @@ pub struct SafeModeVm {
     pub reason: String,
     pub reverted: Vec<String>,
     pub modules: Vec<SafeModeModuleVm>,
+    /// 되돌린 목록의 제목과 의심 모듈의 표식.
+    #[serde(default)]
+    pub reverted_label: String,
+    #[serde(default)]
+    pub suspect_label: String,
+    /// 다시 켠 모듈이 또 문제를 일으켜 껐다는 안내.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// 누르면 시트 `safe-mode`의 버튼으로 보낸다.
+    #[serde(default)]
+    pub buttons: Vec<SheetButtonVm>,
 }
 
 // ───────────────────────────── 셸 콜백 ─────────────────────────────
@@ -438,6 +544,11 @@ pub trait ShellSink: Send + Sync {
 pub enum ShellRequest {
     OpenUrl {
         url: String,
+    },
+    /// 기본 편집기로 연다. 줄로 갈 수 없는 편집기면 파일만 연다.
+    EditFile {
+        path: String,
+        line: Option<u32>,
     },
     RevealFile {
         path: String,

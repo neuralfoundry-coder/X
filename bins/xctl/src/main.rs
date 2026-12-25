@@ -4,7 +4,7 @@
 //! (`CommandError::exit_code`, sysexits 관례), 그 밖의 실패 1.
 #![forbid(unsafe_code)]
 
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -31,6 +31,8 @@ struct Cli {
 enum Cmd {
     /// 커맨드 실행
     Run(RunArgs),
+    /// 실행 중인 커맨드 취소 (실행 번호는 진행 줄에 나온다)
+    Cancel { run: u64 },
     /// 커맨드 목록
     List {
         #[arg(long)]
@@ -53,6 +55,9 @@ enum Cmd {
     Status,
     /// 다음 시작을 안전 모드로
     SafeMode,
+    /// 신뢰할 수 없는 파일을 해석하는 내부 프로세스. 표준 입력으로 요청을 받는다.
+    #[command(name = "__import", hide = true)]
+    ParseImport,
     /// 복구 장부로 원상 복구 (에이전트 없이도 장부를 보여 준다)
     Recover,
 }
@@ -88,6 +93,20 @@ enum ConfigCmd {
     Check,
     Path,
     Schema,
+    /// 설정을 파일 하나로 내보내기 (`.xbundle`)
+    Export {
+        path: std::path::PathBuf,
+        /// 넣을 파일 (여러 번). 없으면 local.toml을 뺀 전부
+        #[arg(long = "file")]
+        files: Vec<String>,
+    },
+    /// 번들이나 공유 파일 가져오기. 앱의 미리보기 창에서 고르고 적용한다
+    Import {
+        path: std::path::PathBuf,
+        /// 바뀔 것만 보여 주고 창을 열지 않는다
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -152,6 +171,10 @@ fn detect_lang() -> Lang {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if matches!(cli.cmd, Cmd::ParseImport) {
+        let r = x_import::serve(std::io::stdin(), std::io::stdout());
+        return if r.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let ui = Ui { catalog: Catalog::builtin(), lang: detect_lang(), json: cli.json };
     let dirs = Dirs::resolve();
     match run(cli.cmd, &ui, &dirs) {
@@ -260,13 +283,30 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
                 args.insert(k.clone(), Value::String(s.to_string()));
             }
             let mut c = connect(ui, dirs, a.start)?;
-            let out = call(ui, &mut c, "command.run", json!({ "id": a.id, "args": args }))?;
+            // 진행률은 표준 오류로. 표준 출력은 결과 JSON만 쓴다.
+            let show = !ui.json && std::io::stderr().is_terminal();
+            let out = c
+                .call_with("command.run", json!({ "id": a.id, "args": args }), |n| {
+                    if show && n.method == x_control::PROGRESS_METHOD {
+                        eprintln!("{}", progress_line(&n.params));
+                    }
+                })
+                .map_err(|e| client_error(ui, e))?;
             ui.print(&out);
             match out.get("status").and_then(Value::as_str) {
                 Some("failed") => Err(1),
                 Some("cancelled") => Err(75),
                 _ => Ok(()),
             }
+        }
+        Cmd::Cancel { run } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "command.cancel", json!({ "run": run }))?;
+            if v["cancelled"] == json!(true) {
+                return Ok(());
+            }
+            ui.err(LocalizedText::new("command.run.finished"));
+            Err(1)
         }
         Cmd::List { module, query } => {
             let mut c = connect(ui, dirs, false)?;
@@ -344,7 +384,14 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             Ok(())
         }
         Cmd::Recover => recover(ui, dirs),
+        Cmd::ParseImport => Ok(()),
     }
+}
+
+/// `[12]  40%  설명`
+fn progress_line(p: &Value) -> String {
+    let pct = p["fraction"].as_f64().map(|f| format!("{:3.0}%  ", f * 100.0)).unwrap_or_default();
+    format!("[{}]  {pct}{}", p["run"], p["text"].as_str().unwrap_or_default()).trim_end().to_string()
 }
 
 /// 커맨드 제목: 서버가 렌더링한 문자열이거나 사전 키 객체.
@@ -395,6 +442,18 @@ fn config(cc: ConfigCmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             }
             if has_error { Err(78) } else { Ok(()) }
         }
+        ConfigCmd::Export { path, files } => {
+            let mut c = connect(ui, dirs, false)?;
+            let files = (!files.is_empty()).then_some(files);
+            ui.print(&call(ui, &mut c, "config.export", json!({ "path": absolute(&path), "files": files }))?);
+            Ok(())
+        }
+        ConfigCmd::Import { path, dry_run } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "config.import", json!({ "path": absolute(&path), "dry_run": dry_run }))?;
+            ui.print(&v);
+            Ok(())
+        }
         ConfigCmd::Schema => {
             let mut c = connect(ui, dirs, false)?;
             let v = call(ui, &mut c, "config.schema", json!({}))?;
@@ -402,6 +461,11 @@ fn config(cc: ConfigCmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             Ok(())
         }
     }
+}
+
+/// 에이전트의 작업 디렉터리는 다르다.
+fn absolute(p: &std::path::Path) -> std::path::PathBuf {
+    std::path::absolute(p).unwrap_or_else(|_| p.into())
 }
 
 /// `file:line: [severity] message`
@@ -453,4 +517,15 @@ fn recover(ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
     ui.print(&serde_json::to_value(&entries).unwrap_or(Value::Null));
     ui.err(LocalizedText::new("xctl.recover.listed").arg("count", entries.len()));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fr_cmd_034_progress_line() {
+        assert_eq!(progress_line(&json!({"run": 12, "fraction": 0.4, "text": "압축"})), "[12]   40%  압축");
+        assert_eq!(progress_line(&json!({"run": 3, "fraction": null, "text": null})), "[3]");
+    }
 }

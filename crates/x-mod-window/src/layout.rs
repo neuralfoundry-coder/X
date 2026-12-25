@@ -446,6 +446,7 @@ impl Inner {
                 show_key: false,
                 disabled_reason: None,
                 pro: false,
+                ..Default::default()
             })
             .collect();
         let sections = if rows.is_empty() {

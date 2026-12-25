@@ -50,7 +50,7 @@ impl Invoker for Core {
         if let Some(m) = m {
             m.on_config_changed(&cfg).await.unwrap();
         }
-        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false })
+        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false, undo_token: None })
     }
 }
 

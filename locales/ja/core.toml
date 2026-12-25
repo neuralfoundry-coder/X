@@ -1,0 +1,168 @@
+# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
+
+[command.history]
+undo_action = "取り消す"
+
+[command.run]
+cancel = "キャンセル"
+
+[module.about]
+title = "情報"
+
+[module.archive]
+title = "アーカイブ"
+
+[module.automation]
+title = "自動化"
+
+[module.capture]
+title = "キャプチャ"
+
+[module.command]
+title = "コマンド"
+
+[module.diagnostics]
+title = "診断"
+
+[module.extensions]
+title = "機能拡張"
+
+[module.general]
+title = "一般"
+
+[module.input]
+title = "入力"
+
+[module.keymap]
+title = "ショートカット"
+
+[module.launcher]
+title = "ランチャー"
+
+[module.license]
+title = "ライセンス"
+
+[module.menubar]
+title = "メニューバー"
+
+[module.monitor]
+title = "モニタ"
+
+[module.permissions]
+title = "アクセス権"
+
+[module.power]
+title = "電源"
+
+[module.receipt]
+title = "リソース使用量"
+
+[module.settings]
+title = "設定"
+
+[module.storage]
+title = "ストレージ"
+
+[module.sync]
+title = "同期とバックアップ"
+
+[module.updates]
+title = "アップデート"
+
+[module.user]
+title = "マイコマンド"
+
+[module.window]
+title = "ウインドウ管理"
+
+[palette]
+empty = "一致するコマンドがありません"
+
+[palette.hint]
+run = "実行"
+
+[palette.placeholder]
+commands = "コマンドを検索"
+
+[palette.source]
+command = "コマンド"
+
+[safe_mode]
+title = "X はセーフモードで動作中です"
+badge = "セーフモード"
+reverted = "元に戻したシステム変更"
+suspect = "原因の可能性"
+enable_all = "すべてオンに戻す"
+start = "通常どおり起動"
+
+[settings]
+open = "開く"
+
+[settings.badge]
+later = "近日"
+
+[settings.permission]
+accessibility = "アクセシビリティ"
+input-monitoring = "入力監視"
+screen-recording = "画面収録"
+full-disk-access = "フルディスクアクセス"
+automation = "オートメーション"
+notifications = "通知"
+granted = "許可済み"
+denied = "許可されていません。システム設定で X をオンにしてください"
+not_determined = "まだ求めていません"
+unknown = "不明"
+
+[settings.permissions]
+allow = "許可"
+
+[settings.source]
+default = "デフォルト"
+session = "このセッションのみ"
+
+[settings.status]
+available = "利用可能"
+permission = "アクセス権が必要"
+unsupported = "この OS では使えません"
+later = "近日公開"
+blocked = "利用できません"
+
+[settings.ui]
+window = "X の設定"
+search = "検索"
+reset = "デフォルトに戻す"
+modified = "デフォルトから変更済み"
+copy_key = "設定キーをコピー"
+copy_link = "この画面のリンクをコピー"
+reveal = "設定ファイルで表示"
+local = "このデバイスにのみ適用"
+base = "基本設定ファイルの値"
+reset_section = "このセクションをデフォルトに戻す"
+shortcut_hint = "組み合わせを入力して Return を押します"
+palette = "パレット"
+settings = "設定…"
+resume_input = "入力の変換を再開"
+quit = "X を終了"
+edit_tiles = "タイルを編集"
+done = "完了"
+add_tile = "タイルを追加"
+remove_tile = "タイルを削除"
+
+[setup.conflicts]
+title = "ほかのアプリとの競合"
+
+[setup.done]
+title = "準備ができました"
+autostart = "ログイン時に X を起動"
+
+[setup.import]
+title = "使用中のアプリから読み込む"
+
+[setup.modules]
+title = "機能を選ぶ"
+
+[setup.permissions]
+title = "アクセス権を許可"
+
+[setup.welcome]
+title = "X へようこそ"

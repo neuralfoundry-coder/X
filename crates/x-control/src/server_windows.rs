@@ -86,8 +86,10 @@ async fn accept_loop(
         }
         match x_pal_windows::pipe::create(&name, false) {
             Ok(next) => {
-                let (rd, wr) = tokio::io::split(std::mem::replace(&mut pipe, next));
-                tokio::spawn(serve_conn(rd, wr, handler.clone()));
+                let conn = std::mem::replace(&mut pipe, next);
+                let pid = x_pal_windows::pipe::client_pid(&conn);
+                let (rd, wr) = tokio::io::split(conn);
+                tokio::spawn(serve_conn(rd, wr, pid, handler.clone()));
             }
             Err(e) => {
                 tracing::warn!(error = %e, "제어 파이프를 더 만들지 못함");

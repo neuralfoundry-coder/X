@@ -521,6 +521,8 @@ struct Contrib {
     sequences: Sequences,
     paused: bool,
     passthrough: Vec<(String, Option<Chord>)>,
+    /// 키 사본을 받을 때의 제외 앱. `None`이면 사본을 만들지 않는다 (FR-LAU-096).
+    key_copy: Option<Vec<String>>,
     mouse_hotkeys: HashMap<MouseChord, u32>,
     /// 입력 모듈이 켜져 있는가. 마우스 단축키는 그때만 동작한다 (FR-CMD-019).
     input_active: bool,
@@ -556,6 +558,8 @@ pub struct InputService {
     combo: Mutex<EmergencyCombo>,
     contrib: Mutex<Contrib>,
     subscribers: Arc<Mutex<Vec<HookSubscriber>>>,
+    /// 키 사본을 받는 곳은 하나뿐이다. 다른 구독자에게는 넘기지 않는다.
+    key_listener: Arc<Mutex<Option<HookSubscriber>>>,
     slots: Mutex<HashMap<String, u32>>,
     /// 바꿔 끼운 옛 판정 테이블. 훅이 쓰지 않는 것이 확인된 뒤 여기서 해제한다 (콜백에서 해제하지 않는다).
     retired: Mutex<Vec<Arc<HookTable>>>,
@@ -576,6 +580,7 @@ impl InputService {
             combo: Mutex::new(EmergencyCombo::default()),
             contrib: Mutex::default(),
             subscribers: Arc::default(),
+            key_listener: Arc::default(),
             slots: Mutex::default(),
             retired: Mutex::default(),
             drain: Mutex::new(None),
@@ -637,6 +642,23 @@ impl InputService {
     pub fn set_mouse_hotkeys(&self, hotkeys: HashMap<MouseChord, u32>) -> PalResult<()> {
         self.contrib.lock().mouse_hotkeys = hotkeys;
         self.apply()
+    }
+
+    /// 키 사본 받기 (스니펫 자동 확장). `None`이면 구독을 해제하고, 다른 구독이 없으면 훅도 제거한다.
+    pub fn set_key_listener(&self, listener: Option<HookSubscriber>, excluded_apps: Vec<String>) -> PalResult<()> {
+        self.contrib.lock().key_copy = listener.is_some().then_some(excluded_apps);
+        *self.key_listener.lock() = listener;
+        self.apply()
+    }
+
+    /// 녹화 중 키·클릭 관찰을 켜고 끈다 (FR-CAP-060). 켜려면 훅 권한이 필요하다.
+    pub fn set_observe(&self, on: bool) -> PalResult<()> {
+        self.shared.observe.store(on, Ordering::Relaxed);
+        let r = self.apply();
+        if r.is_err() {
+            self.shared.observe.store(false, Ordering::Relaxed);
+        }
+        r
     }
 
     /// 입력 변환 표 (입력 모듈). `apps[i]`는 표의 앱 칸 `i + 1`이다. `track_display`면 포인터가 있는
@@ -752,6 +774,7 @@ impl InputService {
             ..Default::default()
         };
         let passthrough = c.passthrough.clone();
+        let key_copy = c.key_copy.clone();
         let input_apps = c.input_apps.clone();
         let drag = c.drag.clone();
         drop(c);
@@ -767,13 +790,17 @@ impl InputService {
         if let Some(input) = &mut t.input {
             input.apps = input_apps.iter().zip(1u16..).map(|(app, i)| (self.slot(app), i)).collect();
         }
+        if let Some(excluded) = key_copy {
+            t.key_copy = true;
+            t.key_copy_excluded = excluded.iter().map(|a| self.slot(a)).collect();
+        }
         t
     }
 
     /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
     fn apply(&self) -> PalResult<()> {
         let table = self.build_table();
-        let needs = table.needs_hook();
+        let needs = table.needs_hook() || self.shared.observe.load(Ordering::Relaxed);
         {
             let old = self.shared.table.swap(Arc::new(table));
             let mut retired = self.retired.lock();
@@ -800,6 +827,7 @@ impl InputService {
         let (producer, mut consumer) = hook_queue();
         let stop = Arc::new(AtomicBool::new(false));
         let subs = self.subscribers.clone();
+        let keys = self.key_listener.clone();
         let shared = self.shared.clone();
         let hub = self.hub.clone();
         let stop2 = stop.clone();
@@ -813,6 +841,13 @@ impl InputService {
                         let mut any = false;
                         while let Ok(msg) = consumer.pop() {
                             any = true;
+                            if matches!(msg, HookMsg::Key { .. } | HookMsg::KeyReset) {
+                                let l = keys.lock().clone();
+                                if let Some(l) = l {
+                                    l(msg);
+                                }
+                                continue;
+                            }
                             // 비상 해제: 입력 모듈이 없어도 눌린 합성 입력을 뗀다 (FR-INP-069).
                             if msg == HookMsg::Bypassed {
                                 hub.release_synthesized();

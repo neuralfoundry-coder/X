@@ -101,6 +101,19 @@ impl ControlClient {
 
     /// 요청을 보내고 같은 id의 응답을 기다린다. 기다리는 동안 온 알림은 쌓아 둔다.
     pub fn call(&mut self, method: &str, params: Value) -> Result<Value, ClientError> {
+        let mut queued = Vec::new();
+        let r = self.call_with(method, params, |n| queued.push(n));
+        self.pending.extend(queued);
+        r
+    }
+
+    /// `call`과 같지만 기다리는 동안 온 알림을 바로 넘긴다 (진행률).
+    pub fn call_with(
+        &mut self,
+        method: &str,
+        params: Value,
+        mut on_notify: impl FnMut(Notification),
+    ) -> Result<Value, ClientError> {
         let id = self.next_id;
         self.next_id += 1;
         let req = Request { jsonrpc: "2.0".into(), method: method.into(), params: Some(params), id: Some(json!(id)) };
@@ -112,7 +125,7 @@ impl ControlClient {
             let v = self.read_msg()?;
             if v.get("id").is_none() {
                 if let Some(m) = v.get("method").and_then(Value::as_str) {
-                    self.pending.push_back(Notification {
+                    on_notify(Notification {
                         method: m.to_string(),
                         params: v.get("params").cloned().unwrap_or(Value::Null),
                     });

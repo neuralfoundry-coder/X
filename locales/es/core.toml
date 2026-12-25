@@ -1,0 +1,168 @@
+# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
+
+[command.history]
+undo_action = "Deshacer"
+
+[command.run]
+cancel = "Cancelar"
+
+[module.about]
+title = "Acerca de"
+
+[module.archive]
+title = "Archivos comprimidos"
+
+[module.automation]
+title = "Automatización"
+
+[module.capture]
+title = "Captura"
+
+[module.command]
+title = "Comandos"
+
+[module.diagnostics]
+title = "Diagnóstico"
+
+[module.extensions]
+title = "Extensiones"
+
+[module.general]
+title = "General"
+
+[module.input]
+title = "Entrada"
+
+[module.keymap]
+title = "Atajos"
+
+[module.launcher]
+title = "Lanzador"
+
+[module.license]
+title = "Licencia"
+
+[module.menubar]
+title = "Barra de menús"
+
+[module.monitor]
+title = "Monitor"
+
+[module.permissions]
+title = "Permisos"
+
+[module.power]
+title = "Energía"
+
+[module.receipt]
+title = "Recibo de recursos"
+
+[module.settings]
+title = "Ajustes"
+
+[module.storage]
+title = "Almacenamiento"
+
+[module.sync]
+title = "Sincronización y copias"
+
+[module.updates]
+title = "Actualizaciones"
+
+[module.user]
+title = "Mis comandos"
+
+[module.window]
+title = "Gestión de ventanas"
+
+[palette]
+empty = "No hay comandos que coincidan"
+
+[palette.hint]
+run = "Ejecutar"
+
+[palette.placeholder]
+commands = "Buscar comandos"
+
+[palette.source]
+command = "Comando"
+
+[safe_mode]
+title = "X está en modo seguro"
+badge = "Modo seguro"
+reverted = "Cambios del sistema revertidos"
+suspect = "Sospechoso"
+enable_all = "Volver a activar todo"
+start = "Iniciar normalmente"
+
+[settings]
+open = "Abrir"
+
+[settings.badge]
+later = "Pronto"
+
+[settings.permission]
+accessibility = "Accesibilidad"
+input-monitoring = "Monitorización de entrada"
+screen-recording = "Grabación de pantalla"
+full-disk-access = "Acceso total al disco"
+automation = "Automatización"
+notifications = "Notificaciones"
+granted = "Permitido"
+denied = "No permitido. Activa X en Ajustes del Sistema"
+not_determined = "Aún no solicitado"
+unknown = "Desconocido"
+
+[settings.permissions]
+allow = "Permitir"
+
+[settings.source]
+default = "Predeterminado"
+session = "Solo esta sesión"
+
+[settings.status]
+available = "Disponible"
+permission = "Se necesita permiso"
+unsupported = "No compatible con este sistema"
+later = "Próximamente"
+blocked = "No disponible"
+
+[settings.ui]
+window = "Ajustes de X"
+search = "Buscar"
+reset = "Restablecer valor predeterminado"
+modified = "Modificado"
+copy_key = "Copiar clave del ajuste"
+copy_link = "Copiar enlace a esta página"
+reveal = "Mostrar en el archivo de configuración"
+local = "Solo en este dispositivo"
+base = "Valor en el archivo principal"
+reset_section = "Restablecer esta sección"
+shortcut_hint = "Escribe una combinación y pulsa Intro"
+palette = "Paleta"
+settings = "Ajustes…"
+resume_input = "Reanudar la transformación de entrada"
+quit = "Salir de X"
+edit_tiles = "Editar mosaicos"
+done = "Listo"
+add_tile = "Añadir mosaico"
+remove_tile = "Quitar mosaico"
+
+[setup.conflicts]
+title = "Conflictos con otras apps"
+
+[setup.done]
+title = "Todo listo"
+autostart = "Iniciar X al iniciar sesión"
+
+[setup.import]
+title = "Importar desde tus apps"
+
+[setup.modules]
+title = "Elige las funciones"
+
+[setup.permissions]
+title = "Conceder permisos"
+
+[setup.welcome]
+title = "Te damos la bienvenida a X"

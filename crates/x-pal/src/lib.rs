@@ -8,10 +8,12 @@
 
 pub mod capability;
 pub mod capture;
+pub mod capture_mix;
 pub mod charge;
 pub mod drag;
 pub mod file_ops;
 pub mod geom;
+pub mod host;
 pub mod input;
 pub mod input_transform;
 pub mod menubar;
@@ -27,6 +29,7 @@ pub use capture::*;
 pub use charge::*;
 pub use file_ops::*;
 pub use geom::*;
+pub use host::*;
 pub use menubar::*;
 pub use network::*;
 pub use notifications::*;
@@ -65,6 +68,7 @@ pub struct Platform {
     pub peripherals: Arc<dyn Peripherals>,
     pub selection: Arc<dyn Selection>,
     pub file_ops: Arc<dyn FileOps>,
+    pub host: Arc<dyn Host>,
 }
 
 impl std::fmt::Debug for Platform {

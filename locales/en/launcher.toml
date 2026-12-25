@@ -71,6 +71,10 @@ desc = "Rebuild the app and command index"
 title = "Reset Search Learning"
 desc = "Clear frequently used items and learned choices"
 
+[cmd."launcher.history.hidden"]
+title = "Restore Hidden Results"
+desc = "See results hidden from search and bring them back"
+
 [cmd."launcher.system.lock"]
 title = "Lock Screen"
 desc = "Lock the screen"
@@ -99,9 +103,6 @@ desc = "Log out of the current user"
 title = "Empty Trash"
 desc = "Permanently delete items in the Trash"
 
-[launcher]
-not_in_this_version = "This feature isn't available in this version yet"
-
 [launcher.arg]
 query = "Query"
 duration = "Duration"
@@ -110,6 +111,8 @@ text = "Text"
 name = "Name"
 url = "URL"
 target = "Target"
+keyword = "Keyword"
+expand = "Expand"
 
 [launcher.source]
 calc = "Calculator"
@@ -120,6 +123,9 @@ file = "File"
 clipboard = "Clipboard"
 fallback = "Web Search"
 arg = "Argument"
+snippet = "Snippet"
+quicklink = "Quicklink"
+provider = "Feature"
 
 [launcher.section]
 calc = "Calculator"
@@ -132,11 +138,22 @@ pinned = "Pinned"
 clipboard = "History"
 fallback = "Search With"
 args = "Choose a Value"
+suggested = "Suggested"
+snippets = "Snippets"
+links = "Links"
+provider = "Other Features"
+actions = "Actions"
+hidden = "Hidden Results"
 
 [launcher.sub]
 clipboard = "Clipboard"
 files = "Files"
 windows = "Windows"
+snippets = "Snippets"
+selection = "Selection"
+open_with = "Open With"
+confirm_link = "Confirm Link"
+hidden = "Hidden Results"
 
 [launcher.palette]
 placeholder = "Search for anything…"
@@ -152,6 +169,7 @@ empty = "No open windows"
 placeholder = "Search file names…"
 prompt = "Type a file name to search"
 searching = "Searching…"
+empty = "No matching files"
 
 [launcher.calc]
 date = "{wd}, {y}-{m}-{d}"
@@ -160,6 +178,13 @@ days_ago = "{n} days ago"
 days_between = "{n} days apart"
 currency_off = "Currency conversion is off"
 currency_off_hint = "Turn it on in Settings › Launcher › Calculator to download rates once a day"
+rates_as_of = "as of {time}"
+rates_as_of_stale = "as of {time}, outdated"
+rates_failed = "Couldn't get exchange rates"
+rates_failed_hint = "Try again with Update Exchange Rates Now"
+rates_updated = "Exchange rates updated"
+rates_no_provider = "No exchange rate source is set"
+rates_insecure = "The exchange rate source must use https"
 
 [launcher.calc.weekday]
 "0" = "Mon"
@@ -176,7 +201,8 @@ files = "Find files named \"{query}\""
 
 [launcher.clipboard]
 placeholder = "Search…"
-locked = "Clipboard history is locked. The encryption key can't be read"
+locked = "Clipboard history is locked because its encryption key can't be read. To start over, clear clipboard history and choose all"
+started_over = "Started a new clipboard history. The locked one was kept as a file"
 disabled = "Clipboard history is off"
 oversize = "Not saved: too large"
 image = "Image"
@@ -187,6 +213,9 @@ no_text = "There is no text on the clipboard"
 paused = "Clipboard history paused"
 resumed = "Clipboard history resumed"
 cleared = "Clipboard history cleared"
+concealed = "Hidden while sharing the screen"
+concealed_hint = "Contents show again when sharing or recording ends"
+grace = "Hid {n} items older than 90 days. They will be deleted after {date}"
 
 [launcher.clipboard.kind]
 text = "Text"
@@ -195,12 +224,15 @@ files = "Files"
 color = "Color"
 
 [launcher.args]
+no_match = "No matching items"
 invalid = "This value can't be used"
 on = "On"
 off = "Off"
 prompt = "Enter {arg}"
+skip = "Skip"
 
 [launcher.action]
+right_click = "Right-Click"
 run = "Run"
 copy_id = "Copy Command ID"
 hide = "Hide from Search"
@@ -220,6 +252,16 @@ delete = "Delete"
 copy_with_expr = "Copy with Expression"
 copy_url = "Copy URL"
 choose = "Choose"
+open_with = "Open With…"
+universal = "More Actions…"
+save_snippet = "Save as Snippet"
+edit = "Edit in File"
+unhide = "Show Again"
+copy_hex = "Copy as HEX"
+copy_rgb = "Copy as RGB"
+copy_hsl = "Copy as HSL"
+assign_shortcut = "Assign Shortcut"
+cancel = "Cancel"
 
 [launcher.hint]
 actions = "Actions"
@@ -232,6 +274,11 @@ kind = "Type"
 time = "Time"
 source = "Source"
 chars = "Characters"
+tags = "Tags"
+size = "Size"
+modified = "Modified"
+path = "Location"
+folder = "Folder"
 
 [launcher.error]
 launch = "Couldn't launch the app"
@@ -248,3 +295,168 @@ cleared = "Search learning cleared"
 [launcher.system]
 muted = "Toggled mute"
 trash_emptied = "Trash emptied"
+
+[launcher.badge]
+off = "Off"
+pro = "Pro"
+permission = "Needs Permission"
+unavailable = "Unavailable"
+
+[launcher.url]
+open = "Open {url}"
+
+[launcher.provider]
+no_response = "{name} isn't responding"
+
+[launcher.hidden]
+placeholder = "Search hidden results…"
+empty = "No hidden results"
+
+[launcher.selection]
+unavailable = "Can't get the selection from this app"
+no_action = "No available actions"
+no_app = "No matching apps"
+app_placeholder = "Search apps…"
+link = "Search {site}"
+save_link = "Save as Quicklink"
+calculate = "Copy result:"
+
+[launcher.snippets]
+placeholder = "Search names, keywords, and text…"
+empty = "No snippets yet. Add one with Create Snippet"
+no_match = "No matching snippets"
+no_input = "Automatic expansion needs Input Monitoring permission. You can still paste from here"
+broken = "Couldn't read {n} entries in snippets.toml. {name}: {reason}"
+saved = "Snippet saved"
+paused_hud = "Snippet expansion paused"
+resumed = "Snippet expansion resumed"
+
+[launcher.snippets.expand]
+immediate = "Immediately"
+delimiter = "After a space or punctuation"
+
+[launcher.snippets.error]
+name = "Enter a snippet name"
+body = "Enter the snippet text"
+duplicate_name = "A snippet with this name already exists"
+duplicate_keyword = "The keyword {keyword} is already in use"
+keyword = "The keyword {keyword} can't be used. Use Korean or English letters without spaces, not both"
+hangul = "The keyword {keyword} ends in Korean, so it can only expand after a space or punctuation"
+placeholder = "Unknown placeholder: {name}. Put \\ before the brace to use it as text"
+unclosed = "A placeholder is missing its closing brace"
+file = "Couldn't read or write snippets.toml"
+
+[launcher.snippets.warn]
+prefix = "Saved. It overlaps with {keyword}, so one may expand before the other"
+common = "Saved. {keyword} is a common word and may expand by accident. Starting with a symbol such as ; is safer"
+
+[launcher.quicklinks]
+saved = "Quicklink saved"
+confirm = "{name} opens something other than a web address. Confirm it once"
+no_file = "No quicklinks created yet. To change a built-in search, create one with the same name"
+
+[launcher.quicklinks.error]
+name = "Enter a quicklink name"
+duplicate_name = "A quicklink with this name already exists"
+duplicate_keyword = "This keyword is already in use"
+keyword = "Keywords can't contain spaces"
+url = "This address can't be opened. Use a web address, app link, or file path"
+placeholder = "The available placeholders are query, clipboard, and selection"
+file = "Couldn't read or write quicklinks.toml"
+missing = "Couldn't find the quicklink {name}"
+unconfirmed = "Open this quicklink once from the palette first, because it isn't a web address"
+query = "A query is required"
+
+[settings.key.launcher.palette]
+display = "Palette Display"
+close_on_blur = "Close When Focus Is Lost"
+restore_within = "Restore Last Query Within"
+show_preview = "Show Preview"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "Frequency Half-Life (Days)"
+layout_correction = "Correct Korean/English Layout Typos"
+choseong = "Initial Consonant Search"
+transliteration_aliases = "Find English Names in Korean"
+fallbacks = "Fallback Items"
+app_aliases = "App Aliases"
+
+[settings.key.launcher.files]
+include = "Folders to Search"
+exclude = "Folders to Exclude"
+hidden = "Include Hidden Files"
+
+[settings.key.launcher.clipboard]
+enabled = "Record Clipboard History"
+retention_days = "Clipboard Retention (Days)"
+max_text_kb = "Text Item Limit (KB)"
+max_image_mb = "Image Item Limit (MB)"
+max_total_mb = "Clipboard Storage (MB)"
+default_action = "Clipboard Default Action"
+exclude_apps = "Apps Excluded from Clipboard History"
+hide_when_sharing = "Hide Clipboard While Sharing Screen"
+
+[settings.key.launcher.snippets]
+auto_expand = "Expand Snippets Automatically"
+match_across_layouts = "Expand in Any Keyboard Layout"
+exclude_apps = "Apps Without Snippet Expansion"
+
+[settings.key.launcher.calculator]
+currency = "Currency Conversion"
+rates_url = "Exchange Rate Source"
+decimal_places = "Decimal Places"
+
+[settings.key.launcher.sources.apps]
+enabled = "Search Apps"
+in_root = "Include Apps in Main Search"
+max_in_root = "Max Apps in Main Search"
+
+[settings.key.launcher.sources.files]
+enabled = "Search Files"
+in_root = "Include Files in Main Search"
+max_in_root = "Max Files in Main Search"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "Search Clipboard"
+in_root = "Include Clipboard in Main Search"
+max_in_root = "Max Clipboard in Main Search"
+
+[settings.key.launcher.sources.windows]
+enabled = "Search Windows"
+in_root = "Include Windows in Main Search"
+max_in_root = "Max Windows in Main Search"
+
+[settings.key.launcher.sources.snippets]
+enabled = "Search Snippets"
+in_root = "Include Snippets in Main Search"
+max_in_root = "Max Snippets in Main Search"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "Search Quicklinks"
+in_root = "Include Quicklinks in Main Search"
+max_in_root = "Max Quicklinks in Main Search"
+
+[settings.key.launcher.sources.providers]
+enabled = "Search Other Features"
+in_root = "Include Other Features in Main Search"
+max_in_root = "Max Other Features in Main Search"
+
+[settings.section.launcher]
+palette = "Palette"
+search = "Search"
+files = "Files"
+clipboard = "Clipboard"
+snippets = "Snippets"
+calculator = "Calculator"
+
+[settings.section.launcher.sources]
+apps = "Search Sources · Apps"
+files = "Search Sources · Files"
+clipboard = "Search Sources · Clipboard"
+windows = "Search Sources · Windows"
+snippets = "Search Sources · Snippets"
+quicklinks = "Search Sources · Quicklinks"
+providers = "Search Sources · Other Features"
+
+[settings.desc.launcher.calculator]
+currency = "Downloads the full rate table once a day. Your amounts and currencies are never sent"

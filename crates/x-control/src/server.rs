@@ -19,11 +19,31 @@ use tokio::task::JoinHandle;
 
 use crate::{EVENT_METHOD, Request, Response, RpcError, SUBSCRIBE_METHOD};
 
+/// 요청을 보낸 연결.
+#[derive(Clone, Debug)]
+pub struct Peer {
+    /// 상대 프로세스. OS가 알려 주지 않으면 `None`이고, 처리기는 모르는 클라이언트로 다룬다.
+    pub pid: Option<i32>,
+    tx: mpsc::Sender<String>,
+}
+
+impl Peer {
+    /// 이 연결로 알림 한 줄을 보낸다. 상대가 읽지 않아 밀리면 버린다.
+    pub fn notify(&self, method: &str, params: Value) {
+        let _ = self.tx.try_send(line(&json!({ "jsonrpc": "2.0", "method": method, "params": params })));
+    }
+
+    /// 연결 없이 부르는 시험용. 알림은 버려진다.
+    pub fn detached(pid: Option<i32>) -> Self {
+        Self { pid, tx: mpsc::channel(1).0 }
+    }
+}
+
 /// 메서드 처리기. 에이전트가 구현한다.
 #[async_trait::async_trait]
 pub trait ControlHandler: Send + Sync + 'static {
     /// `params`가 없으면 빈 객체 `{}`가 온다.
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError>;
+    async fn call(&self, peer: &Peer, method: &str, params: Value) -> Result<Value, RpcError>;
 
     /// `events.subscribe`. 주제 목록(신호 ID, 커맨드 결과, 모듈 상태)을 받아 알림 `params`의 수신기를 돌려준다.
     /// `Err`는 그대로 응답 오류가 된다. 기본 구현은 구독을 지원하지 않는다.
@@ -134,8 +154,9 @@ async fn accept_loop(listener: UnixListener, handler: Arc<dyn ControlHandler>, m
                 Ok((stream, _)) => {
                     match peer_uid(&stream) {
                         Ok(uid) if uid == my_uid => {
+                            let pid = stream.peer_cred().ok().and_then(|c| c.pid());
                             let (rd, wr) = stream.into_split();
-                            tokio::spawn(serve_conn(rd, wr, handler.clone()));
+                            tokio::spawn(serve_conn(rd, wr, pid, handler.clone()));
                         }
                         Ok(_) => tracing::warn!("제어 소켓: 다른 사용자의 연결을 거부"),
                         Err(e) => tracing::warn!(error = %e, "제어 소켓: 상대 확인 실패"),
@@ -159,9 +180,11 @@ fn line(v: &impl serde::Serialize) -> String {
 pub(crate) async fn serve_conn(
     rd: impl AsyncRead + Unpin,
     mut wr: impl AsyncWrite + Unpin + Send + 'static,
+    pid: Option<i32>,
     handler: Arc<dyn ControlHandler>,
 ) {
     let (tx, mut rx) = mpsc::channel::<String>(256);
+    let peer = Peer { pid, tx: tx.clone() };
     let writer = tokio::spawn(async move {
         while let Some(mut l) = rx.recv().await {
             l.push('\n');
@@ -229,11 +252,16 @@ pub(crate) async fn serve_conn(
         }
         let h = handler.clone();
         let tx2 = tx.clone();
+        let peer = peer.clone();
         // 연결이 끊겨도 진행 중인 커맨드는 끝까지 실행한다 (응답만 버린다).
         tokio::spawn(async move {
             // 처리기 패닉이 연결을 멈춘 채 두지 않도록 오류 응답으로 바꾼다.
-            let res = match futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(h.call(&req.method, params)))
-                .await
+            let res = match futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(h.call(
+                &peer,
+                &req.method,
+                params,
+            )))
+            .await
             {
                 Ok(r) => r,
                 Err(_) => Err(RpcError::internal("handler panicked")),
@@ -252,6 +280,7 @@ pub(crate) async fn serve_conn(
         s.abort();
     }
     drop(tx);
+    drop(peer);
     let _ = writer.await;
 }
 

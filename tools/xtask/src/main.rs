@@ -233,6 +233,17 @@ fn check_deps() -> Result<()> {
             }
         }
     }
+    // 시험용 서명 키와 모의 서버는 제품 바이너리에 들어가면 안 된다 (ADR-009, NFR-SEC-005).
+    for product in ["x-ffi", "xctl"] {
+        let tree = output(
+            Command::new(cargo()).args(["tree", "-p", product, "-e", "normal,build,features"]).current_dir(root()),
+        )?;
+        for f in ["test-key", "mock-server"] {
+            if tree.contains(&format!("feature \"{f}\"")) {
+                errors.push(format!("{product}: 시험용 기능 `{f}`가 켜져 있다"));
+            }
+        }
+    }
     if errors.is_empty() {
         eprintln!("의존 규칙: 통과");
         Ok(())
@@ -252,7 +263,7 @@ fn target_dir() -> PathBuf {
 
 fn bindings() -> Result<()> {
     let r = root();
-    run(Command::new(cargo()).args(["build", "--release", "-p", "x-ffi", "-p", "uniffi-bindgen"]).current_dir(&r))?;
+    run(release_build(&["x-ffi", "uniffi-bindgen"]).current_dir(&r))?;
     let rel = target_dir().join("release");
     let out = r.join("target/uniffi-swift");
     let _ = fs::remove_dir_all(&out);
@@ -286,6 +297,19 @@ fn bindings() -> Result<()> {
     Ok(())
 }
 
+/// 최소 지원 macOS (ADR-013). `apps/macos/Package.swift`의 `platforms`와 같아야 한다.
+const MACOS_MIN: &str = "26.0";
+
+/// 릴리스 빌드. C 의존성(sqlite 등)도 최소 지원 버전에 맞춰 컴파일한다.
+fn release_build(packages: &[&str]) -> Command {
+    let mut c = Command::new(cargo());
+    c.args(["build", "--release"]).env("MACOSX_DEPLOYMENT_TARGET", MACOS_MIN);
+    for p in packages {
+        c.args(["-p", p]);
+    }
+    c
+}
+
 /// `swift build` 공통 인자. `X_SWIFT_SCRATCH`가 있으면 산출물을 그곳에 둔다(기본값은 `apps/macos/.build`).
 fn swift_build() -> Command {
     let mut c = Command::new("swift");
@@ -300,7 +324,7 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(Command::new(cargo()).args(["build", "--release", "-p", "xctl"]).current_dir(&r))?;
+    run(release_build(&["xctl"]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
@@ -337,10 +361,12 @@ fn bundle() -> Result<()> {
   <key>CFBundleVersion</key><string>{version}</string>
   <key>CFBundleDevelopmentRegion</key><string>ko</string>
   <key>CFBundleLocalizations</key><array><string>ko</string><string>en</string></array>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSMinimumSystemVersion</key><string>{MACOS_MIN}</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>잠자기, 재시작, 휴지통 비우기 같은 시스템 동작을 실행합니다.</string>
+  <key>NSMicrophoneUsageDescription</key><string>화면 녹화에 마이크 소리를 함께 담습니다.</string>
+  <key>NSCameraUsageDescription</key><string>화면 녹화에 웹캠 화면을 겹쳐 담습니다.</string>
   <key>NSLocationUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
   <key>CFBundleURLTypes</key>

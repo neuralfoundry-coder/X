@@ -17,9 +17,9 @@ mod server;
 mod server_windows;
 
 pub use client::{ClientError, ControlClient, Notification};
-pub use server::ControlHandler;
 #[cfg(unix)]
 pub use server::ControlServer;
+pub use server::{ControlHandler, Peer};
 #[cfg(windows)]
 pub use server_windows::ControlServer;
 
@@ -27,6 +27,8 @@ pub use server_windows::ControlServer;
 pub const SUBSCRIBE_METHOD: &str = "events.subscribe";
 /// 서버가 보내는 알림의 메서드 이름.
 pub const EVENT_METHOD: &str = "event";
+/// 오래 걸리는 커맨드의 진행 알림: `{"run", "fraction", "text"}` (specs/10 §8.8).
+pub const PROGRESS_METHOD: &str = "progress";
 
 /// 소켓 경로 → 파이프 이름. 경로가 다르면(시험, 다른 데이터 폴더) 이름도 다르다. 대소문자는 구분하지 않는다.
 #[cfg(any(windows, test))]

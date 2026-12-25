@@ -13,12 +13,28 @@ history_days = 90             # 7–365
 
 [settings.diagnostics]
 log_level = "info"
+module_log_levels = {}        # { launcher = "debug" }
+
+[settings.permissions]
+notify_on_revoke = true
+
+[settings.update]
+channel = "stable"            # "stable" | "beta"
+auto_check = true
+auto_download = true
+
+[settings.telemetry]
+usage = false
+crash_reports = false
 
 [command]
 key_mode = "physical"
 chord_timeout_ms = 1500       # 500–5000
 pause_in_fullscreen = false
 activity_retention_days = 30  # 1–365
+script_dirs = ["scripts"]
+script_timeout_s = 30         # 1–600
+radial = []
 
 [command.panel]
 tiles = ["power.awake", "power.battery", "monitor.cpu", "monitor.memory", "input.transform", "window.layout", "launcher.clipboard"]
@@ -37,6 +53,8 @@ frecency_half_life_days = 14  # 1–90
 layout_correction = true
 choseong = true
 transliteration_aliases = true
+fallbacks = ["quicklink:google", "quicklink:naver", "launcher.files.search"]  # 커맨드 ID 또는 quicklink:<이름>
+app_aliases = []              # "앱 ID=이름"
 
 [launcher.sources.apps]
 enabled = true
@@ -56,6 +74,21 @@ enabled = true
 in_root = true
 max_in_root = 5
 
+[launcher.sources.snippets]
+enabled = true
+in_root = true
+max_in_root = 5
+
+[launcher.sources.quicklinks]
+enabled = true
+in_root = true
+max_in_root = 5
+
+[launcher.sources.providers]
+enabled = true
+in_root = true
+max_in_root = 5
+
 [launcher.clipboard]
 enabled = true
 retention_days = 90           # 1–90 (0 = 무제한, Pro)
@@ -66,8 +99,14 @@ default_action = "paste"      # "paste" | "copy"
 exclude_apps = []
 hide_when_sharing = false
 
+[launcher.snippets]
+auto_expand = true
+match_across_layouts = true
+exclude_apps = []
+
 [launcher.calculator]
 currency = false
+rates_url = ""                # 전체 환율표를 주는 https 주소. 비어 있으면 받지 않는다
 decimal_places = 6            # 0–12
 
 [launcher.files]
@@ -281,6 +320,68 @@ max_fps = 20                  # 4–20
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]
 
+[capture]
+enabled = true
+after_capture = ["copy", "thumbnail"]   # "copy" | "save" | "editor" | "thumbnail" | "pin"의 목록
+save_dir = "~/Pictures/Captures"
+name_template = "X {date} {time}"
+format = "png"                 # "png" | "jpeg" | "webp"
+quality = 90                   # jpeg·webp. 1–100
+scale = "native"               # "native" | "1x"
+shutter_sound = false
+
+[capture.area]
+confirm = "release"            # "release" | "adjust"
+freeze = false                 # 화면 멈춤 방식. Wayland에서는 값과 무관하게 멈춤으로 동작
+magnifier = true
+snap = "window"                # "off" | "window" | "element"
+color_format = "hex"           # "hex" | "rgb" | "hsl"
+ratios = ["1:1", "4:3", "16:9", "1280x720"]   # R 키로 차례로 고른다. "가로:세로" 또는 픽셀 크기
+
+[capture.include]
+cursor = false                 # 스크린샷에 포인터 포함
+window_shadow = true
+desktop_icons = true
+pins = true                    # 고정 창을 캡처에 포함
+
+[capture.thumbnail]
+corner = "bottom-right"        # "bottom-right" | "bottom-left" | "top-right" | "top-left"
+timeout = "6s"                 # "2s"–"60s". "0s"는 스스로 닫지 않음
+
+[capture.record]
+format = "mp4"                 # "mp4" | "gif"
+codec = "h264"                 # "h264" | "hevc"
+fps = 60                       # 30 | 60
+gif_fps = 15                   # 10–30
+gif_max_width = 960            # 픽셀. 320–3840
+system_audio = false
+microphone = false
+cursor = true
+countdown = "3s"               # "0s"–"10s"
+show_clicks = false            # Pro
+show_keys = false              # Pro
+webcam = false                 # Pro
+scale = "native"               # "native" | "1x"
+webcam_shape = "circle"        # "circle" | "rounded"
+webcam_corner = "bottom-right"
+webcam_size = 25               # 짧은 변에 대한 백분율. 10–50
+webcam_mirror = true
+
+[capture.ocr]
+languages = ["ko", "en"]
+merge_lines = false            # 줄바꿈을 문단으로 합치기
+
+[capture.history]
+enabled = true                 # false면 캡처 기록을 남기지 않는다
+retention_days = 30            # 0 = 기간 제한 없음
+max_size_mb = 1024             # 64–65536
+
+[capture.redact]               # Pro
+suggest = true
+patterns = ["email", "card", "phone", "api-key"]
+style = "fill"                 # "fill" | "pixelate" | "blur"
+discard_original = false
+custom = []                    # 정규식 목록
 [menubar]
 enabled = true
 manage_others = false         # 다른 앱 항목 관리. 켜면 먼저 설명을 보여주고 묻는다

@@ -4,7 +4,9 @@
 //! - 키(32바이트)는 PAL `Secrets`의 `clipboard.key`. 없으면 만든다.
 //! - 메타데이터(종류, 시각, 고정, 출처 앱, 크기, 해시)는 평문이다. 해시는 키로 묶은 SHA-256이라
 //!   저장소만으로는 내용을 추측해 맞춰 볼 수 없다.
-//! - 최근 200개(와 고정 항목)의 앞 200자만 메모리에 둔다. 본문 검색은 이 캐시에서만 한다.
+//! - 최근 200개(와 고정 항목)의 앞 200자만 메모리에 둔다.
+//! - 본문 검색([`ClipStore::search_all`])은 정규화한 본문을 따로 암호화해 둔 `search` 열을 훑는다.
+//!   결과를 다 쓰면 메모리에 남지 않는다 (FR-LAU-071).
 //! - 로그에 내용을 남기지 않는다.
 
 use std::path::Path;
@@ -15,13 +17,19 @@ use parking_lot::Mutex;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use x_pal::{ClipContent, PalResult, Secrets};
+use x_pal::{ClipContent, ClipFormats, PalResult, Secrets};
 
 use crate::config::ClipboardCfg;
 
 pub const SECRET_KEY: &str = "clipboard.key";
 pub const CACHE_LEN: usize = 200;
 const PREVIEW_CHARS: usize = 200;
+/// 항목마다 검색할 수 있는 본문의 앞부분.
+const SEARCH_CHARS: usize = 64 * 1024;
+/// 한 번에 보여 줄 검색 결과.
+pub const MAX_RESULTS: usize = 1000;
+/// Free로 바뀐 뒤 오래된 항목을 지우지 않고 숨겨 두는 기간 (§11).
+pub const GRACE_DAYS: i64 = 30;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -56,10 +64,10 @@ impl ClipKind {
             Some(ClipKind::Image)
         } else if !c.files.is_empty() {
             Some(ClipKind::Files)
-        } else if c.text.as_deref().is_some_and(|t| !t.is_empty()) {
-            Some(ClipKind::Text)
         } else {
-            None
+            // 색상 값만 든 글은 색상 항목이다 (FR-LAU-083).
+            let t = c.text.as_deref().filter(|t| !t.is_empty())?;
+            Some(if crate::color::parse(t).is_some() { ClipKind::Color } else { ClipKind::Text })
         }
     }
 }
@@ -114,6 +122,15 @@ struct Body {
     files: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     color: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    html: Option<String>,
+    /// JSON 뒤에 이어지는 RTF 바이트 수 (FR-LAU-070).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    rtf_len: usize,
+}
+
+fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 /// 비밀 저장소에서 키를 읽고, 없으면 만들어 넣는다. 읽기 실패는 "잠김"이다 (§11).
@@ -129,6 +146,32 @@ pub fn load_or_create_key(secrets: &dyn Secrets) -> PalResult<[u8; 32]> {
     let key: [u8; 32] = rand::random();
     secrets.set(SECRET_KEY, &key)?;
     Ok(key)
+}
+
+/// 저장소와 키의 짝을 맞춰 연다. `Err(true)`는 "잠김": 키를 읽을 수 없거나, 기록은 있는데 키가 사라졌거나
+/// 맞지 않는다 (§11). 그때 기존 저장소에는 손대지 않는다.
+pub fn open_with_secrets(path: &Path, secrets: &dyn Secrets) -> Result<ClipStore, bool> {
+    let known = secrets.get(SECRET_KEY).map_err(|_| true)?.is_some();
+    if !known && ClipStore::has_items(path) {
+        return Err(true);
+    }
+    let key = load_or_create_key(secrets).map_err(|_| true)?;
+    let store = ClipStore::open(path, key).map_err(|e| {
+        tracing::warn!(target: "launcher", "클립보드 저장소를 열지 못했다: {e}");
+        false
+    })?;
+    if store.readable() { Ok(store) } else { Err(true) }
+}
+
+/// 사용자가 고르면 새 키로 새 저장소를 시작한다 (§11). 읽을 수 없는 옛 저장소는 이름만 바꿔 남긴다.
+pub fn start_over(path: &Path, secrets: &dyn Secrets, now: i64) -> Result<(), String> {
+    let key: [u8; 32] = rand::random();
+    // 키를 쓸 수 없으면 아무것도 바꾸지 않는다.
+    secrets.set(SECRET_KEY, &key).map_err(|e| e.to_string())?;
+    if path.exists() {
+        std::fs::rename(path, path.with_extension(format!("locked-{now}.db"))).map_err(|e| e.to_string())?;
+    }
+    Ok(())
 }
 
 pub struct ClipStore {
@@ -149,6 +192,23 @@ fn db_err(e: rusqlite::Error) -> String {
 }
 
 impl ClipStore {
+    fn has_items(path: &Path) -> bool {
+        path.exists()
+            && Connection::open(path)
+                .and_then(|c| c.query_row("SELECT EXISTS(SELECT 1 FROM items)", [], |r| r.get(0)))
+                .unwrap_or(false)
+    }
+
+    /// 가장 최근 항목이 지금 키로 풀리는가.
+    fn readable(&self) -> bool {
+        let id = self.conn.lock().query_row(
+            "SELECT id FROM items WHERE oversize = 0 AND payload IS NOT NULL ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| r.get::<_, i64>(0),
+        );
+        id.map_or(true, |id| self.get(id).is_some())
+    }
+
     pub fn open(path: &Path, key: [u8; 32]) -> Result<Self, String> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -171,12 +231,18 @@ impl ClipStore {
                 size INTEGER NOT NULL,
                 hash BLOB NOT NULL UNIQUE,
                 oversize INTEGER NOT NULL DEFAULT 0,
-                payload BLOB
+                payload BLOB,
+                search BLOB
             );
             CREATE INDEX IF NOT EXISTS items_last_used ON items(last_used);
             CREATE INDEX IF NOT EXISTS items_seq ON items(seq);",
         )
         .map_err(db_err)?;
+        // 예전 저장소에는 search 열이 없다.
+        let has_search = conn.prepare("SELECT search FROM items LIMIT 0").is_ok();
+        if !has_search {
+            conn.execute_batch("ALTER TABLE items ADD COLUMN search BLOB").map_err(db_err)?;
+        }
         let mut hk = Sha256::new();
         hk.update(key);
         hk.update(b"x.clipboard.hash.v1");
@@ -233,13 +299,22 @@ impl ClipStore {
         self.cipher.decrypt(Nonce::from_slice(n), Payload { msg: ct, aad }).ok()
     }
 
-    /// 본문 직렬화: [u32 BE 길이][JSON 본문][PNG 바이트].
+    /// 본문 직렬화: [u32 BE 길이][JSON 본문][RTF 바이트][PNG 바이트].
     fn encode(c: &ClipContent) -> Vec<u8> {
-        let body = Body { text: c.text.clone(), files: c.files.clone(), color: c.color.clone() };
+        let body = Body {
+            text: c.text.clone(),
+            files: c.files.clone(),
+            color: c.color.clone(),
+            html: c.html.clone(),
+            rtf_len: c.rtf.as_ref().map_or(0, Vec::len),
+        };
         let json = serde_json::to_vec(&body).unwrap_or_default();
         let mut out = Vec::with_capacity(4 + json.len() + c.image_png.as_ref().map_or(0, Vec::len));
         out.extend_from_slice(&(json.len() as u32).to_be_bytes());
         out.extend_from_slice(&json);
+        if let Some(rtf) = &c.rtf {
+            out.extend_from_slice(rtf);
+        }
         if let Some(img) = &c.image_png {
             out.extend_from_slice(img);
         }
@@ -250,11 +325,13 @@ impl ClipStore {
         let len = u32::from_be_bytes(bytes.get(..4)?.try_into().ok()?) as usize;
         let json = bytes.get(4..4 + len)?;
         let body: Body = serde_json::from_slice(json).ok()?;
-        let rest = &bytes[4 + len..];
+        let (rtf, rest) = bytes[4 + len..].split_at_checked(body.rtf_len)?;
         Some(ClipContent {
             text: body.text,
             files: body.files,
             color: body.color,
+            rtf: (!rtf.is_empty()).then(|| rtf.to_vec()),
+            html: body.html,
             image_png: (!rest.is_empty()).then(|| rest.to_vec()),
             ..Default::default()
         })
@@ -273,8 +350,20 @@ impl ClipStore {
         s.chars().take(PREVIEW_CHARS).collect()
     }
 
+    /// 검색용 본문: 정규화한 글이나 파일 이름.
+    fn search_text(c: &ClipContent) -> String {
+        let raw = match (&c.text, c.files.is_empty()) {
+            (Some(t), _) => t.chars().take(SEARCH_CHARS).collect(),
+            (None, false) => c.files.join("\n"),
+            _ => c.color.clone().unwrap_or_default(),
+        };
+        x_hangul::normalize(&raw)
+    }
+
     fn size_of(c: &ClipContent) -> u64 {
-        (c.text.as_ref().map_or(0, String::len)
+        (c.rtf.as_ref().map_or(0, Vec::len)
+            + c.html.as_ref().map_or(0, String::len)
+            + c.text.as_ref().map_or(0, String::len)
             + c.image_png.as_ref().map_or(0, Vec::len)
             + c.files.iter().map(String::len).sum::<usize>()
             + c.color.as_ref().map_or(0, String::len)) as u64
@@ -291,6 +380,14 @@ impl ClipStore {
             .optional()
             .map_err(db_err)?;
         if let Some(id) = existing {
+            // 같은 글을 서식과 함께 다시 복사했으면 새 서식을 보관한다.
+            if (c.rtf.is_some() || c.html.is_some()) && fits(kind, c, size, cfg) {
+                conn.execute(
+                    "UPDATE items SET payload = ?1, size = ?2 WHERE id = ?3 AND oversize = 0",
+                    params![self.encrypt(&Self::encode(c), &hash)?, size as i64, id],
+                )
+                .map_err(db_err)?;
+            }
             conn.execute(
                 "UPDATE items SET last_used = ?1, source_app = COALESCE(?2, source_app),
                  seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM items) WHERE id = ?3",
@@ -310,15 +407,26 @@ impl ClipStore {
             }
             return Ok(Inserted::Bumped(id));
         }
-        let oversize = match kind {
-            ClipKind::Image => size > cfg.max_image_bytes(),
-            _ => c.text.as_ref().map_or(0, String::len) as u64 > cfg.max_text_bytes(),
+        // 서식 때문에 상한을 넘으면 서식만 버리고 글은 남긴다.
+        let plain;
+        let c = if (c.rtf.is_some() || c.html.is_some()) && !fits(kind, c, size, cfg) {
+            plain = ClipContent { rtf: None, html: None, ..c.clone() };
+            &plain
+        } else {
+            c
         };
-        let payload = if oversize { None } else { Some(self.encrypt(&Self::encode(c), &hash)?) };
+        let size = Self::size_of(c);
+        let oversize = !fits(kind, c, size, cfg);
+        let (payload, search) = if oversize {
+            (None, None)
+        } else {
+            let s = self.encrypt(Self::search_text(c).as_bytes(), &search_aad(&hash))?;
+            (Some(self.encrypt(&Self::encode(c), &hash)?), Some(s))
+        };
         conn.execute(
-            "INSERT INTO items (kind, created, last_used, pinned, source_app, size, hash, oversize, payload, seq)
-             VALUES (?1, ?2, ?2, 0, ?3, ?4, ?5, ?6, ?7, (SELECT COALESCE(MAX(seq), 0) + 1 FROM items))",
-            params![kind.as_str(), now, c.source_app, size as i64, hash, oversize as i64, payload],
+            "INSERT INTO items (kind, created, last_used, pinned, source_app, size, hash, oversize, payload, search, seq)
+             VALUES (?1, ?2, ?2, 0, ?3, ?4, ?5, ?6, ?7, ?8, (SELECT COALESCE(MAX(seq), 0) + 1 FROM items))",
+            params![kind.as_str(), now, c.source_app, size as i64, hash, oversize as i64, payload, search],
         )
         .map_err(db_err)?;
         let id = conn.last_insert_rowid();
@@ -465,7 +573,93 @@ impl ClipStore {
     }
 
     pub fn meta(&self, id: i64) -> Option<ClipMeta> {
-        self.cache.lock().iter().find(|m| m.id == id).cloned()
+        if let Some(m) = self.cache.lock().iter().find(|m| m.id == id) {
+            return Some(m.clone());
+        }
+        let row = self
+            .conn
+            .lock()
+            .query_row(&format!("SELECT {META_COLS} FROM items WHERE id = ?1"), params![id], read_meta)
+            .optional()
+            .ok()??;
+        Some(self.with_preview(row))
+    }
+
+    fn with_preview(&self, mut m: ClipMeta) -> ClipMeta {
+        m.preview = self.get(m.id).map(|c| Self::preview_of(&c)).unwrap_or_default();
+        m
+    }
+
+    /// 보관한 모든 항목에서 찾는다. `cancelled`가 참이 되면 멈춘다.
+    /// 잠금을 묶음 단위로만 쥐어 그사이 기록이 밀리지 않게 한다.
+    pub fn search_all(&self, f: &ClipFilter, cancelled: &dyn Fn() -> bool) -> Vec<ClipMeta> {
+        const WORKERS: usize = 4;
+        const BATCH: usize = 512 * WORKERS;
+        let forms = search_forms(&f.text);
+        let mut found = Vec::new();
+        let mut before = i64::MAX;
+        while !cancelled() && found.len() < MAX_RESULTS {
+            type Row = (ClipMeta, i64, Vec<u8>, Option<Vec<u8>>);
+            let rows: Vec<Row> = {
+                let conn = self.conn.lock();
+                let sql = format!(
+                    "SELECT {META_COLS}, seq, hash, search FROM items WHERE seq < ?1 ORDER BY seq DESC LIMIT ?2"
+                );
+                let Ok(mut st) = conn.prepare_cached(&sql) else { break };
+                let rows = st.query_map(params![before, BATCH as i64], |r| {
+                    Ok((read_meta(r)?, r.get(8)?, r.get(9)?, r.get(10)?))
+                });
+                match rows {
+                    Ok(r) => r.filter_map(Result::ok).collect(),
+                    Err(_) => break,
+                }
+            };
+            let Some(last) = rows.last() else { break };
+            before = last.1;
+            let matched = |(m, _, hash, search): &Row| {
+                f.accepts(m)
+                    && (forms.is_empty()
+                        || match search.as_ref().and_then(|b| self.decrypt(b, &search_aad(hash))) {
+                            Some(b) => {
+                                std::str::from_utf8(&b).is_ok_and(|t| forms.iter().any(|q| t.contains(q.as_str())))
+                            }
+                            // search 열이 생기기 전에 기록한 항목
+                            None => self.get(m.id).is_some_and(|c| {
+                                let t = Self::search_text(&c);
+                                forms.iter().any(|q| t.contains(q.as_str()))
+                            }),
+                        }
+                        || app_matches(m, &forms))
+            };
+            // 복호화가 시간의 대부분이라 나눠서 한다 (§10: 10,000개 본문 검색 30 ms).
+            let hits: Vec<bool> = if forms.is_empty() || rows.len() < 256 {
+                rows.iter().map(matched).collect()
+            } else {
+                let matched = &matched;
+                std::thread::scope(|t| {
+                    let parts: Vec<_> = rows
+                        .chunks(rows.len().div_ceil(WORKERS))
+                        .map(|c| (c.len(), t.spawn(move || c.iter().map(matched).collect::<Vec<bool>>())))
+                        .collect();
+                    parts.into_iter().flat_map(|(n, h)| h.join().unwrap_or_else(|_| vec![false; n])).collect()
+                })
+            };
+            found.extend(rows.into_iter().zip(hits).filter(|(_, hit)| *hit).map(|(r, _)| r.0));
+        }
+        found.truncate(MAX_RESULTS);
+        let mut out: Vec<ClipMeta> = found.into_iter().map(|m| self.with_preview(m)).collect();
+        out.sort_by_key(|m| !m.pinned);
+        out
+    }
+
+    /// `cutoff`보다 오래됐고 고정하지 않은 항목 수 (§11의 삭제 예정 개수).
+    pub fn count_older_than(&self, cutoff: i64) -> usize {
+        self.conn
+            .lock()
+            .query_row("SELECT COUNT(*) FROM items WHERE pinned = 0 AND last_used < ?1", params![cutoff], |r| {
+                r.get::<_, i64>(0)
+            })
+            .map_or(0, |n| n as usize)
     }
 
     pub fn touch(&self, id: i64, now: i64) {
@@ -521,26 +715,17 @@ impl ClipStore {
         v
     }
 
-    /// 캐시에서만 찾는다. 원문과 한/영 변환 형태로 부분 일치 (FR-LAU-033만 적용, §4.3).
-    pub fn search(&self, query: &str) -> Vec<ClipMeta> {
-        let q = x_hangul::normalize(query);
-        if q.is_empty() {
-            return self.list();
-        }
-        let mut forms = vec![q.clone()];
-        if let Some(en) = x_hangul::hangul_to_qwerty(&q) {
-            forms.push(en);
-        }
-        // 대소문자가 자모를 가르므로(Shift: ㅖ, ㄲ …) 정규화 전 원문으로 바꾼다.
-        if let Some(j) = x_hangul::qwerty_to_jamo(query.trim()) {
-            forms.push(x_hangul::compose(&j));
-        }
+    /// 캐시에서만 찾는다. 전체 결과가 오기 전에 먼저 보여 줄 것 (FR-LAU-021).
+    pub fn search(&self, f: &ClipFilter) -> Vec<ClipMeta> {
+        let forms = search_forms(&f.text);
         self.list()
             .into_iter()
             .filter(|m| {
-                let p = x_hangul::normalize(&m.preview);
-                let app = m.source_app.as_deref().map(x_hangul::normalize).unwrap_or_default();
-                forms.iter().any(|f| p.contains(f.as_str()) || app.contains(f.as_str()))
+                f.accepts(m)
+                    && (forms.is_empty() || app_matches(m, &forms) || {
+                        let p = x_hangul::normalize(&m.preview);
+                        forms.iter().any(|q| p.contains(q.as_str()))
+                    })
             })
             .collect()
     }
@@ -555,8 +740,150 @@ impl ClipStore {
     }
 }
 
-/// 기록하지 않을 이유 (FR-LAU-074/075). 내용은 보지 않고 표식과 앱만 본다.
-pub fn skip_reason(c: &ClipContent, active_app: Option<&str>, cfg: &ClipboardCfg) -> Option<&'static str> {
+const META_COLS: &str = "id, kind, created, last_used, pinned, source_app, size, oversize";
+
+/// [`META_COLS`] 한 줄. 미리보기는 비워 둔다.
+fn read_meta(r: &rusqlite::Row<'_>) -> rusqlite::Result<ClipMeta> {
+    Ok(ClipMeta {
+        id: r.get(0)?,
+        kind: ClipKind::parse(&r.get::<_, String>(1)?),
+        created: r.get(2)?,
+        last_used: r.get(3)?,
+        pinned: r.get(4)?,
+        source_app: r.get(5)?,
+        size: r.get::<_, i64>(6)? as u64,
+        preview: String::new(),
+        oversize: r.get(7)?,
+    })
+}
+
+/// 본문과 검색 열을 서로 바꿔 끼울 수 없게 한다.
+fn search_aad(hash: &[u8]) -> Vec<u8> {
+    [hash, b"search"].concat()
+}
+
+fn fits(kind: ClipKind, c: &ClipContent, size: u64, cfg: &ClipboardCfg) -> bool {
+    match kind {
+        ClipKind::Image => size <= cfg.max_image_bytes(),
+        _ => {
+            let rich = c.rtf.as_ref().map_or(0, Vec::len) + c.html.as_ref().map_or(0, String::len);
+            (c.text.as_ref().map_or(0, String::len) + rich) as u64 <= cfg.max_text_bytes()
+        }
+    }
+}
+
+/// 원문과 한/영 변환 형태 (FR-LAU-033만 적용, §4.3).
+fn search_forms(query: &str) -> Vec<String> {
+    let q = x_hangul::normalize(query);
+    if q.is_empty() {
+        return Vec::new();
+    }
+    let mut forms = vec![q.clone()];
+    if let Some(en) = x_hangul::hangul_to_qwerty(&q) {
+        forms.push(en);
+    }
+    // 대소문자가 자모를 가르므로(Shift: ㅖ, ㄲ …) 정규화 전 원문으로 바꾼다.
+    if let Some(j) = x_hangul::qwerty_to_jamo(query.trim()) {
+        forms.push(x_hangul::compose(&j));
+    }
+    forms
+}
+
+fn app_matches(m: &ClipMeta, forms: &[String]) -> bool {
+    let Some(app) = m.source_app.as_deref().map(x_hangul::normalize) else { return false };
+    forms.iter().any(|f| app.contains(f.as_str()))
+}
+
+/// 클립보드 화면의 검색 조건 (FR-LAU-071). `종류:이미지 앱:safari 본문`.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClipFilter {
+    pub text: String,
+    pub kind: Option<ClipKind>,
+    pub app: Option<String>,
+    /// 이보다 오래된 항목은 숨긴다. 고정 항목은 남긴다.
+    pub since: Option<i64>,
+}
+
+impl ClipFilter {
+    pub fn parse(q: &str) -> Self {
+        let mut f = Self::default();
+        let mut words = Vec::new();
+        for w in q.split_whitespace() {
+            let kv = w.split_once(':').filter(|(_, v)| !v.is_empty());
+            match kv {
+                Some(("종류" | "kind", v)) if kind_from(v).is_some() => f.kind = kind_from(v),
+                Some(("앱" | "app", v)) => f.app = Some(x_hangul::normalize(v)),
+                _ => words.push(w),
+            }
+        }
+        // 조건이 없으면 공백까지 친 그대로 찾는다.
+        f.text = if f.kind.is_none() && f.app.is_none() { q.trim().to_string() } else { words.join(" ") };
+        f
+    }
+
+    fn accepts(&self, m: &ClipMeta) -> bool {
+        self.kind.is_none_or(|k| k == m.kind)
+            && self.since.is_none_or(|s| m.pinned || m.last_used >= s)
+            && self
+                .app
+                .as_ref()
+                .is_none_or(|a| m.source_app.as_deref().is_some_and(|x| x_hangul::normalize(x).contains(a.as_str())))
+    }
+}
+
+fn kind_from(v: &str) -> Option<ClipKind> {
+    Some(match v.to_lowercase().as_str() {
+        "텍스트" | "글" | "text" => ClipKind::Text,
+        "이미지" | "그림" | "image" => ClipKind::Image,
+        "파일" | "file" | "files" => ClipKind::Files,
+        "색" | "색상" | "color" => ClipKind::Color,
+        _ => return None,
+    })
+}
+
+/// 지금 적용할 보존 규칙 (FR-LAU-077, 078, §11).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Retention {
+    Unlimited,
+    Days(u32),
+    /// Free로 바뀌었다. 90일이 넘은 항목을 숨기기만 하고 `until`에 지운다.
+    Grace {
+        until: i64,
+    },
+}
+
+/// 무제한 보존을 쓴 적이 있는지와 Free로 바뀐 시각. 모듈 상태에 둔다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RetentionState {
+    pub unlimited: bool,
+    pub lapsed_at: Option<i64>,
+}
+
+impl RetentionState {
+    pub fn step(&mut self, configured: u32, pro: bool, now: i64) -> Retention {
+        if configured != 0 {
+            *self = Self::default();
+            return Retention::Days(configured.min(90));
+        }
+        if pro {
+            *self = Self { unlimited: true, lapsed_at: None };
+            return Retention::Unlimited;
+        }
+        if !self.unlimited {
+            return Retention::Days(90);
+        }
+        let until = *self.lapsed_at.get_or_insert(now) + GRACE_DAYS * 86_400;
+        if now < until {
+            return Retention::Grace { until };
+        }
+        *self = Self::default();
+        Retention::Days(90)
+    }
+}
+
+/// 기록하지 않을 이유 (FR-LAU-074/075). 형식 표식과 앱만 본다. 내용을 읽기 전에 부른다.
+pub fn skip_reason(c: &ClipFormats, active_app: Option<&str>, cfg: &ClipboardCfg) -> Option<&'static str> {
     if c.concealed {
         return Some("concealed");
     }
@@ -659,19 +986,122 @@ mod tests {
         let cfg = ClipboardCfg::default();
         store.insert(&text("국민은행 계좌 123"), 1, &cfg).unwrap();
         store.insert(&text("hello world"), 2, &cfg).unwrap();
-        assert_eq!(store.search("계좌").len(), 1);
-        assert_eq!(store.search("ㅗ디ㅣㅐ").len(), 1);
-        assert_eq!(store.search("rPwhk").len(), 1);
+        assert_eq!(store.search(&ClipFilter::parse("계좌")).len(), 1);
+        assert_eq!(store.search(&ClipFilter::parse("ㅗ디ㅣㅐ")).len(), 1);
+        assert_eq!(store.search(&ClipFilter::parse("rPwhk")).len(), 1);
     }
 
     #[test]
     fn skip_rules_fr_lau_074_075() {
         let cfg = ClipboardCfg::default();
-        let c = ClipContent { text: Some("pw".into()), concealed: true, ..Default::default() };
+        let c = ClipFormats { concealed: true, ..Default::default() };
         assert_eq!(skip_reason(&c, None, &cfg), Some("concealed"));
-        let c = ClipContent { text: Some("pw".into()), ..Default::default() };
+        let c = ClipFormats::default();
         assert_eq!(skip_reason(&c, Some("com.1password.1password"), &cfg), Some("excluded_app"));
         assert_eq!(skip_reason(&c, Some("com.apple.TextEdit"), &cfg), None);
+    }
+
+    #[test]
+    fn rich_text_is_kept_encrypted_fr_lau_070() {
+        let path = temp_db("rich");
+        let store = ClipStore::open(&path, [4u8; 32]).unwrap();
+        let cfg = ClipboardCfg { max_text_kb: 1, ..Default::default() };
+        let rich = |t: &str, rtf: &str| ClipContent {
+            rtf: Some(rtf.as_bytes().to_vec()),
+            html: Some("<b>굵게</b>".into()),
+            ..text(t)
+        };
+        let Inserted::New(id) = store.insert(&rich("굵게", "{\\rtf1 A}"), 1, &cfg).unwrap() else { panic!() };
+        let c = store.get(id).unwrap();
+        assert_eq!((c.text.as_deref(), c.html.as_deref()), (Some("굵게"), Some("<b>굵게</b>")));
+        assert_eq!(c.rtf.as_deref(), Some(b"{\\rtf1 A}".as_slice()));
+        // 서식만 다르면 같은 항목이고 새 서식으로 바뀐다. 서식 없이 다시 복사해도 서식을 잃지 않는다.
+        assert_eq!(store.insert(&rich("굵게", "{\\rtf1 B}"), 2, &cfg).unwrap(), Inserted::Bumped(id));
+        assert_eq!(store.insert(&text("굵게"), 3, &cfg).unwrap(), Inserted::Bumped(id));
+        assert_eq!(store.get(id).unwrap().rtf.as_deref(), Some(b"{\\rtf1 B}".as_slice()));
+        // 서식이 상한을 넘으면 글만 남긴다.
+        let Inserted::New(big) = store.insert(&rich("짧은 글", &"x".repeat(5000)), 4, &cfg).unwrap() else {
+            panic!()
+        };
+        let c = store.get(big).unwrap();
+        assert!(c.text.is_some() && c.rtf.is_none() && c.html.is_none());
+        drop(store);
+        let raw = std::fs::read(&path).unwrap();
+        assert!(!raw.windows(5).any(|w| w == b"{\\rtf"));
+    }
+
+    #[test]
+    fn searches_whole_body_beyond_cache_fr_lau_071() {
+        let path = temp_db("all");
+        let store = ClipStore::open(&path, [5u8; 32]).unwrap();
+        let cfg = ClipboardCfg::default();
+        let deep = format!("{}찾을말 끝", "앞부분 ".repeat(200));
+        let src = ClipContent { source_app: Some("com.apple.Safari".into()), ..text(&deep) };
+        store.insert(&src, 1, &cfg).unwrap();
+        for i in 0..700 {
+            store.insert(&text(&format!("항목 {i}")), 2 + i, &cfg).unwrap();
+        }
+        store.insert(&ClipContent { image_png: Some(vec![1]), ..Default::default() }, 1000, &cfg).unwrap();
+        let all = |q: &str| store.search_all(&ClipFilter::parse(q), &|| false);
+        assert!(store.search(&ClipFilter::parse("찾을말")).is_empty(), "캐시에는 없다");
+        let hit = all("찾을말");
+        assert_eq!(hit.len(), 1);
+        assert!(hit[0].preview.starts_with("앞부분"));
+        assert_eq!(store.meta(hit[0].id).unwrap(), hit[0], "캐시 밖의 항목도 읽는다");
+        assert_eq!(all("ckwdmfakf").len(), 1, "자판 오타 보정");
+        assert_eq!(all("종류:이미지").len(), 1);
+        assert_eq!(all("앱:safari 찾을말").len(), 1);
+        assert!(all("앱:chrome 찾을말").is_empty());
+        assert_eq!(all("safari").len(), 1, "출처 앱으로도 찾는다");
+        assert_eq!(all("").len(), 702);
+        assert!(store.search_all(&ClipFilter::parse("항목"), &|| true).is_empty(), "취소하면 멈춘다");
+        assert_eq!(all("a:b").len(), 0);
+        // 검색 열도 평문이 아니다.
+        drop(store);
+        let raw = std::fs::read(&path).unwrap();
+        let needle = "찾을말".as_bytes();
+        assert!(!raw.windows(needle.len()).any(|w| w == needle));
+    }
+
+    /// search 열이 없던 저장소를 열어도 찾을 수 있다.
+    #[test]
+    fn old_store_is_upgraded_fr_lau_071() {
+        let path = temp_db("old");
+        let store = ClipStore::open(&path, [6u8; 32]).unwrap();
+        store.insert(&text("옛 항목"), 1, &ClipboardCfg::default()).unwrap();
+        store.conn.lock().execute_batch("ALTER TABLE items DROP COLUMN search").unwrap();
+        drop(store);
+        let store = ClipStore::open(&path, [6u8; 32]).unwrap();
+        assert_eq!(store.search_all(&ClipFilter::parse("옛"), &|| false).len(), 1);
+    }
+
+    #[test]
+    fn retention_and_grace_fr_lau_078() {
+        const DAY: i64 = 86_400;
+        let mut s = RetentionState::default();
+        assert_eq!(s.step(0, false, 0), Retention::Days(90), "Free의 0은 90일이다");
+        assert_eq!(s.step(30, true, 0), Retention::Days(30));
+        assert_eq!(s.step(0, true, 0), Retention::Unlimited);
+        // Free로 바뀌면 30일 동안 숨기기만 한다.
+        let until = 30 * DAY + 5;
+        assert_eq!(s.step(0, false, 5), Retention::Grace { until });
+        assert_eq!(s.step(0, false, 20 * DAY), Retention::Grace { until });
+        // 그 안에 Pro로 돌아오면 아무것도 잃지 않는다.
+        let mut back = s;
+        assert_eq!(back.step(0, true, 20 * DAY), Retention::Unlimited);
+        assert_eq!(s.step(0, false, until), Retention::Days(90));
+
+        let store = ClipStore::open(&temp_db("grace"), [7u8; 32]).unwrap();
+        let cfg = ClipboardCfg::default();
+        for (t, at) in [("old", 0), ("pinned", 0), ("new", 100 * DAY)] {
+            let Inserted::New(id) = store.insert(&text(t), at, &cfg).unwrap() else { panic!() };
+            store.set_pinned(id, t == "pinned").unwrap();
+        }
+        let since = 100 * DAY - 90 * DAY;
+        assert_eq!(store.count_older_than(since), 1);
+        let shown = store.search_all(&ClipFilter { since: Some(since), ..Default::default() }, &|| false);
+        assert_eq!(shown.len(), 2, "숨기지만 지우지 않는다");
+        assert_eq!(store.count(), 3);
     }
 
     #[test]
