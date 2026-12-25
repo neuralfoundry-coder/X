@@ -232,11 +232,21 @@ pub struct SelectState {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Drag {
-    New { anchor: (f64, f64) },
-    Move { grab: (f64, f64), origin: RectVm },
+    New {
+        anchor: (f64, f64),
+    },
+    Move {
+        grab: (f64, f64),
+        origin: RectVm,
+    },
     /// 잡은 변: 왼, 위, 오른, 아래.
-    Resize { edges: [bool; 4], origin: RectVm },
-    Measure { from: (f64, f64) },
+    Resize {
+        edges: [bool; 4],
+        origin: RectVm,
+    },
+    Measure {
+        from: (f64, f64),
+    },
 }
 
 #[derive(Debug)]
@@ -574,12 +584,7 @@ impl Selection {
         if let Some(r) = self.rect.filter(|_| self.key_anchor.is_none() && self.drag.is_none()) {
             let px = 1.0 / self.scale();
             self.rect = Some(if resize {
-                RectVm::new(
-                    r.x,
-                    r.y,
-                    (r.w + dx).clamp(px, f.right() - r.x),
-                    (r.h + dy).clamp(px, f.bottom() - r.y),
-                )
+                RectVm::new(r.x, r.y, (r.w + dx).clamp(px, f.right() - r.x), (r.h + dy).clamp(px, f.bottom() - r.y))
             } else {
                 RectVm::new(
                     (r.x + dx).clamp(f.x, (f.right() - r.w).max(f.x)),
@@ -723,9 +728,8 @@ impl Selection {
             _ => None,
         };
         let shown = self.rect.or(highlight);
-        let size = shown
-            .map(|r| format!("{} × {}", (r.w * s).round() as i64, (r.h * s).round() as i64))
-            .unwrap_or_default();
+        let size =
+            shown.map(|r| format!("{} × {}", (r.w * s).round() as i64, (r.h * s).round() as i64)).unwrap_or_default();
         let size_at = shown
             .map(|r| (r.x, if r.bottom() + 24.0 > f.bottom() { (r.y - 24.0).max(f.y) } else { r.bottom() + 4.0 }))
             .unwrap_or_default();

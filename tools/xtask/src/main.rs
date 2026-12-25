@@ -306,7 +306,6 @@ fn app_path() -> PathBuf {
 }
 
 fn bundle() -> Result<()> {
-    let r = root();
     let app = app_path();
     let _ = fs::remove_dir_all(&app);
     let macos = app.join("Contents/MacOS");
@@ -338,6 +337,8 @@ fn bundle() -> Result<()> {
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>잠자기, 재시작, 휴지통 비우기 같은 시스템 동작을 실행합니다.</string>
+  <key>NSMicrophoneUsageDescription</key><string>화면 녹화에 마이크 소리를 함께 담습니다.</string>
+  <key>NSCameraUsageDescription</key><string>화면 녹화에 웹캠 화면을 겹쳐 담습니다.</string>
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>{BUNDLE_ID}.url</string>

@@ -179,7 +179,7 @@ async fn fr_cap_001_area_capture_reaches_clipboard_and_thumbnail() {
 }
 
 #[tokio::test]
-async fn fr_cap_002_003_window_capture_passes_shadow_option() {
+async fn fr_cap_002_003_092_window_capture_passes_shadow_option() {
     let t = start("window", FAST).await;
     let mut win = PixelImage::filled(100, 80, 2.0, [9, 9, 9, 255]);
     win.set(0, 0, [0, 0, 0, 0]);
@@ -464,7 +464,7 @@ fn long_page() -> PixelImage {
     let mut p = PixelImage::filled(200, 1000, 2.0, [255; 4]);
     for y in 0..1000u32 {
         for x in 0..180u32 {
-            let v = (u64::from(y / 2 + 1) * 0x9E37_79B9 ^ u64::from(x / 5) * 0x85EB_CA6B).wrapping_mul(0xC2B2_AE35);
+            let v = ((u64::from(y / 2 + 1) * 0x9E37_79B9) ^ (u64::from(x / 5) * 0x85EB_CA6B)).wrapping_mul(0xC2B2_AE35);
             if (v >> 17) & 3 == 0 {
                 p.set(x, y, [0, 0, 0, 255]);
             }
@@ -573,7 +573,7 @@ async fn fr_cap_042_pins_restore_undo_and_limit() {
 }
 
 #[tokio::test]
-async fn fr_cap_090_091_own_windows_excluded_except_pins() {
+async fn fr_cap_090_091_093_own_windows_excluded_except_pins() {
     let t = start("own", FAST).await;
     t.cmd("capture.pin.area").await.unwrap();
     t.area(0.0, 0.0, 10.0, 10.0).await;

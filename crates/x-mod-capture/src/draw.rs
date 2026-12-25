@@ -236,7 +236,7 @@ pub fn patch_prim(base: &PixelImage, r: &RectVm, style: RedactStyle, strength: f
 
 fn premul(img: &[u8], w: u32, h: u32) -> Option<Pixmap> {
     let mut p = Pixmap::new(w, h)?;
-    for (d, s) in p.data_mut().chunks_exact_mut(4).zip(img.chunks_exact(4)) {
+    for (d, s) in p.data_mut().as_chunks_mut::<4>().0.iter_mut().zip(img.as_chunks::<4>().0) {
         let a = u32::from(s[3]);
         for k in 0..3 {
             d[k] = ((u32::from(s[k]) * a + 127) / 255) as u8;
@@ -285,7 +285,7 @@ pub fn render(base: &PixelImage, doc: &Doc, t: &dyn TextRenderer) -> PixelImage 
         for p in &prims {
             draw(&mut pix, p, t);
         }
-        for (d, s) in out.rgba.chunks_exact_mut(4).zip(pix.pixels()) {
+        for (d, s) in out.rgba.as_chunks_mut::<4>().0.iter_mut().zip(pix.pixels()) {
             let c = s.demultiply();
             d.copy_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
         }

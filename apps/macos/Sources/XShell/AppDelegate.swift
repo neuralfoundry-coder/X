@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var status = StatusBarController(bridge: bridge)
     lazy var panel = PanelController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
+    lazy var capture = CaptureController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
@@ -75,6 +76,7 @@ extension AppDelegate: ViewRouter {
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("capture."): capture.route(k, json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
     }
@@ -88,6 +90,8 @@ extension AppDelegate: ViewRouter {
             switch r.permission {
             case "input-monitoring": anchor = "Privacy_ListenEvent"
             case "screen-recording": anchor = "Privacy_ScreenCapture"
+            case "microphone": anchor = "Privacy_Microphone"
+            case "camera": anchor = "Privacy_Camera"
             default: anchor = "Privacy_Accessibility"
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }

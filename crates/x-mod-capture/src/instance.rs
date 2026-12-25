@@ -593,7 +593,7 @@ impl Inner {
             let w = w.clone();
             // 요소를 읽지 못하면 창 맞춤으로 동작한다 (FR-CAP-012).
             let r = self.ctx.blocking(move |p| p.capture.elements(&w)).await.unwrap_or_default();
-            elements = r.into_iter().map(|r| rv(r)).collect();
+            elements = r.into_iter().map(rv).collect();
         }
         let exact = matches!(purpose, Purpose::Color { .. } | Purpose::Ruler);
         let mut frozen = HashMap::new();

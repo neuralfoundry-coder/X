@@ -75,7 +75,7 @@ pub fn resize(img: &PixelImage, w: u32, h: u32) -> PixelImage {
         for (i, &(x0, x1)) in xs.iter().enumerate() {
             let (mut c, mut a, mut n) = ([0u64; 3], 0u64, 0u64);
             for y in y0..y1 {
-                for p in img.rgba[(y * stride + x0) * 4..(y * stride + x1) * 4].chunks_exact(4) {
+                for p in img.rgba[(y * stride + x0) * 4..(y * stride + x1) * 4].as_chunks::<4>().0 {
                     let al = u64::from(p[3]);
                     for k in 0..3 {
                         c[k] += u64::from(p[k]) * al;
@@ -136,11 +136,11 @@ pub fn encode(img: &PixelImage, format: Format, quality: u8) -> Result<Vec<u8>, 
             e.set_source_srgb(png::SrgbRenderingIntent::Perceptual);
             let ppm = (dpi / 0.0254).round() as u32;
             e.set_pixel_dims(Some(png::PixelDimensions { xppu: ppm, yppu: ppm, unit: png::Unit::Meter }));
-            let opaque = img.rgba.chunks_exact(4).all(|p| p[3] == 255);
+            let opaque = img.rgba.as_chunks::<4>().0.iter().all(|p| p[3] == 255);
             e.set_color(if opaque { png::ColorType::Rgb } else { png::ColorType::Rgba });
             let mut w = e.write_header().map_err(|e| e.to_string())?;
             if opaque {
-                let rgb: Vec<u8> = img.rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+                let rgb: Vec<u8> = img.rgba.as_chunks::<4>().0.iter().flat_map(|p| [p[0], p[1], p[2]]).collect();
                 w.write_image_data(&rgb).map_err(|e| e.to_string())?;
             } else {
                 w.write_image_data(&img.rgba).map_err(|e| e.to_string())?;
@@ -154,7 +154,9 @@ pub fn encode(img: &PixelImage, format: Format, quality: u8) -> Result<Vec<u8>, 
             // 투명한 곳은 흰색 위에 얹는다.
             let rgb: Vec<u8> = img
                 .rgba
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .flat_map(|p| {
                     let a = u32::from(p[3]);
                     [p[0], p[1], p[2]].map(|c| ((u32::from(c) * a + 255 * (255 - a) + 127) / 255) as u8)
@@ -186,7 +188,7 @@ fn webp_with_dpi(simple: &[u8], img: &PixelImage, dpi: u32) -> Vec<u8> {
     if body.starts_with(b"VP8X") {
         body.drain(..18);
     }
-    let alpha = img.rgba.chunks_exact(4).any(|p| p[3] != 255);
+    let alpha = img.rgba.as_chunks::<4>().0.iter().any(|p| p[3] != 255);
     let mut tiff = b"II*\0\x08\0\0\0\x03\0".to_vec();
     for (tag, ty, off) in [(0x011A_u16, 5u16, 50u32), (0x011B, 5, 58), (0x0128, 3, 2)] {
         tiff.extend(tag.to_le_bytes());
@@ -232,7 +234,9 @@ pub fn decode_png(bytes: &[u8]) -> Result<PixelImage, String> {
     let scale = r.info().pixel_dims.map_or(1.0, |p| (f64::from(p.xppu) * 0.0254 / 72.0) as f32);
     let rgba = match info.color_type {
         png::ColorType::Rgba => buf,
-        png::ColorType::GrayscaleAlpha => buf.chunks_exact(2).flat_map(|p| [p[0], p[0], p[0], p[1]]).collect(),
+        png::ColorType::GrayscaleAlpha => {
+            buf.as_chunks::<2>().0.iter().flat_map(|p| [p[0], p[0], p[0], p[1]]).collect()
+        }
         _ => return Err("unexpected color type".into()),
     };
     Ok(PixelImage { w: info.width, h: info.height, scale: (scale * 100.0).round() / 100.0, rgba })
@@ -243,7 +247,7 @@ pub fn mostly_black(img: &PixelImage) -> bool {
     let n = img.rgba.len() / 4;
     let step = (n / 4096).max(1);
     let (mut black, mut total) = (0usize, 0usize);
-    for p in img.rgba.chunks_exact(4).step_by(step) {
+    for p in img.rgba.as_chunks::<4>().0.iter().step_by(step) {
         total += 1;
         black += usize::from(p[3] == 255 && p[0] < 4 && p[1] < 4 && p[2] < 4);
     }
