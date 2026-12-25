@@ -260,6 +260,32 @@ fn fr_cap_038_images_are_decoded_in_the_worker() {
     assert!(decode_image(&Real, &File::open(t.path()).unwrap()).is_err(), "폴더");
 }
 
+/// FR-CAP-038: Linux와 Windows는 순수 Rust 해독기를 쓴다. HEIC는 풀지 못한다.
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn fr_cap_038_portable_images_are_decoded_in_the_worker() {
+    use x_ipc::media::{MediaError, decode_bytes, decode_image};
+    let png = include_bytes!("../../../crates/x-pal-macos/src/capture/testdata/qr.png");
+    let t = tempfile::tempdir().unwrap();
+    let src = t.path().join("a.png");
+    std::fs::write(&src, png).unwrap();
+    let want = decode_bytes(&Real, png).unwrap();
+    assert_eq!((want.w, want.h), (222, 222));
+    assert!(want.rgba.as_chunks::<4>().0.iter().any(|c| c[0] < 40));
+    assert!(want.rgba.as_chunks::<4>().0.iter().any(|c| c[0] > 215));
+    assert_eq!(decode_image(&Real, &File::open(&src).unwrap()).unwrap(), want);
+    let bad = |b: &[u8]| matches!(decode_bytes(&Real, b), Err(MediaError::Failed(Failure::UnknownFormat)));
+    assert!(bad(b"not an image") && bad(&[]));
+    // 폭이 거대하다고 적힌 PNG.
+    let mut huge = png.to_vec();
+    huge[16..24].copy_from_slice(&[0x7f, 0xff, 0xff, 0xff, 0x7f, 0xff, 0xff, 0xff]);
+    assert!(decode_bytes(&Real, &huge).is_err());
+    for n in [20, 60] {
+        assert!(decode_bytes(&Real, &png[..n]).is_err());
+    }
+    assert!(decode_image(&Real, &File::open(t.path()).unwrap()).is_err(), "폴더");
+}
+
 #[test]
 fn fr_cap_052_gif_is_written_by_the_worker() {
     use x_ipc::media::GifJob;

@@ -1,7 +1,8 @@
 //! XDG 데스크톱 포털. 요청은 핸들을 돌려주고 결과는 `Response` 신호로 온다.
 
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 
 use parking_lot::Mutex;
@@ -210,6 +211,82 @@ impl Keyboard {
             }
         }
         Ok(())
+    }
+}
+
+/// 화면 공유 세션. 무엇을 내보일지는 데스크톱의 선택 창에서 사용자가 고른다. 버리면 공유가 끝난다.
+pub struct Cast {
+    conn: Connection,
+    session: OwnedObjectPath,
+    /// 사용자가 데스크톱의 표시에서 공유를 끝냈다.
+    closed: Arc<AtomicBool>,
+    node: u32,
+    pub size: Option<(i32, i32)>,
+    /// 논리 좌표의 왼쪽 위. 화면일 때만 있다.
+    pub at: Option<(i32, i32)>,
+}
+
+const SCREEN_CAST: &str = "org.freedesktop.portal.ScreenCast";
+
+impl Cast {
+    pub fn available(buses: &Buses) -> bool {
+        let Ok(c) = buses.session() else { return false };
+        proxy(&c, NAME, PATH, SCREEN_CAST).and_then(|p| crate::bus::prop::<u32>(&p, "version")).is_ok()
+    }
+
+    /// `types`: 1 화면, 2 창. PipeWire에 붙을 파일도 함께 준다.
+    pub fn start(buses: &Buses, types: u32, cursor: bool) -> PalResult<(Self, std::os::fd::OwnedFd)> {
+        let conn = buses.own_session()?;
+        let p = proxy(&conn, NAME, PATH, SCREEN_CAST)?;
+        let session = create_session(&conn, &p)?;
+        let closed = Arc::new(AtomicBool::new(false));
+        let c = closed.clone();
+        let rule = SignalRule::new("org.freedesktop.portal.Session", "Closed").at(&session);
+        on_signals(&conn, &[rule], "x-cast", move |_| {
+            c.store(true, Ordering::Relaxed);
+            false
+        })?;
+        let mut me = Self { conn, session, closed, node: 0, size: None, at: None };
+        let s = || me.session.clone();
+        request(&me.conn, &p, "SelectSources", |t| {
+            let o = [
+                ("handle_token", t.to_string().into()),
+                ("types", types.into()),
+                ("multiple", false.into()),
+                // 1 숨김, 2 그림에 넣음.
+                ("cursor_mode", (if cursor { 2u32 } else { 1 }).into()),
+            ];
+            (s(), Options::from(o))
+        })?;
+        let mut r =
+            request(&me.conn, &p, "Start", |t| (s(), "", Options::from([("handle_token", t.to_string().into())])))?;
+        let list: Vec<(u32, Results)> =
+            r.remove("streams").and_then(|v| v.try_into().ok()).ok_or(PalError::NotFound)?;
+        let (node, mut o) = list.into_iter().next().ok_or(PalError::NotFound)?;
+        let mut pair = |k: &str| o.remove(k).and_then(|v| <(i32, i32)>::try_from(v).ok());
+        let (size, at) = (pair("size"), pair("position"));
+        let fd: zbus::zvariant::OwnedFd = call(&p, "OpenPipeWireRemote", &(s(), Options::new()))?;
+        (me.node, me.size, me.at) = (node, size, at);
+        Ok((me, fd.into()))
+    }
+}
+
+impl Cast {
+    pub fn node(&self) -> u32 {
+        self.node
+    }
+
+    pub fn open(&self) -> bool {
+        !self.closed.load(Ordering::Relaxed)
+    }
+}
+
+impl Drop for Cast {
+    fn drop(&mut self) {
+        if let Ok(p) = proxy(&self.conn, NAME, self.session.as_str(), "org.freedesktop.portal.Session") {
+            let _ = call::<_, ()>(&p, "Close", &());
+        }
+        let _ = self.conn.clone().close();
     }
 }
 

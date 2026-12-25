@@ -26,7 +26,7 @@ pub struct X11Capture {
     last: Mutex<Option<Instant>>,
 }
 
-fn overlap(a: Rect, b: Rect) -> Option<Rect> {
+pub fn overlap(a: Rect, b: Rect) -> Option<Rect> {
     let (x, y) = (a.x.max(b.x), a.y.max(b.y));
     let r = Rect::new(x, y, a.right().min(b.right()) - x, a.bottom().min(b.bottom()) - y);
     (r.w > 0 && r.h > 0).then_some(r)
@@ -68,6 +68,11 @@ struct Top {
 }
 
 impl X11Capture {
+    /// 바깥 도구에 넘길 디스플레이 이름.
+    pub fn display(&self) -> String {
+        self.x.display_name()
+    }
+
     pub fn new(x: &Arc<X11>) -> PalResult<Self> {
         let x = x.another()?;
         x.conn.composite_query_version(0, 4).map_err(err)?.reply().map_err(err)?;
