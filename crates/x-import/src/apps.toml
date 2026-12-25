@@ -1,0 +1,253 @@
+# 앱별 형식 정의 (FR-SET-022). 공개된 동작, 내보내기 파일, 문서로만 적는다. 소스 코드는 보지 않는다.
+#
+# verified: 실제 앱으로 확인한 버전 범위 "최소..최대". 비어 있으면 아직 확인하지 못한 형식이라
+#           미리보기에서 경고하고 시도할지 묻는다.
+# paths:    자동으로 읽는 자리. 앞에서부터 처음 있는 것을 쓴다.
+# exports:  사용자가 내보낸 파일로 받는 확장자.
+# map:      원본 키(점 경로, 여러 개면 처음 있는 것) → X 설정 키.
+# shortcuts: 원본 키 → 커맨드 ID. shortcut_root가 있으면 그 표 안에서 찾는다.
+# skip:     옮기지 못하는 것과 안내 문구.
+# conflicts: 같은 시스템 자원을 두고 다투는 X 모듈 (FR-SET-047).
+
+[[app]]
+id = "raycast"
+name = "Raycast"
+bundle_ids = ["com.raycast.macos"]
+modules = ["launcher", "command"]
+format = "raycast"
+exports = ["json"]
+hotkeys = ["Alt+Space"]
+skip = [
+  { label = "Extensions", hint = "import.hint.extensions" },
+  { label = "Clipboard History, Notes, AI", hint = "import.hint.content" },
+  { label = "Hotkeys, Aliases", hint = "import.hint.encrypted" },
+]
+
+[[app]]
+id = "alfred"
+name = "Alfred"
+bundle_ids = ["com.runningwithcrayons.Alfred"]
+modules = ["launcher", "command"]
+format = "alfred"
+paths = ["~/Library/Application Support/Alfred/Alfred.alfredpreferences"]
+exports = ["alfredsnippets", "alfredpreferences"]
+hotkeys = ["Alt+Space"]
+skip = [
+  { label = "Clipboard History", hint = "import.hint.content" },
+  { label = "Themes", hint = "import.hint.look" },
+]
+
+[[app]]
+id = "rectangle"
+name = "Rectangle"
+bundle_ids = ["com.knollsoft.Rectangle"]
+modules = ["window"]
+paths = ["~/Library/Preferences/com.knollsoft.Rectangle.plist"]
+exports = ["json", "plist"]
+shortcut_root = "shortcuts"
+map = [
+  { from = ["defaults.gapSize.float", "gapSize"], to = "window.gap", kind = "int", min = 0, max = 64 },
+  { from = ["defaults.disabledApps.string", "disabledApps"], to = "window.ignore", kind = "list" },
+  { from = ["defaults.subsequentExecutionMode.int", "subsequentExecutionMode"], to = "window.snap.cross_display", kind = "enum", values = { "1" = true, "2" = false }, approx = true },
+]
+skip = [{ label = "Todo mode", hint = "import.hint.no_match" }]
+[app.shortcuts]
+leftHalf = "window.snap.left-half"
+rightHalf = "window.snap.right-half"
+topHalf = "window.snap.top-half"
+bottomHalf = "window.snap.bottom-half"
+topLeft = "window.snap.top-left"
+topRight = "window.snap.top-right"
+bottomLeft = "window.snap.bottom-left"
+bottomRight = "window.snap.bottom-right"
+firstThird = "window.snap.first-third"
+centerThird = "window.snap.center-third"
+lastThird = "window.snap.last-third"
+firstTwoThirds = "window.snap.first-two-thirds"
+lastTwoThirds = "window.snap.last-two-thirds"
+topLeftSixth = "window.snap.top-left-sixth"
+topCenterSixth = "window.snap.top-center-sixth"
+topRightSixth = "window.snap.top-right-sixth"
+bottomLeftSixth = "window.snap.bottom-left-sixth"
+bottomCenterSixth = "window.snap.bottom-center-sixth"
+bottomRightSixth = "window.snap.bottom-right-sixth"
+maximize = "window.snap.maximize"
+almostMaximize = "window.snap.almost-maximize"
+center = "window.snap.center"
+restore = "window.snap.restore"
+nextDisplay = "window.display.next"
+previousDisplay = "window.display.previous"
+
+[[app]]
+id = "magnet"
+name = "Magnet"
+bundle_ids = ["com.crowdcafe.windowmagnet"]
+modules = ["window"]
+# 샌드박스 앱이라 설정 자리에 접근하지 않는다. 대신 같은 단축키 세트를 권한다 (FR-SET-023).
+suggest_set = "magnet"
+
+[[app]]
+id = "loop"
+name = "Loop"
+bundle_ids = ["com.MrKai77.Loop"]
+modules = ["window", "command"]
+format = "loop"
+exports = ["json"]
+skip = [{ label = "Preview, Colors", hint = "import.hint.look" }]
+[app.shortcuts]
+leftHalf = "window.snap.left-half"
+rightHalf = "window.snap.right-half"
+topHalf = "window.snap.top-half"
+bottomHalf = "window.snap.bottom-half"
+topLeftQuarter = "window.snap.top-left"
+topRightQuarter = "window.snap.top-right"
+bottomLeftQuarter = "window.snap.bottom-left"
+bottomRightQuarter = "window.snap.bottom-right"
+leftThird = "window.snap.first-third"
+horizontalCenterThird = "window.snap.center-third"
+rightThird = "window.snap.last-third"
+leftTwoThirds = "window.snap.first-two-thirds"
+rightTwoThirds = "window.snap.last-two-thirds"
+maximize = "window.snap.maximize"
+almostMaximize = "window.snap.almost-maximize"
+center = "window.snap.center"
+initialFrame = "window.snap.restore"
+nextScreen = "window.display.next"
+previousScreen = "window.display.previous"
+
+[[app]]
+id = "hidden-bar"
+name = "Hidden Bar"
+bundle_ids = ["com.dwarvesv.minimalbar"]
+modules = ["menubar"]
+conflicts = "menubar"
+paths = ["~/Library/Preferences/com.dwarvesv.minimalbar.plist"]
+exports = ["plist"]
+map = [{ from = ["numberOfSecondForAutoHide"], to = "menubar.reveal.rehide_after", kind = "seconds", min = 0, max = 600 }]
+skip = [{ label = "Item order", hint = "import.hint.no_match" }]
+[app.shortcuts]
+globalKey = "menubar.hidden.toggle"
+
+[[app]]
+id = "ice"
+name = "Ice"
+bundle_ids = ["com.jordanbaird.Ice"]
+modules = ["menubar"]
+conflicts = "menubar"
+paths = ["~/Library/Preferences/com.jordanbaird.Ice.plist"]
+exports = ["plist"]
+map = [
+  { from = ["RehideInterval"], to = "menubar.reveal.rehide_after", kind = "seconds", min = 0, max = 600 },
+  { from = ["ShowOnClick"], to = "menubar.reveal.on_click", kind = "bool" },
+  { from = ["ShowOnHover"], to = "menubar.reveal.on_hover", kind = "bool" },
+  { from = ["ShowOnScroll"], to = "menubar.reveal.on_scroll", kind = "bool" },
+]
+skip = [{ label = "Menu bar appearance", hint = "import.hint.look" }, { label = "Sections", hint = "import.hint.arrange" }]
+
+[[app]]
+id = "bartender"
+name = "Bartender"
+bundle_ids = ["com.surteesstudios.Bartender"]
+modules = ["menubar", "context"]
+conflicts = "menubar"
+skip = [{ label = "Triggers, Presets", hint = "import.hint.rules" }, { label = "Sections", hint = "import.hint.arrange" }]
+
+[[app]]
+id = "aldente"
+name = "AlDente"
+bundle_ids = ["com.apphousekitchen.aldente-pro"]
+modules = ["power"]
+conflicts = "power"
+paths = ["~/Library/Preferences/com.apphousekitchen.aldente-pro.plist"]
+exports = ["plist"]
+map = [{ from = ["chargeVal"], to = "power.charge.limit", kind = "int", min = 80, max = 100 }]
+skip = [{ label = "Schedule, Heat Protection, Calibration, Discharge", hint = "import.hint.rules" }]
+
+[[app]]
+id = "amphetamine"
+name = "Amphetamine"
+bundle_ids = ["com.if.Amphetamine"]
+modules = ["power", "context"]
+skip = [{ label = "Triggers", hint = "import.hint.rules" }]
+
+[[app]]
+id = "linearmouse"
+name = "LinearMouse"
+bundle_ids = ["com.lujjjh.LinearMouse"]
+modules = ["input"]
+conflicts = "input"
+format = "linearmouse"
+paths = ["~/.config/linearmouse/linearmouse.json"]
+exports = ["json"]
+
+[[app]]
+id = "mos"
+name = "Mos"
+bundle_ids = ["com.caldis.Mos"]
+modules = ["input"]
+conflicts = "input"
+paths = ["~/Library/Preferences/com.caldis.Mos.plist"]
+exports = ["plist"]
+map = [
+  { from = ["smooth"], to = "input.default.scroll.smooth", kind = "bool" },
+  { from = ["step"], to = "input.default.scroll.step", kind = "int", min = 10, max = 200, approx = true },
+  { from = ["speed"], to = "input.default.scroll.gain", kind = "float", min = 1, max = 10, approx = true },
+  { from = ["duration"], to = "input.default.scroll.duration_ms", kind = "int", scale = 75, min = 80, max = 1000, approx = true },
+]
+skip = [{ label = "Reverse", hint = "import.hint.direction" }, { label = "Exceptions", hint = "import.hint.per_app" }]
+
+[[app]]
+id = "stats"
+name = "Stats"
+bundle_ids = ["eu.exelban.Stats"]
+modules = ["monitor"]
+paths = ["~/Library/Preferences/eu.exelban.Stats.plist"]
+exports = ["plist"]
+map = [
+  { from = ["CPU_state"], to = "monitor.widgets.cpu.enabled", kind = "bool" },
+  { from = ["RAM_state"], to = "monitor.widgets.memory.enabled", kind = "bool" },
+  { from = ["Network_state"], to = "monitor.widgets.network.enabled", kind = "bool" },
+  { from = ["CPU_updateInterval"], to = "monitor.interval", kind = "enum", values = { "1" = "1s", "2" = "2s", "3" = "2s", "5" = "5s", "10" = "10s", "15" = "10s", "30" = "10s", "60" = "10s" }, approx = true },
+]
+skip = [{ label = "Widgets", hint = "import.hint.look" }]
+
+# 창 관리 단축키 세트 (FR-SET-023)
+[sets.rectangle]
+"window.snap.left-half" = "Ctrl+Alt+Left"
+"window.snap.right-half" = "Ctrl+Alt+Right"
+"window.snap.top-half" = "Ctrl+Alt+Up"
+"window.snap.bottom-half" = "Ctrl+Alt+Down"
+"window.snap.top-left" = "Ctrl+Alt+U"
+"window.snap.top-right" = "Ctrl+Alt+I"
+"window.snap.bottom-left" = "Ctrl+Alt+J"
+"window.snap.bottom-right" = "Ctrl+Alt+K"
+"window.snap.first-third" = "Ctrl+Alt+D"
+"window.snap.center-third" = "Ctrl+Alt+F"
+"window.snap.last-third" = "Ctrl+Alt+G"
+"window.snap.first-two-thirds" = "Ctrl+Alt+E"
+"window.snap.last-two-thirds" = "Ctrl+Alt+T"
+"window.snap.maximize" = "Ctrl+Alt+Enter"
+"window.snap.center" = "Ctrl+Alt+C"
+"window.snap.restore" = "Ctrl+Alt+Backspace"
+"window.display.next" = "Cmd+Ctrl+Alt+Right"
+"window.display.previous" = "Cmd+Ctrl+Alt+Left"
+
+[sets.magnet]
+"window.snap.left-half" = "Ctrl+Alt+Left"
+"window.snap.right-half" = "Ctrl+Alt+Right"
+"window.snap.top-half" = "Ctrl+Alt+Up"
+"window.snap.bottom-half" = "Ctrl+Alt+Down"
+"window.snap.top-left" = "Ctrl+Alt+U"
+"window.snap.top-right" = "Ctrl+Alt+I"
+"window.snap.bottom-left" = "Ctrl+Alt+J"
+"window.snap.bottom-right" = "Ctrl+Alt+K"
+"window.snap.first-third" = "Ctrl+Alt+D"
+"window.snap.center-third" = "Ctrl+Alt+F"
+"window.snap.last-third" = "Ctrl+Alt+G"
+"window.snap.first-two-thirds" = "Ctrl+Alt+E"
+"window.snap.last-two-thirds" = "Ctrl+Alt+T"
+"window.snap.maximize" = "Ctrl+Alt+Enter"
+"window.snap.center" = "Ctrl+Alt+C"
+"window.snap.restore" = "Ctrl+Alt+Backspace"
+"window.display.next" = "Cmd+Ctrl+Alt+Right"
+"window.display.previous" = "Cmd+Ctrl+Alt+Left"
