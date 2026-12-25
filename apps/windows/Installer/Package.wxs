@@ -23,6 +23,8 @@
       <ComponentGroupRef Id="Shell" />
       <ComponentRef Id="Cli" />
       <ComponentRef Id="Url" />
+      <ComponentRef Id="Worker" />
+      <ComponentRef Id="Archive" />
     </Feature>
   </Package>
 
@@ -48,6 +50,46 @@
     <Component Id="Cli" Directory="INSTALLFOLDER">
       <File Id="XctlExe" Source="$(var.CliDir)\xctl.exe" KeyPath="yes" />
       <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+    </Component>
+
+    <!-- 압축 파일과 이미지를 해석하는 격리 프로세스. 에이전트가 X.exe 옆에서 찾는다.
+         AppContainer로 띄우려면 "모든 응용 프로그램 패키지"가 읽을 수 있는 자리여야 하고, Program Files가 그렇다. -->
+    <Component Id="Worker" Directory="INSTALLFOLDER">
+      <File Id="XWorkerExe" Source="$(var.CliDir)\x-worker.exe" KeyPath="yes" />
+    </Component>
+
+    <!-- 압축 형식 (FR-ARC-080, 081). 기본 앱 목록에 후보로만 올린다. 고르는 것은 사용자다.
+         형식 목록은 x-mod-archive의 연결 목록과 같다. RegisteredApplications의 이름 X는 x-pal-windows가 설정을 열 때 쓴다. -->
+    <Component Id="Archive" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKLM" Key="Software\Classes\X.Archive">
+        <RegistryValue Type="string" Value="!(loc.ArchiveType)" KeyPath="yes" />
+        <RegistryKey Key="DefaultIcon">
+          <RegistryValue Type="string" Value="&quot;[#XExe]&quot;,0" />
+        </RegistryKey>
+        <RegistryKey Key="shell\open\command">
+          <RegistryValue Type="string" Value="&quot;[#XExe]&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\X\Capabilities">
+        <RegistryValue Name="ApplicationName" Type="string" Value="X" />
+        <RegistryValue Name="ApplicationDescription" Type="string" Value="!(loc.ArchiveApp)" />
+      </RegistryKey>
+      <RegistryValue Root="HKLM" Key="Software\RegisteredApplications" Name="X" Type="string" Value="Software\X\Capabilities" />
+      <?foreach ext in zip;7z;rar;alz;tar;gz;tgz;bz2;tbz;xz;txz;zst;lz4;lzh;cab;cpio;arj ?>
+      <RegistryValue Root="HKLM" Key="Software\X\Capabilities\FileAssociations" Name=".$(var.ext)" Type="string" Value="X.Archive" />
+      <RegistryValue Root="HKLM" Key="Software\Classes\.$(var.ext)\OpenWithProgids" Name="X.Archive" Type="string" Value="" />
+      <!-- 기본 앱이 아니어도 나오는 탐색기 메뉴. Windows 11에서는 "추가 옵션 표시" 안에 있다. -->
+      <RegistryKey Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.ext)\shell\X.Extract">
+        <RegistryValue Type="string" Value="!(loc.MenuExtract)" />
+        <RegistryValue Name="Icon" Type="string" Value="&quot;[#XExe]&quot;,0" />
+        <RegistryValue Key="command" Type="string" Value="&quot;[#XExe]&quot; --archive archive.extract.smart &quot;%1&quot;" />
+      </RegistryKey>
+      <RegistryKey Root="HKLM" Key="Software\Classes\SystemFileAssociations\.$(var.ext)\shell\X.Browse">
+        <RegistryValue Type="string" Value="!(loc.MenuBrowse)" />
+        <RegistryValue Name="Icon" Type="string" Value="&quot;[#XExe]&quot;,0" />
+        <RegistryValue Key="command" Type="string" Value="&quot;[#XExe]&quot; --archive archive.browse.open &quot;%1&quot;" />
+      </RegistryKey>
+      <?endforeach ?>
     </Component>
 
     <!-- x:// 링크. 셸은 하나만 돌고, 나중에 뜬 것이 받은 주소를 먼저 뜬 것에 넘긴다. -->

@@ -34,8 +34,10 @@ public partial class App : Application
     }
 
     /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052), `x://import?url=…` (FR-SET-070)
+    /// 두 번 누른 압축 파일과 탐색기 메뉴 (FR-ARC-080, 081)는 `[--archive <커맨드>] <경로>`로 온다.
     private void Open(AppActivationArguments a)
     {
+        if (a.Data is ILaunchActivatedEventArgs { Arguments: { Length: > 0 } line } && OpenFiles(Words(line))) return;
         string? link = a.Data switch
         {
             IProtocolActivatedEventArgs p => p.Uri.OriginalString,
@@ -60,6 +62,50 @@ public partial class App : Application
                 bridge.Invoke("settings.window.open", new() { ["path"] = path }, "settings");
                 break;
         }
+    }
+
+    /// 탐색기 메뉴에서 받는 커맨드. 밖에서 온 명령줄이라 이것 말고는 실행하지 않는다.
+    private static readonly string[] FileCommands = ["archive.extract.smart", "archive.browse.open"];
+
+    private bool OpenFiles(List<string> words)
+    {
+        // 첫 낱말이 이 실행 파일이면 뺀다.
+        if (words.Count > 0 && string.Equals(words[0], Environment.ProcessPath, StringComparison.OrdinalIgnoreCase)) words.RemoveAt(0);
+        var action = "open";
+        if (words is ["--archive", var id, ..])
+        {
+            if (!FileCommands.Contains(id)) return true;
+            action = id;
+            words.RemoveRange(0, 2);
+        }
+        var files = words.Where(w => Path.IsPathFullyQualified(w) && Path.Exists(w)).ToList();
+        ArchiveViews.Files(bridge, files, action);
+        return files.Count > 0;
+    }
+
+    /// 명령줄을 낱말로 나눈다. 경로에는 따옴표가 들어갈 수 없어 따옴표는 묶음으로만 본다.
+    private static List<string> Words(string line)
+    {
+        var all = new List<string>();
+        var now = new System.Text.StringBuilder();
+        bool quoted = false, any = false;
+        foreach (var c in line)
+        {
+            if (c == '"') (quoted, any) = (!quoted, true);
+            else if (char.IsWhiteSpace(c) && !quoted)
+            {
+                if (any) all.Add(now.ToString());
+                now.Clear();
+                any = false;
+            }
+            else
+            {
+                now.Append(c);
+                any = true;
+            }
+        }
+        if (any) all.Add(now.ToString());
+        return all;
     }
 
     private static Dictionary<string, object?> Query(Uri u)
@@ -108,6 +154,7 @@ public sealed class Router : IDisposable
     private readonly OverlayHost overlay;
     private readonly MenubarViews menubar;
     private readonly CaptureViews capture;
+    private readonly ArchiveViews archive;
     private readonly DialogView dialog;
     private readonly CheatsheetView cheatsheet;
 
@@ -125,6 +172,7 @@ public sealed class Router : IDisposable
         overlay = new(bridge);
         menubar = new(bridge);
         capture = new(bridge);
+        archive = new(bridge);
         dialog = new(bridge);
         cheatsheet = new(bridge);
     }
@@ -157,6 +205,7 @@ public sealed class Router : IDisposable
                 case "request": Handle(Vm.Parse<ShellRequest>(json)); break;
                 default:
                     if (kind.StartsWith("capture.")) capture.Route(kind, json);
+                    else if (kind.StartsWith("archive_")) archive.Route(kind, json);
                     else if (kind.StartsWith("overlay.")) overlay.Route(kind, json);
                     else if (kind.StartsWith("menubar.")) menubar.Route(kind, json);
                     else Debug.WriteLine($"X: 알 수 없는 뷰 {kind}");

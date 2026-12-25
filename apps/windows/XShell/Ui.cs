@@ -81,6 +81,8 @@ public static class Icons
         ["icon.context.log"] = "\uE9D5", ["icon.context.simulator"] = "\uE9E9", ["icon.context.gallery"] = "\uF0E2",
         ["icon.system.lock"] = "\uE72E", ["icon.system.sleep"] = "\uE708", ["icon.system.mute"] = "\uE74F", ["icon.system.restart"] = "\uE72C",
         ["icon.system.shutdown"] = "\uE7E8", ["icon.system.logout"] = "\uF3B1", ["icon.system.trash"] = "\uE74D",
+        ["icon.archive"] = "\uE7B8", ["icon.module.archive"] = "\uE7B8", ["icon.archive.create"] = "\uE7B8", ["icon.archive.extract"] = "\uE838",
+        ["icon.archive.lock"] = "\uE72E", ["icon.archive.link"] = "\uE71B",
         ["icon.warning"] = "\uE7BA", ["icon.error"] = "\uEA39", ["icon.success"] = "\uE930", ["icon.info"] = "\uE946",
     };
 

@@ -241,6 +241,7 @@ public sealed class PanelView : PopupWindow
         AutomationProperties.SetName(b, $"{t.Title} {t.Subtitle}".Trim());
         if (t.Subtitle.Length > 0) ToolTipService.SetToolTip(b, t.Subtitle);
         b.Click += (_, _) => bridge.Invoke(t.Command, t.ArgsJson, "panel");
+        if (t.Id == "archive" && !editing) ArchiveViews.Accept(b, bridge);
         return b;
     }
 

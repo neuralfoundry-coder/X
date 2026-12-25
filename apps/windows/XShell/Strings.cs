@@ -13,5 +13,6 @@ public static class Strings
     public static string Settings => Ko ? "설정…" : "Settings…";
     public static string Resume => Ko ? "입력 변환 다시 켜기" : "Resume input transforms";
     public static string Quit => Ko ? "X 종료" : "Quit X";
+    public static string Browse => Ko ? "다른 위치…" : "Other location…";
     public static string Back => Ko ? "뒤로" : "Back";
 }
