@@ -1,0 +1,342 @@
+[archive]
+default_name = "Archiv"
+repaired_suffix = "repariert"
+interrupted = "Ein früherer Archivauftrag wurde nicht beendet. Seine Teilausgabe wurde entfernt"
+
+[archive.arg]
+path = "Dateien"
+password = "Passwort"
+encoding = "Kodierung der Dateinamen"
+conflict = "Bei Namenskonflikt"
+open = "Ordner danach öffnen"
+delete_source = "Original bei Erfolg in den Papierkorb legen"
+strict = "Fehlschlagen, wenn ein Objekt abgelehnt wird"
+dest = "Sichern unter"
+entries = "Objekte"
+format = "Format"
+preset = "Komprimierung"
+split_mb = "Geteilt"
+each = "Objekte einzeln komprimieren"
+id = "Auftrag"
+ext = "Erweiterungen"
+
+[archive.button]
+cancel = "Abbrechen"
+ok = "OK"
+close = "Schließen"
+delete = "Löschen"
+add = "Hinzufügen"
+pause = "Pause"
+resume = "Fortsetzen"
+
+[archive.pick]
+folder = "Ziel zum Entpacken wählen"
+folder_button = "Auswählen"
+files = "Dateien wählen"
+files_button = "Auswählen"
+recent = "Letzte Orte"
+
+[archive.password]
+title = "Passwort erforderlich"
+message = "Gib das Passwort für „{name}“ ein"
+tried = "{n} gesicherte Passwörter ausprobiert"
+wrong = "Dieses Passwort war falsch. Versuche es erneut"
+save = "Im Schlüsselbund sichern"
+manage = "Gesicherte Passwörter"
+manage_message = "Werden bei verschlüsselten Archiven ausprobiert, zuletzt erfolgreiche zuerst. Bis zu {max} bleiben im Schlüsselbund."
+saved = "Gesicherte Passwörter"
+label = "Bezeichnung"
+pick_one = "Wähle ein Passwort zum Löschen"
+full = "Die Liste ist voll. Lösche ein nicht mehr benötigtes Passwort"
+empty = "Gib ein Passwort ein"
+save_failed = "Sichern im Schlüsselbund fehlgeschlagen"
+
+[archive.limit]
+title = "Dieses Archiv wird ungewöhnlich groß"
+message = "Das Archiv ist {archive} groß, bisher wurden aber {written} ({ratio}×) und {entries} Objekte entpackt. Es soll evtl. deine Festplatte füllen."
+continue = "Fortfahren"
+stop = "Stopp"
+
+[archive.conflict]
+title = "Name existiert bereits"
+message = "„{name}“ existiert bereits"
+all = "Auf alle übrigen Objekte anwenden"
+overwrite = "Ersetzen"
+skip = "Überspringen"
+rename = "Beide behalten"
+
+[archive.encoding]
+title = "Dateinamenkodierung prüfen"
+message = "Dieses Archiv nennt keine Kodierung der Dateinamen. Wähle die, die richtig lesbar ist."
+other = "Andere Kodierung"
+remember = "Für dieses Archiv merken"
+extract = "Mit dieser Kodierung entpacken"
+cp949 = "Koreanisch (CP949)"
+shift-jis = "Japanisch (Shift-JIS)"
+gbk = "Vereinfachtes Chinesisch (GBK)"
+big5 = "Traditionelles Chinesisch (Big5)"
+cp437 = "Westlich DOS (CP437)"
+utf-8 = "Unicode (UTF-8)"
+
+[archive.create]
+title = "Komprimierungsoptionen"
+message = "„{name}“ komprimieren"
+message_many = "{n} Objekte komprimieren"
+start = "Komprimieren"
+choose_dest = "Ort ändern …"
+again = "Passwort bestätigen"
+mismatch = "Die Passwörter stimmen nicht überein"
+encrypt_names = "Auch Dateinamen verschlüsseln"
+zip_names = "In einem verschlüsselten ZIP bleiben Dateinamen sichtbar. Wähle 7z, um sie zu verbergen."
+no_split = "Nicht aufteilen"
+split_custom = "Eigene"
+split_size = "Teilgröße (MB)"
+bad_split = "Gib eine Teilgröße von mindestens 1 ein"
+exclude = "Auszulassende Namen (durch Kommas getrennt)"
+follow = "Ziel statt symbolischer Links speichern"
+
+[archive.preset]
+store = "Keine"
+fast = "Schnell"
+normal = "Normal"
+max = "Kleinste"
+
+[archive.jobs]
+title = "Archivaufträge"
+empty = "Keine laufenden Aufträge"
+
+[archive.job]
+entries = "{n}/{total} Objekte"
+left = "noch {time}"
+seconds = "{n} s"
+minutes = "{n} Min."
+
+[archive.phase]
+queued = "Wartet"
+paused = "Angehalten"
+asking = "Wartet auf deine Antwort"
+publishing = "Wird abgeschlossen"
+cancelled = "Abgebrochen"
+
+[archive.tile]
+drop = "Dateien hier ablegen"
+jobs = "{n} Aufträge"
+
+[archive.done]
+extract = "{n} Objekte nach „{name}“ entpackt"
+many = "{ok} Archive entpackt ({failed} fehlgeschlagen, {n} Objekte)"
+rejected = "{summary}. {n} abgelehnt"
+verify = "„{name}“ ist intakt ({n} Objekte)"
+damaged = "{bad} beschädigte Objekte in „{name}“ gefunden"
+create = "„{name}“ erstellt"
+create_many = "{ok} Archive erstellt ({failed} fehlgeschlagen)"
+skipped = "{summary}. {n} Objekte übersprungen"
+unterminated = "„{name}“ hat keine Endmarkierung. Die {n} gefundenen Objekte sind intakt, der Rest kann aber abgeschnitten sein"
+cut = "{summary}. Die Datei hat keine Endmarkierung, der Rest kann abgeschnitten sein"
+
+[archive.hud]
+reveal = "Ordner öffnen"
+details = "Details"
+
+[archive.undo]
+extract = "Entpacken"
+create = "Komprimieren"
+
+[archive.note]
+skipped = "übersprungen"
+unterminated = "Die Datei hat keine Endmarkierung. Es können Objekte fehlen, daher bleibt das Original erhalten"
+
+[archive.reason]
+path-traversal = "Pfad zeigt außerhalb des Ziels"
+link-escape = "Link zeigt außerhalb des Ziels"
+special-file = "Gerät oder Spezialdatei"
+name-invalid = "ungültiger Name"
+checksum = "beschädigt (Prüfsumme stimmt nicht)"
+unsupported-method = "nicht unterstützte Komprimierungsmethode"
+unreadable = "nicht lesbar"
+link-loop = "Link, der zum selben Ordner zurückführt"
+
+[archive.column]
+name = "Name"
+size = "Größe"
+packed = "Gepackt"
+modified = "Geändert"
+encrypted = "Gesperrt"
+
+[archive.browser]
+search = "Namen suchen"
+status = "{n} Objekte · {size} · {format}"
+selected = "{n} ausgewählt · {size}"
+solid = "Frühere Daten müssen zuerst entpackt werden, etwa {n} s"
+mismatch = "Die Endung passt nicht zum Inhalt. Als {format} geöffnet."
+lost = "Dieses Archiv ist nicht mehr lesbar. Schließe das Fenster und öffne es erneut."
+encoding = "Kodierung der Dateinamen"
+encoding_auto = "Kodierung der Dateinamen (erkannt)"
+extract_selected = "Auswahl entpacken …"
+extract_all = "Alles entpacken"
+
+[archive.preview]
+loading = "Wird geladen"
+too_large = "Zu groß für die Vorschau"
+executable = "Programme und Skripte haben keine Vorschau"
+none = "Keine Vorschau für diese Dateiart"
+unreadable = "Inhalt nicht lesbar"
+password = "Passwort erforderlich"
+truncated = "Nur der Anfang wird angezeigt"
+
+[archive.association]
+choose = "Formate wählen …"
+title = "Archive mit X öffnen"
+message = "Wähle, welche Formate per Doppelklick in X geöffnet werden. Für eine andere App nutze „Informationen“ im Finder."
+done = "{n} Formate werden jetzt mit X geöffnet"
+
+[archive.error]
+not_found = "„{name}“ nicht gefunden"
+no_access = "Kein Zugriff auf „{name}“. Prüfe den Ordnerzugriff unter Datenschutz in den Systemeinstellungen"
+no_space = "„{name}“: Die Festplatte ist voll. Gestoppt und Teilausgabe entfernt"
+space = "„{name}“ braucht {need}, frei sind nur {free}"
+io = "„{name}“ konnte nicht gelesen oder geschrieben werden"
+crashed = "Der Auftrag für „{name}“ wurde unerwartet beendet"
+cannot_open = "„{name}“ kann nicht geöffnet werden. Der Auftrag wurde wiederholt unerwartet beendet"
+stalled = "Der Auftrag für „{name}“ reagierte nicht mehr und wurde beendet"
+worker = "Archivauftrag konnte nicht starten. Installiere X neu"
+sandbox = "Der Archivauftrag ließ sich nicht sicher isolieren und wurde nicht gestartet"
+unsupported = "„{name}“: nicht unterstütztes Format oder Verfahren ({what})"
+unknown_format = "„{name}“ hat kein bekanntes Format"
+memory = "„{name}“ braucht {mb} MB Speicher zum Entpacken und wurde nicht geöffnet"
+strict = "„{name}“: {n} Objekte wurden abgelehnt, daher wurde alles abgebrochen: {items}"
+rollback = "„{name}“: Das Verschieben ist fehlgeschlagen und einiges konnte nicht rückgängig gemacht werden. Die ursprünglichen Dateien liegen im Ordner „.x-backup-“ daneben. Nach einem Neustart versucht X es erneut"
+corrupt = "„{name}“ ist beschädigt"
+password_required = "„{name}“ braucht ein Passwort"
+wrong_password = "Falsches Passwort für „{name}“"
+limit = "„{name}“: gestoppt, weil die entpackte Größe das Limit überschritt"
+empty = "In „{name}“ gibt es nichts zu verarbeiten"
+missing_part = "„{name}“ braucht auch den Teil „{part}“"
+dest = "In „{name}“ kann nicht geschrieben werden. Wähle einen anderen Ort"
+unsafe = "Die Ausgabe von „{name}“ bestand die Sicherheitsprüfung nicht und wurde entfernt"
+mark = "„{name}“: Dateien konnten nicht als geladen markiert werden, daher wurde die Ausgabe entfernt"
+exists = "„{name}“: Eine Datei mit diesem Namen existiert bereits"
+format_option = "{format} unterstützt weder Passwörter noch Aufteilen"
+relative = "Verwende einen vollständigen Pfad"
+no_job = "Diesen Auftrag gibt es nicht"
+
+[cmd."archive.extract.smart"]
+title = "Intelligent entpacken"
+desc = "Entpackt und legt bei mehreren Objekten einen Ordner an"
+
+[cmd."archive.extract.here"]
+title = "Hier entpacken"
+desc = "Entpackt direkt in den Ordner des Archivs"
+
+[cmd."archive.extract.to"]
+title = "Entpacken nach"
+desc = "Entpackt an einen gewählten Ort"
+
+[cmd."archive.extract.open"]
+title = "Entpacken und öffnen"
+desc = "Entpackt und öffnet dann den Ordner"
+
+[cmd."archive.extract.entries"]
+title = "Ausgewählte Objekte entpacken"
+desc = "Entpackt nur die gewählten Objekte"
+
+[cmd."archive.browse.open"]
+title = "Archiv durchsuchen"
+desc = "Zeigt den Inhalt, ohne zu entpacken"
+
+[cmd."archive.browse.list"]
+title = "Archivinhalt auflisten"
+desc = "Gibt die Objekte eines Archivs als JSON zurück"
+
+[cmd."archive.verify.run"]
+title = "Archiv prüfen"
+desc = "Sucht beschädigte Objekte, ohne zu entpacken"
+
+[cmd."archive.create.quick"]
+title = "Schnell komprimieren"
+desc = "Legt mit Standardeinstellungen ein Archiv neben dem Original an"
+
+[cmd."archive.create.custom"]
+title = "Mit Optionen komprimieren"
+desc = "Wählt Format, Passwort, Aufteilung und Ort"
+
+[cmd."archive.job.show"]
+title = "Archivaufträge anzeigen"
+desc = "Zeigt laufende und abgeschlossene Archivaufträge"
+
+[cmd."archive.job.pause"]
+title = "Archivauftrag anhalten/fortsetzen"
+desc = "Hält Archivaufträge an oder setzt sie fort"
+
+[cmd."archive.job.cancel"]
+title = "Archivauftrag abbrechen"
+desc = "Stoppt den Auftrag und entfernt seine Teilausgabe"
+
+[cmd."archive.job.reveal"]
+title = "Letztes Archivergebnis zeigen"
+desc = "Zeigt das letzte Ergebnis im Dateimanager"
+
+[cmd."archive.password.manage"]
+title = "Gesicherte Archivpasswörter verwalten"
+desc = "Verwaltet Passwörter für verschlüsselte Archive"
+
+[cmd."archive.repair.run"]
+title = "Archiv reparieren"
+desc = "Baut ein beschädigtes ZIP aus intakten Objekten neu auf"
+
+[cmd."archive.association.set"]
+title = "Archive mit X öffnen"
+desc = "Wählt, welche Formate per Doppelklick in X geöffnet werden"
+
+[settings.option]
+smart = "Intelligent entpacken"
+browse = "Durchsuchen"
+here = "Hier entpacken"
+ask = "Fragen"
+overwrite = "Ersetzen"
+skip = "Überspringen"
+rename = "Nummer anhängen"
+auto = "Automatisch"
+nfc = "NFC (zusammengesetzt)"
+nfd = "NFD (zerlegt)"
+store = "Keine"
+fast = "Schnell"
+normal = "Normal"
+max = "Kleinste"
+
+[settings.section.archive]
+association = "Standard-App"
+extract = "Entpacken"
+"extract.limits" = "Grenzen gegen Archivbomben"
+create = "Komprimieren"
+
+[settings.key.archive]
+open_action = "Bei Doppelklick auf ein Archiv"
+max_parallel_jobs = "Gleichzeitige Aufträge"
+
+[settings.key.archive.extract]
+conflict = "Bei Namenskonflikt"
+open_after = "Ordner danach öffnen"
+delete_source = "Original bei Erfolg in den Papierkorb legen"
+normalize = "Unicode-Form der Namen"
+preview_max_mb = "Größenlimit für Vorschau (MB)"
+offer_keychain = "Sichern von Passwörtern im Schlüsselbund anbieten"
+auto_try_passwords = "Gesicherte Passwörter automatisch probieren (Pro)"
+
+[settings.key.archive.extract.limits]
+ratio = "Vielfaches der Archivgröße"
+ratio_min_gb = "Verhältnis prüfen ab (GB)"
+size_gb = "Entpackte Größe (GB)"
+entries = "Anzahl der Objekte"
+
+[settings.key.archive.create]
+format = "Standardformat"
+preset = "Standardkomprimierung"
+threads = "Threads (0 ist automatisch)"
+normalize = "Unicode-Form der Namen"
+exclude = "Auszulassende Namen"
+store_compressed = "Bereits komprimierte Dateien unverändert ablegen"
+solid = "Solide 7z-Archive"
+encrypt_names = "Namen in passwortgeschützten 7z verschlüsseln"
+split_mb = "Teilgröße (MB, 0 für keine)"
+follow_symlinks = "Ziel statt symbolischer Links speichern"

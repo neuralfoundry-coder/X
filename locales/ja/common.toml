@@ -1,0 +1,45 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "コマンド{id}が見つかりません"
+needs_confirmation = "この操作には確認が必要です"
+pro_required = "Proで利用できます"
+cancelled = "キャンセルしました"
+ignored = "すでに実行中です"
+
+[error.module]
+disabled = "{module}モジュールはオフです"
+faulted = "{module}モジュールで問題が起きたため、停止しました"
+system = "システムモジュールはオフにできません"
+
+[error.pal]
+not_found = "対象が見つかりません"
+timeout = "応答がないため停止しました"
+os = "OSが要求を処理できませんでした"
+
+[error.arg]
+unknown = "不明な引数です"
+missing = "必須の引数がありません"
+type = "引数の形式が正しくありません"
+range = "引数が範囲外です"
+
+[pal.windows]
+app_not_allowed = "Xはこのアプリの制御を許可されていません。「権限」で許可してください"
+wayland_unsupported = "このコンポジタではほかのアプリのウインドウを移動できません"
+not_movable = "このウインドウは移動できません"
+accessibility = "ウインドウの移動にはアクセシビリティの権限が必要です"
+
+[pal.input]
+swipe_unsupported = "ここではトラックパッドのジェスチャをショートカットに使えません"
+permission = "ショートカットと入力の変換には、入力監視とアクセシビリティの権限が必要です"
+
+[pal.sensors]
+unsupported = "このデバイスではこのセンサーを読み取れません"
+
+[pal.pointer]
+per_device = "このシステムにはデバイスごとのポインタ設定がありません"
+curve = "このシステムには独自の加速カーブを設定する公開手段がありません"
+
+[pal.common]
+unsupported = "このOSでは使えません"

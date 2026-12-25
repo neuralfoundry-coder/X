@@ -20,7 +20,7 @@ use x_pal::{
     PalError, Permission, Platform, Remedy, WindowEvent, Zone,
 };
 use x_viewmodel::menubar::*;
-use x_viewmodel::{HudKind, HudVm, RowVm, ShellRequest, TileState, TileVm};
+use x_viewmodel::{HudKind, HudVm, RowVm, ShellRequest, TileState, TileUpdate};
 
 use crate::compat::{self, CompatTable};
 use crate::config::{Assignment, BarUse, Config, Mode, Modifier, items_toml, zone_from, zone_id};
@@ -477,7 +477,7 @@ impl Inner {
                 self.ask("manage", st).await;
             }
             off("menubar.off.consent")
-        } else if !self.compat.read().verified(b)
+        } else if !self.compat.read().verified(&b.id, b.os_version, &b.os_build)
             && !(cfg.allow_unverified && consented(CONSENT_BUILD) == Some(json!(b.os_build)))
         {
             if ask && cfg.allow_unverified {
@@ -1109,37 +1109,28 @@ impl Inner {
         self.push_search(st);
     }
 
-    fn tiles(&self, st: &St, cfg: &Config, label: &str, hidden: usize) -> Vec<TileVm> {
+    fn tiles(&self, st: &St, cfg: &Config, label: &str, hidden: usize) -> Vec<TileUpdate> {
         if !cfg.manage_others {
             return Vec::new();
         }
         let running = st.state.running();
         let hides = running && st.backend.caps.hide.is_available();
-        vec![TileVm {
-            id: "menubar.state".into(),
-            title: self.text("module.menubar.title"),
-            subtitle: if hides && hidden > 0 {
-                self.render(&LocalizedText::new("menubar.tile.hidden").arg("count", hidden))
-            } else {
-                label.to_string()
-            },
-            icon: ICON.into(),
-            state: match &st.state {
-                BackendState::Off(_) => TileState::Unavailable,
-                BackendState::Unverified | BackendState::Paused(_) => TileState::Attention,
-                _ => TileState::On,
-            },
-            command: match &st.state {
-                BackendState::Paused(_) => "menubar.items.apply",
-                _ if hides => "menubar.hidden.toggle",
-                _ => "menubar.layout.edit",
-            }
-            .into(),
-            args_json: String::new(),
-            cols: 1,
-            rows: 1,
-            jobs: vec![],
-        }]
+        let subtitle = if hides && hidden > 0 {
+            self.render(&LocalizedText::new("menubar.tile.hidden").arg("count", hidden))
+        } else {
+            label.to_string()
+        };
+        let state = match &st.state {
+            BackendState::Off(_) => TileState::Unavailable,
+            BackendState::Unverified | BackendState::Paused(_) => TileState::Attention,
+            _ => TileState::On,
+        };
+        let command = match &st.state {
+            BackendState::Paused(_) => "menubar.items.apply",
+            _ if hides => "menubar.hidden.toggle",
+            _ => "menubar.layout.edit",
+        };
+        vec![TileUpdate { command: Some(command.into()), ..TileUpdate::new("menubar.state", subtitle, state) }]
     }
 
     async fn load_images(&self, st: &mut St) {

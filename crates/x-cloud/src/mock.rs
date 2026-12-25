@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use serde_json::{Value, json};
-use x_license::{Claims, Kind, LICENSE_CONTEXT, SigningKey, UPDATE_CONTEXT, sign_for_test};
+use x_license::{COMPAT_CONTEXT, Claims, Kind, LICENSE_CONTEXT, SigningKey, UPDATE_CONTEXT, sign_for_test};
 
 use crate::update::Release;
 
@@ -70,6 +70,14 @@ impl MockServer {
         license.trust_test_key(s.license_key.verifying_key());
         update.trust_test_key(s.update_key.verifying_key());
         service.use_test_server(&self.url);
+    }
+
+    /// 호환 표를 서명해 올린다.
+    pub fn publish_compat(&self, table: &x_pal::compat::CompatTable) {
+        let mut s = self.state.lock();
+        let body = serde_json::to_vec(table).unwrap_or_default();
+        let signed = sign_for_test(&s.update_key, COMPAT_CONTEXT, &body);
+        s.files.insert("/v1/compat".into(), signed.into_bytes());
     }
 
     pub fn publish(&self, channel: &str, version: &str, body: &[u8], issued_at: i64) {

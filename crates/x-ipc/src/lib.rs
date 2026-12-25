@@ -9,6 +9,7 @@
 pub mod archive;
 #[cfg_attr(windows, path = "channel_windows.rs")]
 mod channel;
+pub mod ext;
 mod frame;
 mod handle;
 pub mod inputd;

@@ -52,7 +52,7 @@ jobs:
       - name: test
         run: cargo test --workspace --locked
       - name: check-deps
-        run: cargo xtask check-deps
+        run: cargo xtask check-deps && cargo xtask licenses --check
       - name: trace
         run: cargo xtask trace --check
 

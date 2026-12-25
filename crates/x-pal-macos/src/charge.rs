@@ -120,7 +120,7 @@ impl ChargeControl for MacCharge {
         if let Err(c) = supported() {
             c.require()?;
         }
-        if !crate::thermal::verified(os_version()) {
+        if !crate::compat::allowed(crate::compat::BATTLIMIT) {
             return Err(PalError::unsupported("pal.sensors.unverified_os"));
         }
         Ok(ChargeState { limit: parse_limit(&run("/usr/bin/pmset", &["-g", "battlimit"])?) })

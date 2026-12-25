@@ -179,7 +179,7 @@ consent_text = "80% 미만 상한은 이 기기의 제조사나 OS가 공식으�
 "closed-lid" = "덮개 닫힘 모드"
 "min-battery" = "배터리 하한"
 "limit" = "상한"
-"to" = "목표 잔량"
+"discharge_to" = "목표 잔량"
 
 [cmd."power.awake.toggle"]
 title = "잠자기 방지 켜기/끄기"

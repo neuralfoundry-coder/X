@@ -1,0 +1,433 @@
+[module.capture]
+title = "截圖"
+
+[cmd."capture.screenshot.area"]
+title = "截取區域"
+desc = "截取拖移選出的區域"
+
+[cmd."capture.screenshot.window"]
+title = "截取視窗"
+desc = "截取一個視窗，包括被遮住的部分"
+
+[cmd."capture.screenshot.screen"]
+title = "截取螢幕"
+desc = "截取指標所在的顯示器"
+
+[cmd."capture.screenshot.repeat"]
+title = "再次截取上次的區域"
+desc = "無需選擇，直接截取上次的區域"
+
+[cmd."capture.screenshot.scroll"]
+title = "捲動截圖"
+desc = "捲動一個區域並拼接成一張圖片"
+
+[cmd."capture.record.toggle"]
+title = "開始/停止錄製"
+desc = "錄製螢幕、視窗或區域"
+
+[cmd."capture.record.pause"]
+title = "暫停/繼續錄製"
+desc = "暫停或繼續錄製"
+
+[cmd."capture.record.discard"]
+title = "放棄錄製"
+desc = "停止錄製並丟棄檔案"
+
+[cmd."capture.text.recognize"]
+title = "辨識文字"
+desc = "讀取圖片中的文字和二維碼"
+
+[cmd."capture.color.pick"]
+title = "拾取顏色"
+desc = "拷貝螢幕上某個像素的顏色"
+
+[cmd."capture.ruler.show"]
+title = "螢幕標尺"
+desc = "以像素測量兩點間的距離"
+
+[cmd."capture.pin.area"]
+title = "將區域釘在螢幕上"
+desc = "讓截取的區域保持在其他視窗上方"
+
+[cmd."capture.pin.clipboard"]
+title = "釘住剪貼簿圖片"
+desc = "讓剪貼簿圖片保持在其他視窗上方"
+
+[cmd."capture.pin.close-all"]
+title = "關閉所有釘圖"
+desc = "關閉每一張釘住的圖片"
+
+[cmd."capture.pin.click-through"]
+title = "切換釘圖點擊穿透"
+desc = "讓點擊穿過釘住的圖片，或取消穿透"
+
+[cmd."capture.last.copy"]
+title = "拷貝上次截圖"
+desc = "將上次截圖拷貝到剪貼簿"
+
+[cmd."capture.last.annotate"]
+title = "標注上次截圖"
+desc = "在編輯器中開啟上次截圖"
+
+[cmd."capture.last.pin"]
+title = "釘住上次截圖"
+desc = "將上次截圖釘在螢幕上"
+
+[cmd."capture.last.save"]
+title = "儲存上次截圖"
+desc = "將上次截圖存為檔案"
+
+[cmd."capture.last.reveal"]
+title = "顯示上次截圖的位置"
+desc = "顯示上次截圖的儲存位置"
+
+[cmd."capture.last.upload"]
+title = "上傳上次截圖"
+desc = "上傳到你的目標並拷貝連結"
+
+[cmd."capture.editor.open"]
+title = "在編輯器中開啟圖片"
+desc = "標注來自檔案或剪貼簿的圖片"
+
+[cmd."capture.history.show"]
+title = "顯示截圖歷史"
+desc = "瀏覽和搜尋以往的截圖"
+
+[cmd."capture.history.clear"]
+title = "清除截圖歷史"
+desc = "刪除歷史，保留的項目除外"
+
+[cmd."capture.upload.file"]
+title = "上傳檔案"
+desc = "將檔案上傳到你的目標"
+
+[cmd."capture.upload.cancel"]
+title = "取消上傳"
+desc = "停止正在進行的上傳"
+
+[cmd."capture.upload.retry"]
+title = "重試上傳"
+desc = "重新嘗試失敗的上傳"
+
+[arg]
+capture-delay = "延遲"
+capture-after = "截圖後"
+capture-display = "顯示器（編號或全部）"
+scroll-mode = "捲動模式"
+record-target = "錄製對象"
+record-format = "錄製格式"
+ocr-source = "圖片來源"
+color-format = "顏色格式"
+upload-target = "上傳目標"
+capture-path = "檔案路徑"
+history-query = "搜尋文字"
+history-age = "僅早於"
+
+[pal.capture]
+unsupported = "此環境不支援"
+
+[capture.mode]
+area = "區域"
+window = "視窗"
+screen = "螢幕"
+scroll = "捲動"
+record = "錄製"
+import = "已輸入"
+picker = "選擇器"
+
+[capture.action]
+copy = "拷貝"
+save = "儲存"
+annotate = "標注"
+pin = "釘住"
+ocr = "辨識文字"
+record = "錄製"
+upload = "上傳"
+reveal = "顯示檔案位置"
+open = "開啟"
+close = "關閉"
+delete = "刪除"
+keep = "保留"
+undo = "復原"
+redo = "重做"
+original-size = "原始大小"
+click-through = "點擊穿透"
+
+[capture.ask]
+allow = "允許"
+cancel = "取消"
+approve = "使用此目標"
+open-settings = "開啟系統設定"
+use-picker = "使用系統選擇器"
+open-capture-settings = "開啟設定"
+
+[capture.external]
+title = "允許截取螢幕嗎？"
+body = "{who}想用{product}截取或錄製螢幕。允許後不會再次詢問。每次截圖都會顯示提示，圖片和辨識出的文字絕不會交給對方。"
+denied = "未允許截取螢幕"
+cli = "指令行工具"
+url = "來自其他 App 的連結"
+
+[capture.permission]
+title = "需要讀取螢幕的權限"
+body = "{product}需要「螢幕錄製」權限才能直接截取區域和視窗。請在「系統設定」→「隱私權與安全性」→「螢幕錄製」中開啟。目前也可以用系統選擇器選取視窗或螢幕。"
+
+[capture.hint]
+area = "拖移選擇 · Space：視窗 · C：拷貝顏色 · R：比例 · Esc：取消"
+color = "按一下拷貝顏色 · F：更改格式 · Esc：取消"
+ruler = "拖移測量 · Esc：結束"
+
+[capture.ratio]
+free = "自由"
+
+[capture.done]
+copied = "已拷貝到剪貼簿"
+saved = "已存為檔案"
+copied_saved = "已拷貝並儲存"
+recorded = "已加入到截圖歷史"
+text = "{line} · 已拷貝 {n} 個字元"
+color = "已拷貝 {value}"
+cleared = "已從歷史中刪除 {n} 張截圖"
+unpinned = "已關閉 {n} 張釘圖"
+uploaded = "已上傳，連結已在剪貼簿中"
+click_through_on = "釘圖現在可點擊穿透"
+click_through_off = "釘圖回復接收點擊"
+
+[capture.undo]
+pins = "重新開啟釘圖"
+
+[capture.pin]
+label = "釘住的圖片"
+turn_off = "關閉"
+
+[capture.thumb]
+label = "截圖 {w} × {h}"
+
+[capture.error]
+after = "請使用 copy、save、editor、thumbnail 或 pin"
+delay = "延遲必須在 1 到 60 秒之間"
+no_display = "找不到該顯示器"
+no_area = "沒有上次的區域，請先截取一個區域"
+area_gone = "上次區域所在的顯示器已斷開或發生變化，請重新選擇區域"
+empty = "未截取任何內容，請選擇更大的區域"
+copy = "無法寫入剪貼簿，請重試"
+save = "無法寫入儲存檔案夾，請在設定中檢查"
+history = "截圖歷史無法使用，請檢查鑰匙圈是否已解鎖"
+gone = "此截圖已不存在"
+no_last = "尚未截取任何內容"
+no_file = "沒有已儲存的檔案"
+not_image = "無法標注錄製內容"
+no_clipboard_image = "剪貼簿中沒有圖片"
+open_image = "無法開啟圖片，請檢查檔案是否存在且為圖片"
+no_text = "未找到文字"
+needs_permission = "此功能需要「螢幕錄製」權限"
+too_many_pins = "最多可釘住 20 張圖片，請關閉一張後重試"
+no_pins = "沒有釘住的圖片"
+not_recording = "當前沒有錄製"
+no_space = "可用磁碟空間不足 500 MB，無法開始錄製"
+record_unsaved = "請先儲存或放棄剛完成的錄製"
+record_empty = "未錄製任何內容"
+no_target = "沒有上傳目標，請在設定檔的 capture.upload.targets 下加入"
+read_file = "無法讀取檔案"
+upload = "上傳失敗，截圖仍保留在此"
+upload_busy = "另一個上傳正在進行"
+no_upload = "沒有這個上傳"
+
+[capture.warn]
+black = "截圖大部分為黑色，系統會隱藏受保護的內容"
+auto_paused = "Mac 進入睡眠或鎖定，錄製已暫停"
+target_gone = "視窗或顯示器已消失，錄製已停止"
+record_failed = "錄製中斷，已保留此前的影片"
+space_stopped = "磁碟空間不足 500 MB，錄製已停止"
+rescued = "已回復並儲存未完成的錄製"
+rescue_failed = "無法回復未完成的錄製"
+gif_failed = "無法轉換為 GIF，已存為 MP4"
+no_effects = "缺少輸入權限，不會顯示點擊和按鍵"
+bad_pattern = "無效的遮蓋規則：{pattern}"
+
+[capture.scroll]
+stop = "完成"
+auto = "正在捲動截圖"
+manual = "請慢慢捲動，完成後按一下「完成」"
+progress = "高 {h} px"
+slow = "未找到重疊部分，請往回滾一點並放慢速度"
+lost = "無法繼續拼接，已在 {h} px 處停止"
+full = "已達到最大高度（32,000 px）並停止"
+
+[capture.record]
+start = "開始錄製"
+stop = "停止"
+resume = "繼續"
+pause_short = "暫停"
+paused = "已暫停"
+recording = "錄製"
+discard = "放棄"
+range = "保留範圍"
+converting = "正在轉換為 GIF"
+
+[capture.record.option]
+system-audio = "系統聲音"
+microphone = "麥克風"
+gif = "存為 GIF"
+webcam = "攝影機"
+clicks = "顯示點擊"
+keys = "顯示按鍵"
+
+[capture.upload]
+approve_title = "上傳到此目標嗎？"
+approve_body = "上傳目標「{id}」在此裝置上是新的或已更改。截圖將發送到 {host}。"
+progress = "正在上傳"
+cancelled = "已取消上傳"
+retry = "重試"
+bad_target = "上傳目標的 {field} 值無效，地址必須使用 https"
+no_secret = "密鑰儲存中缺少上傳憑證"
+network = "無法連接伺服器，請檢查網路"
+status = "伺服器拒絕了上傳（{code}）{body}"
+no_link = "已上傳，但回應中沒有連結：{body}"
+
+[capture.tool]
+select = "選擇"
+arrow = "箭頭"
+line = "直線"
+rect = "矩形"
+ellipse = "橢圓"
+text = "文字"
+bubble = "對話氣泡"
+step = "步驟編號"
+redact = "模糊與遮蓋"
+pen = "畫筆"
+highlighter = "螢光筆"
+crop = "裁剪"
+
+[capture.editor]
+title = "編輯截圖"
+width = "粗細"
+size = "大小"
+strength = "強度"
+
+[capture.editor.option]
+fill = "填充"
+bold = "粗體"
+redact-fill = "純色"
+redact-pixelate = "馬賽克"
+redact-blur = "模糊"
+step-less = "減小起始編號"
+step-more = "增大起始編號"
+step-alpha = "使用字母"
+crop-apply = "套用裁剪"
+crop-reset = "還原裁剪"
+front = "前移"
+back = "後移"
+duplicate = "複製"
+delete = "刪除"
+
+[capture.redact]
+found = "發現 {n} 處疑似敏感內容"
+accept_all = "全部遮蓋"
+
+[capture.redact.kind]
+email = "電子郵件"
+card = "卡號"
+phone = "電話號碼"
+api-key = "API 密鑰"
+custom = "自訂規則"
+
+[capture.history]
+title = "截圖歷史"
+search = "搜尋辨識的文字、標題和 App"
+all_apps = "所有 App"
+all_modes = "所有類型"
+all_dates = "任意日期"
+today = "今天"
+week = "最近 7 天"
+month = "最近 30 天"
+empty = "暫無截圖"
+no_match = "沒有匹配的截圖"
+off = "截圖歷史已關閉，可在設定中開啟"
+
+[settings.key.capture]
+after_capture = "截圖後"
+save_dir = "儲存檔案夾"
+name_template = "檔名範本"
+format = "圖片格式"
+quality = "品質（JPEG 和 WebP）"
+scale = "解析度"
+shutter_sound = "快門聲"
+
+[settings.key.capture.area]
+confirm = "完成選擇的方式"
+freeze = "選擇時凍結螢幕"
+magnifier = "放大鏡"
+snap = "吸附到"
+color_format = "顏色格式"
+ratios = "比例和固定尺寸"
+
+[settings.key.capture.include]
+cursor = "指標"
+window_shadow = "視窗陰影"
+desktop_icons = "桌面圖像"
+pins = "釘住的圖片"
+
+[settings.key.capture.thumbnail]
+corner = "縮略圖所在角落"
+timeout = "縮略圖自動關閉時間"
+
+[settings.key.capture.record]
+format = "錄製格式"
+codec = "影片編解碼器"
+fps = "每秒影格數"
+gif_fps = "GIF 每秒影格數"
+gif_max_width = "GIF 最大寬度"
+system_audio = "系統聲音"
+microphone = "麥克風"
+cursor = "指標"
+countdown = "倒計時"
+show_clicks = "顯示點擊（Pro）"
+show_keys = "顯示按鍵（Pro）"
+webcam = "攝影機（Pro）"
+scale = "錄製解析度"
+webcam_shape = "攝影機畫面形狀"
+webcam_corner = "攝影機所在角落"
+webcam_size = "攝影機畫面大小（%）"
+webcam_mirror = "鏡像攝影機畫面"
+
+[settings.key.capture.ocr]
+languages = "語言"
+merge_lines = "合併換行"
+
+[settings.key.capture.history]
+enabled = "保留截圖歷史"
+retention_days = "保留天數（0 為不限）"
+max_size_mb = "最大容量（MB）"
+
+[settings.key.capture.redact]
+suggest = "提示敏感內容（Pro）"
+patterns = "尋找的類型"
+style = "遮蓋方式"
+discard_original = "輸出後丟棄原圖"
+custom = "自訂規則（正則表達式）"
+
+[settings.section.capture]
+area = "區域選擇"
+include = "截圖中包含"
+thumbnail = "縮略圖"
+record = "錄製"
+ocr = "文字辨識"
+history = "歷史"
+redact = "遮蓋"
+
+[settings.option]
+release = "松開時"
+adjust = "調整後"
+window = "視窗"
+element = "界面元素"
+native = "原生"
+bottom-right = "右下"
+bottom-left = "左下"
+top-right = "右上"
+top-left = "左上"
+circle = "圓形"
+rounded = "圓角"
+fill = "純色"
+pixelate = "馬賽克"
+blur = "模糊"

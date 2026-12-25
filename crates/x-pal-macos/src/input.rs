@@ -74,7 +74,7 @@ fn flags_from_mods(mods: Mods) -> u64 {
 }
 
 #[inline]
-fn mods_from_flags(flags: u64) -> Mods {
+pub(crate) fn mods_from_flags(flags: u64) -> Mods {
     let mut m = 0u8;
     if flags & kCGEventFlagMaskCommand != 0 {
         m |= Mods::CMD.0;
@@ -386,6 +386,8 @@ pub struct MacInput {
     /// 출처 장치 판별 스레드 (FR-INP-003).
     source: Mutex<Option<RunLoopThread>>,
     device: Arc<AtomicU64>,
+    /// 트랙패드 쓸기 듣기.
+    swipes: Mutex<Option<RunLoopThread>>,
     shared: Mutex<Option<Arc<HookShared>>>,
     /// 누른 채로 합성한 키 조합.
     pressed: Mutex<Vec<Chord>>,
@@ -577,6 +579,17 @@ impl InputHub for MacInput {
             t.stop();
         }
         drop(self.source.lock().take());
+    }
+
+    fn watch_swipes(&self, sink: Option<x_pal::touch::SwipeSink>) -> PalResult<()> {
+        let mut guard = self.swipes.lock();
+        if let Some(mut old) = guard.take() {
+            old.stop();
+        }
+        if let Some(sink) = sink {
+            *guard = Some(crate::swipe::spawn(sink).map_err(|_| blocked_input())?);
+        }
+        Ok(())
     }
 
     fn installed(&self) -> bool {

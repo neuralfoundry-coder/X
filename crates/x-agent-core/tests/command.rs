@@ -383,6 +383,37 @@ async fn fr_cmd_019_mouse_button_binding_and_hold() {
     r.a.shutdown();
 }
 
+/// FR-CMD-019: 트랙패드 쓸기로 실행한다. 입력 모듈을 끄면 듣지도 않고, 못 듣는 환경이면 이유를 보인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_019_trackpad_swipe_binding() {
+    use x_command::{SwipeChord, SwipeDir};
+    let swipe = |mods, fingers| SwipeChord { mods, fingers, dir: SwipeDir::Left };
+    let keymap = "[bindings]\n\"window.snap.left-half\" = \"Mod+Swipe3Left\"\n";
+    let d = dirs("swipe");
+    std::fs::write(d.config.join("keymap.toml"), keymap).unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    settle().await;
+    let before = r.fake.frame(WindowId(1));
+    assert!(r.fake.swipe(swipe(Mods::NONE, 3)) && r.fake.swipe(swipe(MOD(), 4)));
+    settle().await;
+    assert_eq!(r.fake.frame(WindowId(1)), before, "수식키나 손가락 수가 다르다");
+    r.fake.swipe(swipe(MOD(), 3));
+    settle().await;
+    assert_eq!((r.fake.frame(WindowId(1)).x, r.fake.frame(WindowId(1)).w), (0, x_pal_fake::MAIN_WORK.w / 2));
+    r.run("settings.module.disable", json!({"module": "input"}), Origin::Internal).await.unwrap();
+    settle().await;
+    assert!(!r.fake.swipe(swipe(MOD(), 3)), "입력 모듈이 꺼지면 듣지 않는다");
+    r.a.shutdown();
+
+    let d = dirs("swipe-win");
+    std::fs::write(d.config.join("keymap.toml"), keymap).unwrap();
+    let r = start(Fake::new(Profile::Windows), d).await;
+    settle().await;
+    let text = serde_json::to_string(&r.page("keymap").await).unwrap();
+    assert!(text.contains("트랙패드 제스처를 단축키로 쓸 수 없는"), "이유를 보인다");
+    r.a.shutdown();
+}
+
 /// FR-CMD-020, 021, 024: 키로 찾기, 앱별 예외와 별칭, 마우스 조합 배정, 시스템 단축키와의 충돌 표시.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_020_keymap_page() {
@@ -604,6 +635,44 @@ async fn fr_cmd_024_exceptions_pass_through() {
     r.a.shutdown();
 }
 
+/// FR-CMD-061: 타일의 크기·커맨드·상세 유무는 모듈을 올리지 않고 매니페스트로 알 수 있고, 신호는 상태만 전한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_061_tiles_are_declared_in_manifests() {
+    let r = start(Fake::new(Profile::Macos), dirs("tile-specs")).await;
+    let cat = x_i18n::Catalog::builtin();
+    let mut n = 0;
+    for m in r.a.manager().manifests() {
+        for t in &m.tiles {
+            n += 1;
+            assert!(matches!(t.size, (1, 1) | (2, 1) | (2, 2)), "{}", t.id);
+            for c in &t.commands {
+                assert!(m.commands.iter().any(|s| s.id.as_str() == *c), "{}: 없는 커맨드 {c}", t.id);
+            }
+            for lang in x_i18n::Lang::ALL {
+                assert!(cat.has(lang, &t.title.key), "{lang:?} {}", t.title.key);
+            }
+        }
+    }
+    assert!(n > 8, "{n}");
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    let up = |id: &str, command: &str| json!({"id": id, "subtitle": "s", "state": "on", "command": command});
+    let bus = &r.a.manager().env().bus;
+    // 전원 모듈이 막 로드되며 자기 상태를 다시 내면 덮어쓰므로, 우리 값이 보일 때까지 다시 넣는다.
+    let mut vm = r.rec.panel_vm();
+    for _ in 0..20 {
+        bus.set("ui.tiles.power", json!([up("power.battery", "settings.uninstall"), up("power.made-up", "")]));
+        settle().await;
+        vm = r.rec.panel_vm();
+        if vm.tiles.iter().any(|t| t.subtitle == "s") {
+            break;
+        }
+    }
+    let b = vm.tiles.iter().find(|t| t.id == "power.battery").unwrap();
+    assert_eq!((b.command.as_str(), b.detail, b.subtitle.as_str()), ("power.battery.show", true, "s"));
+    assert!(!vm.tiles.iter().any(|t| t.id == "power.made-up"), "선언하지 않은 타일");
+    r.a.shutdown();
+}
+
 /// 꺼진 모듈의 타일은 없고, 규칙이 한 일은 아래쪽에 한 줄로 보인다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_061_065_tiles_and_automation_line() {
@@ -616,7 +685,13 @@ async fn fr_cmd_061_065_tiles_and_automation_line() {
     settle().await;
     assert!(has(&r.rec.panel_vm()));
     let _ = r.run("window.snap.maximize", json!({}), Origin::Rule("회의".into())).await;
-    settle().await;
+    // 기록은 백그라운드에서 쓴다. 느린 기계에서도 보일 때까지 기다린다.
+    for _ in 0..20 {
+        settle().await;
+        if !r.rec.panel_vm().automation.is_empty() {
+            break;
+        }
+    }
     let line = r.rec.panel_vm().automation;
     assert!(line.contains("최대화"), "{line}");
     r.a.on_shell_intent(json!({"intent": "set_module_enabled", "module": "power", "enabled": false})).await;

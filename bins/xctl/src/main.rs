@@ -55,9 +55,6 @@ enum Cmd {
     Status,
     /// 다음 시작을 안전 모드로
     SafeMode,
-    /// 신뢰할 수 없는 파일을 해석하는 내부 프로세스. 표준 입력으로 요청을 받는다.
-    #[command(name = "__import", hide = true)]
-    ParseImport,
     /// 복구 장부로 원상 복구 (에이전트 없이도 장부를 보여 준다)
     Recover,
 }
@@ -183,10 +180,6 @@ fn os_lang() -> Option<String> {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
-    if matches!(cli.cmd, Cmd::ParseImport) {
-        let r = x_import::serve(std::io::stdin(), std::io::stdout());
-        return if r.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
-    }
     let ui = Ui { catalog: Catalog::builtin(), lang: detect_lang(), json: cli.json };
     let dirs = Dirs::resolve();
     match run(cli.cmd, &ui, &dirs) {
@@ -412,7 +405,6 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             Ok(())
         }
         Cmd::Recover => recover(ui, dirs),
-        Cmd::ParseImport => Ok(()),
     }
 }
 

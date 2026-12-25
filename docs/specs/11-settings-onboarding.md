@@ -211,6 +211,7 @@ Linux의 `B`: 네이티브 패키지는 패키지 관리자가 업데이트한�
 | 커맨드 ID | 이름 | 인자 | 기본 단축키 | 되돌리기 |
 |---|---|---|---|---|
 | `settings.window.open` | 설정 열기 | `path?` | `Mod+,` | — |
+| `settings.notices.show` | 오픈소스 고지 열기 | — | — | — |
 | `settings.onboarding.start` | 온보딩 다시 실행 | `step?` | — | — |
 | `settings.import.start` | 기존 앱 설정 가져오기 | `app?`, `file?` | — | 지원 (자동 백업) |
 | `settings.permissions.show` | 권한 상태 보기 | — | — | — |
@@ -268,6 +269,9 @@ crash_reports = false
 [settings.diagnostics]
 log_level = "info"           # "error" | "warn" | "info" | "debug"
 module_log_levels = {}       # 예: { window = "debug" }
+
+[settings.extensions]
+developer_mode = false       # 서명되지 않은 확장을 켤 수 있다
 
 [settings.permissions]
 notify_on_revoke = true      # 권한이 풀리면 알린다

@@ -7,7 +7,7 @@ use std::sync::{Arc, Weak};
 use parking_lot::{Mutex, RwLock};
 use x_core::{CommandCatalog, CommandEntry, Invocation, Origin, ProviderHit, ProviderInfo};
 use x_i18n::LocalizedText;
-use x_viewmodel::{PanelVm, StatusItemVm, StatusItemsVm, TileState, TileVm};
+use x_viewmodel::{PanelVm, StatusItemVm, StatusItemsVm, TileState, TileUpdate, TileVm};
 
 use crate::Agent;
 
@@ -153,12 +153,13 @@ impl StatusComposer {
     fn all_tiles(&self, a: &Agent) -> Vec<TileVm> {
         let bus = &a.manager.env().bus;
         let mut tiles: Vec<TileVm> = Vec::new();
-        for (k, v) in bus.list("ui.tiles.") {
-            if !a.manager.is_available(k.trim_start_matches("ui.tiles.")) {
-                continue;
-            }
-            if let Ok(mut list) = serde_json::from_value::<Vec<TileVm>>(v) {
-                tiles.append(&mut list);
+        for m in a.manager.manifests().iter().filter(|m| !m.tiles.is_empty() && a.manager.is_available(m.id)) {
+            let Some(v) = bus.get(&format!("ui.tiles.{}", m.id)) else { continue };
+            // 순서는 모듈이 정한다. 선언하지 않은 타일은 보이지 않는다.
+            for u in serde_json::from_value::<Vec<TileUpdate>>(v).unwrap_or_default() {
+                if let Some(spec) = m.tiles.iter().find(|t| t.id == u.id) {
+                    tiles.push(spec.compose(u, &a.localizer));
+                }
             }
         }
         // 켜진 프로필. 누르면 끈다 (FR-CTX-049).
@@ -180,6 +181,7 @@ impl StatusComposer {
                 cols: 1,
                 rows: 1,
                 jobs: vec![],
+                detail: false,
             });
         }
         // 입력 변환 타일은 코어가 만든다 (비상 해제는 입력 모듈이 꺼져 있어도 표시해야 한다).
@@ -195,6 +197,7 @@ impl StatusComposer {
             cols: 1,
             rows: 1,
             jobs: vec![],
+            detail: false,
         });
         let notice = |id: &str, title: String, subtitle: String, command: &str, args: serde_json::Value| TileVm {
             id: id.into(),
@@ -207,6 +210,7 @@ impl StatusComposer {
             cols: 1,
             rows: 1,
             jobs: vec![],
+            detail: false,
         };
         let t = |k: &str| a.localizer.text(k);
         // 풀린 권한 (FR-SET-036), 업데이트 뒤 첫 실행 (FR-SET-091), 멈춘 모듈 (FR-SET-105).
@@ -241,6 +245,7 @@ impl StatusComposer {
             cols: 1,
             rows: 1,
             jobs: vec![],
+            detail: false,
         });
         tiles
     }
@@ -399,6 +404,13 @@ impl CommandCatalog for LateCatalog {
                 .filter(|m| m.search_provider && a.manager.is_available(m.id) && a.manager.loaded(m.id).is_some())
                 .map(|m| ProviderInfo { id: m.id.into(), title: title(m.id) }),
         );
+        // 확장 이름은 사전에 없으므로 그대로 보인다 (FR-LAU-048).
+        out.extend(
+            a.extensions
+                .providers()
+                .into_iter()
+                .map(|(id, name)| ProviderInfo { id: format!("ext.{id}"), title: LocalizedText::new(name) }),
+        );
         out
     }
 
@@ -410,6 +422,9 @@ impl CommandCatalog for LateCatalog {
         if provider == x_mod_menubar::MODULE_ID {
             // 빈 질의의 "제안"에는 넣지 않는다.
             return if query.is_empty() { Vec::new() } else { menubar_items(&a).collect() };
+        }
+        if let Some(ext) = provider.strip_prefix("ext.") {
+            return crate::extensions::search(&a, ext, query, limit).await;
         }
         match a.manager.loaded(provider) {
             Some(m) => m.search(query, limit).await,

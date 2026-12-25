@@ -1,0 +1,396 @@
+[module.window]
+title = "Fensterverwaltung"
+
+[window]
+no_window = "Kein Fenster zum Platzieren"
+ignored = "{app} steht auf der Ignorierliste, daher werden seine Fenster nicht platziert"
+partial = "Das Fenster nahm die Größe nicht an und wurde so nah wie möglich platziert (teilweise angewendet)"
+
+[window.refuse]
+fullscreen = "Vollbildfenster lassen sich nicht platzieren. Beende den Vollbildmodus und versuche es erneut"
+dialog = "Dialoge und Sheets werden nicht platziert"
+not_movable = "Dieses Fenster lässt sich weder bewegen noch skalieren"
+
+[window.restore]
+no_free_frame = "Keine Originalgröße vorhanden. {product} hat dieses Fenster nicht platziert"
+
+[window.undo]
+closed = "Das Fenster ist bereits geschlossen"
+label = "Fensterplatzierung widerrufen"
+
+[window.display]
+only_one = "Kein anderer Bildschirm vorhanden"
+none = "Bildschirminformationen nicht lesbar"
+unknown = "Dieser Bildschirm wurde nicht gefunden"
+
+[window.desktop]
+unsupported = "macOS hat keine öffentliche API zum Bewegen von Fenstern zwischen Spaces, daher nicht unterstützt"
+
+[window.ignore]
+added = "{app} zur Ignorierliste hinzugefügt"
+removed = "{app} von der Ignorierliste entfernt"
+no_app = "App nicht erkannt. Übergib die App-Kennung im Argument app"
+undo = "Änderung der Ignorierliste widerrufen"
+
+[window.zone]
+unknown_set = "Kein Zonensatz mit diesem Namen"
+no_active = "Auf diesem Bildschirm ist kein Zonensatz aktiv. Aktiviere oder erstelle zuerst einen"
+no_index = "Keine Zone mit dieser Nummer"
+invalid = "Zonensatz konnte nicht gesichert werden. Er braucht einen Namen und mindestens eine Zone"
+activated = "Zonensatz {set} ist aktiv"
+deactivated = "Zonensatz auf diesem Bildschirm ausgeschaltet"
+saved = "Zonensatz {set} gesichert und aktiviert"
+undo = "Änderung des Zonensatzes widerrufen"
+new_name = "Zonensatz"
+
+[window.zone.editor]
+title = "Zonen bearbeiten"
+hint = "Ziehe auf dem Raster, um eine Zone hinzuzufügen. Ziehe an einer Kante, um sie zu skalieren. Wähle eine Zone und drücke die Löschtaste, um sie zu entfernen"
+name = "Name"
+columns = "Spalten"
+rows = "Zeilen"
+gap = "Abstand"
+gap_outer = "Außenabstand"
+delete = "Zone löschen"
+save = "Sichern"
+cancel = "Abbrechen"
+
+[window.rule]
+none = "Keine App-Regeln vorhanden. Füge sie in der Konfigurationsdatei unter window.rule hinzu"
+done = "{moved} Fenster nach App-Regeln platziert ({failed} fehlgeschlagen)"
+
+[window.layout]
+section = "Gesicherte Layouts"
+row = "{count} Fenster. Bearbeiten zum Umbenennen, leeren zum Löschen"
+exists = "Ein Layout namens {name} existiert bereits. Aktiviere Überschreiben, um es zu ersetzen"
+empty = "Keine Fenster zum Sichern"
+saved = "Layout {name} gesichert ({count} Fenster)"
+unknown = "Kein Layout mit diesem Namen"
+unreadable = "layouts.toml ist nicht lesbar. Korrigiere die Datei und versuche es erneut"
+write_failed = "layouts.toml konnte nicht gesichert werden"
+bad_name = "Dieser Name ist nicht verwendbar. Nimm 1–64 Zeichen; auto ist reserviert"
+no_auto = "Für diese Bildschirmkonfiguration ist kein Layout gemerkt"
+applied = "{moved} Fenster platziert"
+applied_partly = "{moved} Fenster platziert, {skipped} übersprungen: {reason}"
+deleted = "Layout {name} gelöscht"
+renamed = "Layout in {name} umbenannt"
+undo_rename = "Umbenennen des Layouts widerrufen"
+list = "Gesicherte Layouts: {names}"
+list_empty = "Keine gesicherten Layouts"
+
+[window.layout.skip]
+ignored = "die App steht auf der Ignorierliste"
+no_window = "kein passendes Fenster"
+other_space = "das Fenster ist in einem anderen Space"
+launch_failed = "die App konnte nicht gestartet werden"
+launch_timeout = "es erschien rechtzeitig kein Fenster"
+failed = "das Fenster wurde nicht bewegt"
+
+[window.drag]
+enabled = "Einrasten beim Ziehen ist ein"
+disabled = "Einrasten beim Ziehen ist aus"
+undo = "Änderung am Einrasten widerrufen"
+
+[window.native]
+title = "Was soll das Ziehen von Fenstern an die Ränder übernehmen?"
+body = "Die Randanordnung des Systems ist aktiv. Beide zusammen zeigen zwei Vorschauen, wähle eine"
+unreadable = "Systemeinstellung nicht lesbar. Bitte wähle"
+
+[window.native.x]
+label = "{product} verwenden"
+detail = "Öffnet die Systemeinstellungen. Das Einrasten in {product} startet, sobald die Systemanordnung aus ist"
+turn_off = "Schalte die Fensteranordnung in den Systemeinstellungen aus, um das Einrasten zu starten"
+
+[window.native.os]
+label = "Dem System überlassen"
+detail = "Schaltet nur das Einrasten in {product} aus. Kurzbefehle und Menüs funktionieren weiter"
+done = "Das System übernimmt das Einrasten"
+
+[window.radial]
+cancel = "Abbrechen"
+
+[window.focus]
+none = "In dieser Richtung ist kein Fenster"
+
+[arg]
+generation = "Generation"
+zone = "Zone"
+item = "Objekt"
+delta = "Änderung"
+definition = "Definition"
+choice = "Auswahl"
+menu = "Menü"
+to = "Neuer Name"
+window = "Fenster"
+app = "App"
+index = "Zonennummer"
+set = "Zonensatz"
+display = "Bildschirm"
+name = "Name"
+overwrite = "Überschreiben"
+launch = "Apps starten"
+on = "Ein"
+
+[cmd."window.snap.left-half"]
+title = "Linke Hälfte"
+desc = "Platziert das Fenster links. Wiederholen wechselt zu 2/3 und 1/3"
+
+[cmd."window.snap.right-half"]
+title = "Rechte Hälfte"
+desc = "Platziert das Fenster rechts. Wiederholen wechselt zu 2/3 und 1/3"
+
+[cmd."window.snap.top-half"]
+title = "Obere Hälfte"
+desc = "Platziert das Fenster in der oberen Hälfte"
+
+[cmd."window.snap.bottom-half"]
+title = "Untere Hälfte"
+desc = "Platziert das Fenster in der unteren Hälfte"
+
+[cmd."window.snap.top-left"]
+title = "Viertel oben links"
+desc = "Platziert das Fenster im Viertel oben links"
+
+[cmd."window.snap.top-right"]
+title = "Viertel oben rechts"
+desc = "Platziert das Fenster im Viertel oben rechts"
+
+[cmd."window.snap.bottom-left"]
+title = "Viertel unten links"
+desc = "Platziert das Fenster im Viertel unten links"
+
+[cmd."window.snap.bottom-right"]
+title = "Viertel unten rechts"
+desc = "Platziert das Fenster im Viertel unten rechts"
+
+[cmd."window.snap.first-third"]
+title = "Erstes Drittel"
+desc = "Platziert das Fenster im ersten Drittel"
+
+[cmd."window.snap.center-third"]
+title = "Mittleres Drittel"
+desc = "Platziert das Fenster im mittleren Drittel"
+
+[cmd."window.snap.last-third"]
+title = "Letztes Drittel"
+desc = "Platziert das Fenster im letzten Drittel"
+
+[cmd."window.snap.first-two-thirds"]
+title = "Erste zwei Drittel"
+desc = "Platziert das Fenster in den ersten zwei Dritteln"
+
+[cmd."window.snap.last-two-thirds"]
+title = "Letzte zwei Drittel"
+desc = "Platziert das Fenster in den letzten zwei Dritteln"
+
+[cmd."window.snap.top-left-sixth"]
+title = "Sechstel oben links"
+desc = "Platziert das Fenster im Sechstel oben links"
+
+[cmd."window.snap.top-center-sixth"]
+title = "Sechstel oben Mitte"
+desc = "Platziert das Fenster im Sechstel oben in der Mitte"
+
+[cmd."window.snap.top-right-sixth"]
+title = "Sechstel oben rechts"
+desc = "Platziert das Fenster im Sechstel oben rechts"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "Sechstel unten links"
+desc = "Platziert das Fenster im Sechstel unten links"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "Sechstel unten Mitte"
+desc = "Platziert das Fenster im Sechstel unten in der Mitte"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "Sechstel unten rechts"
+desc = "Platziert das Fenster im Sechstel unten rechts"
+
+[cmd."window.snap.maximize"]
+title = "Maximieren"
+desc = "Füllt den Arbeitsbereich (kein Vollbildmodus)"
+
+[cmd."window.snap.almost-maximize"]
+title = "Fast maximieren"
+desc = "Zentriert das Fenster auf dem Großteil des Arbeitsbereichs"
+
+[cmd."window.snap.center"]
+title = "Zentrieren"
+desc = "Bewegt das Fenster in die Mitte und behält die Größe"
+
+[cmd."window.snap.restore"]
+title = "Wiederherstellung"
+desc = "Setzt das Fenster auf Position und Größe vor dem Platzieren durch {product} zurück"
+
+[cmd."window.display.previous"]
+title = "Vorheriger Bildschirm"
+desc = "Bewegt das Fenster zum vorherigen Bildschirm"
+
+[cmd."window.display.next"]
+title = "Nächster Bildschirm"
+desc = "Bewegt das Fenster zum nächsten Bildschirm"
+
+[cmd."window.desktop.previous"]
+title = "Vorheriger Schreibtisch"
+desc = "Bewegt das Fenster zum vorherigen virtuellen Schreibtisch"
+
+[cmd."window.desktop.next"]
+title = "Nächster Schreibtisch"
+desc = "Bewegt das Fenster zum nächsten virtuellen Schreibtisch"
+
+[cmd."window.radial.show"]
+title = "Radialmenü für Fenster"
+desc = "Öffnet das Radialmenü, um das Fenster nach Richtung zu platzieren"
+
+[cmd."window.zone.snap"]
+title = "In Zone einrasten"
+desc = "Platziert das Fenster in einer Zone des aktiven Zonensatzes"
+
+[cmd."window.zone.activate"]
+title = "Zonensatz aktivieren"
+desc = "Wählt den Zonensatz für einen Bildschirm"
+
+[cmd."window.zone.edit"]
+title = "Zonen bearbeiten"
+desc = "Bearbeitet einen Zonensatz auf einem Raster"
+
+[cmd."window.rule.apply"]
+title = "App-Regeln erneut anwenden"
+desc = "Wendet Platzierungsregeln pro App erneut auf offene Fenster an"
+
+[cmd."window.layout.save"]
+title = "Layout sichern"
+desc = "Sichert die Positionen sichtbarer Fenster unter einem Namen"
+
+[cmd."window.layout.apply"]
+title = "Layout anwenden"
+desc = "Platziert Fenster nach einem gesicherten Layout"
+
+[cmd."window.layout.delete"]
+title = "Layout löschen"
+desc = "Löscht ein gesichertes Layout"
+
+[cmd."window.drag.toggle"]
+title = "Einrasten beim Ziehen umschalten"
+desc = "Schaltet das Einrasten beim Ziehen an Bildschirmränder ein oder aus"
+
+[cmd."window.ignore.toggle"]
+title = "App ignorieren umschalten"
+desc = "Fügt die aktuelle App zur Ignorierliste hinzu oder entfernt sie"
+
+[cmd."window.layout.list"]
+title = "Layouts auflisten"
+desc = "Zeigt die Namen gesicherter Layouts"
+
+[cmd."window.layout.rename"]
+title = "Layout umbenennen"
+desc = "Benennt ein gesichertes Layout um"
+
+[cmd."window.focus.left"]
+title = "Fokus nach links"
+desc = "Aktiviert das nächste Fenster links"
+
+[cmd."window.focus.right"]
+title = "Fokus nach rechts"
+desc = "Aktiviert das nächste Fenster rechts"
+
+[cmd."window.focus.up"]
+title = "Fokus nach oben"
+desc = "Aktiviert das nächste Fenster darüber"
+
+[cmd."window.focus.down"]
+title = "Fokus nach unten"
+desc = "Aktiviert das nächste Fenster darunter"
+
+[cmd."window.drag.drop"]
+title = "Einrasten anwenden"
+desc = "Platziert das Fenster dort, wo es abgelegt wurde"
+
+[cmd."window.zone.drop"]
+title = "In Zone ablegen"
+desc = "Platziert das Fenster in der Zone, auf der es abgelegt wurde"
+
+[cmd."window.radial.choose"]
+title = "Radialobjekt wählen"
+desc = "Führt das im Radialmenü gewählte Objekt aus"
+
+[cmd."window.radial.size"]
+title = "Radialgröße ändern"
+desc = "Wechselt die Größe der Radialmenüobjekte durch"
+
+[cmd."window.zone.save"]
+title = "Zonensatz sichern"
+desc = "Sichert den bearbeiteten Zonensatz"
+
+[cmd."window.drag.native"]
+title = "Zuständigkeit für das Einrasten"
+desc = "Wählt, ob {product} oder das System das Einrasten am Rand übernimmt"
+
+[settings.key]
+"window.gap" = "Abstand zwischen Fenstern"
+"window.gap_outer" = "Abstand zum Bildschirmrand"
+"window.ignore" = "Ignorierte Apps"
+"window.snap.cycle" = "Größen durchlaufen"
+"window.snap.almost_maximize" = "Größe für „Fast maximieren“"
+"window.snap.cross_display" = "Danach zum nächsten Bildschirm wechseln"
+"window.snap.restore_on_drag" = "Größe beim Wegziehen wiederherstellen"
+"window.drag.enabled" = "Einrasten beim Ziehen"
+"window.drag.native" = "Bei aktiver Systemanordnung"
+"window.drag.edge" = "Randbreite"
+"window.drag.corner" = "Eckenlänge"
+"window.drag.zone_modifier" = "Zonen-Sondertaste"
+"window.drag.edges.top" = "Oberer Rand"
+"window.drag.edges.left" = "Linker Rand"
+"window.drag.edges.right" = "Rechter Rand"
+"window.drag.edges.bottom" = "Unterer Rand"
+"window.drag.edges.corners" = "Ecken"
+"window.preview.motion" = "Vorschaubewegung"
+"window.animation.enabled" = "Fensterbewegung animieren"
+"window.animation.duration_ms" = "Animationsdauer"
+"window.radial.dead_zone" = "Abbruchradius in der Mitte"
+"window.radial.items.left" = "Links"
+"window.radial.items.right" = "Rechts"
+"window.radial.items.up" = "Up"
+"window.radial.items.down" = "Down"
+"window.radial.items.up_left" = "Oben links"
+"window.radial.items.up_right" = "Oben rechts"
+"window.radial.items.down_left" = "Unten links"
+"window.radial.items.down_right" = "Unten rechts"
+"window.modifier_drag.enabled" = "Fenster mit Sondertaste ziehen"
+"window.modifier_drag.modifier" = "Sondertaste"
+"window.modifier_drag.ignore" = "Auszulassende Apps"
+"window.layout.launch" = "Nicht laufende Apps öffnen"
+"window.layout.launch_timeout_s" = "Wartezeit auf Apps"
+"window.layout.remember_per_display" = "Layouts je Bildschirmkonfiguration merken"
+
+[settings.section]
+"window.snap" = "Einrasten"
+"window.drag" = "Ziehen"
+"window.drag.edges" = "Ziehen: Ränder"
+"window.preview" = "Vorschau"
+"window.animation" = "Animation"
+"window.radial" = "Radialmenü"
+"window.radial.items" = "Radialmenü: Richtungen"
+"window.modifier_drag" = "Ziehen mit Sondertaste"
+"window.layout" = "Layouts"
+
+[settings.option]
+ask = "Fragen"
+x = "{product}"
+os = "System"
+full = "Voll"
+reduced = "Reduziert"
+quarters = "Viertel"
+thirds = "Drittel"
+none = "Keine"
+maximize = "Maximieren"
+almost-maximize = "Fast maximieren"
+left-half = "Linke Hälfte"
+right-half = "Rechte Hälfte"
+top-half = "Obere Hälfte"
+bottom-half = "Untere Hälfte"
+first-third = "Erstes Drittel"
+last-third = "Letztes Drittel"
+first-two-thirds = "Erste zwei Drittel"
+last-two-thirds = "Letzte zwei Drittel"

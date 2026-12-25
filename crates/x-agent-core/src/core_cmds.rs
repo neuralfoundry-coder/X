@@ -328,11 +328,31 @@ impl CoreHandler for SettingsHandler {
                     let l = e.layers.into_iter().rev().find(|l| l.file.is_some() && l.line.is_some())?;
                     Some((l.file?, l.line?))
                 });
+                // 오류 줄의 버튼이면 그 오류의 자리로 간다 (FR-SET-066).
+                let issue = inv.args.get("issue").and_then(|v| v.as_i64());
+                let issue = issue.and_then(|n| a.config.issues().into_iter().nth(n as usize));
+                let at = issue.and_then(|i| Some((i.file?, i.line.unwrap_or(1)))).or(at);
                 let (path, line) = at.map_or_else(|| (a.config.file_path(file), None), |(p, l)| (p, Some(l as u32)));
                 if !path.exists() {
                     let _ = x_config::atomic_write(&path, b"schema = 1\n");
                 }
+                if let Some(l) = line {
+                    let (p, f) = (a.manager.env().platform.clone(), path.display().to_string());
+                    if tokio::task::spawn_blocking(move || p.files.edit_at(&f, l)).await.is_ok_and(|r| r.is_ok()) {
+                        return Ok(Done::ok());
+                    }
+                }
                 a.shell.request(ShellRequest::EditFile { path: path.display().to_string(), line });
+                Ok(Done::ok())
+            }
+            "settings.extensions.reload" => {
+                crate::extensions::reload(&a);
+                Ok(Done::ok().feedback(Feedback::success("icon.app", "ext.page.reloaded")))
+            }
+            "settings.extensions.reveal" => {
+                let dir = a.extension_dir();
+                std::fs::create_dir_all(&dir).map_err(|_| CommandError::failed("ext.error.folder"))?;
+                a.shell.request(ShellRequest::RevealFile { path: dir.display().to_string() });
                 Ok(Done::ok())
             }
             "settings.config.reveal" => {
@@ -402,6 +422,12 @@ impl CoreHandler for SettingsHandler {
                     .feedback(Feedback::success("icon.settings", "settings.config.reset_done"))
                     .undo(crate::import::undo_to(&a, undo, "cmd.settings.config.reset.title")))
             }
+            "settings.notices.show" => {
+                let path = std::env::current_exe().ok().and_then(|exe| notices_near(&exe));
+                let path = path.ok_or_else(|| CommandError::failed("settings.notices.missing"))?;
+                a.shell.request(ShellRequest::EditFile { path: path.display().to_string(), line: None });
+                Ok(Done::ok())
+            }
             "settings.diagnostics.export" => {
                 let Some(path) = inv.str_arg("path") else {
                     crate::data::show_diagnostics(&a);
@@ -433,5 +459,35 @@ impl CoreHandler for SettingsHandler {
                 capability: x_pal::Capability::unsupported("command.not_in_this_version"),
             }),
         }
+    }
+}
+
+/// 배포물에 든 오픈소스 고지 (14 §4.3). macOS는 번들의 `Resources`, 다른 OS는 실행 파일 옆에 있다.
+fn notices_near(exe: &std::path::Path) -> Option<std::path::PathBuf> {
+    let dir = exe.parent()?;
+    [dir.join("../Resources"), dir.to_path_buf()]
+        .iter()
+        .map(|d| d.join("THIRD-PARTY-NOTICES.txt"))
+        .find(|p| p.is_file())
+        .and_then(|p| p.canonicalize().ok())
+}
+
+#[cfg(test)]
+mod notices_tests {
+    #[test]
+    fn notices_are_found_in_a_bundle_and_beside_the_binary() {
+        let root = std::env::temp_dir().join(format!("x-notices-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let exe = root.join("X.app/Contents/MacOS/X");
+        std::fs::create_dir_all(exe.parent().unwrap()).unwrap();
+        std::fs::create_dir_all(root.join("X.app/Contents/Resources")).unwrap();
+        assert_eq!(super::notices_near(&exe), None);
+        for at in ["Resources", "MacOS"] {
+            let f = root.join("X.app/Contents").join(at).join("THIRD-PARTY-NOTICES.txt");
+            std::fs::write(&f, "x").unwrap();
+            assert_eq!(super::notices_near(&exe), Some(f.canonicalize().unwrap()));
+            std::fs::remove_file(&f).unwrap();
+        }
+        let _ = std::fs::remove_dir_all(&root);
     }
 }

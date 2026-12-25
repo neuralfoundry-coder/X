@@ -12,6 +12,22 @@
 | 네이티브 화면 | 확장의 화면도 각 OS의 네이티브 위젯으로 그려진다. |
 | 쉬운 개발 | TypeScript로 10분 안에 첫 커맨드를 띄울 수 있다. |
 
+### 1.1 지금 구현된 범위
+
+이 문서는 전체 설계다. 현재 버전은 아래만 되고, 나머지는 요청하면 "아직 지원하지 않는 요청"으로 알린다.
+
+| 항목 | 현재 |
+|---|---|
+| 설치 | 데이터 폴더의 `extensions/<폴더>/`에 `extension.toml`과 `component.wasm`을 직접 둔다. `.xext`, 서명, 스토어, 업데이트는 없다. 서명이 없으므로 개발 모드(`settings.extensions.developer_mode`, 기본 꺼짐)를 켜야 돈다. |
+| 종류 | 커맨드(`view`, `no-view`), 검색 소스(매니페스트의 `search = true`) |
+| 화면 | 목록, 상세(본문은 서식 없는 글) |
+| 능력 | `storage`, `commands`, `signals`. 네트워크·클립보드·비밀·파일·환경 설정은 없다. |
+| 부를 수 없는 커맨드 | `privileged`, 숨은 커맨드, `settings.*`·`command.*`·`context.*`·사용자 커맨드·다른 확장(자기 권한을 넓힐 수 있다), `launcher.clipboard.*` |
+| 호스트 API | [`crates/x-exthost/wit/x-host.wit`](../crates/x-exthost/wit/x-host.wit)가 원본이다. WASI는 연결하지 않으므로 WASI를 가져오는 컴포넌트는 이유와 함께 거절한다. |
+| 실행 | wasmtime의 Pulley 해석기. 실행 가능한 메모리를 만들지 않아 샌드박스 예외와 자격이 필요 없다. 대신 기계어로 바꿔 돌리는 것보다 느리다. 컴파일 결과를 저장하지 않으므로 호스트가 새로 뜰 때마다 다시 컴파일한다. 큰 JavaScript 컴포넌트가 시작 예산(§6)에 드는지는 재지 않았다. |
+| 한도 | 호출 하나에 2초(X의 답을 기다린 시간 제외), 인스턴스당 64 MB, 컴포넌트 64 MB, 목록 500줄 |
+| 도구 | `xctl ext`와 SDK는 없다. |
+
 ## 2. 확장이 할 수 있는 일
 
 | 종류 | 설명 | 우선순위 |
@@ -44,6 +60,7 @@ id = "dev.example.github"          # 역방향 도메인, 전역 고유
 name = "GitHub"
 version = "1.2.0"
 api = "1"                          # 호스트 API 주 버전
+search = true                      # 통합 검색에 후보를 낸다 (팔레트의 검색어를 받는다)
 authors = ["Example Dev"]
 license = "MIT"
 description = "저장소, 이슈, 풀 리퀘스트를 검색합니다."

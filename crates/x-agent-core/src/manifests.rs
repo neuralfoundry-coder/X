@@ -137,8 +137,12 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.module.enable", "icon.settings").arg(module()).undoable(),
         CommandSpec::new("settings.module.disable", "icon.settings").arg(module()).undoable(),
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
-        CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
+        CommandSpec::new("settings.config.edit", "icon.settings")
+            .arg(ArgSpec::new("key", ArgKind::String))
+            .arg(ArgSpec::new("issue", ArgKind::Int { min: Some(0), max: Some(9999) })),
         CommandSpec::new("settings.config.reload", "icon.settings"),
+        CommandSpec::new("settings.extensions.reload", "icon.app").keywords(&["extension", "확장"]),
+        CommandSpec::new("settings.extensions.reveal", "icon.app").keywords(&["extension", "확장"]),
         // 막힌 능력을 푸는 곳을 연다. 화면의 해결 버튼이 부른다 (FR-SET-055).
         CommandSpec::new("settings.capability.fix", "icon.settings")
             .hidden()
@@ -153,6 +157,7 @@ pub fn settings_manifest() -> ModuleManifest {
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm)
             .undoable(),
+        CommandSpec::new("settings.notices.show", "icon.settings").keywords(&["license", "open source", "라이선스"]),
         CommandSpec::new("settings.diagnostics.export", "icon.settings").arg(ArgSpec::new("path", ArgKind::Path)),
         CommandSpec::new("settings.safe-mode.enter", "icon.warning").risk(Risk::Confirm),
         CommandSpec::new("settings.safe-mode.exit", "icon.settings").risk(Risk::Confirm),

@@ -13,6 +13,7 @@ mock-server = ["x-license/test-key"]
 [dependencies]
 x-config.workspace = true
 x-license.workspace = true
+x-pal.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

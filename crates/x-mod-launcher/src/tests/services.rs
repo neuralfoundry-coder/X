@@ -1140,6 +1140,85 @@ async fn argument_candidates_come_from_signal_fr_lau_007() {
     assert_eq!(first_title(&h.query("com.x#1").await), "com.x#1");
 }
 
+/// 기간 후보는 빠른 선택이고 목록에 없는 값도 받는다. 후보를 기다리는 인자는 묻는 동안에만 알린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074() {
+    let h = Harness::new("").await;
+    let bus = h.shared().ctx.env.bus.clone();
+    let wanted = || bus.get("ui.args.wanted").unwrap_or_default();
+    h.run("launcher.palette.open").await.unwrap();
+    assert_eq!(wanted(), serde_json::Value::Null);
+    h.query("keep awake").await;
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    assert_eq!(wanted(), serde_json::json!("power.duration"));
+    // 모듈이 나중에 후보를 올려도 열린 목록에 반영된다.
+    let c = |v: &str, l: &str| serde_json::json!({ "value": v, "label": l, "detail": "" });
+    bus.set("ui.args.power.duration", serde_json::json!([c("900s", "15분"), c("3600s", "1시간")]));
+    for _ in 0..200 {
+        if h.sink.last().total == 2 {
+            break;
+        }
+        ms(10).await;
+    }
+    assert_eq!(h.sink.last().rows().map(|r| r.title.clone()).collect::<Vec<_>>(), ["15분", "1시간"]);
+    assert_eq!(first_title(&h.query("45m").await), "45m", "목록에 없는 기간");
+    h.query("15").await;
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    ms(80).await;
+    let call = h.invoker.calls.lock().pop().unwrap();
+    assert_eq!(call.args.get("duration"), Some(&ArgValue::Int(900)));
+    assert_eq!(wanted(), serde_json::Value::Null, "닫으면 거둔다");
+}
+
+/// 확장 화면: `live`면 검색어를 확장에 넘기고 스스로 거르지 않는다. 떠나면 알린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_048_live_extension_view_forwards_queries() {
+    use x_core::bus::CoreEvent;
+    use x_core::ext_view::*;
+    let h = Harness::new("").await;
+    let bus = h.shared().ctx.env.bus.clone();
+    let mut rx = bus.subscribe();
+    let show = |items: &[&str], body: Option<&str>| {
+        let items = items.iter().map(|t| ExtItem { id: t.to_lowercase(), title: (*t).into(), ..Default::default() });
+        let v = ExtView {
+            ext: "dev.a".into(),
+            name: "A".into(),
+            items: items.collect(),
+            live: true,
+            body: body.map(String::from),
+            ..Default::default()
+        };
+        bus.emit(CoreEvent::Signal { id: SIGNAL_EXT_VIEW.into(), value: serde_json::json!(v) });
+    };
+    let mut events = || {
+        let mut out = Vec::new();
+        while let Ok(e) = rx.try_recv() {
+            if let CoreEvent::Signal { id, value } = e
+                && id == SIGNAL_EXT_EVENT
+            {
+                out.push(serde_json::from_value::<ExtEvent>(value).unwrap().action);
+            }
+        }
+        out
+    };
+    show(&["One", "Two"], None);
+    ms(80).await;
+    assert_eq!(h.sink.last().total, 2);
+    assert_eq!(events(), [], "처음 열 때는 묻지 않는다");
+    assert_eq!(h.query("zz").await.total, 2, "거르는 것은 확장이다");
+    assert_eq!(events(), [ExtAction::Query("zz".into())]);
+    show(&["Three"], None);
+    ms(80).await;
+    assert_eq!((first_title(&h.sink.last()), h.sink.last().query), ("Three".into(), "zz".into()));
+    show(&[], Some("본문"));
+    ms(80).await;
+    assert_eq!(h.sink.last().preview.unwrap().body, "본문");
+    h.intent(PaletteIntent::Close).await;
+    ms(80).await;
+    assert_eq!(events(), [ExtAction::Close]);
+    assert!(bus.list("ui.ext.").is_empty(), "화면 내용과 검색어를 남기지 않는다");
+}
+
 // ───────────────────────────── 감사에서 나온 결함 ─────────────────────────────
 
 /// 셸은 팔레트를 띄우며 X를 앞에 둔다. 닫은 뒤 이전 앱이 돌아올 때까지 커맨드도 붙여넣기도 시작하지 않는다.

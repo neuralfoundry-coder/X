@@ -15,6 +15,7 @@ x-control.workspace = true
 x-import.workspace = true
 x-license.workspace = true
 x-cloud.workspace = true
+x-ipc.workspace = true
 x-context.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
@@ -42,6 +43,11 @@ sha2 = "0.10"
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
+x-exthost.workspace = true
+proptest.workspace = true
+wat = "1"
+wit-parser = "0.264"
+wit-component = "0.264"
 x-pal-fake.workspace = true
 x-cloud = { workspace = true, features = ["mock-server"] }
 x-license = { workspace = true, features = ["test-key"] }

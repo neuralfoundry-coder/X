@@ -1,0 +1,433 @@
+[module.capture]
+title = "キャプチャ"
+
+[cmd."capture.screenshot.area"]
+title = "範囲をキャプチャ"
+desc = "ドラッグした範囲をキャプチャします"
+
+[cmd."capture.screenshot.window"]
+title = "ウインドウをキャプチャ"
+desc = "隠れた部分も含めてウインドウを1つキャプチャします"
+
+[cmd."capture.screenshot.screen"]
+title = "画面をキャプチャ"
+desc = "ポインタのあるディスプレイをキャプチャします"
+
+[cmd."capture.screenshot.repeat"]
+title = "前回の範囲をもう一度キャプチャ"
+desc = "選択せずに前回の範囲をキャプチャします"
+
+[cmd."capture.screenshot.scroll"]
+title = "スクロールキャプチャ"
+desc = "範囲をスクロールして1枚の画像につなげます"
+
+[cmd."capture.record.toggle"]
+title = "録画を開始/停止"
+desc = "画面、ウインドウ、範囲を録画します"
+
+[cmd."capture.record.pause"]
+title = "録画を一時停止/再開"
+desc = "録画を一時停止または再開します"
+
+[cmd."capture.record.discard"]
+title = "録画を破棄"
+desc = "録画を停止してファイルを破棄します"
+
+[cmd."capture.text.recognize"]
+title = "テキストを認識"
+desc = "画像内のテキストとQRコードを読み取ります"
+
+[cmd."capture.color.pick"]
+title = "色を取得"
+desc = "画面上のピクセルの色をコピーします"
+
+[cmd."capture.ruler.show"]
+title = "スクリーン定規"
+desc = "2点間の距離をピクセルで測ります"
+
+[cmd."capture.pin.area"]
+title = "範囲を画面に固定"
+desc = "キャプチャした範囲をほかのウインドウの手前に表示し続けます"
+
+[cmd."capture.pin.clipboard"]
+title = "クリップボードの画像を固定"
+desc = "クリップボードの画像をほかのウインドウの手前に表示し続けます"
+
+[cmd."capture.pin.close-all"]
+title = "固定した画像をすべて閉じる"
+desc = "固定した画像をすべて閉じます"
+
+[cmd."capture.pin.click-through"]
+title = "固定画像のクリック透過を切り替え"
+desc = "固定した画像の後ろにクリックを通すかどうかを切り替えます"
+
+[cmd."capture.last.copy"]
+title = "前回のキャプチャをコピー"
+desc = "前回のキャプチャをクリップボードにコピーします"
+
+[cmd."capture.last.annotate"]
+title = "前回のキャプチャに注釈を付ける"
+desc = "前回のキャプチャをエディタで開きます"
+
+[cmd."capture.last.pin"]
+title = "前回のキャプチャを固定"
+desc = "前回のキャプチャを画面に固定します"
+
+[cmd."capture.last.save"]
+title = "前回のキャプチャを保存"
+desc = "前回のキャプチャをファイルに保存します"
+
+[cmd."capture.last.reveal"]
+title = "前回のキャプチャの場所を表示"
+desc = "前回のキャプチャの保存場所を表示します"
+
+[cmd."capture.last.upload"]
+title = "前回のキャプチャをアップロード"
+desc = "アップロード先に送ってリンクをコピーします"
+
+[cmd."capture.editor.open"]
+title = "画像をエディタで開く"
+desc = "ファイルまたはクリップボードの画像に注釈を付けます"
+
+[cmd."capture.history.show"]
+title = "キャプチャ履歴を表示"
+desc = "過去のキャプチャを見たり検索したりします"
+
+[cmd."capture.history.clear"]
+title = "キャプチャ履歴を消去"
+desc = "保持した項目以外の履歴を削除します"
+
+[cmd."capture.upload.file"]
+title = "ファイルをアップロード"
+desc = "ファイルをアップロード先に送ります"
+
+[cmd."capture.upload.cancel"]
+title = "アップロードをキャンセル"
+desc = "進行中のアップロードを止めます"
+
+[cmd."capture.upload.retry"]
+title = "アップロードを再試行"
+desc = "失敗したアップロードをもう一度試します"
+
+[arg]
+capture-delay = "遅延"
+capture-after = "キャプチャ後"
+capture-display = "ディスプレイ（番号またはすべて）"
+scroll-mode = "スクロールモード"
+record-target = "録画対象"
+record-format = "録画形式"
+ocr-source = "画像の取得元"
+color-format = "色の形式"
+upload-target = "アップロード先"
+capture-path = "ファイルパス"
+history-query = "検索テキスト"
+history-age = "これより古いもののみ"
+
+[pal.capture]
+unsupported = "この環境では使えません"
+
+[capture.mode]
+area = "範囲"
+window = "ウインドウ"
+screen = "画面"
+scroll = "スクロール"
+record = "録画"
+import = "読み込み済み"
+picker = "ピッカー"
+
+[capture.action]
+copy = "コピー"
+save = "保存"
+annotate = "注釈"
+pin = "固定"
+ocr = "テキストを認識"
+record = "録画"
+upload = "アップロード"
+reveal = "ファイルの場所を表示"
+open = "開く"
+close = "閉じる"
+delete = "削除"
+keep = "保持"
+undo = "取り消す"
+redo = "やり直す"
+original-size = "原寸"
+click-through = "クリック透過"
+
+[capture.ask]
+allow = "許可"
+cancel = "キャンセル"
+approve = "このアップロード先を使う"
+open-settings = "システム設定を開く"
+use-picker = "システムのピッカーを使う"
+open-capture-settings = "設定を開く"
+
+[capture.external]
+title = "画面のキャプチャを許可しますか？"
+body = "{who}が{product}で画面をキャプチャまたは録画しようとしています。許可すると次回から確認しません。キャプチャのたびに通知が表示され、画像や認識したテキストは渡されません。"
+denied = "画面のキャプチャは許可されませんでした"
+cli = "コマンドラインツール"
+url = "ほかのアプリからのリンク"
+
+[capture.permission]
+title = "画面を読み取る権限が必要です"
+body = "範囲やウインドウを直接キャプチャするには、{product}に画面収録の権限が必要です。システム設定 → プライバシーとセキュリティ → 画面収録でオンにしてください。今はシステムのピッカーでウインドウや画面を選ぶこともできます。"
+
+[capture.hint]
+area = "ドラッグで選択 · Space: ウインドウ · C: 色をコピー · R: 比率 · Esc: キャンセル"
+color = "クリックで色をコピー · F: 形式を変更 · Esc: キャンセル"
+ruler = "ドラッグで計測 · Esc: 終了"
+
+[capture.ratio]
+free = "自由"
+
+[capture.done]
+copied = "クリップボードにコピーしました"
+saved = "ファイルに保存しました"
+copied_saved = "コピーして保存しました"
+recorded = "キャプチャ履歴に追加しました"
+text = "{line} · {n}文字をコピーしました"
+color = "{value}をコピーしました"
+cleared = "履歴から{n}件のキャプチャを削除しました"
+unpinned = "固定した画像を{n}枚閉じました"
+uploaded = "アップロードしました。リンクはクリップボードにあります"
+click_through_on = "固定した画像はクリックを透過します"
+click_through_off = "固定した画像が再びクリックを受け付けます"
+
+[capture.undo]
+pins = "固定画像を開き直す"
+
+[capture.pin]
+label = "固定した画像"
+turn_off = "オフにする"
+
+[capture.thumb]
+label = "キャプチャ {w} × {h}"
+
+[capture.error]
+after = "copy、save、editor、thumbnail、pinのいずれかを指定してください"
+delay = "遅延は1〜60秒にしてください"
+no_display = "ディスプレイが見つかりません"
+no_area = "前回の範囲がありません。先に範囲をキャプチャしてください"
+area_gone = "前回の範囲があったディスプレイがないか、変更されています。範囲を選び直してください"
+empty = "何もキャプチャされませんでした。もっと大きな範囲を選んでください"
+copy = "クリップボードに書き込めませんでした。もう一度お試しください"
+save = "保存フォルダに書き込めませんでした。設定で確認してください"
+history = "キャプチャ履歴を使えません。キーチェーンのロックが解除されているか確認してください"
+gone = "このキャプチャはもうありません"
+no_last = "まだ何もキャプチャしていません"
+no_file = "保存されたファイルがありません"
+not_image = "録画には注釈を付けられません"
+no_clipboard_image = "クリップボードに画像がありません"
+open_image = "画像を開けませんでした。ファイルがあり、画像であることを確認してください"
+no_text = "テキストが見つかりませんでした"
+needs_permission = "この機能には画面収録の権限が必要です"
+too_many_pins = "固定できる画像は20枚までです。1枚閉じてからお試しください"
+no_pins = "固定した画像はありません"
+not_recording = "録画していません"
+no_space = "空き容量が500 MB未満のため、録画を開始できません"
+record_unsaved = "先に終了した録画を保存または破棄してください"
+record_empty = "何も録画されませんでした"
+no_target = "アップロード先がありません。設定ファイルのcapture.upload.targetsに追加してください"
+read_file = "ファイルを読み取れませんでした"
+upload = "アップロードに失敗しました。キャプチャは残っています"
+upload_busy = "別のアップロードが進行中です"
+no_upload = "そのアップロードはありません"
+
+[capture.warn]
+black = "キャプチャの大部分が黒くなっています。保護されたコンテンツはシステムが隠します"
+auto_paused = "Macがスリープまたはロックされたため、録画を一時停止しました"
+target_gone = "対象のウインドウまたはディスプレイがなくなったため、録画を停止しました"
+record_failed = "録画が中断されました。そこまでの映像は残っています"
+space_stopped = "空き容量が500 MB未満になったため、録画を停止しました"
+rescued = "終わっていなかった録画を復元して保存しました"
+rescue_failed = "終わっていなかった録画を復元できませんでした"
+gif_failed = "GIFに変換できなかったため、MP4で保存しました"
+no_effects = "入力の権限がないため、クリックとキーは表示されません"
+bad_pattern = "隠すパターンが正しくありません: {pattern}"
+
+[capture.scroll]
+stop = "終了"
+auto = "スクロールしながらキャプチャ中"
+manual = "ゆっくりスクロールしてください。終わったら「終了」をクリックします"
+progress = "高さ{h} px"
+slow = "重なりが見つかりません。少し戻ってゆっくりスクロールしてください"
+lost = "これ以上つなげられないため、{h} pxで停止しました"
+full = "最大の高さ（32,000 px）で停止しました"
+
+[capture.record]
+start = "録画を開始"
+stop = "停止"
+resume = "再開"
+pause_short = "一時停止"
+paused = "一時停止中"
+recording = "録画"
+discard = "破棄"
+range = "残す範囲"
+converting = "GIFに変換中"
+
+[capture.record.option]
+system-audio = "システム音声"
+microphone = "マイク"
+gif = "GIFで保存"
+webcam = "Webカメラ"
+clicks = "クリックを表示"
+keys = "キーを表示"
+
+[capture.upload]
+approve_title = "このアップロード先に送りますか？"
+approve_body = "アップロード先「{id}」はこのデバイスで初めて使うか、変更されています。キャプチャは{host}に送信されます。"
+progress = "アップロード中"
+cancelled = "アップロードをキャンセルしました"
+retry = "再試行"
+bad_target = "アップロード先の{field}の値が正しくありません。アドレスはhttpsを使う必要があります"
+no_secret = "アップロード用の認証情報がシークレットストアにありません"
+network = "サーバに接続できません。ネットワークを確認してください"
+status = "サーバがアップロードを拒否しました（{code}）{body}"
+no_link = "アップロードしましたが、応答にリンクがありません: {body}"
+
+[capture.tool]
+select = "選択"
+arrow = "矢印"
+line = "線"
+rect = "長方形"
+ellipse = "楕円"
+text = "テキスト"
+bubble = "吹き出し"
+step = "手順番号"
+redact = "ぼかしと墨消し"
+pen = "ペン"
+highlighter = "蛍光ペン"
+crop = "切り抜き"
+
+[capture.editor]
+title = "キャプチャを編集"
+width = "太さ"
+size = "サイズ"
+strength = "強さ"
+
+[capture.editor.option]
+fill = "塗りつぶし"
+bold = "太字"
+redact-fill = "塗りつぶし"
+redact-pixelate = "モザイク"
+redact-blur = "ぼかし"
+step-less = "開始番号を下げる"
+step-more = "開始番号を上げる"
+step-alpha = "文字を使う"
+crop-apply = "切り抜きを適用"
+crop-reset = "切り抜きをリセット"
+front = "前面へ移動"
+back = "背面へ移動"
+duplicate = "複製"
+delete = "削除"
+
+[capture.redact]
+found = "機密らしい部分が{n}か所見つかりました"
+accept_all = "すべて隠す"
+
+[capture.redact.kind]
+email = "メール"
+card = "カード番号"
+phone = "電話番号"
+api-key = "APIキー"
+custom = "カスタムパターン"
+
+[capture.history]
+title = "キャプチャ履歴"
+search = "認識したテキスト、タイトル、アプリを検索"
+all_apps = "すべてのアプリ"
+all_modes = "すべての種類"
+all_dates = "すべての日付"
+today = "今日"
+week = "過去7日間"
+month = "過去30日間"
+empty = "キャプチャはまだありません"
+no_match = "一致するキャプチャはありません"
+off = "キャプチャ履歴はオフです。設定でオンにできます"
+
+[settings.key.capture]
+after_capture = "キャプチャ後"
+save_dir = "保存フォルダ"
+name_template = "ファイル名のテンプレート"
+format = "画像形式"
+quality = "品質（JPEGとWebP）"
+scale = "解像度"
+shutter_sound = "シャッター音"
+
+[settings.key.capture.area]
+confirm = "選択の終え方"
+freeze = "選択中は画面を静止"
+magnifier = "ルーペ"
+snap = "吸着先"
+color_format = "色の形式"
+ratios = "比率と固定サイズ"
+
+[settings.key.capture.include]
+cursor = "ポインタ"
+window_shadow = "ウインドウの影"
+desktop_icons = "デスクトップのアイコン"
+pins = "固定した画像"
+
+[settings.key.capture.thumbnail]
+corner = "サムネールの位置"
+timeout = "サムネールを閉じるまでの時間"
+
+[settings.key.capture.record]
+format = "録画形式"
+codec = "ビデオコーデック"
+fps = "フレームレート（fps）"
+gif_fps = "GIFのフレームレート（fps）"
+gif_max_width = "GIFの最大幅"
+system_audio = "システム音声"
+microphone = "マイク"
+cursor = "ポインタ"
+countdown = "カウントダウン"
+show_clicks = "クリックを表示（Pro）"
+show_keys = "キーを表示（Pro）"
+webcam = "Webカメラ（Pro）"
+scale = "録画の解像度"
+webcam_shape = "Webカメラの形"
+webcam_corner = "Webカメラの位置"
+webcam_size = "Webカメラのサイズ（%）"
+webcam_mirror = "Webカメラを左右反転"
+
+[settings.key.capture.ocr]
+languages = "言語"
+merge_lines = "改行をつなげる"
+
+[settings.key.capture.history]
+enabled = "キャプチャ履歴を残す"
+retention_days = "保存日数（0で無制限）"
+max_size_mb = "最大サイズ（MB）"
+
+[settings.key.capture.redact]
+suggest = "機密内容を提案（Pro）"
+patterns = "探す種類"
+style = "隠し方"
+discard_original = "書き出し後に元を破棄"
+custom = "カスタムパターン（正規表現）"
+
+[settings.section.capture]
+area = "範囲選択"
+include = "キャプチャに含める"
+thumbnail = "サムネール"
+record = "録画"
+ocr = "テキスト認識"
+history = "履歴"
+redact = "墨消し"
+
+[settings.option]
+release = "放したとき"
+adjust = "調整した後"
+window = "ウインドウ"
+element = "インターフェイス要素"
+native = "ネイティブ"
+bottom-right = "右下"
+bottom-left = "左下"
+top-right = "右上"
+top-left = "左上"
+circle = "円"
+rounded = "角丸"
+fill = "塗りつぶし"
+pixelate = "モザイク"
+blur = "ぼかし"

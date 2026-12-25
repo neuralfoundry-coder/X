@@ -1,0 +1,275 @@
+[menubar.state]
+active = "活躍"
+limited = "受限"
+unverified = "未驗證"
+paused = "已暫停"
+off = "關"
+
+[menubar.detail]
+active = "正在管理其他 App 的項目"
+limited = "此作業系統僅支援部分功能"
+unverified = "尚未在此作業系統版本上驗證"
+
+[menubar.paused]
+user = "正在顯示所有項目"
+failed = "結果不符合預期，已還原更改，正在顯示所有項目"
+crash = "上次套用更改時 X 結束了，正在顯示所有項目"
+
+[menubar.off]
+disabled = "管理其他 App 項目的功能已關閉"
+consent = "開啟前請先閱讀說明"
+read_failed = "無法讀取選單列項"
+
+[menubar.error]
+button = "不支援這種按一下方式"
+duration = "時長必須大於零"
+gone = "該項已不在選單列中"
+item_format = "項目格式應為「app#item」"
+locked = "此項由作業系統固定，無法更改"
+section = "不明分區"
+simple_mode = "「始終隱藏」僅在分區模式下可用"
+
+[menubar.hud]
+applied = "已重新套用分區"
+shown_all = "已顯示所有項目，重新套用之前不會隱藏任何內容"
+clipped = "部分選單列項放不下，可在輔助欄中檢視"
+divider = "已重新加入分隔符，如需關閉請使用設定"
+restore_failed = "無法還原所有選單列項，請結束登入後重新登入以還原"
+verify_failed = "選單列更改未按預期生效，已還原並暫停"
+spacing = "項目間距可能在重新登入後生效"
+spacing_failed = "無法更改項目間距"
+
+[menubar.action]
+bar = "開啟輔助欄"
+resume = "重新套用"
+edit = "編輯分區"
+os_settings = "開啟系統設定"
+
+[menubar.zone]
+shown = "顯示"
+hidden = "隱藏"
+always-hidden = "始終隱藏"
+
+[menubar.item]
+unknown = "不明項目"
+
+[menubar.bar]
+empty = "沒有隱藏的項目"
+
+[menubar.tile]
+hidden = "隱藏了 {count} 個"
+
+[menubar.search]
+placeholder = "搜尋選單列項"
+empty = "沒有匹配的項目"
+hint = "↵ 按一下   ⌘↵ 右鍵按一下   ⌥↵ Option 按一下"
+
+[menubar.preset]
+title = "選單列項：{app}"
+
+[menubar.undo]
+section = "設定項目分區"
+
+[menubar.editor]
+title = "編輯選單列分區"
+empty = "沒有項目"
+shortcut = "快速鍵"
+locked = "由系統固定"
+unstable = "此 App 不提供識別碼，因此按順序區分項目，順序變化時分區可能互換"
+note_drag = "拖移項目以更改其分區和順序"
+note_cmd_drag = "按住 ⌘ 拖移可移動選單列項"
+note_read_only = "此作業系統上無法隱藏或移動項目，但可使用搜尋、按一下和快速鍵"
+
+[menubar.consent]
+decline = "不開啟"
+private_api = "此功能使用 Apple 不支援的方法，系統更新後可能失效"
+other_manager = "另一個選單列管理器正在執行，同時使用可能互相隱藏項目"
+
+[menubar.consent.manage]
+title = "管理其他 App 的選單列項嗎？"
+body = "X 會讀取其他 App 選單列項的名稱和位置，這些資訊絕不會離開你的裝置"
+os_first = "若要徹底移除某項，使用系統設定更安全"
+accept = "開啟"
+
+[menubar.consent.unverified]
+title = "在未驗證的作業系統版本上開啟嗎？"
+body = "此作業系統版本未經測試，項目可能顯示異常或消失。如出現這種情況，請執行「顯示所有項目」"
+accept = "仍然開啟"
+
+[menubar.template]
+battery-low = "僅在電量不高於 {percent}% 時顯示"
+app-running = "僅在某 App 執行時顯示"
+external-display = "連接外接顯示器時全部顯示"
+
+[menubar.own]
+icon_hidden = "X 圖像在選單列中被隱藏，請在系統設定中允許。你仍可從面板開啟 X 面板"
+
+[menubar.os]
+title = "作業系統已有的功能"
+macos = "「系統設定」>「選單列」可按 App 關閉項目，macOS 27 會把放不下的項目收進 « 按鈕。X 增加了自選隱藏項、輔助欄和搜尋"
+windows = "Windows 將托盤圖像收進溢出視窗，X 增加了自選隱藏內容"
+linux = "托盤由桌面環境管理，請在桌面設定中更改"
+
+[menubar.pointer]
+title = "代為按一下"
+body = "在此作業系統上指標會短暫移動（右鍵按一下和 ⌥ 按一下）"
+
+[menubar.data]
+heading = "此模塊讀取的資料（絕不離開你的裝置）"
+
+[menubar.data.identity]
+what = "項目所屬 App、位置和大小"
+why = "分配分區並檢查結果，需要「輔助使用」權限"
+kept = "僅在設定檔中儲存 App 識別碼"
+
+[menubar.data.title]
+what = "項目標題"
+why = "用於搜尋和編輯器顯示，需要「輔助使用」權限"
+kept = "記憶體"
+
+[menubar.data.image]
+what = "項目圖片"
+why = "輔助欄和編輯器中的圖片，需要「螢幕錄製」權限"
+kept = "記憶體"
+
+[menubar.data.pointer]
+what = "選單列上的指標移動和按一下"
+why = "用於顯示隱藏項"
+kept = "不儲存"
+
+[settings.preset]
+failed = "無法儲存預設組"
+bad_chord = "無法使用該快速鍵"
+
+[settings.section.menubar]
+own = "X 項目"
+reveal = "其他 App 的項目 · 顯示方式"
+bar = "其他 App 的項目 · 輔助欄"
+appearance = "外觀"
+"appearance.border" = "外觀 · 邊框"
+others = "其他 App 的項目"
+
+[settings.key.menubar]
+manage_others = "管理其他 App 的項目"
+mode = "模式"
+new_item_section = "新項目"
+allow_unverified_os = "在未驗證的作業系統版本上使用"
+pin_order = "保持已儲存的順序"
+
+[settings.key.menubar.own]
+collapsed = "折疊小工具"
+icon = "X 圖像"
+order = "小工具順序"
+
+[settings.key.menubar.reveal]
+on_click = "按一下空白處時顯示"
+on_hover = "指標懸停時顯示"
+hover_delay_ms = "懸停延遲（毫秒）"
+on_scroll = "捲動時顯示"
+rehide_after = "重新隱藏的時間"
+rehide_on_app_switch = "切換 App 時重新隱藏"
+always_hidden_modifier = "顯示「始終隱藏」的按鍵"
+
+[settings.key.menubar.bar]
+use = "使用輔助欄"
+show_images = "顯示項目圖片"
+
+[settings.key.menubar.appearance]
+enabled = "美化選單列"
+tint = "顏色"
+opacity = "不透明度"
+shape = "形狀"
+shadow = "陰影"
+item_spacing = "項目間距"
+
+[settings.key.menubar.appearance.border]
+color = "邊框顏色"
+width = "邊框粗細"
+
+[settings.desc.menubar.bar]
+show_images = "開啟時會請求「螢幕錄製」權限"
+
+[arg]
+value = "值"
+name = "名稱"
+title = "標題"
+args = "參數"
+chord = "快速鍵"
+item = "項目"
+button = "按一下"
+query = "搜尋詞"
+
+[cmd."menubar.hidden.toggle"]
+title = "顯示/隱藏已隱藏的項目"
+desc = "顯示隱藏的選單列項或重新隱藏"
+
+[cmd."menubar.hidden.show"]
+title = "顯示隱藏的項目"
+desc = "顯示隱藏的選單列項"
+
+[cmd."menubar.hidden.hide"]
+title = "重新隱藏項目"
+desc = "重新隱藏已顯示的選單列項"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "顯示/隱藏「始終隱藏」分區"
+desc = "顯示或隱藏「始終隱藏」分區"
+
+[cmd."menubar.bar.toggle"]
+title = "開啟/關閉輔助欄"
+desc = "在選單列下方顯示隱藏或被截斷的項目"
+
+[cmd."menubar.items.search"]
+title = "搜尋選單列項"
+desc = "按名稱或 App 尋找選單列項並按一下"
+
+[cmd."menubar.item.activate"]
+title = "按一下選單列項"
+desc = "代你按一下選單列項"
+
+[cmd."menubar.item.set-section"]
+title = "設定項目分區"
+desc = "將選單列項放入「顯示」「隱藏」或「始終隱藏」分區"
+
+[cmd."menubar.item.show"]
+title = "臨時顯示項目"
+desc = "顯示項目而不更改其分區"
+
+[cmd."menubar.item.hide"]
+title = "臨時隱藏項目"
+desc = "隱藏項目而不更改其分區"
+
+[cmd."menubar.item.reset"]
+title = "清除臨時顯示/隱藏"
+desc = "將項目回復到其分配的分區"
+
+[cmd."menubar.items.show-all"]
+title = "顯示所有項目（緊急）"
+desc = "顯示每個項目並停止隱藏"
+
+[cmd."menubar.items.apply"]
+title = "重新套用分區"
+desc = "回復已暫停的選單列管理"
+
+[cmd."menubar.layout.edit"]
+title = "開啟分區編輯器"
+desc = "編輯選單列項的分區和快速鍵"
+
+[cmd."menubar.appearance.toggle"]
+title = "開啟/關閉選單列美化"
+desc = "開啟或關閉選單列的著色和形狀"
+
+[cmd."menubar.widgets.toggle"]
+title = "折疊/展開 X 小工具"
+desc = "將額外小工具折疊為僅 X 圖像，或將其展開"
+
+[cmd."menubar.system.open-settings"]
+title = "開啟系統的選單列設定"
+desc = "開啟作業系統的選單列或托盤設定"
+
+[cmd."settings.preset.bind"]
+title = "綁定預設組快速鍵"
+desc = "供模塊製作預設組時使用"
+
+[error.command]
+internal_only = "此指令僅供內部使用"

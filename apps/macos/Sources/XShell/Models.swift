@@ -92,6 +92,7 @@ struct TileVm: Codable, Hashable, Identifiable {
     var cols: UInt8
     var rows: UInt8
     var jobs: [TileJobVm]?
+    var detail: Bool?
 }
 
 /// 타일에 딸린 작업 하나 (FR-ARC-060).
@@ -179,6 +180,8 @@ struct SettingsPageVm: Codable, Hashable {
     var sections: [SettingSectionVm]
     var availability: [AvailabilityVm]
     var errors: [String]
+    var errorArgs: [String]?
+    var errorOpen: String?
     var summary: String?
     var highlight: String?
     var link: String?

@@ -1,0 +1,31 @@
+[config.issue]
+syntax = "{file} 第 {line} 行语法错误：{detail}"
+syntax_last_good = "{file} 第 {line} 行语法错误，正在使用上一个正常版本：{detail}"
+type = "{key} 类型错误，正在使用默认值（应为 {expected}，实为 {found}）"
+range = "{key} 超出范围（{min}–{max}），正在使用默认值"
+unknown = "未知设置：{key}"
+unknown_suggest = "未知设置：{key}。你是指 {suggestion} 吗？"
+protected = "已忽略配置方案“{profile}”中的 {key}：配置方案不能更改此设置"
+newer_schema = "{file} 由更新版本的 {product} 写入，以只读方式打开"
+
+[config.error]
+edit = "无法编辑 {file}"
+io = "无法读写设置文件"
+watch = "无法监视设置文件的更改"
+
+[xctl]
+not_running = "{product} 未在运行"
+starting = "正在启动 {product}…"
+start_failed = "无法启动 {product}"
+safe_mode_set = "下次将以安全模式启动"
+check_ok = "设置中未发现问题"
+stdin_failed = "无法读取标准输入"
+bad_arg = "参数格式为 名称=值：{arg}"
+io_error = "无法与控制套接字通信：{detail}"
+rpc_error = "请求失败：{message}"
+store_error = "无法打开状态数据库：{detail}"
+
+[xctl.recover]
+none = "没有需要恢复的内容"
+listed = "恢复记录中有 {count} 项，请使用 --recover 启动 {product} 以还原"
+done = "已还原原始设置"

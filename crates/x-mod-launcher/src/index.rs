@@ -122,6 +122,10 @@ pub enum Target {
     Hidden {
         id: String,
     },
+    /// 확장 화면의 항목. 고르면 확장에 알린다.
+    ExtItem {
+        id: String,
+    },
     None,
 }
 

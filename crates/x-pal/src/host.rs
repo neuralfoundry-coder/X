@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use x_i18n::LocalizedText;
 
 use crate::capability::*;
+use crate::compat::GatedBackend;
 use crate::input::Chord;
 use crate::unsupported::Unsupported;
 
@@ -51,6 +52,22 @@ pub trait Host: Send + Sync {
     /// 앱 번들에 적힌 버전 (가져오기 형식의 확인 범위, FR-SET-022).
     fn app_version(&self, app_path: &str) -> Option<String>;
     fn os_version(&self) -> Option<String>;
+
+    /// 호환 표가 켜고 끄는 읽기 백엔드 (08 §6). 메뉴바는 자기 [`crate::Backend`]로 따로 알린다.
+    fn gated_backends(&self) -> Vec<GatedBackend> {
+        Vec::new()
+    }
+    /// 코어의 결정. 부르기 전에는 내장 표를 따른다.
+    fn allow_backend(&self, _id: &str, _on: bool) {}
+
+    /// 다른 앱 제어의 대상 앱별 상태 (FR-SET-034). 모르면 `Unsupported`.
+    fn app_control(&self, _apps: &[String]) -> PalResult<crate::app_control::AppControl> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 그 앱을 제어하도록 허용하는 OS의 흐름을 시작한다 (FR-SET-035).
+    fn request_app_control(&self, _app_id: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
 
     /// 로그인할 때 X를 시작하는가 (FR-SET-007).
     fn autostart(&self) -> PalResult<bool>;

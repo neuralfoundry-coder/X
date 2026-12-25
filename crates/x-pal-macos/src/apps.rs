@@ -293,6 +293,22 @@ impl FileSearch for MacFiles {
     fn reveal(&self, path: &str) -> PalResult<()> {
         open_with(&["-R"], path)
     }
+
+    fn edit_at(&self, path: &str, line: u32) -> PalResult<()> {
+        use objc2_foundation::{NSBundle, NSString, NSURL};
+        use x_pal::editor::{OpenAt, open_at};
+        let unknown = || PalError::unsupported("pal.common.unsupported");
+        let url = NSURL::fileURLWithPath(&NSString::from_str(path));
+        let app = objc2_app_kit::NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url).ok_or_else(unknown)?;
+        let id = NSBundle::bundleWithURL(&app).and_then(|b| b.bundleIdentifier()).ok_or_else(unknown)?.to_string();
+        match open_at(&id, path, line).ok_or_else(unknown)? {
+            OpenAt::Url(u) => run_checked(Command::new("/usr/bin/open").arg("-b").arg(id).arg("--").arg(u)),
+            OpenAt::Tool { path: tool, args } => {
+                let bundle = app.path().ok_or_else(unknown)?.to_string();
+                run_checked(Command::new(Path::new(&bundle).join(tool)).args(args))
+            }
+        }
+    }
 }
 
 #[cfg(test)]

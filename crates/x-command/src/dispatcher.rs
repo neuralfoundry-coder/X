@@ -204,6 +204,11 @@ impl Dispatcher {
         self.registry.write().set_scripts(specs);
     }
 
+    /// 확장의 커맨드를 바꾼다. 실행은 `ext`로 등록한 코어 처리기가 맡는다.
+    pub fn set_extensions(&self, specs: Vec<CommandSpec>) {
+        self.registry.write().set_extensions(specs);
+    }
+
     /// 실제로 실행될 커맨드들과 그 위험도. 신뢰 기록은 언제나 이 단위로 남긴다.
     /// 프리셋 이름에 남기면 나중에 내용만 바꿔 확인을 건너뛸 수 있다.
     pub fn targets(&self, id: &CommandId) -> Vec<(CommandId, Risk)> {
@@ -253,7 +258,8 @@ impl Dispatcher {
         out
     }
 
-    /// 쥔 채로 [`Self::availability`]처럼 등록부를 다시 읽는 것을 불러도 된다. 그래서 안에서도 모두 재귀 읽기를 쓴다.
+    /// 이 잠금을 쥔 채 `availability` 같은 다른 읽기를 불러도 된다. 그래서 이 파일의 읽기는 모두
+    /// `read_recursive`다. 보통 `read`면 그 사이 쓰기가 기다리기 시작했을 때 서로 영원히 기다린다.
     pub fn registry(&self) -> parking_lot::RwLockReadGuard<'_, Registry> {
         self.registry.read_recursive()
     }

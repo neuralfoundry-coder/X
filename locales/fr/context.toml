@@ -1,0 +1,533 @@
+[context.expr]
+empty = "La condition est vide"
+trailing = "Il y a du texte en trop après l’expression"
+expected_value = "Un signal ou une valeur est attendu ici"
+unclosed_string = "Ce guillemet n’est pas fermé"
+missing_paren = "Il manque une parenthèse fermante"
+missing_bracket = "Il manque un crochet fermant"
+bad_signal = "Un nom de signal comporte trois parties, comme module.target.value"
+bad_alias = "Un alias commence par une minuscule et ne contient que des minuscules, chiffres et traits d’union"
+bad_number = "Ce nombre est illisible"
+bad_enum = "Ce signal n’a jamais la valeur {value} (autorisées : {allowed})"
+unknown_signal = "Ce signal n’existe pas : {id}"
+unknown_alias = "Cet alias n’est pas défini : @{name}"
+alias_no_value = "Cet alias n’a pas de valeur pour ce système"
+type_mismatch = "Les deux côtés sont de types différents et ne peuvent pas être comparés"
+not_bool = "Ce signal n’est pas vrai ou faux : il faut une comparaison"
+not_ordered = "Cette valeur n’a pas d’ordre à comparer"
+not_set = "contains ne fonctionne qu’avec les signaux de liste"
+not_string = "matches ne fonctionne qu’avec les signaux de texte"
+set_needs_contains = "Utilisez contains pour tester un signal de liste"
+needs_constant = "Écrivez ici une valeur, pas un signal"
+empty_range = "La plage est vide ou inversée"
+expected_in = "in est attendu après not"
+expected_string = "Texte entre guillemets attendu"
+expected_range = "Écrivez une plage sous la forme start..end"
+expected_literal = "Une valeur est attendue ici"
+unexpected = "Texte inattendu ici"
+too_long = "La condition est trop longue. Divisez la règle"
+too_deep = "Les parenthèses sont trop imbriquées. Divisez la règle"
+
+[context.rule]
+not_found = "Règle « {name} » introuvable"
+off_in_file = "Vous avez désactivé « {name} » : une autre règle ne peut pas l’activer"
+run_by_rule = "Une règle ne peut pas en exécuter une autre directement"
+enabled = "« {name} » activé"
+disabled = "« {name} » désactivé"
+
+[context.rule.issue]
+type = "La valeur est du mauvais type"
+missing = "Une clé requise manque"
+bad_id = "Un identifiant ne contient que des minuscules, chiffres et traits d’union"
+duplicate_id = "Une autre règle utilise déjà cet identifiant"
+bad_kind = "Le type est state ou event"
+wrong_kind = "Cette clé ne s’applique pas à ce type de règle"
+one_trigger = "Utilisez on ou on_change, pas les deux"
+continuous = "Ce signal change en permanence et ne peut pas déclencher sur changement. Comparez-le dans une condition"
+hysteresis = "Utilisez une valeur de 0 ou plus sur un signal numérique"
+on_exit = "on_exit vaut revert ou keep"
+too_many_actions = "Trop d’actions. Regroupez-les dans une macro"
+unknown_command = "Cette commande n’existe pas ({command})"
+
+[context.profile]
+not_found = "Profil « {name} » introuvable"
+not_active = "Le profil « {name} » n’est pas activé"
+none_active = "Vous n’avez activé aucun profil"
+activated = "Profil « {name} » activé"
+deactivated = "Profil « {name} » désactivé"
+
+[context.profile.state]
+off = "Désactivé"
+manual = "Activé par vous"
+rule = "Activé par {rules}"
+hidden = "Masqué par un autre profil de son groupe"
+
+[context.profile.note]
+protected = "Ignoré : un profil ne peut pas modifier ce réglage"
+pro = "S’applique dans Pro"
+
+[context.profile.issue]
+type = "La valeur est du mauvais type"
+missing = "L’identifiant manque"
+bad_id = "Un identifiant ne contient que des minuscules, chiffres et traits d’union"
+duplicate_id = "Un autre profil utilise déjà cet identifiant"
+
+[context.engine]
+paused = "Toutes les règles sont suspendues"
+resumed = "Règles reprises"
+
+[context.signal]
+read_failed = "Impossible de lire le signal"
+no_battery = "Cet appareil n’a pas de batterie"
+no_lid = "Cet appareil n’a pas de capot"
+unknown_lock = "L’état de verrouillage n’est pas encore connu"
+unknown = "Ce signal n’existe pas"
+module_off = "Le module qui fournit ce signal est désactivé"
+
+[context.signal.name]
+env_power_source = "Source d’alimentation"
+env_battery_present = "Batterie présente"
+env_battery_percent = "Niveau de batterie"
+env_battery_charging = "En charge"
+env_display_count = "Écrans"
+env_display_external = "Écrans externes"
+env_display_layout = "Disposition des écrans"
+env_display_mirrored = "Recopie d’écran"
+env_lid_closed = "Capot fermé"
+env_app_frontmost = "App au premier plan"
+env_app_running = "Apps ouvertes"
+env_window_fullscreen = "Plein écran"
+env_idle_duration = "Durée d’inactivité"
+env_session_locked = "Écran verrouillé"
+env_wifi_ssid = "Nom du Wi-Fi"
+env_network_kind = "Type de réseau"
+env_usb_devices = "Appareils USB"
+env_bluetooth_devices = "Appareils Bluetooth"
+env_audio_output = "Sortie audio"
+env_time_clock = "Heure"
+env_time_weekday = "Jour de la semaine"
+env_focus_active = "Concentration"
+power_awake_active = "Maintien en éveil"
+power_awake_display = "Écran maintenu allumé"
+power_awake_closed-lid = "Éveillé capot fermé"
+power_charge_limit = "Limite de charge"
+power_charge_status = "État de charge"
+power_charge_top-up = "Charge complète en cours"
+power_charge_overshoot = "Au-dessus de la limite de charge"
+power_battery_temperature = "Température de la batterie"
+command_last_id = "Dernière commande"
+command_secure-input_active = "Saisie sécurisée"
+monitor_cpu_percent = "Utilisation du processeur"
+monitor_memory_percent = "Utilisation de la mémoire"
+monitor_memory_pressure = "Pression sur la mémoire"
+monitor_disk_free-percent = "Espace disque libre"
+monitor_network_down-rate = "Débit descendant"
+monitor_network_up-rate = "Débit montant"
+monitor_gpu_percent = "Utilisation du GPU"
+monitor_temp_cpu = "Température du processeur"
+monitor_temp_gpu = "Température du GPU"
+monitor_fan_rpm = "Vitesse du ventilateur"
+monitor_power_watts = "Consommation électrique"
+monitor_alert_active = "Alertes du moniteur"
+window_layout_active = "Disposition active des fenêtres"
+window_drag_active = "Déplacement d’une fenêtre"
+menubar_backend_state = "État de la barre des menus"
+menubar_hidden_revealed = "Éléments masqués affichés"
+menubar_items_clipped = "Éléments de la barre des menus coupés"
+menubar_own_collapsed = "Éléments X réduits"
+menubar_items_count = "Éléments de la barre des menus"
+menubar_items_hidden-count = "Éléments masqués de la barre des menus"
+input_transform_state = "État de la transformation des entrées"
+input_mouse_connected = "Souris connectée"
+archive_job_active = "Tâche d’archive en cours"
+archive_job_count = "Tâches d’archive"
+capture_record_active = "Enregistrement de l’écran"
+capture_selection_active = "Sélection d’une zone de capture"
+capture_pin_count = "Captures épinglées"
+launcher_palette_visible = "Palette ouverte"
+launcher_clipboard_paused = "Historique du presse-papiers suspendu"
+launcher_snippets_paused = "Extraits suspendus"
+settings_safe-mode_active = "Mode sans échec"
+settings_update_available = "Mise à jour disponible"
+settings_permissions_blocked = "Autorisations bloquées"
+settings_sync_state = "État de la synchronisation"
+context_profile_active = "Profils actifs"
+context_engine_paused = "Règles suspendues"
+
+[context.value]
+true = "Oui"
+false = "Non"
+unknown = "Inconnu"
+none = "Aucun"
+ac = "Adaptateur"
+battery = "Batterie"
+wifi = "Wi-Fi"
+ethernet = "Ethernet"
+other = "Autre"
+mon = "Lun"
+tue = "Mar"
+wed = "Mer"
+thu = "Jeu"
+fri = "Ven"
+sat = "Sam"
+sun = "Dim"
+charging = "En charge"
+holding = "Maintien"
+discharging = "Décharge"
+full = "Pleine"
+normal = "Normal"
+warning = "Avertissement"
+critical = "Critique"
+active = "Actif"
+limited = "Limité"
+unverified = "Non vérifié"
+paused = "En pause"
+off = "Désactivé"
+on = "Activé"
+bypassed = "Contourné"
+tripped = "Déclenché"
+blocked = "Bloqué"
+idle = "Inactif"
+syncing = "Synchronisation"
+conflict = "Conflit"
+error = "Erreur"
+
+[context.block]
+loop = "Arrêtées : ces règles se déclenchaient sans cesse entre elles : {rules}"
+limit = "La version gratuite autorise 5 règles actives. Pro n’a pas de limite"
+module_off = "Le module {module} est désactivé"
+pro_signal = "Cette règle utilise un signal Pro"
+pro_command = "Cette règle utilise une commande Pro"
+approval = "Cette règle modifie le système et nécessite votre approbation"
+
+[context.skip]
+blocked = "Non exécutée : la règle est inactive"
+engine_paused = "Non exécutée : toutes les règles sont suspendues"
+cooldown = "Non exécutée : le délai de repos n’est pas écoulé"
+loop_depth = "Arrêtées : ces règles se déclenchaient entre elles : {rules}"
+loop_rate = "Arrêtées car exécutées trop souvent : {rules}"
+yielded = "Priorité donnée à votre propre changement ({command})"
+failed = "Une action de la règle a échoué"
+
+[context.exit]
+edited = "Terminée : la règle a été modifiée"
+off = "Terminée : la règle a été désactivée"
+condition = "Terminée : la condition n’est plus vraie"
+loop = "Terminée par la protection anti-boucle"
+
+[context.action]
+crashed = "L’action s’est arrêtée de façon inattendue"
+timeout = "L’action n’a pas fini à temps"
+
+[context.edit]
+shape = "La structure du fichier est inattendue : modification impossible. Vérifiez le fichier"
+value = "Cette valeur est inutilisable"
+not_found = "Élément introuvable dans le fichier"
+not_toml = "Ce n’est pas du TOML contenant des règles ou des profils"
+nothing_to_import = "Aucune règle ni aucun profil à importer"
+io = "Impossible de lire ou d’écrire le fichier ({detail})"
+copied = "Copié en TOML"
+exported = "Règles et profils exportés dans un fichier"
+imported = "{rules} règles (désactivées) et {profiles} profils importés"
+imported_kept = "{rules} règles (désactivées) et {profiles} profils importés. Alias existants conservés : {aliases}"
+
+[context.tab]
+rules = "Règles"
+profiles = "Profils"
+log = "Activité"
+simulator = "Simulateur"
+gallery = "Galerie"
+
+[context.button]
+add = "Ajouter"
+cancel = "Annuler"
+copy = "Copier en TOML"
+delete = "Supprimer"
+edit = "Modifier"
+export = "Exporter vers un fichier"
+import = "Importer un fichier"
+log = "Afficher l’activité"
+new_profile = "Nouveau profil"
+new_rule = "Nouvelle règle"
+paste = "Coller"
+pause = "Tout suspendre"
+resume = "Reprendre"
+profile_on = "Activer"
+profile_set = "Modifier un réglage"
+profile_off = "Désactiver"
+run = "Exécuter maintenant"
+save = "Enregistrer"
+show = "Afficher"
+sim_reset = "Effacer les valeurs virtuelles"
+
+[context.confirm]
+delete_rule = "Supprimer cette règle ? Si elle est appliquée, elle sera d’abord annulée"
+delete_profile = "Supprimer ce profil ?"
+
+[context.prompt]
+new_profile = "Nom du profil"
+profile_set = "Clé = valeur (laissez la valeur vide pour supprimer)"
+ed_name_layout = "Nom de cette disposition (minuscules, chiffres, traits d’union)"
+
+[context.banner]
+dry_run = "Simulation — les règles sont consignées sans exécuter de commande"
+safe_mode = "Les règles ne s’exécutent pas en mode sans échec"
+virtual = "Valeurs virtuelles — rien n’est réellement exécuté"
+
+[context.empty]
+rules = "Aucune règle. Choisissez-en une dans la galerie pour commencer"
+profiles = "Aucun profil. Un profil est un ensemble nommé de réglages"
+log = "Aucune activité"
+
+[context.fix]
+approve = "Approuver"
+module = "Activer le module"
+permission = "Accorder l’autorisation"
+resume = "Réactiver"
+upgrade = "À propos de Pro"
+
+[context.state]
+idle = "En attente"
+applied = "Appliquée"
+off = "Désactivé"
+needs_approval = "Approbation requise"
+signal_unavailable = "Signal indisponible"
+module_off = "Module désactivé"
+tier_limit = "Limite de l’offre"
+loop_paused = "Suspendue (protection anti-boucle)"
+error = "Erreur"
+
+[context.kind]
+state = "Règle d’état"
+event = "Règle d’événement"
+
+[context.cond]
+changes = "Quand {signal} change"
+
+[context.join]
+and = "et"
+or = "ou"
+
+[context.op]
+is = "est vrai"
+negate = "pas"
+in = "fait partie de"
+not_in = "ne fait pas partie de"
+contains = "contient"
+matches = "correspond à"
+
+[context.editor]
+title = "Modifier la règle"
+new = "Nouvelle règle"
+name = "Nom"
+id = "Identifiant"
+kind = "Type"
+settle = "Maintenir pendant"
+cooldown = "Délai de repos"
+priority = "Priorité"
+notify = "Notifier à l’exécution"
+dry_run = "Simulation (consigner seulement)"
+at_startup = "Exécuter aussi au démarrage"
+on_error = "Si une action échoue"
+on_error_stop = "Arrêter"
+on_error_continue = "Continuer"
+on_change = "Déclencheur"
+on_condition = "Quand une condition devient vraie"
+on = "Quand"
+while = "Tant que"
+if = "Seulement si"
+do = "Faire"
+exit = "Exécuter aussi à la fin"
+as_text = "Modifier en texte"
+as_cards = "Modifier en cartes"
+add_condition = "Ajouter une condition"
+add_action = "Ajouter une action"
+name_layout = "Nommer la disposition actuelle des écrans"
+now = "Actuellement : {value}"
+error_at = "Au caractère {pos} : {why}"
+revert = "Annuler à la fin"
+keep = "Conserver à la fin"
+not_reverted = "Non annulé à la fin"
+needs_approval = "Approbation requise après l’enregistrement"
+approved = "Approuvée"
+cycle = "Ces règles peuvent se déclencher entre elles : {rules}"
+
+[context.arg]
+duration = "p. ex. 30m"
+time = "p. ex. 07:00"
+percent = "p. ex. 80%"
+text = "Valeur"
+
+[context.event]
+fired = "Exécutée"
+entered = "Commencée"
+exited = "Terminée"
+manual = "Exécutée par vous"
+skipped = "Non exécutée"
+yielded = "Cédée"
+loop_paused = "Protection anti-boucle"
+failed = "Échec"
+
+[context.result]
+done = "Terminé"
+would_run = "Aurait été exécuté"
+failed = "Échec"
+waiting = "En attente d’une règle prioritaire"
+reverted = "Rétabli"
+revert_failed = "Impossible à rétablir"
+kept = "Conservé"
+changed = "Non rétabli car modifié entre-temps"
+yielded = "Cédée"
+skipped = "Ignoré après un échec précédent"
+
+[context.log]
+all = "Toutes"
+cause = "Cause : {signal} {from} → {to}"
+startup = "Cause : évaluation au démarrage"
+dry_run = "Simulation"
+
+[context.sim]
+all = "Toutes"
+any = "Au moins une"
+not = "Aucune"
+runs = "Exécute : {commands}"
+no_run = "Ne s’exécute pas"
+
+[context.notice]
+ran = "« {rule} » exécutée"
+failed = "Une action de « {rule} » a échoué : {reason}"
+loop = "Règles se déclenchant sans cesse entre elles arrêtées : {rules}"
+approval = "« {rule} » attend votre approbation"
+permission = "« {rule} » nécessite l’autorisation {permission}"
+
+[context.override]
+title = "Le profil « {profile} » définit cette valeur"
+message = "Où appliquer la nouvelle valeur ?"
+profile = "Modifier dans « {profile} »"
+session = "Modifier pour l’instant"
+config = "Modifier le réglage de base"
+
+[context.settings]
+summary = "{count} règles"
+open = "Gérer les règles"
+
+[context.gallery]
+added = "« {rule} » ajoutée"
+fill_first = "À remplir d’abord : {slot}"
+
+[context.gallery.slot]
+profile = "Profil"
+meeting-app = "App de réunion"
+dock = "Appareil USB de la station d’accueil"
+layout = "Nom de la disposition de fenêtres"
+home-wifi = "Nom du Wi-Fi du domicile"
+slides = "App de présentation"
+item = "Élément de la barre des menus"
+app = "App"
+percent = "Batterie (%)"
+
+[context.gallery.desk-awake]
+title = "Rester éveillé au bureau"
+desc = "Garde l’appareil éveillé tant qu’un écran externe et l’adaptateur sont branchés"
+
+[context.gallery.low-battery]
+title = "Économiser quand la batterie est faible"
+desc = "À 20 % ou moins, met fin au maintien en éveil et active un profil économe"
+
+[context.gallery.meeting-awake]
+title = "Rester éveillé en réunion"
+desc = "Garde l’appareil éveillé tant que votre app de réunion est ouverte"
+
+[context.gallery.dock-layout]
+title = "Ranger les fenêtres à la station d’accueil"
+desc = "Applique une disposition de fenêtres dès le branchement de la station"
+
+[context.gallery.travel-full-charge]
+title = "Charge complète hors de chez soi"
+desc = "Charge à 100 % sur un Wi-Fi autre que le vôtre"
+
+[context.gallery.work-hours]
+title = "Profil heures de travail"
+desc = "Active un profil de 9 h à 18 h en semaine"
+
+[context.gallery.presentation]
+title = "Prêt à présenter"
+desc = "Garde l’écran allumé et suspend l’historique du presse-papiers pendant les diapos plein écran"
+
+[context.gallery.focus-profile]
+title = "Profil Concentration"
+desc = "Active un profil pendant un mode de concentration"
+
+[context.gallery.idle-release]
+title = "Autoriser la veille en cas d’absence"
+desc = "Sur batterie, met fin au maintien en éveil après 30 minutes sans saisie"
+
+[cmd."context.profile.activate"]
+title = "Activer un profil"
+desc = "Active un ensemble nommé de réglages"
+
+[cmd."context.profile.deactivate"]
+title = "Désactiver un profil"
+desc = "Désactive un profil, ou tous ceux que vous avez activés"
+
+[cmd."context.profile.toggle"]
+title = "Basculer un profil"
+desc = "Active ou désactive un profil"
+
+[cmd."context.rule.enable"]
+title = "Activer une règle"
+desc = "Active une règle et lève sa suspension"
+
+[cmd."context.rule.disable"]
+title = "Désactiver une règle"
+desc = "Désactive une règle, éventuellement pour un temps"
+
+[cmd."context.rule.run"]
+title = "Exécuter une règle maintenant"
+desc = "Exécute une fois les actions d’une règle, quelle que soit sa condition"
+
+[cmd."context.rule.edit"]
+title = "Modifier les règles d’automatisation"
+desc = "Ouvre la liste et l’éditeur de règles"
+
+[cmd."context.engine.pause"]
+title = "Suspendre ou reprendre toutes les règles"
+desc = "Suspend ou reprend chaque règle d’automatisation"
+
+[cmd."context.log.show"]
+title = "Afficher l’activité des règles"
+desc = "Montre quand et pourquoi les règles se sont exécutées"
+
+[cmd."context.simulator.show"]
+title = "Ouvrir le simulateur de règles"
+desc = "Montre quelles règles s’exécutent maintenant ou dans une situation fictive"
+
+[cmd."context.gallery.show"]
+title = "Ouvrir la galerie de règles"
+desc = "Choisissez une règle prête à l’emploi"
+
+[settings.key.context]
+dry_run = "Simulation pour toutes les règles"
+startup_settle = "Attente des premières valeurs au démarrage"
+wake_settle = "Attente après la sortie de veille"
+action_timeout = "Délai maximal des actions"
+log_retention_days = "Jours de conservation de l’activité"
+
+[settings.key.context.limits]
+chain_depth = "Profondeur d’enchaînement des règles"
+rate_count = "Nombre maximal d’exécutions dans la fenêtre"
+rate_window = "Fenêtre de comptage des exécutions"
+causal_window = "Durée pendant laquelle un changement est attribué à une règle"
+
+[settings.section.context]
+limits = "Protection anti-boucle"
+
+[arg]
+id = "Identifiant"
+rule = "Règle"
+
+[pal.focus]
+unsupported = "Lire l’état de concentration exige une autorisation distincte d’Apple, non prise en charge ici"
+
+[pal.network]
+location = "Lire le nom du Wi-Fi nécessite l’autorisation Localisation"

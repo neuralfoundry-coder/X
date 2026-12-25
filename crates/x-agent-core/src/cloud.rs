@@ -42,6 +42,7 @@ pub struct Cloud {
     pub service: Arc<Service>,
     pub license: Arc<Verifier>,
     pub update: Arc<Verifier>,
+    pub compat: Arc<Verifier>,
     st: Mutex<St>,
     /// 동기화는 한 번에 하나만.
     syncing: tokio::sync::Mutex<()>,
@@ -75,6 +76,7 @@ impl Default for Cloud {
             service: Default::default(),
             license: Arc::new(Verifier::license()),
             update: Arc::new(Verifier::update()),
+            compat: Arc::new(Verifier::compat()),
             st: Default::default(),
             syncing: Default::default(),
         }
@@ -135,6 +137,12 @@ impl Agent {
     #[doc(hidden)]
     pub fn cloud(&self) -> &Cloud {
         &self.cloud
+    }
+
+    /// 호환 표를 지금 받는다. 평소에는 하루 한 번의 확인이 부른다.
+    #[doc(hidden)]
+    pub async fn refresh_compat(self: &Arc<Self>) {
+        crate::compat::refresh(self).await;
     }
 
     fn device_id(&self) -> String {
@@ -216,6 +224,7 @@ impl Agent {
                     if a.cloud.service.configured() && auto("settings.update.auto_check") {
                         let _ = check_update(&a, false).await;
                     }
+                    crate::compat::refresh(&a).await;
                     let _ = sync_now(&a).await;
                 });
             }

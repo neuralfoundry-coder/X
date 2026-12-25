@@ -287,6 +287,9 @@ pub struct TileVm {
     /// 진행 중인 작업들. 패널이 타일 아래에 진행 막대와 버튼을 그린다 (FR-ARC-060).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<TileJobVm>,
+    /// 누르면 상세 화면이 열린다.
+    #[serde(default)]
+    pub detail: bool,
 }
 
 /// 타일에 딸린 작업 하나.
@@ -298,6 +301,32 @@ pub struct TileJobVm {
     /// 0–1. 없으면 끝을 알 수 없는 막대다.
     pub fraction: Option<f32>,
     pub buttons: Vec<ActionVm>,
+}
+
+/// 모듈이 `ui.tiles.<모듈>` 신호로 내는 타일 상태 (FR-CMD-061). 크기·커맨드·상세 유무는 매니페스트에 있다.
+/// 목록에 없는 타일은 지금 보일 것이 없다는 뜻이다.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileUpdate {
+    pub id: String,
+    pub subtitle: String,
+    pub state: TileState,
+    /// 상태에 따라 바뀌는 이름과 아이콘 (예: 일시 정지 ↔ 이어서).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// 매니페스트에 선언한 커맨드 가운데 지금 쓸 것. 없으면 첫 번째다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    /// 진행 중인 작업들 (FR-ARC-060).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<TileJobVm>,
+}
+
+impl TileUpdate {
+    pub fn new(id: impl Into<String>, subtitle: impl Into<String>, state: TileState) -> Self {
+        Self { id: id.into(), subtitle: subtitle.into(), state, title: None, icon: None, command: None, jobs: vec![] }
+    }
 }
 
 /// X 패널 (specs/10 §4.7).
@@ -450,6 +479,12 @@ pub struct SettingsPageVm {
     pub sections: Vec<SettingSectionVm>,
     pub availability: Vec<AvailabilityVm>,
     pub errors: Vec<String>,
+    /// `errors`와 같은 순서. `settings.config.edit`에 넘기면 그 줄을 연다 (FR-SET-066).
+    #[serde(default)]
+    pub error_args: Vec<String>,
+    /// `error_args` 버튼의 이름.
+    #[serde(default)]
+    pub error_open: String,
     /// 모듈 전체의 요약 상태: 사용 가능, 일부 사용 가능, 사용 불가 (FR-SET-055).
     #[serde(default)]
     pub summary: String,

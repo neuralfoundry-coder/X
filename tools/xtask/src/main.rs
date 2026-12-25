@@ -15,6 +15,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod licenses;
+mod schema;
 mod trace;
 
 use anyhow::{Context, Result, bail};
@@ -57,6 +59,8 @@ fn main() -> Result<()> {
         "tokens" => tokens(),
         "check-deps" => check_deps(),
         "trace" => trace::run(&root(), args.iter().any(|a| a == "--check")),
+        "schema" => schema::run(&root(), args.iter().any(|a| a == "--check")),
+        "licenses" => licenses(args.iter().any(|a| a == "--check")),
         "bindings" => bindings(),
         "build-macos" => build_macos(),
         "bundle" => bundle(),
@@ -71,7 +75,7 @@ fn main() -> Result<()> {
         }
         _ => {
             eprintln!(
-                "사용법: cargo xtask <tokens|check-deps|trace|bindings|build-macos|bundle|sign|notarize|install|dist>"
+                "사용법: cargo xtask <tokens|check-deps|licenses|trace|schema|bindings|build-macos|bundle|sign|notarize|install|dist>"
             );
             Ok(())
         }
@@ -231,6 +235,11 @@ fn check_deps() -> Result<()> {
         if !["x-worker", "x-ffi-preview"].contains(&name) && deps.contains(&"x-archive") {
             errors.push(format!("{name} → x-archive: 압축 해석은 격리된 프로세스에서만 한다 (ADR-003)"));
         }
+        // 서드파티 코드는 확장 호스트에서만 실행한다 (ADR-005).
+        let engine = |d: &&str| *d == "x-exthost" || d.starts_with("wasmtime");
+        if !["x-exthost", "x-exthost-bin"].contains(&name) && deps.iter().any(engine) {
+            errors.push(format!("{name}: 확장 실행 엔진은 x-exthost 프로세스만 링크한다 (ADR-005)"));
+        }
         if deps.contains(&"x-ffi-preview") {
             errors.push(format!("{name} → x-ffi-preview: Quick Look 확장만 링크한다 (ADR-003)"));
         }
@@ -333,7 +342,7 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(release_build(&["xctl", "x-worker", "x-ffi-preview"]).current_dir(&r))?;
+    run(release_build(&["xctl", "x-worker", "x-exthost-bin", "x-ffi-preview"]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
@@ -342,8 +351,8 @@ fn app_path() -> PathBuf {
     root().join(format!("dist/{APP_NAME}.app"))
 }
 
-/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`를 찾는다.
-const HELPERS: [&str; 2] = ["xctl", "x-worker"];
+/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`와 `x-exthost`를 찾는다.
+const HELPERS: [&str; 3] = ["xctl", "x-worker", "x-exthost"];
 
 /// 두 번 눌러 열 수 있는 압축 형식: 확장자, 시스템에 없을 수 있어 선언하는 형식 이름.
 /// `x-mod-archive`의 `ASSOCIATIONS`와 같아야 한다 (아래 시험이 확인한다).
@@ -504,6 +513,21 @@ fn bundle_extension(e: &Extension, swift_bin: &Path, plugins: &Path) -> Result<P
     Ok(appex)
 }
 
+/// 고지 파일 이름. 에이전트의 `settings.notices.show`가 같은 이름을 찾는다.
+const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
+const MACOS_TARGET: &str = "aarch64-apple-darwin";
+
+/// `--check`면 정책만 대조하고, 아니면 고지문도 만들어 보여 준다.
+fn licenses(check: bool) -> Result<()> {
+    licenses::check(&cargo(), &root())?;
+    if !check {
+        let (text, without) = licenses::notices(&cargo(), &root(), MACOS_TARGET)?;
+        println!("{text}");
+        eprintln!("라이선스 전문이 크레이트에 없는 것 {}개: {}", without.len(), without.join(", "));
+    }
+    Ok(())
+}
+
 fn bundle() -> Result<()> {
     let app = app_path();
     let _ = fs::remove_dir_all(&app);
@@ -556,6 +580,8 @@ fn bundle() -> Result<()> {
 "#
     );
     fs::write(app.join("Contents/Info.plist"), plist)?;
+    licenses::check(&cargo(), &root())?;
+    fs::write(res.join(NOTICES), licenses::notices(&cargo(), &root(), MACOS_TARGET)?.0)?;
     // 서비스 메뉴의 제목은 앱 언어를 따른다.
     for (lang, column) in [("ko", 0), ("en", 1)] {
         let dir = res.join(format!("{lang}.lproj"));

@@ -1,0 +1,362 @@
+[module.monitor]
+title = "モニタ"
+
+[monitor.arg]
+sheet = "表示"
+id = "項目"
+value = "値"
+metric = "指標"
+style = "スタイル"
+interval = "間隔"
+duration = "時間"
+metrics = "指標"
+sort = "並べ替え"
+process = "プロセス"
+range = "範囲"
+format = "形式"
+path = "パス"
+
+[monitor.metric]
+cpu = "CPU"
+memory = "メモリ"
+disk = "ディスク"
+network = "ネットワーク"
+gpu = "GPU"
+battery = "バッテリー"
+temperature = "温度"
+fan = "ファン"
+power = "電力"
+
+[monitor.widget]
+missing = "—"
+
+[monitor.widget.value]
+percent = "{value}%"
+down = "↓{value}"
+up = "↑{value}"
+
+[monitor.widget.short]
+gpu = "G {value}"
+temperature = "T {value}"
+fan = "F {value}"
+power = "P {value}"
+cpu = "C {value}"
+memory = "M {value}"
+disk = "D {value}"
+battery = "B {value}"
+
+[monitor.widget.tooltip]
+gpu = "GPU {value}"
+temperature = "温度 {value}"
+fan = "ファン {value} rpm"
+power = "電力 {value}"
+cpu = "CPU {value}"
+memory = "メモリ {value}"
+disk = "ディスク使用量 {value}"
+battery = "バッテリー {value}"
+network = "下り {down} · 上り {up}"
+
+[monitor.feedback]
+runner_on = "負荷アニメーションをオンにしました"
+runner_off = "負荷アニメーションをオフにしました"
+alerts_paused = "警告を一時停止しました"
+alerts_resumed = "警告を再開しました"
+exported = "履歴を書き出しました"
+cleared = "履歴を消去しました"
+widget_on = "{metric}ウィジェットをオンにしました"
+widget_off = "{metric}ウィジェットをオフにしました"
+style_set = "ウィジェットのスタイルを変更しました"
+interval_set = "更新間隔を変更しました"
+paused = "モニタの計測を一時停止しました"
+resumed = "モニタの計測を再開しました"
+quit = "{name}に終了を要求しました"
+force_quit = "{name}を強制終了しました"
+
+[monitor.undo]
+settings = "モニタの設定を元に戻す"
+
+[monitor.process]
+title = "プロセス"
+search = "名前、アプリ、PIDで検索"
+count = "{n}項目"
+grouped = "{n}個のプロセス"
+loading = "プロセスを読み取り中"
+no_match = "一致するプロセスはありません"
+choose = "複数のプロセスが一致します。リストから選んでください"
+still_running = "{name}はまだ実行中です"
+not_found = "プロセスはすでに終了しています"
+ambiguous = "同じ名前のプロセスが複数あります。PIDで選んでください"
+protected = "このプロセスは終了できません"
+
+[monitor.sensor]
+cpu = "CPU（チップ）"
+cpu_n = "CPU（チップ）{n}"
+gpu = "GPU"
+gpu_n = "GPU {n}"
+battery = "バッテリー"
+battery_n = "バッテリー {n}"
+storage = "ストレージ"
+storage_n = "ストレージ {n}"
+other = "その他"
+
+[monitor.series]
+cpu_total = "CPU"
+memory_used = "メモリ"
+disk_read = "読み込み"
+disk_write = "書き込み"
+network_total_down = "下り"
+network_total_up = "上り"
+gpu_total = "GPU"
+battery_percent = "残量"
+temperature_cpu = "CPU（チップ）"
+temperature_gpu = "GPU"
+temperature_battery = "バッテリー"
+temperature_storage = "ストレージ"
+fan_n = "ファン {n}"
+power_system = "システム全体"
+power_battery = "バッテリーの放電"
+power_adapter = "アダプタ入力"
+
+[monitor.chart]
+peak = "{name} 最大 {value}"
+empty = "履歴はまだありません"
+
+[monitor.range]
+5m = "5分"
+1h = "1時間"
+24h = "24時間"
+30d = "30日"
+ago_5m = "5分前"
+ago_1h = "1時間前"
+ago_24h = "24時間前"
+ago_30d = "30日前"
+now = "現在"
+
+[monitor.detail]
+top = "上位のプロセス"
+breakdown = "内訳"
+cores = "コア"
+volumes = "ボリューム"
+interfaces = "インターフェイス"
+
+[monitor.cpu]
+user = "ユーザ"
+system = "システム"
+idle = "待機中"
+performance = "高性能コア"
+efficiency = "高効率コア"
+core = "コア {n}"
+
+[monitor.memory]
+app = "アプリ"
+wired = "固定中"
+compressed = "圧縮"
+cached = "キャッシュ"
+swap = "スワップ"
+pressure = "メモリプレッシャー"
+total = "合計"
+
+[monitor.pressure]
+normal = "正常"
+warning = "警告"
+critical = "危険"
+
+[monitor.disk]
+free = "空き {size}"
+
+[monitor.network]
+total = "合計 ↓{down} ↑{up}"
+excluded = "合計に含まれません"
+
+[monitor.gpu]
+memory = "GPUメモリ"
+
+[monitor.battery]
+state = "状態"
+charging = "充電中"
+plugged = "電源に接続中"
+discharging = "バッテリー使用中"
+unknown = "不明"
+duration = "{h}:{m}"
+to_empty = "残り時間"
+to_full = "満充電までの時間"
+cycles = "充放電回数"
+health = "最大容量"
+condition = "状態"
+condition_normal = "正常"
+condition_service = "修理サービス推奨"
+
+[monitor.confirm]
+quit = "{name}を終了しますか？"
+force = "{name}を強制終了しますか？"
+unsaved = "保存していない作業が失われることがあります"
+clear = "履歴をすべて消去しますか？"
+clear_detail = "すべての指標のグラフ履歴を削除します。この操作は取り消せません"
+disable = "{name}をオフにしますか？"
+disable_detail = "設定でいつでもオンに戻せます"
+
+[monitor.action]
+quit = "終了"
+force = "強制終了"
+cancel = "キャンセル"
+clear_history = "履歴を消去"
+export = "書き出す…"
+disable = "オフにする"
+edit = "編集"
+remove = "削除"
+add_alert = "警告を追加"
+pause_alerts = "警告を一時停止"
+resume_alerts = "警告を再開"
+
+[monitor.history]
+failed = "履歴を保存できなかったため、記録を停止しました"
+clear_failed = "履歴を消去できませんでした"
+path = "フルパスを入力してください"
+exists = "同じ名前のファイルがすでにあります"
+write_failed = "ファイルに書き込めませんでした"
+
+[monitor.alert]
+title = "警告"
+hint = "条件が設定した時間続くと通知します"
+is_paused = "警告は一時停止中です"
+firing = "有効"
+undecidable = "値がありません"
+above = "{metric}が{value}以上"
+below = "{metric}が{value}以下"
+
+[monitor.alert.name]
+cpu-high = "CPU使用率が高い"
+memory-critical = "メモリが極端に不足"
+disk-low = "ディスクの空き容量不足"
+cpu-hot = "CPUが高温"
+
+[monitor.alert.when]
+above = "以上"
+below = "以下"
+
+[monitor.alert.field]
+name = "名前"
+metric = "指標"
+when = "比較"
+threshold = "しきい値"
+clear = "解除のしきい値"
+for = "継続時間"
+cooldown = "再通知までの時間"
+
+[monitor.alert.metric]
+cpu = "CPU"
+memory = "メモリ"
+memory_pressure = "メモリプレッシャー"
+disk_free = "ディスクの空き"
+network_down = "ネットワーク下り"
+network_up = "ネットワーク上り"
+gpu = "GPU"
+battery = "バッテリー残量"
+temperature_cpu = "CPU温度"
+temperature_gpu = "GPU温度"
+temperature_battery = "バッテリー温度"
+temperature_storage = "ストレージ温度"
+fan = "ファンの回転数"
+power = "電力"
+
+[monitor.duration]
+minutes = "{n}分"
+seconds = "{n}秒"
+unit = "秒"
+
+[monitor.receipt]
+title = "リソースレシート"
+no_power = "電力は直接測定していません"
+session = "このセッション"
+hour = "直近1時間"
+line = "メモリ {memory} · ウェイクアップ{wakeups}回"
+over = "予算超過"
+within = "予算内"
+modules = "モジュール"
+processes = "プロセス（OSの報告値）"
+os = "{cpu} · {share} · {memory}"
+sum = "モジュール合計 {cpu} · {memory}"
+note = "CPU時間とウェイクアップは電力消費の目安です。モジュールのメモリはおおよその値です。この表示は5秒ごとに更新されます"
+
+[monitor.menu]
+hide = "ウィジェットを隠す"
+hide_metric = "{metric}を隠す"
+settings = "ウィジェットの設定…"
+style_text = "テキスト"
+style_bar = "バー"
+style_sparkline = "折れ線グラフ"
+
+[cmd."monitor.panel.toggle"]
+title = "モニタダッシュボードの表示/非表示"
+desc = "Xパネルにシステム指標のタイルを表示します"
+
+[cmd."monitor.detail.show"]
+title = "指標の詳細を表示"
+desc = "指標の現在値、内訳、上位のプロセスを表示します"
+
+[cmd."monitor.widget.toggle"]
+title = "モニタウィジェットの表示/非表示"
+desc = "メニューバーの指標ウィジェットを表示または非表示にします"
+
+[cmd."monitor.widget.set-style"]
+title = "モニタウィジェットのスタイルを設定"
+desc = "テキスト、バー、折れ線グラフから選びます"
+
+[cmd."monitor.sampling.set-interval"]
+title = "モニタの更新間隔を設定"
+desc = "ウィジェットの値を読み取る頻度を変更します"
+
+[cmd."monitor.sampling.pause"]
+title = "モニタの計測を一時停止/再開"
+desc = "指標の読み取りを停止または再開します"
+
+[cmd."monitor.snapshot.get"]
+title = "現在の指標を取得"
+desc = "指標を1回読み取ってJSONで返します"
+
+[cmd."monitor.process.show"]
+title = "プロセスを表示"
+desc = "CPUまたはメモリの使用が多いプロセスを表示します"
+
+[cmd."monitor.process.quit"]
+confirm = "{process}を終了しますか？保存していない作業が失われることがあります"
+title = "プロセスを終了"
+desc = "プロセスに終了を要求します。保存していない作業が失われることがあります"
+
+[cmd."monitor.process.force-quit"]
+confirm = "{process}を強制終了しますか？保存していない作業が失われることがあります"
+title = "プロセスを強制終了"
+desc = "プロセスを直ちに終了します。保存していない作業が失われることがあります"
+
+[cmd."monitor.history.show"]
+title = "履歴グラフを表示"
+desc = "指標の履歴をグラフで表示します"
+
+[cmd."monitor.history.export"]
+title = "履歴を書き出す"
+desc = "履歴をCSVまたはJSONで保存します"
+
+[cmd."monitor.history.clear"]
+confirm = "記録した指標をすべて削除しますか？この操作は取り消せません"
+title = "履歴を消去"
+desc = "保存した指標の履歴をすべて削除します"
+
+[cmd."monitor.alert.edit"]
+title = "警告を編集"
+desc = "指標の警告を作成、編集します"
+
+[cmd."monitor.alert.pause"]
+title = "警告を一時停止/再開"
+desc = "指標の警告をしばらく止めます"
+
+[cmd."monitor.runner.toggle"]
+title = "負荷アニメーションアイコンのオン/オフ"
+desc = "システムの負荷に合わせてXのアイコンを動かします"
+
+[cmd."monitor.receipt.show"]
+title = "リソースレシートを表示"
+desc = "XのモジュールごとのCPU時間、メモリ、ウェイクアップを表示します"
+
+[cmd."monitor.view.intent"]
+title = "モニタ画面のアクション"
+desc = "モニタ画面からのアクションを処理します"

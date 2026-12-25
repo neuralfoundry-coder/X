@@ -20,6 +20,29 @@ use x_pal::{Display, DisplayId, EdgeTiling, FrameOrder, Point, Rect, WindowId, W
 use x_pal_fake::{Call, Fake, MAIN_WORK, Profile};
 use x_viewmodel::ShellRequest;
 
+/// FR-WIN-084: 이 앱만 허용되지 않으면 `Blocked`로 끝나고 그 앱을 알린다. 권한 전체가 없으면 앱 탓으로 적지 않는다.
+#[tokio::test]
+async fn fr_win_084_app_not_allowed_is_blocked_and_reported() {
+    let blocked = |key: &str| x_pal::PalError::Blocked {
+        reason: key.into(),
+        remedy: x_pal::Remedy::GrantPermission(x_pal::Permission::Accessibility),
+    };
+    let r = start("").await;
+    let seen = || r.te.env.bus.get(x_mod_window::CONTROL_OBSERVED);
+    r.fake.fail_next("windows", blocked("pal.windows.accessibility"));
+    assert!(r.run("window.snap.left-half", json!({})).await.is_err());
+    assert_eq!(seen(), None);
+    r.fake.fail_next("windows", blocked(x_pal::app_control::NOT_ALLOWED));
+    let e = r.run("window.snap.left-half", json!({})).await.unwrap_err();
+    let CommandError::Unavailable { capability: x_pal::Capability::Blocked { reason, .. }, .. } = &e else {
+        panic!("{e:?}")
+    };
+    assert_eq!(reason.key, x_pal::app_control::NOT_ALLOWED);
+    assert_eq!(seen().unwrap()["ok"], false);
+    r.run("window.snap.left-half", json!({})).await.unwrap();
+    assert_eq!(seen().unwrap()["ok"], true);
+}
+
 const W1: WindowId = WindowId(1);
 const START: Rect = Rect::new(200, 200, 800, 600);
 const MOD: Mods = Mods(Mods::CTRL.0 | Mods::ALT.0);

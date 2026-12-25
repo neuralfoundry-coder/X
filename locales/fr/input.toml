@@ -1,0 +1,126 @@
+[module.input]
+title = "Saisie"
+
+[cmd."input.transform.toggle"]
+title = "Basculer la transformation des entrées"
+desc = "Active ou désactive toutes les transformations de défilement et de pointeur, sans modifier le fichier de configuration"
+
+[cmd."input.transform.resume"]
+title = "Reprendre la transformation des entrées"
+desc = "Réactive la transformation des entrées après une libération d’urgence ou un arrêt automatique"
+
+[cmd."input.smooth.toggle"]
+title = "Basculer le défilement fluide"
+desc = "Lisse le défilement à la molette"
+
+[cmd."input.direction.set"]
+title = "Définir le sens du défilement"
+desc = "Choisit le sens système, naturel ou standard"
+
+[cmd."input.pointer.set"]
+title = "Régler vitesse et accélération du pointeur"
+desc = "Change la vitesse et l’accélération du pointeur. Les valeurs d’origine sont conservées et rétablies"
+
+[cmd."input.scheme.toggle"]
+title = "Basculer un schéma d’entrée"
+desc = "Active ou désactive un schéma par son nom"
+
+[cmd."input.scheme.show"]
+title = "Afficher les schémas d’entrée actifs"
+desc = "Montre les schémas applicables et l’origine de chaque valeur"
+
+[cmd."input.exception.toggle"]
+title = "Basculer l’exception de défilement"
+desc = "Désactive ou réactive les transformations de défilement pour l’app active"
+
+[cmd."input.device.list"]
+title = "Lister les périphériques d’entrée"
+desc = "Affiche les souris et trackpads connectés"
+
+[cmd."input.device.alias"]
+title = "Définir l’alias d’un périphérique"
+desc = "Donne à un appareil un nom reconnaissable. Laissez vide pour le supprimer"
+
+[cmd."input.device.forget"]
+title = "Oublier un périphérique"
+desc = "Supprime la fiche et l’alias d’un appareil déjà vu"
+
+[cmd."input.button.set"]
+title = "Attribuer un bouton de souris"
+desc = "Attribue précédent, suivant, des touches, une commande ou un autre bouton, ou désactive le bouton"
+
+[input.arg]
+button = "Bouton"
+action = "Action"
+device = "Appareil"
+alias = "Alias"
+on = "Activé"
+scheme = "Schéma"
+direction = "Sens"
+speed = "Vitesse"
+acceleration = "Accélération"
+name = "Nom"
+app = "App"
+
+[input.feedback]
+transform_on = "Transformation des entrées activée"
+transform_off = "Transformation des entrées désactivée"
+resumed = "Transformation des entrées reprise"
+smooth_on = "Défilement fluide activé"
+smooth_off = "Défilement fluide désactivé"
+direction_set = "Sens du défilement modifié"
+pointer_set = "Réglages du pointeur modifiés"
+scheme_on = "Schéma {name} activé"
+scheme_off = "Schéma {name} désactivé"
+exception_added = "Transformations de défilement désactivées dans {app}"
+exception_removed = "Transformations de défilement réactivées dans {app}"
+button_set = "Attribution du bouton modifiée"
+alias_set = "Alias de l’appareil modifié"
+device_forgotten = "Fiche de l’appareil supprimée"
+
+[input.undo]
+transform = "Annuler l’état de transformation des entrées"
+settings = "Annuler les réglages d’entrée"
+
+[input.hud]
+bypassed = "Transformation des entrées désactivée"
+tripped = "Le hook d’entrée se déconnectait sans cesse : transformation des entrées arrêtée"
+resume = "Réactiver"
+tripped_again = "Le hook d’entrée s’est encore déconnecté. Créez un diagnostic pour en trouver la cause"
+invalid = "Réglage d’entrée « {scheme} » ignoré : {field} — {reason}"
+other_tool = "{app} est aussi ouvert : le défilement peut être modifié deux fois. Désactivez l’un des deux"
+
+[input.error]
+unknown_scheme = "Aucun schéma de ce nom"
+no_app = "App cible inconnue. Précisez une app"
+nothing_to_set = "Indiquez au moins une valeur à modifier"
+unknown_device = "Cet appareil n’existe pas"
+
+[input.invalid]
+primary_click = "Le bouton gauche doit rester le clic principal"
+button = "Seuls le bouton central et les boutons 4 à 16 peuvent être attribués"
+cycle = "Des boutons se renvoient l’un à l’autre"
+action = "Action inconnue"
+keys = "Combinaison de touches illisible"
+command = "Ce n’est pas un identifiant de commande"
+range = "Valeur hors limites"
+curve = "Utilisez 2 à 16 points par ordre de vitesse"
+condition = "Condition illisible"
+name = "Nom vide ou déjà utilisé"
+value = "Valeur illisible"
+
+[input.page]
+devices = "Appareils"
+applied = "Schémas appliqués actuellement"
+connected = "Connecté"
+disconnected = "Non connecté"
+ambiguous = "Plusieurs appareils identiques sans numéro de série ne peuvent pas être réglés séparément"
+origin = "{key} : {scheme}"
+imported = "Importé"
+emergency = "Libération d’urgence"
+both-shift-esc = "Maintenir les deux touches Maj et appuyer sur Échap"
+esc-x5 = "Appuyer cinq fois sur Échap en 2 secondes"
+
+[input.class]
+mouse = "Souris"
+trackpad = "Trackpad"

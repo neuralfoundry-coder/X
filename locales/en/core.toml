@@ -84,6 +84,9 @@ desc = "Write a value to the config file"
 [cmd."settings.config.reset"]
 title = "Reset Settings"
 desc = "Restore settings to defaults"
+[cmd."settings.notices.show"]
+title = "Open source notices"
+desc = "See the open source software in X and its licenses"
 [cmd."settings.diagnostics.export"]
 title = "Create Diagnostics File"
 desc = "Create a diagnostics file for troubleshooting (no personal data)"
@@ -275,3 +278,7 @@ bar = "Bar"
 sparkline = "Graph"
 separate = "Separate"
 combined = "Combined"
+
+[settings.notices]
+open = "Open"
+missing = "The notices file was not found. Try again in an installed copy of X"

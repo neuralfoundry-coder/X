@@ -1,0 +1,223 @@
+[module.power]
+title = "Energía"
+
+[power]
+reason = "{product} mantiene activo: {detail}"
+pro_only = "Requiere Pro"
+
+[power.desc]
+app = "mientras se ejecuta {apps}"
+until = "hasta {time}"
+charging = "mientras carga"
+rule = "regla {rule}"
+indefinite = "indefinidamente"
+
+[power.left]
+hm = "quedan {h} h {m} min"
+h = "quedan {h} h"
+m = "quedan {m} min"
+
+[power.dur]
+hm = "{h} h {m} min"
+h = "{h} h"
+m = "{m} min"
+
+[power.ended]
+expired = "Se dejó de mantener activo a la hora fijada"
+apps_quit = "Se dejó de mantener activo porque las apps se cerraron"
+unplugged = "Se dejó de mantener activo porque se desconectó el adaptador"
+on_battery = "Se dejó de mantener activo porque el Mac pasó a batería"
+battery_low = "Se dejó de mantener activo porque la batería bajó al {percent} %"
+lid_closed = "Se dejó de mantener activo porque se cerró la tapa"
+
+[power.awake]
+refused = "El sistema no aceptó la solicitud de mantener activo"
+held = "En espera: batería baja"
+off_state = "Desactivado"
+on = "Mantener activo: activado · {detail}"
+on_note = "Mantener activo: activado · {detail} ({note})"
+off = "Mantener activo: desactivado"
+extended = "Mantener activo · {detail}"
+no_session = "No hay ninguna sesión para mantener activo"
+extend_indefinite = "Una sesión indefinida no se puede acortar"
+negative_duration = "La duración debe ser mayor que cero"
+app_not_running = "{apps} no se está ejecutando, así que no se empezó a mantener activo"
+not_charging = "No hay adaptador conectado, así que no se inició la sesión de carga"
+closed_lid_unavailable = "El modo con tapa cerrada necesita el asistente y no se aplicó"
+closed_lid_not_allowed = "El modo con tapa cerrada debe permitirse en Ajustes y no se aplicó"
+on_state = "Activado"
+
+[power.tile]
+awake = "Mantener activo"
+battery = "Batería"
+
+[power.status]
+tooltip = "Mantener activo · {detail}"
+
+[power.undo]
+start = "Deshacer inicio de mantener activo"
+extend = "Deshacer ampliación de mantener activo"
+limit = "Deshacer límite de carga"
+top_up = "Deshacer carga completa"
+
+[power.battery]
+none = "Este dispositivo no tiene batería"
+
+[power.battery.summary]
+charging = "Batería {percent} % · cargando"
+full = "Batería {percent} % · completa"
+ac = "Batería {percent} % · con adaptador"
+discharging = "Batería {percent} % · con batería"
+unknown = "Batería {percent} %"
+holding = "Batería {percent} % · mantenida en el límite del {limit} %"
+
+[power.cond]
+battery = "termina por debajo del {percent} % de batería"
+
+[power.sheet]
+battery = "Batería"
+
+[power.section]
+now = "Ahora"
+health = "Estado"
+charge = "Cargando"
+sessions = "Activo"
+options = "Opciones de esta sesión"
+
+[power.row]
+source = "Fuente de alimentación"
+source_ac = "Adaptador"
+source_battery = "Batería"
+time_left = "Tiempo restante"
+time_to_limit = "Tiempo hasta el límite"
+power = "Potencia de la batería"
+adapter = "Potencia nominal del adaptador"
+temperature = "Temperatura"
+health = "Capacidad máxima"
+cycles = "Ciclos de carga"
+condition = "Estado"
+limit_now = "Límite actual"
+limit = "Límite por defecto"
+schedule = "Carga completa programada"
+heat = "Protección térmica"
+tools = "Otras herramientas de carga"
+
+[power.condition]
+normal = "Normal"
+service = "Se recomienda revisión"
+
+[power.health]
+pro = "El historial de estado y su gráfico requieren Pro"
+collecting = "El estado se registra una vez al día. El gráfico aparece a los dos días"
+
+[power.source]
+base = "Ajuste por defecto"
+heat = "Protección térmica"
+top_up = "Cargar al completo ahora"
+schedule = "Carga completa programada"
+
+[power.action]
+more = "Más"
+start = "Iniciar"
+resume = "Aplicar límite"
+restore = "Restaurar valor del sistema"
+consent = "Permitir menos del 80 %"
+os_settings = "Ajustes de batería del sistema"
+
+[power.charge]
+disabled = "La gestión de carga está desactivada, así que no se cambia nada"
+enable_howto = "Activa la gestión de carga en los ajustes de energía para fijar un límite"
+unavailable = "No se puede cambiar el límite de carga"
+upgrade = "Requiere el sistema {min} o posterior"
+no_discharge = "La descarga y la calibración no son compatibles con este sistema"
+no_full = "Aquí no hay límite del 100 %, así que no se inició la carga completa"
+no_way_back = "No se cambió porque luego no se podría restaurar el límite original del {limit} %"
+no_ledger = "No se cambió porque no se pudo registrar el valor original"
+ignored = "El sistema no aceptó el valor"
+not_applied = "El límite de carga no se aplicó. Ajuste actual del sistema: {actual}"
+failed_title = "Límite de carga no aplicado"
+restore_failed = "No se pudo restaurar el límite de carga original"
+restored = "Límite de carga restaurado al {limit} %"
+untouched = "No se había cambiado ningún ajuste de carga"
+released = "Se dejó en el valor del sistema"
+set = "Límite de carga {limit} %"
+set_above = "Límite de carga {limit} % · superado, no cargará hasta que baje"
+above = "Por encima del límite: no cargará hasta que baje"
+snapped = "Límite de carga {limit} % · este dispositivo solo admite {list} %"
+top_up_on = "Cargando al 100 %. Después vuelve al {limit} %"
+already_full = "Ya está al 100 %"
+not_plugged = "El adaptador no está conectado"
+back_at = "vuelve al {limit} % antes de {time}"
+next = "empieza {start} · 100 % antes de {target}"
+heat_limit = "No se puede detener la carga por debajo del 80 %"
+heat_no_sensor = "Este dispositivo no informa de la temperatura de la batería"
+overshoot = "Cargando por encima del límite"
+overshoot_title = "Cargando por encima del límite"
+overshoot_body = "Batería {percent} %, límite {limit} %. Puede deberse a otra herramienta de carga, a una carga completa periódica del sistema o a un cambio fallido"
+adopted_title = "El límite de carga se cambió en otro lugar"
+adopted_body = "El {limit} % es ahora el límite por defecto"
+conflict_title = "Conflicto en el ajuste de carga"
+conflict_body = "Algo sigue cambiando el límite, así que {product} dejó de aplicarlo. Actualmente {limit} %"
+conflict = "Conflicto: otra herramienta cambia el límite, así que ya no se aplica"
+tool_body = "{tools} se está ejecutando. Dos herramientas que cambian el límite se sobrescriben"
+tools_hint = "Usa solo una de ellas"
+consent_text = "Los límites por debajo del 80 % pueden usar un método no admitido oficialmente por el fabricante o el sistema. Puede dejar de funcionar sin aviso tras una actualización, y entonces el límite vuelve al 80 % o más. Las cargas completas periódicas del sistema continúan"
+
+[arg]
+duration = "Duración"
+until = "Hasta"
+while-app = "Mientras se ejecuta la app"
+while-charging = "Mientras carga"
+awake-display = "Mantener la pantalla encendida"
+closed-lid = "Modo con tapa cerrada"
+min-battery = "Batería mínima"
+limit = "Límite"
+discharge_to = "Nivel objetivo"
+
+[cmd."power.awake.toggle"]
+title = "Alternar mantener activo"
+desc = "Activa o desactiva mantener activo"
+
+[cmd."power.awake.start"]
+title = "Empezar a mantener activo"
+desc = "Mantiene activo durante un tiempo, hasta una hora, mientras se ejecuta una app o mientras carga"
+
+[cmd."power.awake.stop"]
+title = "Dejar de mantener activo"
+desc = "Termina todas las solicitudes de mantener activo"
+
+[cmd."power.awake.extend"]
+title = "Ampliar mantener activo"
+desc = "Alarga o acorta la sesión actual"
+
+[cmd."power.charge.set-limit"]
+title = "Definir límite de carga"
+desc = "Define el límite de carga de la batería"
+
+[cmd."power.charge.top-up"]
+title = "Completar carga ahora"
+desc = "Sube temporalmente el límite al 100 %"
+
+[cmd."power.charge.resume-limit"]
+title = "Reanudar límite de carga"
+desc = "Cancela la carga completa y vuelve al límite"
+
+[cmd."power.charge.restore-default"]
+title = "Restaurar carga por defecto"
+desc = "Devuelve los ajustes de carga al valor del sistema"
+
+[cmd."power.charge.discharge"]
+title = "Descargar hasta"
+desc = "Usa la batería hasta un nivel aunque esté enchufado"
+
+[cmd."power.charge.calibrate"]
+title = "Calibrar batería"
+desc = "Inicia los pasos de calibración de la batería"
+
+[cmd."power.view.intent"]
+title = "Acción de la vista de energía"
+desc = "Recibe acciones de las vistas de energía"
+
+[cmd."power.battery.show"]
+title = "Mostrar información de la batería"
+desc = "Muestra nivel, estado de carga y estado de la batería"

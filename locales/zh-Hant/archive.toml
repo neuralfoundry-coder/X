@@ -1,0 +1,342 @@
+[archive]
+default_name = "封存檔"
+repaired_suffix = "已修復"
+interrupted = "上次的封存任務未完成，其部分輸出已移除"
+
+[archive.arg]
+path = "檔案"
+password = "密碼"
+encoding = "檔名編碼"
+conflict = "名稱衝突時"
+open = "完成後開啟檔案夾"
+delete_source = "成功後將原檔案移到垃圾桶"
+strict = "有任何項目被拒絕則失敗"
+dest = "儲存到"
+entries = "項目"
+format = "格式"
+preset = "壓縮"
+split_mb = "分段"
+each = "分別壓縮每個項目"
+id = "任務"
+ext = "擴充功能"
+
+[archive.button]
+cancel = "取消"
+ok = "好"
+close = "關閉"
+delete = "刪除"
+add = "加入"
+pause = "暫停"
+resume = "繼續"
+
+[archive.pick]
+folder = "選擇解壓縮位置"
+folder_button = "選取"
+files = "選擇檔案"
+files_button = "選取"
+recent = "最近使用的位置"
+
+[archive.password]
+title = "需要密碼"
+message = "請輸入「{name}」的密碼"
+tried = "已嘗試 {n} 個已儲存的密碼"
+wrong = "密碼不正確，請重試"
+save = "儲存到鑰匙圈"
+manage = "已儲存的密碼"
+manage_message = "用於嘗試開啟加密封存檔，最近成功的優先。鑰匙圈中最多保留 {max} 個。"
+saved = "已儲存的密碼"
+label = "標籤"
+pick_one = "選擇要刪除的密碼"
+full = "列表已滿，請刪除不再使用的密碼"
+empty = "請輸入密碼"
+save_failed = "無法儲存到鑰匙圈"
+
+[archive.limit]
+title = "此封存檔解壓縮後大小異常"
+message = "封存檔大小為 {archive}，但目前已解壓縮 {written}（{ratio} 倍）和 {entries} 個項目，可能是為佔滿磁碟而製作的。"
+continue = "繼續"
+stop = "停止"
+
+[archive.conflict]
+title = "名稱已存在"
+message = "「{name}」已存在"
+all = "套用到其餘所有項目"
+overwrite = "替換"
+skip = "跳過"
+rename = "保留兩者"
+
+[archive.encoding]
+title = "檢查檔名編碼"
+message = "此封存檔未注明檔名編碼，請選擇顯示正確的一項。"
+other = "其他編碼"
+remember = "為此封存檔記住"
+extract = "使用此編碼解壓縮"
+cp949 = "韓文（CP949）"
+shift-jis = "日文（Shift-JIS）"
+gbk = "簡體中文（GBK）"
+big5 = "繁體中文（Big5）"
+cp437 = "西歐 DOS（CP437）"
+utf-8 = "Unicode（UTF-8）"
+
+[archive.create]
+title = "壓縮選項"
+message = "壓縮「{name}」"
+message_many = "壓縮 {n} 個項目"
+start = "壓縮"
+choose_dest = "更改位置…"
+again = "確認密碼"
+mismatch = "密碼不匹配"
+encrypt_names = "同時加密檔名"
+zip_names = "加密 ZIP 中的檔名仍然可見，要隱藏請選擇 7z。"
+no_split = "不分割"
+split_custom = "自訂"
+split_size = "分割大小（MB）"
+bad_split = "請輸入不小於 1 的分割大小"
+exclude = "要排除的名稱（逗號分隔）"
+follow = "儲存目標而非符號連結"
+
+[archive.preset]
+store = "無"
+fast = "快速"
+normal = "正常"
+max = "最小"
+
+[archive.jobs]
+title = "封存任務數"
+empty = "沒有正在進行的任務"
+
+[archive.job]
+entries = "{n}/{total} 項"
+left = "剩餘 {time}"
+seconds = "{n} 秒"
+minutes = "{n} 分鐘"
+
+[archive.phase]
+queued = "等待中"
+paused = "已暫停"
+asking = "正在等待你的回答"
+publishing = "正在完成"
+cancelled = "已取消"
+
+[archive.tile]
+drop = "將檔案拖到此處"
+jobs = "{n} 個任務"
+
+[archive.done]
+extract = "已將 {n} 個項目解壓縮到「{name}」"
+many = "已解壓縮 {ok} 個封存檔（{failed} 個失敗，{n} 個項目）"
+rejected = "{summary}。{n} 項被拒絕"
+verify = "「{name}」完好（{n} 個項目）"
+damaged = "在「{name}」中發現 {bad} 個損壞的項目"
+create = "已製作「{name}」"
+create_many = "已製作 {ok} 個封存檔（{failed} 個失敗）"
+skipped = "{summary}。跳過了 {n} 個項目"
+unterminated = "「{name}」沒有結束標記。找到的 {n} 個項目完好，但後面的內容可能被截斷"
+cut = "{summary}。檔案沒有結束標記，後面的內容可能被截斷"
+
+[archive.hud]
+reveal = "開啟檔案夾"
+details = "詳細資訊"
+
+[archive.undo]
+extract = "解壓縮"
+create = "壓縮"
+
+[archive.note]
+skipped = "已跳過"
+unterminated = "檔案沒有結束標記。可能缺少項目，因此保留原始檔案"
+
+[archive.reason]
+path-traversal = "路徑指向目標位置之外"
+link-escape = "連結指向目標位置之外"
+special-file = "裝置或特殊檔案"
+name-invalid = "名稱無效"
+checksum = "已損壞（校驗和不匹配）"
+unsupported-method = "不支援的壓縮方法"
+unreadable = "無法讀取"
+link-loop = "指回同一檔案夾的連結"
+
+[archive.column]
+name = "名稱"
+size = "大小"
+packed = "壓縮後"
+modified = "修改時間"
+encrypted = "已鎖定"
+
+[archive.browser]
+search = "搜尋名稱"
+status = "{n} 個項目 · {size} · {format}"
+selected = "已選擇 {n} 個 · {size}"
+solid = "需先解壓縮前面的資料，約 {n} 秒"
+mismatch = "擴充功能名與內容不符，已作為 {format} 開啟。"
+lost = "已無法讀取此封存檔，請關閉視窗後重新開啟。"
+encoding = "檔名編碼"
+encoding_auto = "檔名編碼（自動檢測）"
+extract_selected = "解壓縮所選項目…"
+extract_all = "全部解壓縮"
+
+[archive.preview]
+loading = "正在載入"
+too_large = "過大，無法預覽"
+executable = "無法預覽程式和指令碼"
+none = "此類檔案沒有預覽"
+unreadable = "無法讀取內容"
+password = "需要密碼"
+truncated = "僅顯示開頭部分"
+
+[archive.association]
+choose = "選擇格式…"
+title = "用 X 開啟封存檔"
+message = "選擇按兩下時用 X 開啟的格式。要改回其他 App，請使用Finder中的「顯示簡介」。"
+done = "{n} 種格式現在用 X 開啟"
+
+[archive.error]
+not_found = "找不到「{name}」"
+no_access = "無法訪問「{name}」，請在系統設定的「隱私權」中檢查檔案夾訪問權限"
+no_space = "「{name}」：磁碟已滿，已停止並移除部分輸出"
+space = "「{name}」需要 {need}，但僅剩 {free} 可用"
+io = "無法讀寫「{name}」"
+crashed = "處理「{name}」的任務意外結束"
+cannot_open = "無法開啟「{name}」，任務多次意外結束"
+stalled = "「{name}」的任務停止回應，已被結束"
+worker = "無法啟動封存任務，請重新安裝 X"
+sandbox = "無法安全隔離封存任務，因此未啟動"
+unsupported = "「{name}」：不支援的格式或方法（{what}）"
+unknown_format = "「{name}」不是已知格式"
+memory = "解壓縮「{name}」需要 {mb} MB 記憶體，因此未開啟"
+strict = "「{name}」：{n} 個項目被拒絕，已全部取消：{items}"
+rollback = "「{name}」：移動失敗，部分更改無法復原。原來的檔案在同一位置的「.x-backup-」檔案夾中，重新啟動 X 後會再次嘗試復原"
+corrupt = "「{name}」已損壞"
+password_required = "「{name}」需要密碼"
+wrong_password = "「{name}」的密碼錯誤"
+limit = "「{name}」：解壓縮大小超過上限，已停止"
+empty = "「{name}」中沒有可處理的內容"
+missing_part = "「{name}」還需要分割「{part}」"
+dest = "無法寫入「{name}」，請選擇其他位置"
+unsafe = "「{name}」的輸出未通過安全檢查，已移除"
+mark = "「{name}」：無法將檔案標記為已下載，因此移除了輸出"
+exists = "「{name}」：已存在同名檔案"
+format_option = "{format} 不支援密碼或分割"
+relative = "請使用完整路徑"
+no_job = "沒有此任務"
+
+[cmd."archive.extract.smart"]
+title = "智能解壓縮"
+desc = "解壓縮，有多個項目時製作檔案夾"
+
+[cmd."archive.extract.here"]
+title = "解壓縮到此處"
+desc = "直接解壓縮到封存檔所在的檔案夾"
+
+[cmd."archive.extract.to"]
+title = "解壓縮到"
+desc = "解壓縮到你選擇的位置"
+
+[cmd."archive.extract.open"]
+title = "解壓縮並開啟"
+desc = "解壓縮後開啟生成的檔案夾"
+
+[cmd."archive.extract.entries"]
+title = "解壓縮所選項目"
+desc = "僅解壓縮所選的項目"
+
+[cmd."archive.browse.open"]
+title = "瀏覽封存檔"
+desc = "無需解壓縮即可檢視內容"
+
+[cmd."archive.browse.list"]
+title = "列出封存檔內容"
+desc = "以 JSON 返回封存檔中的項目"
+
+[cmd."archive.verify.run"]
+title = "測試封存檔"
+desc = "無需解壓縮即可檢查損壞的項目"
+
+[cmd."archive.create.quick"]
+title = "快速壓縮"
+desc = "使用預設設定在原檔案旁製作封存檔"
+
+[cmd."archive.create.custom"]
+title = "使用選項壓縮"
+desc = "選擇格式、密碼、分割和位置"
+
+[cmd."archive.job.show"]
+title = "顯示封存任務"
+desc = "檢視正在執行和已完成的封存任務"
+
+[cmd."archive.job.pause"]
+title = "暫停/回復封存任務"
+desc = "暫停或回復封存任務"
+
+[cmd."archive.job.cancel"]
+title = "取消封存任務"
+desc = "停止任務並移除其部分輸出"
+
+[cmd."archive.job.reveal"]
+title = "顯示上次封存檔結果"
+desc = "在檔案管理器中顯示上次結果"
+
+[cmd."archive.password.manage"]
+title = "管理已儲存的封存檔密碼"
+desc = "管理用於加密封存檔的備選密碼"
+
+[cmd."archive.repair.run"]
+title = "修復封存檔"
+desc = "用完好的項目重建損壞的 ZIP"
+
+[cmd."archive.association.set"]
+title = "用 X 開啟封存檔"
+desc = "選擇按兩下時用 X 開啟的格式"
+
+[settings.option]
+smart = "智能解壓縮"
+browse = "瀏覽"
+here = "解壓縮到此處"
+ask = "詢問"
+overwrite = "替換"
+skip = "跳過"
+rename = "加入編號"
+auto = "自動"
+nfc = "NFC（合成）"
+nfd = "NFD（分解）"
+store = "無"
+fast = "快速"
+normal = "正常"
+max = "最小"
+
+[settings.section.archive]
+association = "預設 App"
+extract = "解壓縮"
+"extract.limits" = "封存檔炸彈限制"
+create = "壓縮"
+
+[settings.key.archive]
+open_action = "按兩下封存檔時"
+max_parallel_jobs = "同時進行的任務數"
+
+[settings.key.archive.extract]
+conflict = "名稱衝突時"
+open_after = "完成後開啟檔案夾"
+delete_source = "成功後將原檔案移到垃圾桶"
+normalize = "名稱的 Unicode 形式"
+preview_max_mb = "預覽大小上限（MB）"
+offer_keychain = "提示將密碼儲存到鑰匙圈"
+auto_try_passwords = "自動嘗試已儲存的密碼（Pro）"
+
+[settings.key.archive.extract.limits]
+ratio = "相對封存檔大小的倍數"
+ratio_min_gb = "超過此大小時檢查倍數（GB）"
+size_gb = "解壓縮後大小（GB）"
+entries = "項目數"
+
+[settings.key.archive.create]
+format = "預設格式"
+preset = "預設壓縮"
+threads = "執行緒數（0 為自動）"
+normalize = "名稱的 Unicode 形式"
+exclude = "要排除的名稱"
+store_compressed = "已壓縮的檔案按原樣儲存"
+solid = "固實 7z 封存檔"
+encrypt_names = "在有密碼的 7z 中加密名稱"
+split_mb = "分割大小（MB，0 為不分割）"
+follow_symlinks = "儲存目標而非符號連結"

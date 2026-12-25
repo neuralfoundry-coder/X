@@ -89,6 +89,7 @@ pub enum Call {
     SynthScroll(f64, f64),
     Terminate(i32, bool),
     Open(String),
+    EditAt(String, u32),
 }
 
 /// 창이 요청을 어떻게 받아들이는지 (보정 표 시험용, specs/02 §8.5).
@@ -104,6 +105,8 @@ pub struct WindowQuirk {
 
 #[derive(Default)]
 pub struct World {
+    /// 줄로 가는 방법을 아는 편집기가 기본 앱인가.
+    pub knows_editor: bool,
     pub displays: Vec<Display>,
     pub windows: BTreeMap<WindowId, WindowInfo>,
     pub quirks: HashMap<WindowId, WindowQuirk>,
@@ -647,6 +650,14 @@ impl FileSearch for Fake {
     }
     fn reveal(&self, path: &str) -> PalResult<()> {
         self.log(Call::Open(path.to_string()));
+        Ok(())
+    }
+    fn edit_at(&self, path: &str, line: u32) -> PalResult<()> {
+        // `edit_at` 능력을 켠 시험에서만 아는 편집기가 있는 것으로 본다.
+        if !self.with(|w| w.knows_editor) {
+            return Err(PalError::unsupported("pal.common.unsupported"));
+        }
+        self.log(Call::EditAt(path.to_string(), line));
         Ok(())
     }
     fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {

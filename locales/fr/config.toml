@@ -1,0 +1,31 @@
+[config.issue]
+syntax = "Erreur de syntaxe dans {file}, ligne {line} : {detail}"
+syntax_last_good = "Erreur de syntaxe dans {file}, ligne {line} ; dernière version valide utilisée : {detail}"
+type = "{key} est du mauvais type ; valeur par défaut utilisée (attendu {expected}, trouvé {found})"
+range = "{key} est hors limites ({min}–{max}) ; valeur par défaut utilisée"
+unknown = "Réglage inconnu : {key}"
+unknown_suggest = "Réglage inconnu : {key}. Vouliez-vous dire {suggestion} ?"
+protected = "{key} ignoré dans le profil « {profile} » : un profil ne peut pas modifier ce réglage"
+newer_schema = "{file} vient d’une version plus récente de {product} ; ouverture en lecture seule"
+
+[config.error]
+edit = "Impossible de modifier {file}"
+io = "Impossible de lire ou d’écrire le fichier de réglages"
+watch = "Impossible de surveiller les fichiers de réglages"
+
+[xctl]
+not_running = "{product} n’est pas ouvert"
+starting = "Ouverture de {product}…"
+start_failed = "Impossible d’ouvrir {product}"
+safe_mode_set = "La prochaine ouverture se fera en mode sans échec"
+check_ok = "Aucun problème trouvé dans vos réglages"
+stdin_failed = "Impossible de lire l’entrée standard"
+bad_arg = "Les arguments s’écrivent nom=valeur : {arg}"
+io_error = "Communication impossible avec le socket de contrôle : {detail}"
+rpc_error = "Échec de la demande : {message}"
+store_error = "Impossible d’ouvrir la base d’état : {detail}"
+
+[xctl.recover]
+none = "Rien à restaurer"
+listed = "Le journal de récupération contient {count} entrées. Lancez {product} avec --recover pour les restaurer"
+done = "Réglages d’origine restaurés"

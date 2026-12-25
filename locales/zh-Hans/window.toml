@@ -1,0 +1,396 @@
+[module.window]
+title = "窗口管理"
+
+[window]
+no_window = "没有可放置的窗口"
+ignored = "{app} 在忽略列表中，因此不放置其窗口"
+partial = "窗口未接受请求的大小，已尽量接近放置（部分应用）"
+
+[window.refuse]
+fullscreen = "无法放置全屏窗口，请退出全屏后重试"
+dialog = "不放置对话框和表单"
+not_movable = "此窗口无法移动或调整大小"
+
+[window.restore]
+no_free_frame = "没有可恢复的原始大小，{product} 尚未放置过此窗口"
+
+[window.undo]
+closed = "窗口已关闭"
+label = "撤销窗口放置"
+
+[window.display]
+only_one = "没有其他可移动到的显示器"
+none = "无法读取显示器信息"
+unknown = "找不到该显示器"
+
+[window.desktop]
+unsupported = "macOS 没有在空间之间移动窗口的公开 API，因此不支持"
+
+[window.ignore]
+added = "已将 {app} 添加到忽略列表"
+removed = "已将 {app} 从忽略列表移除"
+no_app = "无法判断是哪个应用，请用 app 参数传入应用标识符"
+undo = "撤销忽略列表更改"
+
+[window.zone]
+unknown_set = "没有该名称的区域方案"
+no_active = "此显示器上没有启用的区域方案，请先启用或创建一个"
+no_index = "没有该编号的区域"
+invalid = "无法存储区域方案，需要名称和至少一个区域"
+activated = "区域方案 {set} 已启用"
+deactivated = "已关闭此显示器上的区域方案"
+saved = "已存储并启用区域方案 {set}"
+undo = "撤销区域方案更改"
+new_name = "区域方案"
+
+[window.zone.editor]
+title = "编辑区域"
+hint = "在网格上拖动以添加区域，拖动边缘可调整大小，选择区域并按 Delete 可移除"
+name = "名称"
+columns = "列"
+rows = "行"
+gap = "间距"
+gap_outer = "外侧间距"
+delete = "删除区域"
+save = "存储"
+cancel = "取消"
+
+[window.rule]
+none = "没有应用规则，请在配置文件的 window.rule 下添加"
+done = "已按应用规则放置 {moved} 个窗口（{failed} 个失败）"
+
+[window.layout]
+section = "已存储的布局"
+row = "{count} 个窗口。编辑可重命名，清空可删除"
+exists = "已存在名为 {name} 的布局，要替换请打开覆盖"
+empty = "没有可存储的窗口"
+saved = "已存储布局 {name}（{count} 个窗口）"
+unknown = "没有该名称的布局"
+unreadable = "无法读取 layouts.toml，请修复文件后重试"
+write_failed = "无法存储 layouts.toml"
+bad_name = "无法使用该名称。请使用 1–64 个字符，auto 为保留名称"
+no_auto = "没有为此显示器配置记住的布局"
+applied = "已放置 {moved} 个窗口"
+applied_partly = "已放置 {moved} 个窗口，跳过 {skipped} 个：{reason}"
+deleted = "已删除布局 {name}"
+renamed = "布局已重命名为 {name}"
+undo_rename = "撤销布局重命名"
+list = "已存储的布局：{names}"
+list_empty = "没有已存储的布局"
+
+[window.layout.skip]
+ignored = "应用在忽略列表中"
+no_window = "没有匹配的窗口"
+other_space = "窗口位于其他空间"
+launch_failed = "无法启动应用"
+launch_timeout = "未及时出现窗口"
+failed = "窗口未移动"
+
+[window.drag]
+enabled = "拖移贴靠已打开"
+disabled = "拖移贴靠已关闭"
+undo = "撤销拖移贴靠更改"
+
+[window.native]
+title = "将窗口拖到边缘时由哪一方处理？"
+body = "系统的边缘平铺已打开，同时使用会出现两个预览，请选择其一"
+unreadable = "无法读取系统设置，请选择"
+
+[window.native.x]
+label = "使用 {product}"
+detail = "打开系统设置，关闭系统平铺后 {product} 的拖移贴靠即开始工作"
+turn_off = "请在系统设置中关闭窗口平铺以启用拖移贴靠"
+
+[window.native.os]
+label = "交给系统"
+detail = "仅关闭 {product} 的拖移贴靠，快捷键和菜单仍可使用"
+done = "由系统处理拖移贴靠"
+
+[window.radial]
+cancel = "取消"
+
+[window.focus]
+none = "该方向没有窗口"
+
+[arg]
+generation = "代次"
+zone = "区域"
+item = "项目"
+delta = "变化量"
+definition = "定义"
+choice = "选择"
+menu = "菜单"
+to = "新名称"
+window = "窗口"
+app = "应用"
+index = "区域编号"
+set = "区域方案"
+display = "显示器"
+name = "名称"
+overwrite = "覆盖"
+launch = "启动应用"
+on = "开"
+
+[cmd."window.snap.left-half"]
+title = "左半屏"
+desc = "将窗口放在左半屏，重复操作可在 2/3 和 1/3 之间切换"
+
+[cmd."window.snap.right-half"]
+title = "右半屏"
+desc = "将窗口放在右半屏，重复操作可在 2/3 和 1/3 之间切换"
+
+[cmd."window.snap.top-half"]
+title = "上半屏"
+desc = "将窗口放在上半屏"
+
+[cmd."window.snap.bottom-half"]
+title = "下半屏"
+desc = "将窗口放在下半屏"
+
+[cmd."window.snap.top-left"]
+title = "左上四分之一"
+desc = "将窗口放在左上四分之一处"
+
+[cmd."window.snap.top-right"]
+title = "右上四分之一"
+desc = "将窗口放在右上四分之一处"
+
+[cmd."window.snap.bottom-left"]
+title = "左下四分之一"
+desc = "将窗口放在左下四分之一处"
+
+[cmd."window.snap.bottom-right"]
+title = "右下四分之一"
+desc = "将窗口放在右下四分之一处"
+
+[cmd."window.snap.first-third"]
+title = "前三分之一"
+desc = "将窗口放在前三分之一处"
+
+[cmd."window.snap.center-third"]
+title = "中间三分之一"
+desc = "将窗口放在中间三分之一处"
+
+[cmd."window.snap.last-third"]
+title = "后三分之一"
+desc = "将窗口放在后三分之一处"
+
+[cmd."window.snap.first-two-thirds"]
+title = "前三分之二"
+desc = "将窗口放在前三分之二处"
+
+[cmd."window.snap.last-two-thirds"]
+title = "后三分之二"
+desc = "将窗口放在后三分之二处"
+
+[cmd."window.snap.top-left-sixth"]
+title = "左上六分之一"
+desc = "将窗口放在左上六分之一处"
+
+[cmd."window.snap.top-center-sixth"]
+title = "中上六分之一"
+desc = "将窗口放在中上六分之一处"
+
+[cmd."window.snap.top-right-sixth"]
+title = "右上六分之一"
+desc = "将窗口放在右上六分之一处"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "左下六分之一"
+desc = "将窗口放在左下六分之一处"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "中下六分之一"
+desc = "将窗口放在中下六分之一处"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "右下六分之一"
+desc = "将窗口放在右下六分之一处"
+
+[cmd."window.snap.maximize"]
+title = "最大化"
+desc = "填满工作区（非全屏模式）"
+
+[cmd."window.snap.almost-maximize"]
+title = "几乎最大化"
+desc = "以占据大部分工作区的大小居中窗口"
+
+[cmd."window.snap.center"]
+title = "居中"
+desc = "保持大小将窗口移到中央"
+
+[cmd."window.snap.restore"]
+title = "恢复"
+desc = "将窗口恢复到 {product} 放置前的位置和大小"
+
+[cmd."window.display.previous"]
+title = "上一显示器"
+desc = "将窗口移到上一显示器"
+
+[cmd."window.display.next"]
+title = "下一显示器"
+desc = "将窗口移到下一显示器"
+
+[cmd."window.desktop.previous"]
+title = "上一桌面"
+desc = "将窗口移到上一虚拟桌面"
+
+[cmd."window.desktop.next"]
+title = "下一桌面"
+desc = "将窗口移到下一虚拟桌面"
+
+[cmd."window.radial.show"]
+title = "窗口环形菜单"
+desc = "打开环形菜单，按方向放置窗口"
+
+[cmd."window.zone.snap"]
+title = "贴靠到区域"
+desc = "将窗口放入当前区域方案的某个区域"
+
+[cmd."window.zone.activate"]
+title = "启用区域方案"
+desc = "选择显示器的区域方案"
+
+[cmd."window.zone.edit"]
+title = "编辑区域"
+desc = "在网格上编辑区域方案"
+
+[cmd."window.rule.apply"]
+title = "重新应用应用规则"
+desc = "对打开的窗口重新应用各应用的放置规则"
+
+[cmd."window.layout.save"]
+title = "存储布局"
+desc = "以名称存储可见窗口的位置"
+
+[cmd."window.layout.apply"]
+title = "应用布局"
+desc = "按已存储的布局放置窗口"
+
+[cmd."window.layout.delete"]
+title = "删除布局"
+desc = "删除已存储的布局"
+
+[cmd."window.drag.toggle"]
+title = "开关拖移贴靠"
+desc = "打开或关闭拖到屏幕边缘时的贴靠"
+
+[cmd."window.ignore.toggle"]
+title = "切换忽略应用"
+desc = "将当前应用加入或移出窗口忽略列表"
+
+[cmd."window.layout.list"]
+title = "列出布局"
+desc = "显示已存储布局的名称"
+
+[cmd."window.layout.rename"]
+title = "重命名布局"
+desc = "重命名已存储的布局"
+
+[cmd."window.focus.left"]
+title = "聚焦左侧"
+desc = "激活左侧最近的窗口"
+
+[cmd."window.focus.right"]
+title = "聚焦右侧"
+desc = "激活右侧最近的窗口"
+
+[cmd."window.focus.up"]
+title = "聚焦上方"
+desc = "激活上方最近的窗口"
+
+[cmd."window.focus.down"]
+title = "聚焦下方"
+desc = "激活下方最近的窗口"
+
+[cmd."window.drag.drop"]
+title = "应用拖移贴靠"
+desc = "将窗口放在松开的位置"
+
+[cmd."window.zone.drop"]
+title = "放入区域"
+desc = "将窗口放在松开时所在的区域"
+
+[cmd."window.radial.choose"]
+title = "选择环形菜单项"
+desc = "运行环形菜单中选择的项目"
+
+[cmd."window.radial.size"]
+title = "更改环形菜单大小"
+desc = "循环切换环形菜单项的大小"
+
+[cmd."window.zone.save"]
+title = "存储区域方案"
+desc = "存储编辑后的区域方案"
+
+[cmd."window.drag.native"]
+title = "拖移贴靠处理方"
+desc = "选择由 {product} 还是系统处理边缘贴靠"
+
+[settings.key]
+"window.gap" = "窗口间距"
+"window.gap_outer" = "屏幕边缘间距"
+"window.ignore" = "忽略的应用"
+"window.snap.cycle" = "循环切换大小"
+"window.snap.almost_maximize" = "“几乎最大化”的大小"
+"window.snap.cross_display" = "循环后移到下一显示器"
+"window.snap.restore_on_drag" = "拖离时恢复大小"
+"window.drag.enabled" = "拖移贴靠"
+"window.drag.native" = "系统平铺打开时"
+"window.drag.edge" = "边缘厚度"
+"window.drag.corner" = "角落长度"
+"window.drag.zone_modifier" = "区域修饰键"
+"window.drag.edges.top" = "上边缘"
+"window.drag.edges.left" = "左边缘"
+"window.drag.edges.right" = "右边缘"
+"window.drag.edges.bottom" = "下边缘"
+"window.drag.edges.corners" = "角落"
+"window.preview.motion" = "预览动效"
+"window.animation.enabled" = "窗口移动动画"
+"window.animation.duration_ms" = "动画时长"
+"window.radial.dead_zone" = "中央取消半径"
+"window.radial.items.left" = "左"
+"window.radial.items.right" = "右"
+"window.radial.items.up" = "上传"
+"window.radial.items.down" = "下载"
+"window.radial.items.up_left" = "左上"
+"window.radial.items.up_right" = "右上"
+"window.radial.items.down_left" = "左下"
+"window.radial.items.down_right" = "右下"
+"window.modifier_drag.enabled" = "按住修饰键拖移窗口"
+"window.modifier_drag.modifier" = "修饰键"
+"window.modifier_drag.ignore" = "要跳过的应用"
+"window.layout.launch" = "打开未运行的应用"
+"window.layout.launch_timeout_s" = "等待应用的时间"
+"window.layout.remember_per_display" = "按显示器配置记住布局"
+
+[settings.section]
+"window.snap" = "贴靠"
+"window.drag" = "拖移"
+"window.drag.edges" = "拖移：边缘"
+"window.preview" = "预览"
+"window.animation" = "动画"
+"window.radial" = "环形菜单"
+"window.radial.items" = "环形菜单：方向"
+"window.modifier_drag" = "修饰键拖移"
+"window.layout" = "布局"
+
+[settings.option]
+ask = "询问"
+x = "{product}"
+os = "系统"
+full = "已充满"
+reduced = "减弱"
+quarters = "四分之一"
+thirds = "三分之一"
+none = "无"
+maximize = "最大化"
+almost-maximize = "几乎最大化"
+left-half = "左半屏"
+right-half = "右半屏"
+top-half = "上半屏"
+bottom-half = "下半屏"
+first-third = "前三分之一"
+last-third = "后三分之一"
+first-two-thirds = "前三分之二"
+last-two-thirds = "后三分之二"

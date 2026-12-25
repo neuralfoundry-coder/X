@@ -82,7 +82,10 @@ pub fn page(a: &Arc<Agent>) -> SettingsPageVm {
             let id = &e.spec.id;
             let mouse = km.mouse.get(id).and_then(|m| m.first()).map(x_command::format_mouse_config);
             let chord = km.bindings.get(id).and_then(|c| c.first());
-            let value = chord.map(x_command::format_chord_config).or(mouse).unwrap_or_default();
+            let swipe = km.swipes.get(id).and_then(|m| m.first()).map(x_command::format_swipe_config);
+            let swipe_error = swipe.as_ref().and(a.input.swipe_error());
+            let swipe_error = swipe_error.map(|e| a.localizer.render(&x_core::CommandError::from(e).message()));
+            let value = chord.map(x_command::format_chord_config).or(mouse).or(swipe).unwrap_or_default();
             let inside = chord.and_then(|c| km.conflict(c, id)).map(|o| {
                 a.localizer.render(&LocalizedText::new("settings.keymap.conflict").arg("command", o.as_str()))
             });
@@ -103,7 +106,7 @@ pub fn page(a: &Arc<Agent>) -> SettingsPageVm {
                 label: a.localizer.render(&e.spec.title),
                 description: km.display_for(id, os).unwrap_or_default(),
                 modified: default != value,
-                control: ControlVm::Shortcut { value, conflict: inside.or(sys).or(app) },
+                control: ControlVm::Shortcut { value, conflict: inside.or(sys).or(app).or(swipe_error) },
                 source: t(a, "settings.source.keymap"),
                 show_key: true,
                 disabled_reason: pro.then(|| t(a, "error.command.pro_required")),

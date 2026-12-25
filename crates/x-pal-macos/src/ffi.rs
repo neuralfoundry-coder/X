@@ -52,6 +52,7 @@ pub const kCGSessionEventTap: u32 = 1;
 // CGEventTapPlacement / Options
 pub const kCGHeadInsertEventTap: u32 = 0;
 pub const kCGEventTapOptionDefault: u32 = 0;
+pub const kCGEventTapOptionListenOnly: u32 = 1;
 
 // CGEventType
 pub const kCGEventLeftMouseDown: u32 = 1;

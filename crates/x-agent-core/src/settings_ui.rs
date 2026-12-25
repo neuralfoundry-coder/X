@@ -43,6 +43,7 @@ const HOMES: &[(&str, &str)] = &[
     ("settings.backup", "sync"),
     ("settings.update", "updates"),
     ("settings.diagnostics", "diagnostics"),
+    ("settings.extensions", "extensions"),
     ("settings.telemetry", "diagnostics"),
     ("settings", "general"),
     ("command", "general"),
@@ -161,7 +162,7 @@ pub(crate) fn fault_of(a: &Agent, id: &str) -> Option<String> {
 }
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["extensions"];
+const LATER: &[&str] = &[];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -222,6 +223,16 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "archive.create.normalize" => &["nfc", "keep"],
         _ => return None,
     })
+}
+
+/// 기본값에 있는 키의 선택지 전부. JSON Schema에 쓴다.
+pub(crate) fn choices(defaults: &toml::Table) -> std::collections::HashMap<String, Vec<String>> {
+    let mut leaves = Vec::new();
+    flatten("", &toml::Value::Table(defaults.clone()), &mut leaves);
+    leaves
+        .into_iter()
+        .filter_map(|(k, _)| options(&k).map(|o| (k.clone(), o.iter().map(|s| s.to_string()).collect())))
+        .collect()
 }
 
 #[derive(Default)]
@@ -316,6 +327,9 @@ impl SettingsUi {
                     }
                 } else if crate::cloud::set_value(a, &key, &toml_value).await
                     || crate::keymap_page::set_value(a, &key, &toml_value).await
+                    || crate::app_control::set_value(a, &key)
+                    || crate::extensions::set_value(a, &key, &toml_value)
+                    || crate::compat::set_value(a, &key, &toml_value).await
                 {
                     // 그 화면이 처리했다.
                 } else if key.starts_with("storage.") {
@@ -621,6 +635,7 @@ impl SettingsUi {
             sections.insert(0, own);
             sections.push(crate::menubar_host::data_section(a));
         }
+        sections.extend(crate::compat::sections(a, id));
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.snapshot().get(id).copied().unwrap_or_default();
         let up = (x_core::unix_now() - a.started_at).max(60) as f64 / 60.0;
@@ -694,6 +709,8 @@ impl SettingsUi {
             sections,
             availability,
             errors: errors_of(a, id),
+            error_args: error_args(a, id),
+            error_open: a.localizer.text("settings.error.open"),
             summary,
             ..Default::default()
         }
@@ -728,6 +745,7 @@ impl SettingsUi {
         let needed = crate::perms::needed(a);
         let rows = needed.iter().map(|(p, m)| crate::perms::settings_card(a, *p, m)).collect();
         let mut sections = vec![SettingSectionVm { title: String::new(), rows }];
+        sections.extend(crate::app_control::sections(a));
         let others = [
             Permission::Accessibility,
             Permission::InputMonitoring,
@@ -755,6 +773,8 @@ impl SettingsUi {
             title: a.localizer.text(&format!("module.{id}.title")),
             sections,
             errors: errors_of(a, id),
+            error_args: error_args(a, id),
+            error_open: a.localizer.text("settings.error.open"),
             ..Default::default()
         }
     }
@@ -817,6 +837,7 @@ impl SettingsUi {
             let title = a.localizer.render(&LocalizedText::new("update.updated").arg("version", &n.version));
             sections.insert(0, section(title, n.notes.lines().map(|l| info(l, "")).collect()));
         }
+        sections.push(crate::compat::update_section(a));
         sections.extend(Self::config_sections(a, "updates"));
         Self::plain(a, "updates", sections)
     }
@@ -872,6 +893,17 @@ impl SettingsUi {
             info(t("settings.about.os"), host.os_version().unwrap_or_default()),
             info(t("settings.about.data"), a.dirs.data.display().to_string()),
             info(t("settings.about.logs"), a.dirs.logs.display().to_string()),
+            SettingRowVm {
+                key: "about.notices".into(),
+                description: t("cmd.settings.notices.show.desc"),
+                control: ControlVm::Button {
+                    label: t("settings.notices.open"),
+                    command: Some("settings.notices.show".into()),
+                    args_json: String::new(),
+                    destructive: false,
+                },
+                ..info(t("cmd.settings.notices.show.title"), String::new())
+            },
         ];
         Self::plain(a, "about", vec![section("", rows)])
     }
@@ -893,6 +925,7 @@ impl SettingsUi {
             .collect();
         let mut page_vm = match page.as_str() {
             "keymap" => crate::keymap_page::page(a),
+            "extensions" => crate::extensions::page(a, Self::config_sections(a, "extensions")),
             "general" => Self::general_page(a),
             "permissions" => Self::permissions_page(a),
             "sync" => Self::sync_page(a),
@@ -999,6 +1032,13 @@ pub(crate) fn provider_hits(a: &Arc<Agent>, _query: &str) -> Vec<ProviderHit> {
             }
         })
         .collect()
+}
+
+/// [`errors_of`]의 각 줄을 여는 인자.
+fn error_args(a: &Agent, page: &str) -> Vec<String> {
+    let list = a.config.issues().into_iter().enumerate();
+    let here = list.filter(|(_, i)| i.key.as_deref().is_none_or(|k| page_of(k) == page));
+    here.map(|(n, _)| serde_json::json!({ "issue": n }).to_string()).collect()
 }
 
 /// 이 화면에 해당하는 설정 파일 오류. 파일 전체의 문법 오류는 어디서나 보인다 (FR-SET-066).
@@ -1118,6 +1158,15 @@ pub(crate) fn write_binding(a: &Agent, cmd: &str, chord: &str) -> anyhow::Result
         let km = a.keymap.read();
         if let Some(other) = km.mouse.iter().find(|(c, l)| c.as_str() != cmd && l.contains(&m)).map(|(c, _)| c.clone())
         {
+            a.hud.show(&x_core::Feedback::warning(
+                "icon.warning",
+                LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()),
+            ));
+            anyhow::bail!("중복");
+        }
+    } else if let Some(m) = x_command::parse_swipe_chord(chord, os) {
+        let km = a.keymap.read();
+        if let Some((other, _)) = km.swipes.iter().find(|(c, l)| c.as_str() != cmd && l.contains(&m)) {
             a.hud.show(&x_core::Feedback::warning(
                 "icon.warning",
                 LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()),
