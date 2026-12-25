@@ -533,3 +533,11 @@ unsupported = "집중 모드 상태를 읽으려면 Apple이 주는 별도 자�
 
 [pal.network]
 location = "Wi-Fi 이름을 읽으려면 위치 권한이 필요합니다"
+
+[cmd."context.signal.read"]
+desc = "다른 프로그램이 앱 이름, 네트워크 이름, 규칙 기록을 읽도록 허용합니다"
+title = "앱·네트워크·규칙 기록 읽기"
+
+[context.run]
+paused = "모든 규칙이 일시 정지되어 있습니다. 다시 켠 뒤 실행하세요"
+safe_mode = "안전 모드에서는 규칙을 실행하지 않습니다"

@@ -43,6 +43,21 @@ fn client_of(a: &Agent, peer: &Peer) -> Option<String> {
     }
 }
 
+/// 이 프로그램이 앱·네트워크 이름과 규칙 기록을 읽어도 되는가. `xctl`은 언제나 된다 (specs/10 §8.8).
+fn may_read(a: &Agent, client: &Option<String>) -> bool {
+    let known = client.as_ref().filter(|c| *c != crate::hud::UNKNOWN_SOURCE);
+    client.is_none() || known.is_some_and(|c| a.db.trusted("client", c, crate::hud::READ_PRIVATE))
+}
+
+/// 허용하지 않았으면 사용자에게 묻고 거절한다. 허용한 뒤 다시 부르면 된다.
+async fn need_read(a: &Arc<Agent>, client: Option<String>) -> Result<(), RpcError> {
+    if may_read(a, &client) {
+        return Ok(());
+    }
+    let r = a.invoke_from(crate::hud::READ_PRIVATE, json!({}), Origin::Cli, false, client, None).await;
+    r.map(|_| ()).map_err(|e| cmd_error(&e, a))
+}
+
 pub fn app_status(a: &Agent) -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
@@ -155,6 +170,17 @@ impl ControlHandler for Handler {
                     Value::String(s) => s.clone(),
                     v => v.to_string(),
                 };
+                // 다른 프로그램의 쓰기는 키와 값을 보여 주고 매번 확인받는다. 확인 버튼이 값을 쓴다.
+                if let Some(c) = client_of(&a, peer) {
+                    let args =
+                        json!({ "key": key, "value": value, "target": params["target"].as_str().unwrap_or("config") });
+                    let mut inv = x_core::Invocation::new("settings.config.set", Origin::Cli);
+                    inv.args = a.args_from("settings.config.set", args);
+                    inv.context.client = Some(c);
+                    let e = CommandError::NeedsConfirmation;
+                    x_command::FeedbackSink::failed(a.hud.as_ref(), &inv, &e);
+                    return Err(cmd_error(&e, &a));
+                }
                 let target = if params.get("target").and_then(Value::as_str) == Some("local") {
                     x_config::Target::Local
                 } else {
@@ -169,14 +195,25 @@ impl ControlHandler for Handler {
             }
             "config.check" => Ok(serde_json::to_value(a.config.check()).unwrap_or(Value::Null)),
             "config.export" => {
-                let files = params.get("files").and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok());
+                // 커맨드와 같은 문을 지난다. 경로를 적지 않았어도 어디에 쓰는지 확인 문구에 나오게 한다.
                 let path = params["path"].as_str().map(Into::into);
-                let r = crate::data::export(&a, path, files);
-                r.map(|d| d.result.unwrap_or_default()).map_err(|e| rpc_failed(&a, &e))
+                let mut args = json!({ "path": path.unwrap_or_else(|| crate::data::export_path(&a)) });
+                if let Some(files) = params.get("files").filter(|v| v.is_array()) {
+                    args["files"] = files.clone();
+                }
+                let r =
+                    a.invoke_from("settings.bundle.export", args, Origin::Cli, false, client_of(&a, peer), None).await;
+                r.map(|o| o.result.unwrap_or_default()).map_err(|e| cmd_error(&e, &a))
             }
             // 무엇이 바뀌는지 돌려준다. 적용은 화면의 미리보기에서만 한다.
             "config.import" => {
                 let path = params["path"].as_str().ok_or_else(|| RpcError::invalid_params("path"))?;
+                if let c @ Some(_) = client_of(&a, peer) {
+                    // 확인하면 미리보기가 열린다. 내용은 이 프로그램에 돌려주지 않는다.
+                    let args = json!({ "path": path });
+                    let r = a.invoke_from("settings.bundle.import", args, Origin::Cli, false, c, None).await;
+                    return r.map(|_| json!({ "changes": [] })).map_err(|e| cmd_error(&e, &a));
+                }
                 let fail = |reason| rpc_failed(&a, &x_core::CommandError::Failed { reason });
                 crate::import::begin_bundle(&a, std::path::Path::new(path)).await.map_err(fail)?;
                 let list = crate::import::listing(&a);
@@ -189,6 +226,9 @@ impl ControlHandler for Handler {
             "config.schema" => Ok(a.config.schema_json()),
             "signal.get" => {
                 let id = params["id"].as_str().ok_or_else(|| RpcError::invalid_params("id"))?;
+                if x_context::catalog::is_private(id) {
+                    need_read(&a, client_of(&a, peer)).await?;
+                }
                 Ok(crate::context::signal(&a, id).or_else(|| a.manager.env().bus.get(id)).unwrap_or(Value::Null))
             }
             "signal.list" => {
@@ -200,10 +240,15 @@ impl ControlHandler for Handler {
                         all.insert(s.id.to_string(), v);
                     }
                 }
+                // 목록은 묻지 않고, 허용하지 않은 것만 뺀다.
+                if !may_read(&a, &client_of(&a, peer)) {
+                    all.retain(|k, _| !x_context::catalog::is_private(k));
+                }
                 Ok(Value::Object(all))
             }
             "rule.list" => Ok(crate::context::rule_list(&a)),
             "rule.log" => {
+                need_read(&a, client_of(&a, peer)).await?;
                 let text = |k: &str| params.get(k).and_then(Value::as_str);
                 let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize;
                 Ok(crate::context::rule_log(&a, text("rule"), text("event"), limit))
@@ -218,8 +263,10 @@ impl ControlHandler for Handler {
         }
     }
 
-    fn subscribe(&self, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
+    fn subscribe(&self, peer: &Peer, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
         let a = self.0.upgrade().ok_or_else(|| RpcError::internal("shutting down"))?;
+        let client = client_of(&a, peer);
+        let me = self.0.clone();
         let (tx, rx) = broadcast::channel(128);
         let mut src = a.manager.env().bus.subscribe();
         // 환경 신호는 누가 볼 때만 구독한다. 이 구독이 끝나면 놓는다.
@@ -248,6 +295,11 @@ impl ControlHandler for Handler {
                     _ => continue,
                 };
                 if topic.starts_with("ui.") {
+                    continue;
+                }
+                // 어떤 커맨드를 쓰는지도 `command.last.id`와 같은 정보다. 철회하면 바로 멈추게 그때그때 본다.
+                let private = topic == "command" || topic != "module" && x_context::catalog::is_private(&topic);
+                if private && client.is_some() && !me.upgrade().is_some_and(|a| may_read(&a, &client)) {
                     continue;
                 }
                 if (topics.is_empty() || topics.iter().any(|t| topic.starts_with(t.as_str())))

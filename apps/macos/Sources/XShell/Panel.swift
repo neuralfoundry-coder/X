@@ -100,7 +100,7 @@ struct PanelView: View {
             if model.vm.query?.isEmpty == false { results } else { grid }
             if let a = model.vm.automation, !a.isEmpty {
                 Divider()
-                Button { bridge?.invoke("settings.window.open", args: ["path": "receipt"], origin: "panel") } label: {
+                Button { bridge?.invoke("context.log.show", args: [:], origin: "panel") } label: {
                     Label(a, systemImage: "bolt").font(.caption).lineLimit(1)
                 }.buttonStyle(.plain)
             }

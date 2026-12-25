@@ -43,6 +43,12 @@ pub fn find(id: &str) -> Option<&'static SignalSpec> {
     ENV_SIGNALS.iter().find(|s| s.id == id).or_else(|| module_signal(id))
 }
 
+/// 앱, 네트워크, 기기, 프로필 이름처럼 사람을 알아볼 수 있는 값. `xctl`이 아닌 프로그램은 허용을 받아야 읽는다.
+/// 등록부에 없는 신호는 무엇이 들었는지 모르므로 같이 다룬다 (specs/10 §8.8).
+pub fn is_private(id: &str) -> bool {
+    find(id).is_none_or(|s| matches!(s.ty, Str | Set))
+}
+
 pub fn all() -> impl Iterator<Item = &'static SignalSpec> {
     ENV_SIGNALS.iter().chain(x_core::signal::MODULE_SIGNALS)
 }

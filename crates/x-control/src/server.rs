@@ -41,8 +41,8 @@ pub trait ControlHandler: Send + Sync + 'static {
 
     /// `events.subscribe`. 주제 목록(신호 ID, 커맨드 결과, 모듈 상태)을 받아 알림 `params`의 수신기를 돌려준다.
     /// `Err`는 그대로 응답 오류가 된다. 기본 구현은 구독을 지원하지 않는다.
-    fn subscribe(&self, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
-        let _ = topics;
+    fn subscribe(&self, peer: &Peer, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
+        let _ = (peer, topics);
         Err(RpcError::method_not_found(SUBSCRIBE_METHOD))
     }
 }
@@ -202,7 +202,7 @@ async fn serve_conn(stream: UnixStream, handler: Arc<dyn ControlHandler>) {
         let params = req.params.unwrap_or_else(|| json!({}));
         if req.method == SUBSCRIBE_METHOD {
             let topics = parse_topics(&params);
-            let resp = match handler.subscribe(topics) {
+            let resp = match handler.subscribe(&peer, topics) {
                 Ok(mut brx) => {
                     let tx2 = tx.clone();
                     subs.push(tokio::spawn(async move {

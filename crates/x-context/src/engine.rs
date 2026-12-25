@@ -24,7 +24,7 @@ use crate::eval::{Snapshot, TestState};
 use crate::exec::{Hold, Job, JobKind};
 use crate::host::*;
 use crate::profiles::{self, Activation, Active, Owner, Profile};
-use crate::rules::{Issue, Rule, RuleKind, RuleSet};
+use crate::rules::{Action, Issue, Rule, RuleKind, RuleSet};
 use crate::sources::{Group, OnGroups, Sources, group_of};
 use crate::store::{Change, SignalStore};
 use crate::value::Value;
@@ -103,6 +103,11 @@ pub enum RuleState {
     TierLimit,
     LoopPaused,
     Error,
+}
+
+/// 규칙에서 부르려면 Pro인가. 규칙으로 메뉴바 표시를 바꾸는 것도 Pro다 (FR-CTX-048).
+fn needs_pro(run: &str, spec: &x_core::CommandSpec) -> bool {
+    spec.rule_tier.unwrap_or(spec.tier) == Tier::Pro || run.starts_with("menubar.")
 }
 
 /// 비활성을 푸는 방법.
@@ -416,7 +421,8 @@ impl Engine {
                 }
             }
             CoreEvent::ModuleState { .. } => self.recheck(),
-            CoreEvent::CommandRun { command, origin, ok: true } if origin != "rule" && origin != "internal" => {
+            // 프리셋·매크로·반복은 디스패처가 안쪽 커맨드로 풀어 알린다 (FR-CTX-067).
+            CoreEvent::UserChanged { command } => {
                 self.post(|i| i.user_commands.push(command));
             }
             _ => {}
@@ -683,6 +689,27 @@ impl Engine {
         self.core.lock().store.get(id).map(|e| e.changed_at).filter(|t| *t > 0)
     }
 
+    /// "지금 실행"을 막는 이유. 꺼 둔 규칙은 시험 삼아 실행할 수 있지만 엔진 정지와 티어는 넘지 못한다.
+    pub fn run_blocked(&self, id: &str) -> Option<LocalizedText> {
+        let c = self.core.lock();
+        if c.safe_mode {
+            return Some(LocalizedText::new("context.run.safe_mode"));
+        }
+        if c.paused.is_some() {
+            return Some(LocalizedText::new("context.run.paused"));
+        }
+        let status = c.status(id);
+        if status.state == RuleState::TierLimit {
+            return status.reason;
+        }
+        let r = c.rules.iter().find(|r| r.id == id).filter(|_| !self.host.pro())?;
+        if r.signals().iter().filter_map(|s| catalog::find(s)).any(|s| s.pro) {
+            return Some(LocalizedText::new("context.block.pro_signal"));
+        }
+        let pro = |a: &Action| self.host.command(&a.run).is_some_and(|i| needs_pro(&a.run, &i.spec));
+        r.actions.iter().any(pro).then(|| LocalizedText::new("context.block.pro_command"))
+    }
+
     /// 켜면 Free 한도를 넘는가 (FR-CTX-036).
     pub fn over_limit_if_enabled(&self, id: &str) -> bool {
         let c = self.core.lock();
@@ -760,7 +787,9 @@ impl Engine {
             c.yield_to_user(cmd, unix, fx);
         }
         let mut groups = mail.groups;
-        if c.recheck || mail.recheck {
+        c.recheck |= mail.recheck;
+        // 잠든 동안의 재검사는 규칙을 내릴 수 있어 미룬다. 깨어나면 먼저 다시 읽고 나서 본다 (FR-CTX-066).
+        if c.recheck && c.frozen.is_none() && !woke {
             c.recheck = false;
             self.recheck_rules(c, fx);
         }
@@ -776,7 +805,7 @@ impl Engine {
                 c.store.offer(&id, Value::from_json(spec.ty, &v), now, unix, &chain);
             }
         }
-        if c.recheck {
+        if c.recheck && c.frozen.is_none() {
             // 읽다가 사용 가능 상태가 바뀌었다. 평가하기 전에 규칙의 처지부터 맞춘다.
             c.recheck = false;
             self.recheck_rules(c, fx);
@@ -972,9 +1001,7 @@ impl Engine {
         let mut waiting = None;
         for a in r.actions.iter().chain(&r.exits) {
             let Some(info) = self.host.command(&a.run) else { continue };
-            // 규칙으로 메뉴바 표시를 바꾸는 것은 Pro다 (FR-CTX-048).
-            let needs_pro = info.spec.rule_tier.unwrap_or(info.spec.tier) == Tier::Pro || a.run.starts_with("menubar.");
-            if needs_pro && !pro {
+            if needs_pro(&a.run, &info.spec) && !pro {
                 return Some(tier("context.block.pro_command"));
             }
             match info.error {
@@ -1136,8 +1163,9 @@ impl Engine {
         }
     }
 
-    /// 적용 중이면 종료 처리를 맡긴다. `exits`가 거짓이면 되돌리기만 하고 종료 액션은 실행하지 않는다.
-    fn leave(self: &Arc<Self>, c: &mut Core, r: &Arc<Rule>, reason: LocalizedText, exits: bool) {
+    /// 진입한 상태 규칙의 종료 처리. 조건이 거짓이 됐든, 끄거나 막았든 같은 일을 한다 (FR-CTX-025, 027).
+    /// `by_condition`이면 조건을 바꾼 신호를 원인으로 적는다.
+    fn leave(self: &Arc<Self>, c: &mut Core, r: &Arc<Rule>, reason: LocalizedText, by_condition: bool) {
         let values = c.values(r);
         let dry = r.dry_run || c.settings.dry_run;
         let Some(rt) = c.rt.get_mut(&r.id) else { return };
@@ -1147,7 +1175,7 @@ impl Engine {
         if !applied || r.kind != RuleKind::State {
             return;
         }
-        let (cause, mut chain) = if exits { rt.cause.clone() } else { Default::default() };
+        let (cause, mut chain) = if by_condition { rt.cause.clone() } else { Default::default() };
         chain.push(r.id.clone());
         let record = Record {
             ts: self.unix(),
@@ -1159,7 +1187,7 @@ impl Engine {
             values,
             actions: vec![],
         };
-        self.submit(c, Job { rule: r.clone(), kind: JobKind::Exit { exits }, record, chain, dry, reply: None });
+        self.submit(c, Job { rule: r.clone(), kind: JobKind::Exit, record, chain, dry, reply: None });
     }
 
     /// 다음에 스스로 깨어나야 하는 때. 없으면 신호가 올 때까지 잔다.

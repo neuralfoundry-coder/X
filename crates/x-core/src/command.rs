@@ -452,6 +452,9 @@ pub struct InvocationContext {
     /// 규칙이 부른 호출이면 그 규칙의 우선순위. 모듈이 겹친 요청의 유효 값을 정할 때 쓴다 (specs/09 §8.4).
     #[serde(default)]
     pub rule_priority: i32,
+    /// 부른 화면(팔레트, 패널 타일)이 실패 이유를 스스로 보인다. 버튼이 필요 없는 오류는 HUD로 띄우지 않는다.
+    #[serde(skip)]
+    pub shows_errors: bool,
 }
 
 /// 호출 한 건.
@@ -614,6 +617,21 @@ impl CommandError {
     }
     pub fn invalid(name: &str, key: &str) -> Self {
         CommandError::InvalidArg { name: name.to_string(), reason: LocalizedText::new(key) }
+    }
+
+    /// HUD의 버튼으로 이어지거나 알릴 것이 없는 오류. 부른 화면이 대신 보여 줄 수 없다.
+    pub fn needs_hud(&self) -> bool {
+        matches!(
+            self,
+            CommandError::NeedsConfirmation
+                | CommandError::ModuleDisabled { .. }
+                | CommandError::Cancelled
+                | CommandError::Ignored
+                | CommandError::Unavailable {
+                    capability: Capability::Blocked { remedy: x_pal::Remedy::GrantPermission(_), .. },
+                    ..
+                }
+        )
     }
 
     /// `xctl` 종료 코드 (sysexits 관례).

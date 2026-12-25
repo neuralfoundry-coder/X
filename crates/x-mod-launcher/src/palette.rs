@@ -133,6 +133,8 @@ pub struct PaletteState {
     pub query_at: Instant,
     pub closed_at: Option<Instant>,
     pub message: Option<LocalizedText>,
+    /// 방금 실행한 커맨드가 실패한 이유. 입력을 고치면 사라진다.
+    pub failure: Option<LocalizedText>,
     /// 비동기 파일 결과 (세대, 결과).
     pub file_hits: Option<(u64, Vec<Hit>)>,
     /// 진행 중인 메모리 검색 (FR-LAU-021).

@@ -533,3 +533,11 @@ unsupported = "Reading the Focus state needs a separate entitlement from Apple a
 
 [pal.network]
 location = "Reading the Wi-Fi name needs the Location permission"
+
+[cmd."context.signal.read"]
+desc = "Lets another program read app names, network names and rule activity"
+title = "Read app, network and rule activity"
+
+[context.run]
+paused = "All rules are paused. Resume them first"
+safe_mode = "Rules do not run in safe mode"

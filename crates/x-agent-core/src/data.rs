@@ -51,6 +51,8 @@ struct St {
     diag_view: String,
     diag_path: Option<PathBuf>,
     erase: bool,
+    /// 되돌리지 못한 것이 있어 계속할지 묻고 있다. 되돌리기를 끝낸 항목들.
+    unrestored: Option<Vec<Removed>>,
 }
 
 fn failed(e: x_config::ConfigError) -> CommandError {
@@ -255,7 +257,12 @@ fn export_sheet(a: &Agent, rows: Vec<SettingRowVm>) {
     );
 }
 
-/// 설정을 파일 하나로 내보낸다 (FR-SET-069). `files`가 없으면 `local.toml`을 뺀 전부.
+/// 경로를 고르지 않았을 때 번들을 두는 자리.
+pub fn export_path(a: &Agent) -> PathBuf {
+    downloads(a).join(format!("X-{}.xbundle", unix_now()))
+}
+
+/// 설정을 파일 하나로 내보낸다. 있던 파일은 덮어쓰지 않고 번호를 붙인다 (FR-SET-069). `files`가 없으면 `local.toml`을 뺀 전부.
 pub fn export(a: &Agent, path: Option<PathBuf>, files: Option<Vec<String>>) -> CmdResult {
     let mut set = x_config::read_set(&a.dirs.config).map_err(io)?;
     match &files {
@@ -270,11 +277,7 @@ pub fn export(a: &Agent, path: Option<PathBuf>, files: Option<Vec<String>>) -> C
     }
     let os = a.manager.env().platform.os.config_key();
     let body = x_import::bundle::write(&set, env!("CARGO_PKG_VERSION"), os).map_err(io)?;
-    let path = path.unwrap_or_else(|| downloads(a).join(format!("X-{}.xbundle", unix_now())));
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d).map_err(io)?;
-    }
-    x_config::atomic_write(&path, &body).map_err(io)?;
+    let path = x_config::write_new(&path.unwrap_or_else(|| export_path(a)), &body).map_err(io)?;
     Ok(Done::ok()
         .feedback(Feedback::success("icon.settings", LocalizedText::new("bundle.done").arg("n", set.len())))
         .result(json!({ "path": path, "files": set.keys().collect::<Vec<_>>() })))
@@ -402,27 +405,72 @@ pub fn ask_clear(a: &Agent, kind: &str) {
 
 // ───────────────────────────── 진단 번들 ─────────────────────────────
 
-/// 값 안의 사용자 내용을 가린다 (FR-SET-101). 키와 구조는 남긴다.
-fn redact(v: &mut toml::Value, inside_args: bool) {
+/// 규칙의 조건식이 들어가는 키. 신호와 숫자는 남기고 따옴표 안의 이름만 가린다.
+const CONDITIONS: [&str; 4] = ["on", "if", "while", "on_change"];
+/// 정해진 낱말만 담는 목록. 나머지 글 목록(앱, 폴더, 네트워크)은 가린다.
+const WORD_LISTS: [&str; 10] = [
+    "after_capture",
+    "always_record",
+    "cycle",
+    "exclude_interfaces",
+    "hidden",
+    "languages",
+    "order",
+    "patterns",
+    "presets",
+    "tiles",
+];
+
+/// 정해진 값(선택지, 길이, 조합, 커맨드)처럼 보이는가. 빈칸, 경로, 주소가 있으면 사용자가 적은 글이다.
+fn is_word(s: &str) -> bool {
+    s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.+:#%".contains(c))
+}
+
+/// 조건식에서 등록된 선택지가 아닌 따옴표 안의 글을 가린다.
+fn redact_condition(s: &str) -> String {
+    use x_core::signal::SignalType;
+    let known = |w: &str| x_context::catalog::all().any(|s| matches!(s.ty, SignalType::Enum(l) if l.contains(&w)));
+    let mut out = String::new();
+    for (n, part) in s.split(['\'', '"']).enumerate() {
+        if n % 2 == 1 {
+            out += &format!("'{}'", if known(part) { part } else { REDACTED });
+        } else {
+            out += part;
+        }
+    }
+    out
+}
+
+/// 값 안의 사용자 내용을 가린다 (FR-SET-101). 키와 구조, 숫자와 스위치, 정해진 낱말만 남긴다.
+/// `list`는 이 값이 들어 있는 최상위 목록이나 구획의 이름.
+fn redact(v: &mut toml::Value, list: &str, key: &str, hide: bool) {
+    let hide = hide
+        // 스니펫 본문, 퀵링크 URL, 규칙과 프리셋의 글 인자, 별칭의 값, 붙인 이름, 서버 정보.
+        || matches!(
+            key,
+            "args" | "with" | "text" | "body" | "url" | "content" | "template" | "path" | "alias" | "title"
+                | "description" | "endpoint" | "host" | "user" | "username" | "bucket" | "region" | "app" | "apps"
+                | "bundle_id" | "device" | "app_aliases" | "keyword"
+        )
+        || key == "name" && matches!(list, "rule" | "profile");
     match v {
         toml::Value::Table(t) => {
             for (k, v) in t.iter_mut() {
-                // 스니펫 본문, 퀵링크 URL, 규칙과 프리셋의 글 인자.
-                let private = matches!(k.as_str(), "text" | "body" | "url" | "content" | "template" | "path");
-                if v.is_str() && (private || inside_args) {
-                    *v = toml::Value::String(REDACTED.into());
-                } else {
-                    redact(v, inside_args || k == "args" || k == "with");
-                }
+                redact(v, if list.is_empty() { k } else { list }, k, hide);
             }
         }
         toml::Value::Array(a) => {
+            let words = WORD_LISTS.contains(&key);
             for v in a.iter_mut() {
-                if v.is_str() && inside_args {
-                    *v = toml::Value::String(REDACTED.into());
-                } else {
-                    redact(v, inside_args);
-                }
+                let hide = hide || v.is_str() && !words;
+                redact(v, list, if v.is_str() { "" } else { key }, hide);
+            }
+        }
+        toml::Value::String(s) => {
+            if !hide && CONDITIONS.contains(&key) && list == "rule" {
+                *s = redact_condition(s);
+            } else if hide || !is_word(s) {
+                *s = REDACTED.into();
             }
         }
         _ => {}
@@ -433,7 +481,7 @@ pub fn redact_config(src: &str) -> String {
     match toml::from_str::<toml::Table>(src) {
         Ok(t) => {
             let mut v = toml::Value::Table(t);
-            redact(&mut v, false);
+            redact(&mut v, "", "", false);
             toml::to_string(&v).unwrap_or_default()
         }
         // 읽을 수 없으면 무엇이 들어 있는지 모르므로 넣지 않는다.
@@ -477,6 +525,16 @@ pub fn collect(a: &Agent) -> Vec<(String, String)> {
     let p = &a.manager.env().platform;
     let perms: BTreeMap<_, _> =
         crate::perms::needed(a).iter().map(|(p, _)| (p.id(), format!("{:?}", crate::perms::status(a, *p)))).collect();
+    // 문구의 인자에는 설정 값이 들어 있을 수 있다. 어디가 어떻게 틀렸는지만 남긴다.
+    let issues: Vec<_> = a
+        .config
+        .issues()
+        .iter()
+        .map(|i| {
+            let file = i.file.as_ref().and_then(|f| f.file_name()).map(|f| f.to_string_lossy().into_owned());
+            json!({ "severity": i.severity, "file": file, "line": i.line, "key": i.key, "problem": i.message.key })
+        })
+        .collect();
     let mut out = vec![
         ("status.json".to_string(), pretty(crate::control::app_status(a))),
         (
@@ -488,7 +546,7 @@ pub fn collect(a: &Agent) -> Vec<(String, String)> {
             })),
         ),
         ("metrics.json".into(), pretty(json!(a.manager.env().accounting.snapshot()))),
-        ("config-issues.json".into(), pretty(json!(a.config.issues()))),
+        ("config-issues.json".into(), pretty(json!(issues))),
     ];
     for (n, b) in x_config::read_set(&a.dirs.config).unwrap_or_default() {
         // 스크립트는 사용자의 코드라 이름만 남긴다.
@@ -541,7 +599,6 @@ fn diagnostics_sheet(a: &Agent) {
 pub fn save_diagnostics(a: &Agent, path: Option<PathBuf>, parts: &[(String, String)]) -> CmdResult {
     let path = path.unwrap_or_else(|| downloads(a).join(format!("X-diagnostics-{}.zip", unix_now())));
     let bad = |_| CommandError::failed("settings.diagnostics.failed");
-    std::fs::create_dir_all(path.parent().unwrap_or(&a.dirs.logs)).map_err(bad)?;
     let mut z = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let zbad = |_| CommandError::failed("settings.diagnostics.failed");
     for (n, b) in parts {
@@ -549,7 +606,7 @@ pub fn save_diagnostics(a: &Agent, path: Option<PathBuf>, parts: &[(String, Stri
         z.write_all(b.as_bytes()).map_err(bad)?;
     }
     let body = z.finish().map_err(zbad)?.into_inner();
-    x_config::atomic_write(&path, &body).map_err(bad)?;
+    let path = x_config::write_new(&path, &body).map_err(bad)?;
     a.shell.request(ShellRequest::RevealFile { path: path.display().to_string() });
     Ok(Done::ok().result(json!({ "path": path, "files": parts.iter().map(|p| &p.0).collect::<Vec<_>>() })))
 }
@@ -582,8 +639,21 @@ pub fn show_uninstall(a: &Agent) {
     );
 }
 
-/// 되돌리고, 등록을 지우고, 고르면 데이터도 지운다. 항목별 결과를 준다 (FR-SET-111, 112).
-pub async fn uninstall(a: &Arc<Agent>, erase: bool) -> Vec<(String, Result<(), String>)> {
+/// 제거하며 한 일 하나.
+#[derive(Clone, Debug)]
+pub struct Removed {
+    name: String,
+    result: Result<(), String>,
+    /// 실패했을 때 손으로 하는 방법의 사전 키.
+    manual: String,
+}
+
+fn removed(name: String, result: Result<(), String>, manual: &str) -> Removed {
+    Removed { name, result, manual: format!("uninstall.manual.{manual}") }
+}
+
+/// 바꾼 시스템 설정을 되돌린다. 모두 되돌려야 [`finish_uninstall`]로 넘어간다 (FR-SET-111).
+async fn restore_system(a: &Arc<Agent>) -> Vec<Removed> {
     let mut out = Vec::new();
     let entries = a.db.all();
     let modules: BTreeSet<_> = entries.iter().map(|e| e.module.clone()).collect();
@@ -604,21 +674,24 @@ pub async fn uninstall(a: &Arc<Agent>, erase: bool) -> Vec<(String, Result<(), S
         } else {
             Ok(())
         };
-        out.push((crate::conflicts::ledger_name(a, &e.module, &e.kind), r));
+        out.push(removed(crate::conflicts::ledger_name(a, &e.module, &e.kind), r, &e.module));
     }
+    out
+}
+
+/// 등록을 지우고, 고르면 데이터도 지운다 (FR-SET-112).
+fn finish_uninstall(a: &Agent, erase: bool, out: &mut Vec<Removed>) {
     for (name, r) in a.manager.env().platform.host.unregister_components() {
-        out.push((a.localizer.render(&name), r.map_err(|e| a.localizer.render(&CommandError::from(e).message()))));
+        let r = r.map_err(|e| a.localizer.render(&CommandError::from(e).message()));
+        let part = name.key.rsplit('.').next().unwrap_or_default().to_string();
+        out.push(removed(a.localizer.render(&name), r, &part));
     }
-    // 되돌리지 못한 것이 있으면 다시 시도할 수 있게 기록을 남긴다.
-    if erase && left.is_empty() {
+    if erase {
         for k in SECRETS {
             let _ = a.manager.env().platform.secrets.delete(k);
         }
-        out.push((t(a, "uninstall.data"), erase_data(a).map_err(|e| e.kind().to_string())));
-    } else if erase {
-        out.push((t(a, "uninstall.data"), Err(t(a, "uninstall.kept"))));
+        out.push(removed(t(a, "uninstall.data"), erase_data(a).map_err(|e| e.kind().to_string()), "data"));
     }
-    out
 }
 
 fn erase_data(a: &Agent) -> std::io::Result<()> {
@@ -640,23 +713,45 @@ fn erase_data(a: &Agent) -> std::io::Result<()> {
     Ok(())
 }
 
-fn show_result(a: &Agent, out: &[(String, Result<(), String>)]) {
+/// 한 일과 실패한 것의 수동 방법. `ask`면 아직 끝난 것이 아니라 계속할지 묻는다.
+fn show_result(a: &Agent, out: &[Removed], ask: bool) {
     let rows = out
         .iter()
-        .map(|(n, r)| match r {
-            Ok(()) => info(n, t(a, "uninstall.ok")),
-            Err(e) => SettingRowVm { error: Some(e.clone()), ..info(n, t(a, "uninstall.failed")) },
+        .map(|r| match &r.result {
+            Ok(()) => info(&r.name, t(a, "uninstall.ok")),
+            Err(e) => {
+                let how = Some(t(a, &r.manual)).filter(|s| *s != r.manual);
+                SettingRowVm {
+                    error: Some(e.clone()),
+                    description: how.unwrap_or_else(|| t(a, "uninstall.manual.other")),
+                    ..info(&r.name, t(a, "uninstall.failed"))
+                }
+            }
         })
         .collect();
+    let (title, text) = if ask {
+        ("uninstall.failed_title", "uninstall.failed_text")
+    } else {
+        ("uninstall.done_title", "uninstall.done_text")
+    };
+    let buttons = if ask {
+        vec![
+            button(a, "cancel", ButtonStyle::Cancel),
+            button(a, "retry", ButtonStyle::Normal),
+            button(a, "continue", ButtonStyle::Destructive),
+        ]
+    } else {
+        vec![button(a, "quit", ButtonStyle::Primary)]
+    };
     a.views.show_sheet(
         a,
         SheetVm {
             id: UNINSTALL.into(),
             visible: true,
-            title: t(a, "uninstall.done_title"),
-            text: t(a, "uninstall.done_text"),
+            title: t(a, title),
+            text: t(a, text),
             sections: vec![section("", rows)],
-            buttons: vec![button(a, "quit", ButtonStyle::Primary)],
+            buttons,
             ..Default::default()
         },
     );
@@ -832,10 +927,24 @@ pub async fn sheet_button(a: &Arc<Agent>, id: &str, b: &str) {
                 a.hud.show(&Feedback::warning("icon.warning", e.message()));
             }
         }
-        (UNINSTALL, "uninstall") => {
+        (UNINSTALL, "uninstall" | "retry") => {
+            let mut done = a.data.st.lock().unrestored.take().unwrap_or_default();
+            done.retain(|r| r.result.is_ok());
+            done.extend(restore_system(a).await);
+            if done.iter().any(|r| r.result.is_err()) {
+                show_result(a, &done, true);
+                a.data.st.lock().unrestored = Some(done);
+                return;
+            }
             let erase = std::mem::take(&mut a.data.st.lock().erase);
-            let out = uninstall(a, erase).await;
-            show_result(a, &out);
+            finish_uninstall(a, erase, &mut done);
+            show_result(a, &done, false);
+        }
+        (UNINSTALL, "continue") => {
+            let Some(mut done) = a.data.st.lock().unrestored.take() else { return };
+            let erase = std::mem::take(&mut a.data.st.lock().erase);
+            finish_uninstall(a, erase, &mut done);
+            show_result(a, &done, false);
         }
         (UNINSTALL, "quit") => {
             a.views.close_sheet(a, id);
@@ -845,8 +954,13 @@ pub async fn sheet_button(a: &Arc<Agent>, id: &str, b: &str) {
             let mut s = a.data.st.lock();
             s.erase = false;
             s.diag.clear();
+            let stopped = s.unrestored.take().is_some();
             drop(s);
             a.views.close_sheet(a, id);
+            if stopped {
+                // 되돌리느라 모듈을 모두 내렸다. 다시 시작해야 쓰던 대로 돌아간다.
+                a.shell.request(ShellRequest::Restart);
+            }
         }
     }
 }

@@ -10,7 +10,7 @@ use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use x_cloud::license::Device;
-use x_cloud::sync::{Client, Identity, SyncDevice, SyncState};
+use x_cloud::sync::{Client, Identity, Peer, SyncState};
 use x_cloud::update::{self, Release};
 use x_cloud::{NetError, Service};
 use x_config::{MergeConflict, PlanItem};
@@ -55,9 +55,14 @@ struct St {
     release: Option<Release>,
     package: Option<PathBuf>,
     checking: bool,
-    peers: Vec<SyncDevice>,
+    peers: Vec<Peer>,
+    /// 승인을 청한 기기와 맞춰 볼 코드 (기기 ID → 여섯 자리).
+    codes: std::collections::BTreeMap<String, String>,
     sync_error: Option<&'static str>,
     pending: bool,
+    running: bool,
+    /// 마지막으로 맞출 때 겹쳐서 진 값이 있었다. 기록을 모두 되살리면 풀린다.
+    conflicted: bool,
     recovery_saved: bool,
     recovery: Option<String>,
     join_code: Option<String>,
@@ -74,6 +79,13 @@ impl Default for Cloud {
             syncing: Default::default(),
         }
     }
+}
+
+/// "다음 실행 때"를 고른 업데이트. 종료할 때 같은 파일인지 다시 본다.
+#[derive(Serialize, Deserialize)]
+struct PendingUpdate {
+    path: PathBuf,
+    release: Release,
 }
 
 /// 새 버전으로 처음 켰을 때 한 번 보여 줄 것 (FR-SET-091).
@@ -164,6 +176,7 @@ impl Agent {
             s.claims = claims;
             s.state = state;
         }
+        let changed = self.dispatcher.policy().pro != pro;
         self.dispatcher.set_policy(x_command::Policy { pro });
         let was: bool = get(self, "was_pro").unwrap_or(false);
         if was != pro {
@@ -177,6 +190,10 @@ impl Agent {
             }
         }
         self.manager.env().bus.set("core.license.pro", json!(pro));
+        // 티어 때문에 막힌 규칙을 풀거나, 이제 쓸 수 없는 규칙을 내린다 (FR-CTX-037).
+        if let Some(e) = self.context.engine().filter(|_| changed) {
+            e.recheck();
+        }
         self.settings.refresh(self);
     }
 
@@ -184,10 +201,11 @@ impl Agent {
         self.cloud.st.lock().state.is_some_and(State::is_pro)
     }
 
-    /// 시작할 때: 티어, 업데이트 뒤 첫 실행, 하루 한 번의 확인.
+    /// 시작할 때: 업데이트 뒤 첫 실행, 하루 한 번의 확인. 티어는 모듈보다 먼저 정해 두었다.
     pub(crate) fn start_cloud(self: &Arc<Self>) {
-        self.apply_license();
         self.note_update();
+        self.manager.env().bus.set("settings.update.available", json!(false));
+        publish_state(self);
         let me = Arc::downgrade(self);
         let daily = move || {
             if let Some(a) = me.upgrade() {
@@ -242,8 +260,15 @@ impl Agent {
 
     /// "다음 실행 때"를 고른 업데이트를 종료하면서 바꾼다.
     pub(crate) fn install_on_quit(&self) {
-        let Some(p) = get::<PathBuf>(self, "pending_package") else { return };
+        let pending = get::<PendingUpdate>(self, "pending_package");
         StateStore::remove(self.db.as_ref(), "settings", "pending_package");
+        let Some(PendingUpdate { path: p, release: r }) = pending else { return };
+        // 고른 뒤로 시간이 지났다. 그 사이 파일이 바뀌었거나 이미 더 새 버전이면 설치하지 않는다.
+        let newer = update::compare(&r.version, env!("CARGO_PKG_VERSION")) == std::cmp::Ordering::Greater;
+        if !newer || !update::intact(&r, &p) {
+            tracing::warn!(newer, "받아 둔 업데이트가 확인한 것과 달라 설치하지 않음");
+            return;
+        }
         if let Err(e) = self.manager.env().platform.host.install_update(&p, &self.previous_app()) {
             tracing::warn!(error = %e, "업데이트를 설치하지 못함");
         }
@@ -271,6 +296,8 @@ impl Agent {
                 }
             }),
         ));
+        drop(st);
+        publish_state(self);
     }
 
     fn identity(&self) -> Option<Identity> {
@@ -294,7 +321,32 @@ impl Agent {
 pub fn stopped(a: &Agent) -> Vec<String> {
     let os = a.manager.env().platform.os;
     let reg = a.dispatcher.registry();
-    reg.visible(os).filter(|e| e.spec.tier == Tier::Pro).map(|e| a.localizer.render(&e.spec.title)).collect()
+    let named = |k: &str, n: String| a.localizer.render(&LocalizedText::new(k).arg("name", n));
+    let mut out: Vec<String> = Vec::new();
+    for e in reg.visible(os) {
+        let title = a.localizer.render(&e.spec.title);
+        match e.spec.rule_tier {
+            _ if e.spec.tier == Tier::Pro => out.push(title),
+            Some(Tier::Pro) => out.push(named("license.stopped.in_rules", title)),
+            _ => {}
+        }
+    }
+    // 여기부터는 쓰고 있어서 실제로 멈춘 것만 적는다 (FR-SET-095).
+    let rules = a.context.engine().map(|e| e.rules()).unwrap_or_default();
+    let over = rules.into_iter().filter(|r| r.enabled).skip(x_context::engine::FREE_RULES);
+    out.extend(over.map(|r| named("license.stopped.rule", r.name)));
+    let profiles = a.context.engine().map(|e| e.profiles()).unwrap_or_default();
+    out.extend(
+        profiles
+            .into_iter()
+            .filter(|p| p.set.contains_key("menubar"))
+            .map(|p| named("license.stopped.profile", p.name)),
+    );
+    if a.config.get("launcher.clipboard.retention_days").and_then(|v| v.as_integer()) == Some(0) {
+        out.push(t(a, "license.stopped.retention"));
+    }
+    out.extend(crate::settings_ui::pro_settings_in_use(a).into_iter().map(|n| named("license.stopped.setting", n)));
+    out
 }
 
 async fn store_token(a: &Arc<Agent>, token: String) -> Result<(), CommandError> {
@@ -443,7 +495,7 @@ pub async fn check_update(a: &Arc<Agent>, by_user: bool) -> CmdResult {
     a.cloud.st.lock().checking = false;
     let found = r.map_err(|e| fail(&e))?;
     put(a, "update_checked", json!(unix_now()));
-    a.manager.env().bus.set("settings.update.available", json!(found.as_ref().map(|r| &r.version)));
+    a.manager.env().bus.set("settings.update.available", json!(found.is_some()));
     let Some(r) = found else {
         a.settings.refresh(a);
         return Ok(Done::ok()
@@ -523,7 +575,7 @@ pub async fn install_update(a: &Arc<Agent>, later: bool, p: &x_core::Progress) -
     })?;
     put(a, "pending_notes", json!(notes(a, &r)));
     if later {
-        put(a, "pending_package", json!(path));
+        put(a, "pending_package", json!(PendingUpdate { path, release: r }));
         return Ok(Done::ok().feedback(Feedback::info("icon.settings", "update.later")));
     }
     let (host, keep) = (a.manager.env().platform.host.clone(), a.previous_app());
@@ -585,8 +637,10 @@ fn publish_state(a: &Agent) {
     let v = match () {
         () if !a.sync_on() => "off",
         () if paused(a) => "paused",
+        () if st.running => "syncing",
         () if st.sync_error.is_some() => "error",
         () if st.pending => "pending",
+        () if st.conflicted => "conflict",
         () => "idle",
     };
     a.manager.env().bus.set("settings.sync.state", json!(v));
@@ -604,9 +658,15 @@ pub async fn sync_now(a: &Arc<Agent>) -> CmdResult {
         return Err(CommandError::ProRequired);
     }
     let _one = a.cloud.syncing.lock().await;
+    a.cloud.st.lock().running = true;
+    publish_state(a);
     let r = sync_once(a).await;
     {
         let mut st = a.cloud.st.lock();
+        st.running = false;
+        if let Ok(n) = &r {
+            st.conflicted = *n > 0;
+        }
         st.sync_error = match &r {
             Ok(_) => None,
             Err(e) => Some(e.key()),
@@ -621,19 +681,30 @@ pub async fn sync_now(a: &Arc<Agent>) -> CmdResult {
 }
 
 async fn sync_once(a: &Arc<Agent>) -> Result<usize, NetError> {
-    let (me, token) = (a.identity().ok_or(NetError::Untrusted)?, a.token().ok_or(NetError::Untrusted)?);
+    let (mut me, token) = (a.identity().ok_or(NetError::Untrusted)?, a.token().ok_or(NetError::Untrusted)?);
     let st: SyncState = get(a, "sync_base").unwrap_or_default();
     let dir = a.dirs.config.clone();
     let io = |e: std::io::Error| NetError::Io(e.kind().to_string());
     let local = x_config::read_set(&dir).map_err(io)?;
     let (s, before) = (a.cloud.service.clone(), local.clone());
-    let (out, peers) = net(move || {
+    // 다른 기기가 마스터 키를 바꿨으면 먼저 받아 저장한다.
+    let (me, peers) = net({
+        let (s, token) = (s.clone(), token.clone());
+        move || {
+            let c = Client { service: &s, bearer: &token };
+            c.catch_up(&mut me)?;
+            let peers = c.devices(&mut me).ok();
+            Ok((me, peers))
+        }
+    })
+    .await?;
+    a.save_identity(&me).map_err(|_| NetError::Io("identity".into()))?;
+    let out = net(move || {
         let c = Client { service: &s, bearer: &token };
-        let out = c.sync(&me, &st, &local, |n| {
+        c.sync(&me, &st, &local, |n| {
             let m = std::fs::metadata(dir.join(n)).and_then(|m| m.modified()).ok();
             m.and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs() as i64)
-        })?;
-        Ok((out, c.devices().ok()))
+        })
     })
     .await?;
     if let Some(p) = peers {
@@ -702,8 +773,13 @@ pub fn sync_sections(a: &Agent) -> Vec<SettingSectionVm> {
             t(a, "sync.recovery_desc"),
             ControlVm::Text { value: String::new() },
         ));
-        if let Some(code) = &st.join_code {
-            rows.push(SettingRowVm { description: code.clone(), ..act("finish") });
+        if a.identity().is_some_and(|i| i.joining()) {
+            let mut r = act("finish");
+            if let Some(code) = &st.join_code {
+                r.description = a.localizer.render(&LocalizedText::new("sync.same_code").arg("code", code.clone()));
+                r.control = press("", "", "", t(a, "sync.same_code_go")).control;
+            }
+            rows.push(r);
         }
     }
     if let Some(why) = blocked {
@@ -721,11 +797,15 @@ pub fn sync_sections(a: &Agent) -> Vec<SettingSectionVm> {
                 rows.push(info(&d.name, t(a, "license.this_device")));
                 continue;
             }
-            if d.wrapped.is_none() {
-                let desc = a.localizer.render(&LocalizedText::new("sync.approve_desc").arg("code", d.code()));
-                rows.push(press(format!("sync.approve:{}", d.id), &d.name, desc, t(a, "sync.approve")));
+            if !d.approved {
+                // 코드를 보인 뒤에만 승인할 수 있다.
+                let (desc, go) = match st.codes.get(&d.id) {
+                    Some(c) => (LocalizedText::new("sync.approve_desc").arg("code", c.clone()), "sync.approve"),
+                    None => (LocalizedText::new("sync.check_desc"), "sync.check"),
+                };
+                rows.push(press(format!("sync.approve:{}", d.id), &d.name, a.localizer.render(&desc), t(a, go)));
             }
-            rows.push(press(format!("sync.remove:{}", d.id), &d.name, "", t(a, "sync.remove")));
+            rows.push(press(format!("sync.remove:{}", d.id), &d.name, t(a, "sync.remove_desc"), t(a, "sync.remove")));
         }
         out.push(section(t(a, "license.devices"), rows));
     }
@@ -809,49 +889,81 @@ async fn sync_action(a: &Arc<Agent>, what: &str, text: &str) -> Result<(), Comma
         );
         return Ok(());
     }
+    // 맞추는 일과 겹치면 서로의 기기 키를 덮어쓴다.
+    let one = a.cloud.syncing.lock().await;
     let mut me = a.identity().unwrap_or_else(|| Identity::new(&a.device_id(), &device_name(a)));
     let (s, op, arg) = (a.cloud.service.clone(), what.to_string(), text.to_string());
+    if op == "finish" && a.cloud.st.lock().join_code.is_none() {
+        // 상대의 값을 저장한 뒤에 이쪽 난수를 밝힌다.
+        let (s, token) = (s.clone(), token.clone());
+        let pinned;
+        (me, pinned) = net(move || {
+            let p = Client { service: &s, bearer: &token }.pin_offer(&mut me)?;
+            Ok((me, p))
+        })
+        .await
+        .map_err(|e| fail(&e))?;
+        a.save_identity(&me)?;
+        if !pinned {
+            return Err(CommandError::failed("sync.error.waiting"));
+        }
+    }
+    let shown = match op.split_once(':') {
+        Some((_, id)) => a.cloud.st.lock().codes.contains_key(id),
+        None => a.cloud.st.lock().join_code.is_some(),
+    };
+    let seen = get::<SyncState>(a, "sync_base").unwrap_or_default().rev;
     enum Out {
         Recovery(String),
+        Requested,
         Code(String),
+        PeerCode(String, Option<String>),
+        Approved(String),
+        Refused(String),
         Joined(bool),
         Deleted,
-        Peers,
     }
     let (me, out, peers) = net(move || {
         let c = Client { service: &s, bearer: &token };
-        let find = |id: &str| -> Result<SyncDevice, NetError> {
-            c.devices()?.into_iter().find(|d| d.id == id).ok_or(NetError::BadResponse)
-        };
         let out = match op.split_once(':').unwrap_or((&op, "")) {
             ("create", _) => Out::Recovery(c.create(&mut me)?),
-            ("renew", _) => Out::Recovery(c.renew_recovery(&me)?),
+            ("renew", _) => Out::Recovery(c.renew_recovery(&mut me)?),
             ("recovery", _) => {
                 c.join_with_recovery(&mut me, &arg)?;
                 Out::Joined(true)
             }
-            ("request", _) => Out::Code(c.request_join(&me)?),
+            ("request", _) => {
+                c.request_join(&mut me)?;
+                Out::Requested
+            }
+            ("finish", _) if !shown => Out::Code(c.join_code(&mut me)?),
             ("finish", _) => Out::Joined(c.finish_join(&mut me)?),
-            ("approve", id) => {
-                c.approve(&me, &find(id)?)?;
-                Out::Peers
-            }
-            ("remove", id) => {
-                c.remove_device(id)?;
-                Out::Peers
-            }
+            ("approve", id) if !shown => Out::PeerCode(id.into(), c.check_request(&mut me, id)?),
+            // 거절하면 붙잡아 둔 값도 버려야 하므로 결과를 나중에 본다.
+            ("approve", id) => match c.approve(&mut me, id) {
+                Ok(()) => Out::Approved(id.into()),
+                Err(NetError::Untrusted) => Out::Refused(id.into()),
+                Err(e) => return Err(e),
+            },
+            // 뺀 기기가 가진 키를 못 쓰게 한다. 복구 키도 새로 나온다.
+            ("remove", id) => Out::Recovery(c.remove_device(&mut me, id, seen)?),
             ("delete", _) => {
                 c.delete_all()?;
                 Out::Deleted
             }
             _ => return Err(NetError::BadResponse),
         };
-        let peers = c.devices().unwrap_or_default();
+        let peers = c.devices(&mut me).unwrap_or_default();
         Ok((me, out, peers))
     })
     .await
     .map_err(|e| fail(&e))?;
-    a.save_identity(&me)?;
+    // 복구 키를 보이는 것이 먼저다. 저장에 실패해도 그 키로 되돌아올 수 있어야 한다.
+    let saved = a.save_identity(&me);
+    if !matches!(out, Out::Recovery(_)) {
+        saved.clone()?;
+    }
+    drop(one);
     a.cloud.st.lock().peers = peers;
     match out {
         Out::Recovery(key) => {
@@ -862,8 +974,17 @@ async fn sync_action(a: &Arc<Agent>, what: &str, text: &str) -> Result<(), Comma
                 st.recovery_saved = false;
             }
             show_recovery(a);
+            saved?;
         }
+        Out::Requested => a.cloud.st.lock().join_code = None,
         Out::Code(code) => a.cloud.st.lock().join_code = Some(code),
+        Out::PeerCode(id, Some(code)) => drop(a.cloud.st.lock().codes.insert(id, code)),
+        Out::PeerCode(_, None) => return Err(CommandError::failed("sync.error.waiting_code")),
+        Out::Approved(id) => drop(a.cloud.st.lock().codes.remove(&id)),
+        Out::Refused(id) => {
+            a.cloud.st.lock().codes.remove(&id);
+            return Err(fail(&NetError::Untrusted));
+        }
         Out::Joined(false) => return Err(CommandError::failed("sync.error.waiting")),
         Out::Joined(true) => {
             put(a, "sync_on", json!(true));
@@ -875,7 +996,6 @@ async fn sync_action(a: &Arc<Agent>, what: &str, text: &str) -> Result<(), Comma
             StateStore::remove(a.db.as_ref(), "settings", "sync_base");
             let _ = a.manager.env().platform.secrets.delete(IDENTITY);
         }
-        Out::Peers => {}
     }
     Ok(())
 }
@@ -941,6 +1061,7 @@ async fn use_lost(a: &Arc<Agent>, n: usize) -> Result<(), CommandError> {
         let r = a.config.apply_plan(&[item], "sync").map_err(|e| CommandError::Failed { reason: e.message() })?;
         a.on_config_change(crate::import::everything(a, r.0)).await;
     }
+    a.cloud.st.lock().conflicted &= !log.is_empty();
     put(a, "sync_conflicts", json!(log));
     Ok(())
 }
