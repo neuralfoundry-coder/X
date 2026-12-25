@@ -793,7 +793,7 @@ fn every_text_key_exists() {
             let ours = |p: &&str| lit.strip_prefix("launcher.").is_some_and(|r| r.starts_with(&format!("{p}.")));
             let is_key = lit.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._".contains(c));
             let command = crate::commands().iter().any(|c| c.id.as_str() == lit);
-            if !is_key || command || !prefixes.iter().chain(&more).any(|p| ours(&p)) {
+            if !is_key || command || !prefixes.iter().chain(&more).any(ours) {
                 continue;
             }
             // 신호 이름과 설정 키는 문구가 아니다.

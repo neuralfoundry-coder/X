@@ -65,7 +65,7 @@ tests = ["providers_are_sources_fr_lau_047_011"]
 ["FR-LAU-012"]
 status = "tested"
 device = false
-tests = ["fr_lau_012_"]
+tests = ["fr_lau_012_generation_never_goes_back"]
 
 ["FR-LAU-020"]
 status = "tested"
@@ -120,7 +120,7 @@ tests = ["korean_forms_fr_lau_030_033", "korean_ranking_is_pinned_fr_lau_023_030
 ["FR-LAU-031"]
 status = "tested"
 device = false
-tests = ["fr_lau_031_", "target_never_disappears_while_composing_fr_lau_031_032"]
+tests = ["fr_lau_031_intents_keep_order", "target_never_disappears_while_composing_fr_lau_031_032"]
 
 ["FR-LAU-032"]
 status = "tested"
@@ -213,7 +213,7 @@ note = "커맨드 목록에 ext.* 커맨드가 있으면 폴백으로 동작함�
 ["FR-LAU-060"]
 status = "tested"
 device = false
-tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_"]
+tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
 
 ["FR-LAU-062"]
 status = "tested"
@@ -341,7 +341,7 @@ tests = ["matches_across_layouts_fr_lau_095"]
 ["FR-LAU-096"]
 status = "tested"
 device = false
-tests = ["buffer_is_bounded_and_cleared_fr_lau_096", "fr_lau_096_", "never_expands_where_forbidden_fr_lau_096", "turning_off_unsubscribes_fr_lau_096"]
+tests = ["buffer_is_bounded_and_cleared_fr_lau_096", "fr_lau_096_key_copy_passes_and_respects_exclusion", "never_expands_where_forbidden_fr_lau_096", "turning_off_unsubscribes_fr_lau_096"]
 
 ["FR-LAU-097"]
 status = "tested"
