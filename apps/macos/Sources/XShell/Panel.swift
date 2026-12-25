@@ -175,6 +175,26 @@ struct PanelView: View {
                 }.fixedSize()
             }
             tileMenus
+            tileJobs
+    }
+
+    /// 진행 중인 작업의 막대와 버튼 (FR-ARC-060).
+    @ViewBuilder private var tileJobs: some View {
+        ForEach(model.vm.tiles.flatMap { $0.jobs ?? [] }) { j in
+            VStack(alignment: .leading, spacing: Tokens.space1) {
+                HStack(spacing: Tokens.space1) {
+                    Text(j.title).font(.caption).lineLimit(1).truncationMode(.middle)
+                    Spacer()
+                    ForEach(j.buttons, id: \.self) { a in
+                        Button(a.label) { bridge?.invoke(a.command, argsJson: a.argsJson, origin: "panel") }
+                            .controlSize(.small).fixedSize()
+                            .accessibilityLabel("\(a.label), \(j.title)")
+                    }
+                }
+                ProgressView(value: j.fraction).accessibilityLabel(j.title)
+                Text(j.detail).font(.caption2).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+            }
+        }
     }
 
     /// 타일 구성 편집 (FR-CMD-062). 키보드로도 옮길 수 있게 버튼으로 둔다.

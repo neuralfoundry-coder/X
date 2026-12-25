@@ -131,6 +131,8 @@ damaged = "{bad} beschädigte Objekte in „{name}“ gefunden"
 create = "„{name}“ erstellt"
 create_many = "{ok} Archive erstellt ({failed} fehlgeschlagen)"
 skipped = "{summary}. {n} Objekte übersprungen"
+unterminated = "„{name}“ hat keine Endmarkierung. Die {n} gefundenen Objekte sind intakt, der Rest kann aber abgeschnitten sein"
+cut = "{summary}. Die Datei hat keine Endmarkierung, der Rest kann abgeschnitten sein"
 
 [archive.hud]
 reveal = "Ordner öffnen"
@@ -142,6 +144,7 @@ create = "Komprimieren"
 
 [archive.note]
 skipped = "übersprungen"
+unterminated = "Die Datei hat keine Endmarkierung. Es können Objekte fehlen, daher bleibt das Original erhalten"
 
 [archive.reason]
 path-traversal = "Pfad zeigt außerhalb des Ziels"
@@ -151,6 +154,7 @@ name-invalid = "ungültiger Name"
 checksum = "beschädigt (Prüfsumme stimmt nicht)"
 unsupported-method = "nicht unterstützte Komprimierungsmethode"
 unreadable = "nicht lesbar"
+link-loop = "Link, der zum selben Ordner zurückführt"
 
 [archive.column]
 name = "Name"
@@ -200,7 +204,8 @@ sandbox = "Der Archivauftrag ließ sich nicht sicher isolieren und wurde nicht g
 unsupported = "„{name}“: nicht unterstütztes Format oder Verfahren ({what})"
 unknown_format = "„{name}“ hat kein bekanntes Format"
 memory = "„{name}“ braucht {mb} MB Speicher zum Entpacken und wurde nicht geöffnet"
-strict = "„{name}“: {n} Objekte wurden abgelehnt, daher wurde alles abgebrochen"
+strict = "„{name}“: {n} Objekte wurden abgelehnt, daher wurde alles abgebrochen: {items}"
+rollback = "„{name}“: Das Verschieben ist fehlgeschlagen und einiges konnte nicht rückgängig gemacht werden. Die ursprünglichen Dateien liegen im Ordner „.x-backup-“ daneben. Nach einem Neustart versucht X es erneut"
 corrupt = "„{name}“ ist beschädigt"
 password_required = "„{name}“ braucht ein Passwort"
 wrong_password = "Falsches Passwort für „{name}“"

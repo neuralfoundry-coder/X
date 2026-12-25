@@ -3,7 +3,7 @@
 use std::fs::File;
 use std::io;
 use std::mem::offset_of;
-use std::os::windows::io::{BorrowedHandle, OwnedHandle};
+use std::os::windows::io::{AsHandle, BorrowedHandle, OwnedHandle};
 
 use windows::Wdk::Foundation::OBJECT_ATTRIBUTES;
 use windows::Wdk::Storage::FileSystem::*;
@@ -34,6 +34,8 @@ pub struct Stat {
     /// 유닉스 초.
     pub mtime: i64,
     pub readonly: bool,
+    /// [`id`]와 같다.
+    pub id: (u64, u128),
 }
 
 fn status(s: NTSTATUS) -> io::Result<()> {
@@ -104,6 +106,12 @@ pub fn make_dir(at: BorrowedHandle<'_>, name: &str) -> io::Result<OwnedHandle> {
     plain(open(at, name, access, FILE_OPEN_IF, FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT)?)
 }
 
+/// 새 폴더. 이미 있으면 실패한다.
+pub fn create_dir(at: BorrowedHandle<'_>, name: &str) -> io::Result<OwnedHandle> {
+    let access = FILE_GENERIC_READ | FILE_TRAVERSE | FILE_WRITE_ATTRIBUTES | FILE_ADD_FILE | FILE_ADD_SUBDIRECTORY;
+    open(at, name, access, FILE_CREATE, FILE_DIRECTORY_FILE | FILE_OPEN_REPARSE_POINT)
+}
+
 /// 새 파일. 이미 있으면 실패한다.
 pub fn create_new(at: BorrowedHandle<'_>, name: &str) -> io::Result<File> {
     let access = FILE_GENERIC_READ | FILE_GENERIC_WRITE;
@@ -155,15 +163,36 @@ pub fn hard_link(from: BorrowedHandle<'_>, name: &str, to: BorrowedHandle<'_>, n
     name_into(&h, to, new, FileLinkInformation)
 }
 
+fn info(h: BorrowedHandle<'_>) -> io::Result<BY_HANDLE_FILE_INFORMATION> {
+    let mut i = BY_HANDLE_FILE_INFORMATION::default();
+    // SAFETY: 크기가 정해진 출력 구조체.
+    unsafe { GetFileInformationByHandle(raw(&h), &mut i) }.map_err(io_err)?;
+    Ok(i)
+}
+
+fn join(hi: u32, lo: u32) -> u64 {
+    u64::from(hi) << 32 | u64::from(lo)
+}
+
+/// 파일의 정체: 볼륨 일련번호와 파일 ID. 이름을 바꿔도 같다(FAT 계열은 달라질 수 있다).
+pub fn id(h: BorrowedHandle<'_>) -> io::Result<(u64, u128)> {
+    let mut i = FILE_ID_INFO::default();
+    let n = size_of_val(&i) as u32;
+    // SAFETY: 구조체의 실제 크기를 넘긴다.
+    if unsafe { GetFileInformationByHandleEx(raw(&h), FileIdInfo, (&raw mut i).cast(), n) }.is_ok() {
+        return Ok((i.VolumeSerialNumber, u128::from_le_bytes(i.FileId.Identifier)));
+    }
+    // 128비트 ID가 없는 파일 시스템.
+    let i = info(h)?;
+    Ok((i.dwVolumeSerialNumber.into(), join(i.nFileIndexHigh, i.nFileIndexLow).into()))
+}
+
 pub fn stat(at: BorrowedHandle<'_>, rel: &str, follow: bool) -> io::Result<Stat> {
     let o = if follow { NTCREATEFILE_CREATE_OPTIONS(0) } else { FILE_OPEN_REPARSE_POINT };
     let h = open(at, rel, FILE_READ_ATTRIBUTES, FILE_OPEN, o)?;
     let t = tag(&h)?;
-    let mut i = BY_HANDLE_FILE_INFORMATION::default();
-    // SAFETY: 크기가 정해진 출력 구조체.
-    unsafe { GetFileInformationByHandle(raw(&h), &mut i) }.map_err(io_err)?;
+    let i = info(h.as_handle())?;
     let has = |a: FILE_FLAGS_AND_ATTRIBUTES| i.dwFileAttributes & a.0 != 0;
-    let join = |hi: u32, lo: u32| u64::from(hi) << 32 | u64::from(lo);
     Ok(Stat {
         kind: match (has(FILE_ATTRIBUTE_REPARSE_POINT), t.ReparseTag) {
             (true, parse::TAG_SYMLINK) => Kind::Symlink,
@@ -175,6 +204,7 @@ pub fn stat(at: BorrowedHandle<'_>, rel: &str, follow: bool) -> io::Result<Stat>
         mtime: (join(i.ftLastWriteTime.dwHighDateTime, i.ftLastWriteTime.dwLowDateTime) / 10_000_000) as i64
             - 11_644_473_600,
         readonly: has(FILE_ATTRIBUTE_READONLY),
+        id: id(h.as_handle())?,
     })
 }
 

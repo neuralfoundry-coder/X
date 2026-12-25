@@ -3,6 +3,8 @@
 //! TAR에는 목차가 없어 목록을 만들 때 한 번, 풀 때 한 번 모두 두 번 읽는다.
 
 use std::io::Read;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use tar::EntryType;
 
@@ -30,6 +32,24 @@ pub struct Tar {
     entries: Vec<RawEntry>,
     damaged: bool,
     compressed: bool,
+    unterminated: bool,
+}
+
+/// 입력이 끝까지 갔는지 본다. 끝 표시(0으로 찬 블록)를 만난 해석기는 더 읽지 않으므로, 끝을 보았다면
+/// 표시가 없었던 것이다.
+struct Watched {
+    inner: Box<dyn Read + Send>,
+    ended: Arc<AtomicBool>,
+}
+
+impl Read for Watched {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.inner.read(buf)?;
+        if n == 0 && !buf.is_empty() {
+            self.ended.store(true, Relaxed);
+        }
+        Ok(n)
+    }
 }
 
 impl Tar {
@@ -46,7 +66,8 @@ impl Tar {
     pub(crate) fn with(open: Opener, format: String, compressed: bool, guard: Guard) -> Result<Self> {
         let mut entries = Vec::new();
         let mut damaged = false;
-        let mut a = tar::Archive::new(guard.wrap(open()?));
+        let ended = Arc::new(AtomicBool::new(false));
+        let mut a = tar::Archive::new(Watched { inner: guard.wrap(open()?), ended: ended.clone() });
         for e in a.entries()? {
             let e = e.map_err(Error::from).and_then(|mut e| convert(&mut e));
             match e {
@@ -64,7 +85,7 @@ impl Tar {
                 return Err(Error::Limit);
             }
         }
-        Ok(Self { open, format, entries, damaged, compressed })
+        Ok(Self { open, format, unterminated: !damaged && ended.load(Relaxed), entries, damaged, compressed })
     }
 }
 
@@ -111,6 +132,10 @@ impl Backend for Tar {
     }
     fn damaged(&self) -> bool {
         self.damaged
+    }
+
+    fn unterminated(&self) -> bool {
+        self.unterminated
     }
 
     fn read(&mut self, want: &dyn Fn(usize) -> bool, sink: &mut dyn Sink) -> Result<()> {

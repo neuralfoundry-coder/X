@@ -752,7 +752,9 @@ async fn currency_requests_only_when_enabled_fr_lau_103() {
     h.run("launcher.calculator.update-rates").await.unwrap();
     assert_eq!(server.requests.lock().len(), 2);
     // 질의한 금액이나 통화는 나가지 않는다.
-    assert!(server.requests.lock().iter().all(|r| !r.contains("100") && !r.to_lowercase().contains("krw")));
+    // Host 머리글에는 모의 서버의 포트 번호가 있어 우연히 100이 들어갈 수 있다.
+    let bare = |r: &String| r.lines().filter(|l| !l.to_lowercase().starts_with("host:")).collect::<Vec<_>>().join("\n");
+    assert!(server.requests.lock().iter().map(bare).all(|r| !r.contains("100") && !r.to_lowercase().contains("krw")));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

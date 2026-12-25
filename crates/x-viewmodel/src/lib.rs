@@ -284,9 +284,23 @@ pub struct TileVm {
     /// 1×1, 2×1, 2×2
     pub cols: u8,
     pub rows: u8,
+    /// 진행 중인 작업들. 패널이 타일 아래에 진행 막대와 버튼을 그린다 (FR-ARC-060).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<TileJobVm>,
     /// 누르면 상세 화면이 열린다.
     #[serde(default)]
     pub detail: bool,
+}
+
+/// 타일에 딸린 작업 하나.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileJobVm {
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    /// 0–1. 없으면 끝을 알 수 없는 막대다.
+    pub fraction: Option<f32>,
+    pub buttons: Vec<ActionVm>,
 }
 
 /// 모듈이 `ui.tiles.<모듈>` 신호로 내는 타일 상태 (FR-CMD-061). 크기·커맨드·상세 유무는 매니페스트에 있다.
@@ -304,11 +318,14 @@ pub struct TileUpdate {
     /// 매니페스트에 선언한 커맨드 가운데 지금 쓸 것. 없으면 첫 번째다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    /// 진행 중인 작업들 (FR-ARC-060).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<TileJobVm>,
 }
 
 impl TileUpdate {
     pub fn new(id: impl Into<String>, subtitle: impl Into<String>, state: TileState) -> Self {
-        Self { id: id.into(), subtitle: subtitle.into(), state, title: None, icon: None, command: None }
+        Self { id: id.into(), subtitle: subtitle.into(), state, title: None, icon: None, command: None, jobs: vec![] }
     }
 }
 

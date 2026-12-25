@@ -309,6 +309,11 @@ async fn fr_arc_060_061_062_progress_pause_and_cancel() {
     assert_eq!((vm["show"].as_bool(), vm["jobs"][0]["running"].as_bool()), (Some(true), Some(true)));
     assert_eq!(vm["jobs"][0]["title"], "잠김.zip");
     assert_eq!(r.signal("archive.job.active"), json!(true));
+    // 패널 타일에도 작업마다 진행 상황과 버튼이 있다.
+    let job_vm = r.signal("ui.tiles.archive")[0]["jobs"][0].clone();
+    assert_eq!(job_vm["title"], "잠김.zip");
+    let commands: Vec<_> = job_vm["buttons"].as_array().unwrap().iter().map(|b| b["command"].clone()).collect();
+    assert_eq!(commands, ["archive.job.pause", "archive.job.cancel"]);
     let paused = r.run("archive.job.pause", NONE, Origin::Panel).await.unwrap();
     assert_eq!(paused.result.unwrap()["paused"], true);
     assert_eq!(r.sink.last("archive_jobs").unwrap()["jobs"][0]["detail"], "일시 정지됨");

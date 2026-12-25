@@ -15,12 +15,13 @@ mod handle;
 pub mod inputd;
 pub mod launch;
 pub mod media;
+pub mod sources;
 
 #[cfg(unix)]
 pub use channel::channel;
 pub use channel::{Receiver, Sender, WorkerProcess, stdin_channel};
 pub use frame::{FrameError, MAX_FRAME, decode, encode};
-pub use handle::{Handle, HandleRef, borrow, open_source};
+pub use handle::{FileId, Handle, HandleRef, borrow, open_source};
 
 /// 프로토콜 버전. 맞지 않으면 연결을 거부한다.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;

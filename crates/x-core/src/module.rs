@@ -103,6 +103,7 @@ impl TileSpec {
             args_json: self.args_json.clone(),
             cols: self.size.0,
             rows: self.size.1,
+            jobs: u.jobs,
             detail: self.detail,
         }
     }

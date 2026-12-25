@@ -131,6 +131,8 @@ damaged = "在「{name}」中發現 {bad} 個損壞的項目"
 create = "已製作「{name}」"
 create_many = "已製作 {ok} 個封存檔（{failed} 個失敗）"
 skipped = "{summary}。跳過了 {n} 個項目"
+unterminated = "「{name}」沒有結束標記。找到的 {n} 個項目完好，但後面的內容可能被截斷"
+cut = "{summary}。檔案沒有結束標記，後面的內容可能被截斷"
 
 [archive.hud]
 reveal = "開啟檔案夾"
@@ -142,6 +144,7 @@ create = "壓縮"
 
 [archive.note]
 skipped = "已跳過"
+unterminated = "檔案沒有結束標記。可能缺少項目，因此保留原始檔案"
 
 [archive.reason]
 path-traversal = "路徑指向目標位置之外"
@@ -151,6 +154,7 @@ name-invalid = "名稱無效"
 checksum = "已損壞（校驗和不匹配）"
 unsupported-method = "不支援的壓縮方法"
 unreadable = "無法讀取"
+link-loop = "指回同一檔案夾的連結"
 
 [archive.column]
 name = "名稱"
@@ -200,7 +204,8 @@ sandbox = "無法安全隔離封存任務，因此未啟動"
 unsupported = "「{name}」：不支援的格式或方法（{what}）"
 unknown_format = "「{name}」不是已知格式"
 memory = "解壓縮「{name}」需要 {mb} MB 記憶體，因此未開啟"
-strict = "「{name}」：{n} 個項目被拒絕，已全部取消"
+strict = "「{name}」：{n} 個項目被拒絕，已全部取消：{items}"
+rollback = "「{name}」：移動失敗，部分更改無法復原。原來的檔案在同一位置的「.x-backup-」檔案夾中，重新啟動 X 後會再次嘗試復原"
 corrupt = "「{name}」已損壞"
 password_required = "「{name}」需要密碼"
 wrong_password = "「{name}」的密碼錯誤"

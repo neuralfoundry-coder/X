@@ -139,14 +139,14 @@ pub async fn handle(core: &Arc<Core>, inv: Invocation) -> CmdResult {
             let name = file_name(&p);
             let r = core.verify(p, secret(&inv), interactive, is_rule(&inv)).await?;
             let t = Core::verified_text(&name, &r);
-            let f = if r.rejected.is_empty() {
+            let f = if r.rejected.is_empty() && !r.unterminated {
                 Feedback::success("icon.archive", t)
             } else {
                 Feedback::warning("icon.warning", t).with_action("archive.hud.details", "archive.job.show")
             };
             Ok(Done::ok()
                 .feedback(f)
-                .result(json!({ "status": "done", "entries": r.entries, "bytes": r.bytes, "damaged": rejected(&r) })))
+                .result(json!({ "status": "done", "entries": r.entries, "bytes": r.bytes, "damaged": rejected(&r), "warnings": warnings(&r) })))
         }
         "archive.create.quick" => {
             let req = create_req(core, &inv, paths(core, &inv).await?)?;
@@ -278,6 +278,11 @@ fn pairs<'a>(v: impl Iterator<Item = &'a (String, String)>) -> Value {
     v.map(|(a, b)| json!({ "from": a, "to": b })).collect()
 }
 
+/// 실패는 아니지만 알아야 할 것.
+fn warnings(r: &Report) -> Vec<&'static str> {
+    if r.unterminated { vec!["unterminated"] } else { vec![] }
+}
+
 /// §8.7의 결과 JSON.
 fn extracted_json(x: &Extracted) -> Value {
     json!({
@@ -291,6 +296,7 @@ fn extracted_json(x: &Extracted) -> Value {
         "skipped": x.report.skipped.iter().chain(&x.published.skipped).collect::<Vec<_>>(),
         "rejected": rejected(&x.report),
         "source_deleted": x.source_deleted,
+        "warnings": warnings(&x.report),
     })
 }
 
@@ -392,6 +398,10 @@ async fn extract(core: &Arc<Core>, inv: &Invocation, mode: Mode) -> CmdResult {
         Feedback::warning("icon.warning", t).with_action("archive.hud.details", "archive.job.show")
     } else if !errors.is_empty() {
         Feedback::warning("icon.warning", summary).with_action("archive.hud.details", "archive.job.show")
+    } else if ok.iter().any(|x| x.report.unterminated) {
+        let summary = core.ctx.env.localizer.render(&summary);
+        let t = LocalizedText::new("archive.done.cut").arg("summary", summary);
+        Feedback::warning("icon.warning", t).with_action("archive.hud.details", "archive.job.show")
     } else {
         Feedback::success("icon.archive.extract", summary).with_action("archive.hud.reveal", "archive.job.reveal")
     };

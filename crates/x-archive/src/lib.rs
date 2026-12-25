@@ -14,6 +14,7 @@
 pub mod create;
 pub mod entry;
 pub mod extract;
+pub mod feed;
 pub mod formats;
 pub mod input;
 pub mod media;

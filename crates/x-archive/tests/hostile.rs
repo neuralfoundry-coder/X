@@ -5,6 +5,7 @@
 
 mod common;
 
+use std::fs::File;
 use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
@@ -176,11 +177,11 @@ fn fr_arc_079_strict_fails_on_any_rejection() {
     let o = ExtractOpts { read: read_opts(), strict: true, ..Default::default() };
     let r = extract_with(&[src], &t.dir("o"), o.clone(), no_answer);
     let want = Problem { name: "../x".into(), reason: Reason::PathTraversal };
-    assert_eq!(r.unwrap_err(), Failure::Strict(vec![want]));
+    assert_eq!(r.unwrap_err(), Failure::Strict { items: vec![want], total: 1 });
     assert!(paths(&t.path("o")).is_empty());
     // 풀어 봐야 아는 거부도 전체를 실패로 만든다.
     let src = t.write("b.zip", &RawZip::new().add(ZipEntry { crc: Some(1), ..ZipEntry::new(b"bad", b"x") }).build());
-    assert!(matches!(extract_with(&[src], &t.dir("p"), o, no_answer), Err(Failure::Strict(_))));
+    assert!(matches!(extract_with(&[src], &t.dir("p"), o, no_answer), Err(Failure::Strict { .. })));
 }
 
 /// 0으로 채운 내용을 압축한 ZIP 항목.
@@ -395,7 +396,7 @@ fn fr_arc_071_no_sandbox_no_work() {
     let (tx, mut rx) = x_ipc::channel(a).unwrap();
     tx.send(&ToWorker::Hello { version: x_ipc::PROTOCOL_VERSION }).unwrap();
     let _: FromWorker = rx.recv().unwrap();
-    let job = Job { kind: JobKind::Browse(read_opts()), sources: vec![], staging: false };
+    let job = Job::held(JobKind::Browse(read_opts()), "", 0);
     tx.send(&ToWorker::Start(Box::new(job))).unwrap();
     assert!(matches!(rx.recv().unwrap(), FromWorker::Failed(Failure::Sandbox)));
     w.join().unwrap().unwrap();
@@ -439,4 +440,169 @@ proptest! {
         }
         let _ = Jail::new().extract("a.zip", &z.build());
     }
+}
+
+/// B8. 파일 시스템이 같은 이름으로 보는 두 항목. 비교 규칙을 다 알 수 없으므로 만들 때 겹치면 번호를 붙인다.
+#[test]
+fn fr_arc_015_names_only_the_file_system_considers_equal() {
+    let b = RawZip::new()
+        .file("straße.txt".as_bytes(), b"1")
+        .file("strasse.txt".as_bytes(), b"2")
+        .file("maße/a".as_bytes(), b"3")
+        .file("masse/a".as_bytes(), b"4")
+        .file("ſ".as_bytes(), b"5")
+        .file(b"s/x", b"6")
+        .file(b"last", b"7")
+        .build();
+    let j = Jail::new();
+    let r = j.extract("a.zip", &b).unwrap();
+    assert_eq!((r.entries, r.rejected), (7, vec![]));
+    let mut got: Vec<Vec<u8>> = tree(&j.out()).into_iter().filter(|e| e.1 == 'f').map(|e| e.2).collect();
+    got.sort();
+    assert_eq!(got, (1..=7).map(|i| i.to_string().into_bytes()).collect::<Vec<_>>());
+}
+
+/// B10. 결과와 목록이 한 메시지에 들어가지 않을 만큼 커도 끝까지 간다.
+#[test]
+fn fr_arc_079_huge_reports_and_listings_arrive_in_pieces() {
+    let long = "n".repeat(600);
+    let mut z = RawZip::new();
+    for i in 0..60_000 {
+        z = z.file(format!("../{long}{i}").as_bytes(), b"");
+    }
+    let j = Jail::new();
+    let r = j.extract("a.zip", &z.build()).unwrap();
+    assert_eq!(r.rejected.len(), 60_000);
+    let long = "n".repeat(60_000);
+    let z = (0..400).fold(RawZip::new(), |z, i| z.file(format!("../{long}{i}").as_bytes(), b""));
+    let t = Tmp::new();
+    let (_, all) = list(&t.write("b.zip", &z.build()), read_opts()).unwrap();
+    assert_eq!(all.len(), 400);
+}
+
+#[test]
+fn fr_arc_032_078_scripts_without_a_shebang_are_not_previewed() {
+    use x_archive::preview::is_executable_name;
+    for n in ["a.py", "b.JS", "c.rb", "d.pl", "e.php", "f.mjs", "g.lua", "h.sh"] {
+        assert!(is_executable_name(n), "{n}");
+    }
+    assert!(!is_executable_name("a.txt") && !is_executable_name("a.md") && !is_executable_name("a.json"));
+}
+
+/// 압축하는 동안 원본이 사라지거나 줄어든다. 잘린 내용이나 0으로 채운 내용이 정상 항목으로 남지 않는다.
+#[test]
+fn fr_arc_050_sources_that_change_midway_leave_no_partial_entry() {
+    use x_archive::create::create;
+    use x_archive::feed::{Feed, Source};
+    use x_archive::input::Control;
+    let noise: Vec<u8> = (0..1u32 << 20).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
+    for format in [CreateFormat::Tar, CreateFormat::TarZst, CreateFormat::SevenZ, CreateFormat::Zip] {
+        let t = Tmp::new();
+        t.write("d/0.bin", &noise);
+        t.write("d/1.txt", b"later");
+        t.write("d/2.txt", b"kept");
+        t.dir("out");
+        let d = t.path("d");
+        File::options().write(true).open(d.join("0.bin")).unwrap().set_len(96 << 20).unwrap();
+        // 첫 파일을 읽기 시작하면 멈추고, 바꾼 뒤에 다시 잇는다.
+        let ctl = Control::quiet();
+        let (c, at) = (ctl.clone(), d.clone());
+        let change = std::thread::spawn(move || {
+            while c.bytes.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+                std::hint::spin_loop();
+            }
+            c.pause(true);
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            std::fs::remove_file(at.join("1.txt")).unwrap();
+            File::options().write(true).open(at.join("0.bin")).unwrap().set_len(1000).unwrap();
+            c.pause(false);
+        });
+        let kind = SourceKind::Handle;
+        let root = Source { name: "d".into(), kind, fd: Some(File::open(&d).unwrap().into()) };
+        let feed = Feed::held(&root.name, vec![root.fd.unwrap()]);
+        let name = format!("a.{}", format.id());
+        let o = CreateOpts { preset: Preset::Fast, store_compressed: false, ..create_opts(format, &name) };
+        let r = create(feed, std::sync::Arc::new(File::open(t.path("out")).unwrap().into()), &o, &ctl).unwrap();
+        change.join().unwrap();
+        assert!(r.rejected.iter().any(|p| p.name == "d/1.txt" && p.reason == Reason::Unreadable), "{format:?} {r:?}");
+        assert_eq!(paths(&t.path("out")), std::slice::from_ref(&name));
+        extract(&t.path("out").join(&name), &t.dir("back")).unwrap();
+        assert!(!t.path("back/d/1.txt").exists(), "{format:?}: 빈 항목이 남았다");
+        assert_eq!(std::fs::read(t.path("back/d/2.txt")).unwrap(), b"kept");
+        // tar는 적어 둔 크기를 채울 수 없으므로 뺀다. 0으로 채운 꼬리를 남기지 않는다.
+        if format == CreateFormat::Tar {
+            assert!(!t.path("back/d/0.bin").exists());
+        }
+    }
+}
+
+/// B7. 링크를 따라갈 때 자기 상위나 서로를 가리키는 폴더가 끝없이 늘지 않는다.
+#[test]
+fn fr_arc_049_followed_links_stop_at_loops() {
+    use std::os::unix::fs::symlink;
+    let t = Tmp::new();
+    t.write("d/a.txt", b"1");
+    symlink(".", t.dir("d").join("self")).unwrap();
+    // 갈래마다 둘씩 가리키는 사슬: 막지 않으면 2^20개가 된다.
+    for i in 0..20 {
+        let at = t.dir(&format!("d/n{i:02}"));
+        std::fs::write(at.join("f"), b"x").unwrap();
+        for l in ["x", "y"] {
+            symlink(format!("../n{:02}", i + 1), at.join(l)).unwrap();
+        }
+    }
+    let o = CreateOpts { follow_symlinks: true, preset: Preset::Store, ..create_opts(CreateFormat::Tar, "a.tar") };
+    let r = create(&[t.path("d")], &t.dir("out"), o).unwrap();
+    assert!(r.entries < 3000, "{}", r.entries);
+    assert!(r.rejected.contains(&Problem { name: "d/self".into(), reason: Reason::LinkLoop }));
+}
+
+/// B12. 솔리드가 아닌 암호화 7z에서 암호를 항목마다 다시 풀어 보지 않는다.
+#[test]
+fn fr_arc_055_a_proven_7z_password_is_not_derived_again() {
+    use x_archive::formats::{Guard, open};
+    use x_archive::input::{Control, Input};
+    let t = Tmp::new();
+    let src: Vec<_> = (0..200).map(|i| t.write(&format!("s/{i}.txt"), b"0123456789")).collect();
+    let pw = Secret::new("맞음");
+    let o = CreateOpts {
+        password: Some(pw.clone()),
+        solid: false,
+        preset: Preset::Fast,
+        ..create_opts(CreateFormat::SevenZ, "a.7z")
+    };
+    create(&src, &t.dir("out"), o).unwrap();
+    let input = Input::new(vec![File::open(t.path("out/a.7z")).unwrap()], Control::quiet()).unwrap();
+    let mut b = open(&input, "a.7z", None, 0, Guard::off()).unwrap();
+    let began = std::time::Instant::now();
+    assert!(b.try_password(0, &pw).unwrap());
+    let first = began.elapsed();
+    let began = std::time::Instant::now();
+    for i in 1..200 {
+        assert!(b.try_password(i, &pw).unwrap());
+    }
+    assert!(began.elapsed() < first, "{:?} {first:?}", began.elapsed());
+    assert!(!b.try_password(0, &Secret::new("틀림")).unwrap());
+}
+
+/// B14. 복구에도 풀 때와 같은 한도가 있다.
+#[test]
+fn fr_arc_074_086_repair_has_the_same_limits() {
+    let t = Tmp::new();
+    let z = t.write("a.zip", &RawZip::new().file(b"a", &[7; 5000]).file(b"b", &[8; 5000]).build());
+    let limits = Limits { size_bytes: 6000, ..Limits::default() };
+    let run = |a: Answer| {
+        let read = ReadOpts { limits, ..read_opts() };
+        let mut asked = 0;
+        let out = t.dir(&format!("out-{a:?}"));
+        let r = Host::start(JobKind::Repair(read, "b.zip".into()), std::slice::from_ref(&z), Some(&out)).finish(|q| {
+            assert!(matches!(q, Question::Limit { .. }));
+            asked += 1;
+            a.clone()
+        });
+        (r, asked)
+    };
+    assert_eq!(run(Answer::Stop), (Err(Failure::Limit), 1));
+    let (r, asked) = run(Answer::Continue);
+    assert_eq!((r.unwrap().entries, asked), (2, 1));
 }

@@ -9,7 +9,7 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use x_pal_sandbox::win::fs;
 
-use super::{Handle, Kind, Stat};
+use super::{FileId, Handle, Kind, Stat};
 
 /// 상대 경로는 UTF-8로 다룬다. 짝이 맞지 않는 UTF-16 이름은 여기서 이름이 달라져 "읽을 수 없음"으로 적힌다.
 fn text(rel: &[u8]) -> io::Result<&str> {
@@ -19,6 +19,31 @@ fn text(rel: &[u8]) -> io::Result<&str> {
 /// 하위 폴더를 연다. 없으면 만든다. 링크나 정션이면 실패한다.
 pub fn make_dir(at: &Handle, name: &str) -> io::Result<Handle> {
     fs::make_dir(at.as_handle(), name)
+}
+
+/// 새 폴더. 이미 있으면 실패한다.
+pub fn create_dir(at: &Handle, name: &str) -> io::Result<Handle> {
+    fs::create_dir(at.as_handle(), name)
+}
+
+/// [`make_dir`]가 실패한 까닭이 그 이름에 폴더가 아닌 것(파일, 링크, 정션)이 있어서인가.
+pub fn not_a_dir(e: &io::Error) -> bool {
+    match e.raw_os_error() {
+        // ERROR_ALREADY_EXISTS, ERROR_DIRECTORY
+        Some(n) => matches!(n, 183 | 267),
+        // 재분석 지점은 `fs::make_dir`가 번호 없이 거절한다.
+        None => e.kind() == io::ErrorKind::PermissionDenied,
+    }
+}
+
+/// 이 이름만의 문제인가. 다른 항목은 계속 풀 수 있다.
+pub fn bad_name(e: &io::Error) -> bool {
+    match e.raw_os_error() {
+        // ERROR_INVALID_NAME, ERROR_BAD_PATHNAME, ERROR_FILENAME_EXCED_RANGE
+        Some(n) => matches!(n, 123 | 161 | 206),
+        // NT 이름으로 바꿀 수 없는 것.
+        None => e.kind() == io::ErrorKind::InvalidInput,
+    }
 }
 
 /// 새 파일. 이미 있으면 실패한다. 권한은 상위 폴더에서 물려받는다.
@@ -65,7 +90,7 @@ pub fn stat(root: &Handle, rel: &[u8], follow: bool) -> io::Result<Stat> {
         fs::Kind::Symlink => (Kind::Symlink, 0o120777),
         fs::Kind::Other => (Kind::Special, 0),
     };
-    Ok(Stat { kind, size: s.size, mode, mtime: s.mtime })
+    Ok(Stat { kind, size: s.size, mode, mtime: s.mtime, id: FileId { dev: s.id.0, ino: s.id.1 } })
 }
 
 pub fn read_link(root: &Handle, rel: &[u8]) -> io::Result<Vec<u8>> {

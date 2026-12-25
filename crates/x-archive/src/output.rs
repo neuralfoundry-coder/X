@@ -72,6 +72,22 @@ impl SplitOut {
     }
 }
 
+/// 만들다 만 출력을 지운다. 다시 만들기 전에 부른다.
+pub fn wipe(dir: &Handle, name: &str) -> Result<()> {
+    let gone = |n: &str| match sys::remove_file(dir, n) {
+        Ok(()) => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
+    };
+    gone(name)?;
+    for i in 1.. {
+        if !gone(&format!("{name}.{i:03}"))? {
+            break;
+        }
+    }
+    Ok(())
+}
+
 impl Write for SplitOut {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.ctl.check().map_err(carry)?;

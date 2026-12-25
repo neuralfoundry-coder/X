@@ -131,6 +131,8 @@ damaged = "在“{name}”中发现 {bad} 个损坏的项目"
 create = "已创建“{name}”"
 create_many = "已创建 {ok} 个归档（{failed} 个失败）"
 skipped = "{summary}。跳过了 {n} 个项目"
+unterminated = "“{name}”没有结束标记。找到的 {n} 个项目完好，但后面的内容可能被截断"
+cut = "{summary}。文件没有结束标记，后面的内容可能被截断"
 
 [archive.hud]
 reveal = "打开文件夹"
@@ -142,6 +144,7 @@ create = "压缩"
 
 [archive.note]
 skipped = "已跳过"
+unterminated = "文件没有结束标记。可能缺少项目，因此保留原文件"
 
 [archive.reason]
 path-traversal = "路径指向目标位置之外"
@@ -151,6 +154,7 @@ name-invalid = "名称无效"
 checksum = "已损坏（校验和不匹配）"
 unsupported-method = "不支持的压缩方法"
 unreadable = "无法读取"
+link-loop = "指回同一文件夹的链接"
 
 [archive.column]
 name = "名称"
@@ -200,7 +204,8 @@ sandbox = "无法安全隔离归档任务，因此未启动"
 unsupported = "“{name}”：不支持的格式或方法（{what}）"
 unknown_format = "“{name}”不是已知格式"
 memory = "解压“{name}”需要 {mb} MB 内存，因此未打开"
-strict = "“{name}”：{n} 个项目被拒绝，已全部取消"
+strict = "“{name}”：{n} 个项目被拒绝，已全部取消：{items}"
+rollback = "“{name}”：移动失败，部分更改无法撤销。原来的文件在同一位置的“.x-backup-”文件夹中，重新启动 X 后会再次尝试恢复"
 corrupt = "“{name}”已损坏"
 password_required = "“{name}”需要密码"
 wrong_password = "“{name}”的密码错误"

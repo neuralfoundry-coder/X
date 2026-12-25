@@ -9,7 +9,7 @@ mod windows;
 pub use unix::*;
 #[cfg(windows)]
 pub use windows::*;
-pub use x_ipc::Handle;
+pub use x_ipc::{FileId, Handle};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -27,4 +27,5 @@ pub struct Stat {
     /// 파일 종류를 포함한 유닉스 모드.
     pub mode: u32,
     pub mtime: i64,
+    pub id: FileId,
 }

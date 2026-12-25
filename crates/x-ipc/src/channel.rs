@@ -14,6 +14,7 @@ use rustix::net::{
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use zeroize::Zeroizing;
 
 use crate::frame::{FrameError, MAX_FRAME, decode, encode};
 
@@ -124,6 +125,13 @@ impl Sender {
 }
 
 impl Receiver {
+    /// 상대의 소식을 기다리는 시간. 이전 값을 돌려준다.
+    pub(crate) fn patience(&self, t: Option<std::time::Duration>) -> std::io::Result<Option<std::time::Duration>> {
+        let before = self.stream.read_timeout()?;
+        self.stream.set_read_timeout(t)?;
+        Ok(before)
+    }
+
     fn read_exact(&mut self, buf: &mut [u8]) -> Result<(), FrameError> {
         let mut got = 0;
         while got < buf.len() {
@@ -170,10 +178,13 @@ impl Receiver {
             return Err(FrameError::TooLarge(len));
         }
         // 길이만 크고 내용이 없는 프레임으로 메모리를 잡지 못하게 받은 만큼만 늘린다.
-        let mut body = Vec::new();
+        // 늘릴 때는 옛 버퍼도 지운다. 암호가 들어 있을 수 있다 (FR-ARC-058).
+        let mut body = Zeroizing::new(Vec::new());
         while body.len() < len {
             let at = body.len();
-            body.resize(len.min(at + (256 << 10)), 0);
+            let mut more = Zeroizing::new(vec![0u8; len.min((at * 2).max(256 << 10))]);
+            more[..at].copy_from_slice(&body);
+            body = more;
             self.read_exact(&mut body[at..]).map_err(|e| match e {
                 FrameError::Closed => FrameError::Malformed,
                 e => e,

@@ -91,7 +91,17 @@ struct TileVm: Codable, Hashable, Identifiable {
     var argsJson: String
     var cols: UInt8
     var rows: UInt8
+    var jobs: [TileJobVm]?
     var detail: Bool?
+}
+
+/// 타일에 딸린 작업 하나 (FR-ARC-060).
+struct TileJobVm: Codable, Hashable, Identifiable {
+    var id: String
+    var title: String
+    var detail: String
+    var fraction: Float?
+    var buttons: [ActionVm]
 }
 
 struct PanelVm: Codable {

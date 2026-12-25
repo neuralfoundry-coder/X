@@ -16,7 +16,9 @@ pub mod browse;
 mod commands;
 pub mod config;
 pub mod jobs;
+pub mod keys;
 pub mod memory;
+pub mod moves;
 pub mod ops;
 pub mod parts;
 pub mod publish;
@@ -51,6 +53,8 @@ pub struct ArchiveModule {
     pub launcher: SharedLauncher,
     /// 이만큼 걸린 작업은 시스템 알림으로도 알린다 (FR-ARC-066).
     pub long_after: Duration,
+    /// 시스템의 언어 코드. 비어 있으면 앱의 표시 언어를 쓴다 (FR-ARC-021).
+    pub locale: String,
 }
 
 impl Default for ArchiveModule {
@@ -59,6 +63,7 @@ impl Default for ArchiveModule {
             memory: Arc::new(Volatile::default()),
             launcher: Arc::new(ProcessLauncher),
             long_after: Duration::from_secs(10),
+            locale: String::new(),
         }
     }
 }
@@ -96,14 +101,19 @@ impl ModuleFactory for ArchiveModule {
             last: Mutex::new(None),
             results: Mutex::default(),
             long_after: self.long_after,
+            locale: match self.locale.as_str() {
+                "" => ctx.env.localizer.lang().code().into(),
+                l => l.into(),
+            },
             ctx,
         });
         // 지난 실행이 남긴 것 (FR-ARC-065).
         let (memory, nested) = (self.memory.clone(), core.ctx.env.cache_dir.join("archive-nested"));
         let interrupted = core
-            .blocking(move || {
+            .ctx
+            .blocking(move |p| {
                 let _ = std::fs::remove_dir_all(nested);
-                ops::sweep(memory.as_ref())
+                ops::sweep(p.file_ops.as_ref(), memory.as_ref())
             })
             .await;
         if interrupted {
@@ -112,12 +122,13 @@ impl ModuleFactory for ArchiveModule {
         Ok(Arc::new(ArchiveInstance(core)))
     }
 
-    /// 시스템 상태는 바꾸지 않으므로 되돌릴 것은 스테이징 폴더뿐이다.
-    async fn recover(&self, _: RecoveryContext, reason: RecoveryReason) -> Result<(), ModuleError> {
+    /// 시스템 상태는 바꾸지 않으므로 되돌릴 것은 스테이징 폴더와 끊긴 게시뿐이다.
+    async fn recover(&self, ctx: RecoveryContext, reason: RecoveryReason) -> Result<(), ModuleError> {
         // 크래시 재시작이면 `start`가 지우면서 사용자에게 알린다.
         if reason != RecoveryReason::CrashRestart {
             let memory = self.memory.clone();
-            tokio::task::spawn_blocking(move || ops::sweep(memory.as_ref()))
+            let files = ctx.platform.file_ops.clone();
+            tokio::task::spawn_blocking(move || ops::sweep(files.as_ref(), memory.as_ref()))
                 .await
                 .map_err(|e| ModuleError::Other(e.to_string()))?;
         }

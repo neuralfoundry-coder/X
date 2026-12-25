@@ -1452,7 +1452,7 @@ note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직 시�
 ["FR-ARC-063"]
 status = "tested"
 device = false
-tests = ["fr_arc_063_rename_never_replaces", "fr_arc_063_a_failed_publish_leaves_nothing", "fr_arc_060_061_062_progress_pause_and_cancel"]
+tests = ["fr_arc_063_rename_never_replaces", "fr_arc_063_a_failure_at_any_point_restores_everything", "fr_arc_060_061_062_progress_pause_and_cancel"]
 note = "덮어쓰지 않는 이름 바꾸기를 실제 파일 시스템에서 시험했다. 일부 시험은 macOS 전용이다"
 
 ["FR-ARC-064"]

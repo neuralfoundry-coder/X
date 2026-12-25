@@ -1,4 +1,5 @@
 //! 모듈 시험용 조립: 가짜 플랫폼, 스레드 워커, 묻는 창에 답하는 셸.
+#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -150,6 +151,11 @@ impl Rig {
 
     /// `long_after`가 지난 작업은 시스템 알림을 보낸다.
     pub async fn build(memory: Arc<Volatile>, long_after: Duration) -> Self {
+        Self::speaking(memory, long_after, "").await
+    }
+
+    /// `locale`은 시스템의 언어다. 앱의 표시 언어는 언제나 한국어다.
+    pub async fn speaking(memory: Arc<Volatile>, long_after: Duration, locale: &str) -> Self {
         let rt = tokio::runtime::Handle::current();
         let fake = Fake::new(Profile::Macos);
         let platform = fake.platform();
@@ -181,7 +187,8 @@ impl Rig {
             tasks: TaskSet::new("archive", Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")), account.clone(), rt),
             account,
         };
-        let factory = ArchiveModule { memory: memory.clone(), launcher: launcher.clone(), long_after };
+        let factory =
+            ArchiveModule { memory: memory.clone(), launcher: launcher.clone(), long_after, locale: locale.into() };
         let module = factory.start(ctx).await.unwrap();
         let answer: Arc<Mutex<Answer>> = Arc::new(Mutex::new(Box::new(|_, _| None)));
         let (up, mut down) = tokio::sync::mpsc::unbounded_channel();

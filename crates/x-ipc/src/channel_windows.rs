@@ -13,6 +13,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use x_pal_sandbox::win::{self, Child, Inbox, Level, Pipe};
+use zeroize::Zeroizing;
 
 use crate::HandleRef;
 use crate::frame::{FrameError, MAX_FRAME, decode, encode};
@@ -63,7 +64,10 @@ impl Sender {
         }
         let body = encode(msg)?;
         let (len, body) = body.split_at(4);
-        let mut buf = [len, &(fds.len() as u32).to_le_bytes()].concat();
+        // 처음부터 다 들어갈 만큼 잡는다. 도중에 늘리면 지우지 않은 사본이 남는다 (FR-ARC-058).
+        let mut buf = Zeroizing::new(Vec::with_capacity(8 + fds.len() * 8 + body.len()));
+        buf.extend(len);
+        buf.extend((fds.len() as u32).to_le_bytes());
         if !fds.is_empty() {
             let peer = self.peer.as_ref().ok_or(FrameError::MissingHandles)?;
             for h in fds {
@@ -83,6 +87,13 @@ impl Sender {
 }
 
 impl Receiver {
+    /// 상대의 소식을 기다리는 시간. 이전 값을 돌려준다.
+    pub(crate) fn patience(&self, t: Option<Duration>) -> io::Result<Option<Duration>> {
+        let before = self.pipe.timeout();
+        self.pipe.set_timeout(t);
+        Ok(before)
+    }
+
     fn read_exact(&self, buf: &mut [u8]) -> Result<(), FrameError> {
         let mut got = 0;
         while got < buf.len() {
@@ -122,10 +133,13 @@ impl Receiver {
             self.fds.push_back(h.ok_or(FrameError::MissingHandles)?);
         }
         // 길이만 크고 내용이 없는 프레임으로 메모리를 잡지 못하게 받은 만큼만 늘린다.
-        let mut body = Vec::new();
+        // 늘릴 때는 옛 버퍼도 지운다. 암호가 들어 있을 수 있다 (FR-ARC-058).
+        let mut body = Zeroizing::new(Vec::new());
         while body.len() < len {
             let at = body.len();
-            body.resize(len.min(at + (256 << 10)), 0);
+            let mut more = Zeroizing::new(vec![0u8; len.min((at * 2).max(256 << 10))]);
+            more[..at].copy_from_slice(&body);
+            body = more;
             self.rest(&mut body[at..])?;
         }
         decode(&body)

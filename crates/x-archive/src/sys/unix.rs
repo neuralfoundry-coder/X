@@ -11,18 +11,35 @@ use rustix::fs::{
     AtFlags, Dir, FileType, Mode, OFlags, Timespec, Timestamps, fchmod, fstat, futimens, linkat, mkdirat, openat,
     readlinkat, renameat, statat, symlinkat, unlinkat,
 };
+use rustix::io::Errno;
 
-use super::{Handle, Kind, Stat};
+use super::{FileId, Handle, Kind, Stat};
 
 const DIR: OFlags = OFlags::RDONLY.union(OFlags::DIRECTORY).union(OFlags::CLOEXEC);
 
 /// 하위 폴더를 연다. 없으면 만든다. 링크면 실패한다.
 pub fn make_dir(at: &Handle, name: &str) -> io::Result<Handle> {
     match mkdirat(at, name, Mode::from_raw_mode(0o755)) {
-        Ok(()) | Err(rustix::io::Errno::EXIST) => {}
+        Ok(()) | Err(Errno::EXIST) => {}
         Err(e) => return Err(e.into()),
     }
     Ok(openat(at, name, DIR | OFlags::NOFOLLOW, Mode::empty())?)
+}
+
+/// 새 폴더. 이미 있으면 실패한다.
+pub fn create_dir(at: &Handle, name: &str) -> io::Result<Handle> {
+    mkdirat(at, name, Mode::from_raw_mode(0o755))?;
+    Ok(openat(at, name, DIR | OFlags::NOFOLLOW, Mode::empty())?)
+}
+
+/// [`make_dir`]가 실패한 까닭이 그 이름에 폴더가 아닌 것(파일, 링크)이 있어서인가.
+pub fn not_a_dir(e: &io::Error) -> bool {
+    matches!(Errno::from_io_error(e), Some(Errno::NOTDIR | Errno::LOOP))
+}
+
+/// 이 이름만의 문제인가. 다른 항목은 계속 풀 수 있다.
+pub fn bad_name(e: &io::Error) -> bool {
+    matches!(Errno::from_io_error(e), Some(Errno::ILSEQ | Errno::NAMETOOLONG | Errno::INVAL))
 }
 
 /// 새 파일. 이미 있으면 실패한다.
@@ -70,6 +87,7 @@ pub fn stat(root: &Handle, rel: &[u8], follow: bool) -> io::Result<Stat> {
         size: st.st_size.max(0) as u64,
         mode: st.st_mode as u32,
         mtime: st.st_mtime,
+        id: FileId { dev: st.st_dev as u64, ino: st.st_ino.into() },
     })
 }
 

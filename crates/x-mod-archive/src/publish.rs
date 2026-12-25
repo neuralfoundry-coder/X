@@ -7,10 +7,10 @@ use std::collections::HashMap;
 use std::io;
 use std::path::{Component, Path, PathBuf};
 
-use x_ipc::archive::numbered_name;
 use x_pal::FileOps;
 
 use crate::config::Conflict;
+use crate::moves::{self, Id, MoveError, Step, place_new};
 
 pub const PREFIX: &str = ".x-partial-";
 
@@ -26,7 +26,17 @@ pub struct Published {
     pub overwritten: u64,
 }
 
-fn text(p: &Path) -> String {
+/// 게시의 조건.
+pub struct Rules<'a> {
+    pub policy: Conflict,
+    /// 최상위 이름마다 물어서 정한 정책.
+    pub per_item: &'a HashMap<String, Conflict>,
+    /// 어떤 정책에서도 바꾸지 않을 파일: 풀고 있는 원본과 그 조각들 (FR-ARC-014).
+    pub keep: &'a [Id],
+    pub cancel: &'a dyn Fn() -> bool,
+}
+
+pub(crate) fn text(p: &Path) -> String {
     p.to_string_lossy().into_owned()
 }
 
@@ -38,63 +48,37 @@ pub fn exists(p: &Path) -> bool {
     std::fs::symlink_metadata(p).is_ok()
 }
 
-fn pal(e: x_pal::PalError) -> io::Error {
-    io::Error::other(e.to_string())
-}
-
-/// 겹치지 않는 이름으로 옮긴다. 옮긴 자리를 돌려준다.
-fn place_new(ops: &dyn FileOps, from: &Path, to: &Path) -> io::Result<PathBuf> {
-    if ops.rename_new(&text(from), &text(to)).map_err(pal)? {
-        return Ok(to.into());
-    }
-    let name = to.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    for n in 2..100_000 {
-        let next = to.with_file_name(numbered_name(&name, n));
-        if ops.rename_new(&text(from), &text(&next)).map_err(pal)? {
-            return Ok(next);
-        }
-    }
-    Err(io::ErrorKind::AlreadyExists.into())
-}
-
-/// 항목 하나를 옮긴다. 폴더끼리 겹치면 정책에 따라 안을 합친다. 심볼릭 링크는 따라가지 않는다.
-fn place(
-    ops: &dyn FileOps,
-    from: &Path,
-    to: &Path,
+/// 항목 하나를 어떻게 옮길지 정한다. 폴더끼리 겹치면 정책에 따라 안을 합친다. 심볼릭 링크는 따라가지 않는다.
+fn plan(
+    from: PathBuf,
+    to: PathBuf,
     policy: Conflict,
+    keep: &[Id],
     root: &Path,
+    steps: &mut Vec<Step>,
     out: &mut Published,
 ) -> io::Result<()> {
-    if ops.rename_new(&text(from), &text(to)).map_err(pal)? {
-        out.created.push(to.into());
+    if !exists(&to) {
+        steps.push(Step { from, to, over: false });
         return Ok(());
     }
-    let shown = || text(to.strip_prefix(root).unwrap_or(to));
     match policy {
-        Conflict::Overwrite | Conflict::Skip if is_dir(from) && is_dir(to) => {
-            for name in children(from)? {
-                place(ops, &from.join(&name), &to.join(&name), policy, root, out)?;
+        Conflict::Overwrite | Conflict::Skip if is_dir(&from) && is_dir(&to) => {
+            for name in children(&from)? {
+                plan(from.join(&name), to.join(&name), policy, keep, root, steps, out)?;
             }
-            Ok(())
         }
-        Conflict::Skip => {
-            out.skipped.push(shown());
-            Ok(())
-        }
+        Conflict::Skip => out.skipped.push(text(to.strip_prefix(root).unwrap_or(&to))),
         // 폴더를 파일로 바꾸면 그 안의 것이 모두 사라진다. 종류가 다르면 이름을 바꿔 둘 다 남긴다.
-        Conflict::Overwrite if !is_dir(from) && !is_dir(to) => {
-            std::fs::rename(from, to)?;
-            out.overwritten += 1;
-            Ok(())
-        }
+        // 원본은 대소문자나 정규화가 다르게 적혀 있어도, 하드 링크여도 같은 파일인지로 알아본다.
         _ => {
-            let at = place_new(ops, from, to)?;
-            out.renamed.push((shown(), text(at.strip_prefix(root).unwrap_or(&at))));
-            out.created.push(at);
-            Ok(())
+            let source = Id::of(&to).is_none_or(|i| keep.contains(&i));
+            let over = policy == Conflict::Overwrite && !is_dir(&from) && !is_dir(&to) && !source;
+            // 새 이름은 옮길 때 정한다. 겹치는 자리로 옮기려 하면 번호가 붙는다.
+            steps.push(Step { from, to, over });
         }
     }
+    Ok(())
 }
 
 pub fn children(dir: &Path) -> io::Result<Vec<std::ffi::OsString>> {
@@ -103,9 +87,25 @@ pub fn children(dir: &Path) -> io::Result<Vec<std::ffi::OsString>> {
     Ok(v)
 }
 
+/// 링크 대상이 `depth`단계 아래의 링크에서 밖을 가리키지 않는가. `x_archive::policy::link_ok`와 같은 규칙이다:
+/// 이름 뒤의 `..`는 그 이름이 다른 링크일 때 엉뚱한 곳으로 올라가므로 거부한다.
+fn link_inside(target: &Path, depth: usize) -> bool {
+    let (mut up, mut named) = (0, false);
+    for c in target.components() {
+        match c {
+            Component::Normal(_) => named = true,
+            Component::ParentDir if named => return false,
+            Component::ParentDir => up += 1,
+            Component::CurDir => {}
+            _ => return false,
+        }
+    }
+    up <= depth
+}
+
 /// 게시 전 검사: 링크가 스테이징 밖을 가리키지 않고, 일반 파일·폴더·링크만 있다.
 pub fn inspect(staging: &Path) -> io::Result<bool> {
-    let mut todo = vec![(staging.to_path_buf(), 0i64)];
+    let mut todo = vec![(staging.to_path_buf(), 0)];
     while let Some((dir, depth)) = todo.pop() {
         for e in std::fs::read_dir(&dir)? {
             let p = e?.path();
@@ -113,17 +113,8 @@ pub fn inspect(staging: &Path) -> io::Result<bool> {
             if m.is_dir() {
                 todo.push((p, depth + 1));
             } else if m.is_symlink() {
-                let mut at = depth;
-                for c in std::fs::read_link(&p)?.components() {
-                    match c {
-                        Component::Normal(_) => at += 1,
-                        Component::ParentDir => at -= 1,
-                        Component::CurDir => {}
-                        _ => return Ok(false),
-                    }
-                    if at < 0 {
-                        return Ok(false);
-                    }
+                if !link_inside(&std::fs::read_link(&p)?, depth) {
+                    return Ok(false);
                 }
             } else if !m.is_file() {
                 return Ok(false);
@@ -133,27 +124,24 @@ pub fn inspect(staging: &Path) -> io::Result<bool> {
     Ok(true)
 }
 
-/// 스테이징 안의 최상위 항목들을 `dest`로 옮긴다. 도중에 실패하면 새로 만든 것을 되가져와 함께 지우게 한다.
-pub fn publish(
-    ops: &dyn FileOps,
-    staging: &Path,
-    dest: &Path,
-    policy: Conflict,
-    per_item: &HashMap<String, Conflict>,
-) -> io::Result<Published> {
+/// 스테이징 안의 최상위 항목들을 `dest`로 옮긴다. 도중에 실패하거나 취소하면 모두 되돌린다.
+pub fn publish(ops: &dyn FileOps, staging: &Path, dest: &Path, rules: &Rules<'_>) -> Result<Published, MoveError> {
     let mut out = Published::default();
-    let run = |out: &mut Published| -> io::Result<()> {
-        for name in children(staging)? {
-            let policy = name.to_str().and_then(|n| per_item.get(n)).copied().unwrap_or(policy);
-            place(ops, &staging.join(&name), &dest.join(&name), policy, dest, out)?;
+    let mut steps = Vec::new();
+    for name in children(staging)? {
+        let policy = name.to_str().and_then(|n| rules.per_item.get(n)).copied().unwrap_or(rules.policy);
+        plan(staging.join(&name), dest.join(&name), policy, rules.keep, dest, &mut steps, &mut out)?;
+    }
+    let moved = moves::run(ops, staging, &steps, false, rules.cancel)?;
+    let shown = |p: &Path| text(p.strip_prefix(dest).unwrap_or(p));
+    for (s, m) in steps.iter().zip(moved) {
+        out.overwritten += u64::from(m.replaced);
+        if m.to != s.to {
+            out.renamed.push((shown(&s.to), shown(&m.to)));
         }
-        Ok(())
-    };
-    if let Err(e) = run(&mut out) {
-        for (i, p) in out.created.iter().enumerate() {
-            let _ = std::fs::rename(p, staging.join(format!(".back-{i}")));
+        if !m.replaced || m.to != s.to {
+            out.created.push(m.to);
         }
-        return Err(e);
     }
     Ok(out)
 }
@@ -163,11 +151,14 @@ pub fn publish_folder(
     ops: &dyn FileOps,
     staging: &Path,
     folder: &Path,
-    policy: Conflict,
-) -> io::Result<(Published, PathBuf)> {
-    let merge = matches!(policy, Conflict::Overwrite | Conflict::Skip) && is_dir(folder);
+    rules: &Rules<'_>,
+) -> Result<(Published, PathBuf), MoveError> {
+    let merge = matches!(rules.policy, Conflict::Overwrite | Conflict::Skip) && is_dir(folder);
     if merge {
-        return Ok((publish(ops, staging, folder, policy, &HashMap::new())?, folder.into()));
+        return Ok((publish(ops, staging, folder, rules)?, folder.into()));
+    }
+    if (rules.cancel)() {
+        return Err(MoveError::Cancelled);
     }
     let at = place_new(ops, staging, folder)?;
     let mut out = Published { created: vec![at.clone()], ..Published::default() };
@@ -208,7 +199,14 @@ fn unlock(dir: &Path) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicU32, Ordering};
+
     use x_pal_fake::{Fake, Profile};
+
+    /// 옛 시험의 모양을 지키는 짧은 꼴.
+    fn go(f: &dyn FileOps, s: &Path, d: &Path, policy: Conflict) -> Result<Published, MoveError> {
+        publish(f, s, d, &Rules { policy, per_item: &HashMap::new(), keep: &[], cancel: &|| false })
+    }
 
     fn write(root: &Path, files: &[(&str, &str)]) {
         for (n, b) in files {
@@ -235,7 +233,7 @@ mod tests {
     fn fr_arc_015_policies_when_names_collide() {
         for policy in [Conflict::Rename, Conflict::Overwrite, Conflict::Skip] {
             let (_t, s, d, f) = setup();
-            let r = publish(&f, &s, &d, policy, &HashMap::new()).unwrap();
+            let r = go(&f, &s, &d, policy).unwrap();
             assert_eq!(read(d.join("mine")), "old");
             match policy {
                 Conflict::Rename => {
@@ -262,7 +260,7 @@ mod tests {
         let (_t, s, d, f) = setup();
         std::fs::remove_file(d.join("f.txt")).unwrap();
         write(&d, &[("f.txt/keep", "old")]);
-        let r = publish(&f, &s, &d, Conflict::Overwrite, &HashMap::new()).unwrap();
+        let r = go(&f, &s, &d, Conflict::Overwrite).unwrap();
         assert_eq!((read(d.join("f.txt/keep")), read(d.join("f 2.txt"))), ("old".into(), "new".into()));
         assert_eq!(r.renamed.len(), 1);
     }
@@ -275,36 +273,48 @@ mod tests {
         write(&outside, &[("a", "safe")]);
         std::fs::remove_dir_all(d.join("dir")).unwrap();
         std::os::unix::fs::symlink(&outside, d.join("dir")).unwrap();
-        publish(&f, &s, &d, Conflict::Overwrite, &HashMap::new()).unwrap();
+        go(&f, &s, &d, Conflict::Overwrite).unwrap();
         assert_eq!(read(outside.join("a")), "safe");
         assert!(!outside.join("b").exists());
         assert_eq!(read(d.join("dir 2/a")), "new");
     }
 
-    /// 두 번째 이동부터 실패하는 볼륨.
-    struct Flaky(Fake, std::sync::atomic::AtomicU32);
+    /// `at`번째 이동에서 실패하는 볼륨. `dead`면 그 뒤의 이동도 모두 실패한다(강제 종료 흉내).
+    struct Flaky {
+        fake: Fake,
+        n: AtomicU32,
+        at: u32,
+        dead: bool,
+    }
+
+    impl Flaky {
+        fn new(at: u32, dead: bool) -> Self {
+            Self { fake: Fake::new(Profile::Macos), n: 0.into(), at, dead }
+        }
+    }
 
     impl FileOps for Flaky {
         fn capabilities(&self) -> x_pal::Capability {
-            FileOps::capabilities(&self.0)
+            FileOps::capabilities(&self.fake)
         }
         fn trash(&self, p: &[String]) -> x_pal::PalResult<()> {
-            self.0.trash(p)
+            self.fake.trash(p)
         }
         fn volume(&self, d: &str) -> x_pal::PalResult<x_pal::VolumeInfo> {
-            self.0.volume(d)
+            self.fake.volume(d)
         }
         fn origin_mark(&self, p: &str) -> x_pal::PalResult<Option<x_pal::OriginMark>> {
-            self.0.origin_mark(p)
+            self.fake.origin_mark(p)
         }
         fn set_origin_mark(&self, r: &str, m: &x_pal::OriginMark) -> x_pal::PalResult<()> {
-            self.0.set_origin_mark(r, m)
+            self.fake.set_origin_mark(r, m)
         }
         fn rename_new(&self, a: &str, b: &str) -> x_pal::PalResult<bool> {
-            if self.1.fetch_add(1, std::sync::atomic::Ordering::SeqCst) > 0 {
-                return Err(x_pal::PalError::Os("full".into()));
+            let n = self.n.fetch_add(1, Ordering::SeqCst);
+            if n == self.at || (self.dead && n > self.at) {
+                return Err(x_pal::PalError::Os("io".into()));
             }
-            self.0.rename_new(a, b)
+            self.fake.rename_new(a, b)
         }
         fn claim_extension(&self, _: &str) -> x_pal::PalResult<()> {
             Ok(())
@@ -314,14 +324,114 @@ mod tests {
         }
     }
 
+    /// 보이는 파일과 내용. 스테이징과 보관 폴더도 들어간다.
+    fn all(d: &Path) -> Vec<(String, String)> {
+        let (mut v, mut todo) = (Vec::new(), vec![d.to_path_buf()]);
+        while let Some(at) = todo.pop() {
+            for n in children(&at).unwrap() {
+                let p = at.join(n);
+                if is_dir(&p) { todo.push(p) } else { v.push((text(p.strip_prefix(d).unwrap()), read(p))) }
+            }
+        }
+        v.sort();
+        v
+    }
+
+    const POLICIES: [Conflict; 3] = [Conflict::Rename, Conflict::Overwrite, Conflict::Skip];
+
     #[test]
-    fn fr_arc_063_a_failed_publish_leaves_nothing() {
+    fn fr_arc_063_a_failure_at_any_point_restores_everything() {
+        for policy in POLICIES {
+            for at in 0.. {
+                let (_t, s, d, _) = setup();
+                let before = all(&d);
+                let f = Flaky::new(at, false);
+                let r = go(&f, &s, &d, policy);
+                if f.n.load(Ordering::SeqCst) <= at {
+                    assert!(at > 0 && r.is_ok());
+                    break;
+                }
+                assert!(matches!(r, Err(MoveError::Io(_))), "{policy:?} {at}: {r:?}");
+                assert_eq!(all(&d), before, "{policy:?} {at}");
+                assert!(!moves::backup_of(&s).unwrap().exists());
+                assert!(clean(&s));
+            }
+        }
+    }
+
+    #[test]
+    fn fr_arc_062_cancelling_at_any_point_restores_everything() {
+        for policy in POLICIES {
+            for at in 0.. {
+                let (_t, s, d, f) = setup();
+                let before = all(&d);
+                let n = AtomicU32::new(0);
+                let cancel = || n.fetch_add(1, Ordering::SeqCst) >= at;
+                let r = publish(&f, &s, &d, &Rules { policy, per_item: &HashMap::new(), keep: &[], cancel: &cancel });
+                if r.is_ok() {
+                    assert!(at > 0);
+                    break;
+                }
+                assert!(matches!(r, Err(MoveError::Cancelled)));
+                assert_eq!(all(&d), before, "{policy:?} {at}");
+                assert!(!moves::backup_of(&s).unwrap().exists());
+            }
+        }
+    }
+
+    /// 어느 이동 뒤에 강제로 끝나도 다음 시작 때 원래대로 돌아온다.
+    #[test]
+    fn fr_arc_063_065_a_killed_publish_is_undone_at_the_next_start() {
+        for policy in POLICIES {
+            for at in 0.. {
+                let (_t, s, d, f) = setup();
+                let before = all(&d);
+                let dead = Flaky::new(at, true);
+                let r = go(&dead, &s, &d, policy);
+                if r.is_ok() {
+                    break;
+                }
+                let kept = moves::backup_of(&s).unwrap();
+                moves::recover(&f, &kept).unwrap();
+                clean(&s);
+                assert_eq!(all(&d), before, "{policy:?} {at}");
+                assert!(!kept.exists() && !s.exists());
+            }
+        }
+    }
+
+    /// 되돌리는 사이에 사용자가 그 이름의 파일을 만들었으면 둘 다 남긴다.
+    #[test]
+    fn fr_arc_063_recovery_never_loses_a_file() {
         let (_t, s, d, f) = setup();
-        std::fs::remove_dir_all(d.join("dir")).unwrap();
-        assert!(publish(&Flaky(f, 0.into()), &s, &d, Conflict::Rename, &HashMap::new()).is_err());
-        assert_eq!(children(&d).unwrap(), ["f.txt", "mine"]);
-        assert_eq!(read(d.join("f.txt")), "old");
-        assert!(clean(&s));
+        // `dir/a`를 비켜 둔 뒤 끝난다.
+        assert!(matches!(go(&Flaky::new(1, true), &s, &d, Conflict::Overwrite), Err(MoveError::Rollback(_))));
+        assert!(!d.join("dir/a").exists());
+        write(&d, &[("dir/a", "mine")]);
+        moves::recover(&f, &moves::backup_of(&s).unwrap()).unwrap();
+        assert_eq!((read(d.join("dir/a")), read(d.join("dir/a 2"))), ("mine".into(), "old".into()));
+    }
+
+    #[test]
+    fn a_finished_publish_only_drops_the_backup() {
+        let (_t, s, d, f) = setup();
+        let kept = moves::backup_of(&s).unwrap();
+        write(&kept, &[("0", "old"), ("log", "{\"n\":1,\"to\":\"\",\"id\":{\"dev\":0,\"ino\":0},\"done\":true}\n")]);
+        let before = all(&d);
+        moves::recover(&f, &kept).unwrap();
+        assert!(!kept.exists());
+        assert_eq!(all(&d), before);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn fr_arc_073_links_through_links_are_refused() {
+        let (_t, s, ..) = setup();
+        write(&s, &[("d/e/f", "1")]);
+        std::os::unix::fs::symlink("../..", s.join("d/e/s")).unwrap();
+        assert!(inspect(&s).unwrap());
+        std::os::unix::fs::symlink("d/e/s/../x", s.join("m")).unwrap();
+        assert!(!inspect(&s).unwrap());
     }
 
     #[cfg(unix)]

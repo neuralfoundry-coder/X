@@ -131,6 +131,8 @@ damaged = "「{name}」で破損した項目が{bad}個見つかりました"
 create = "「{name}」を作成しました"
 create_many = "アーカイブ{ok}個を作成しました（失敗{failed}個）"
 skipped = "{summary}。{n}項目をスキップしました"
+unterminated = "「{name}」に終端の印がありません。見つかった{n}項目に破損はありませんが、後ろが切れている可能性があります"
+cut = "{summary}。ファイルに終端の印がないため、後ろが切れている可能性があります"
 
 [archive.hud]
 reveal = "フォルダを開く"
@@ -142,6 +144,7 @@ create = "圧縮"
 
 [archive.note]
 skipped = "スキップ"
+unterminated = "ファイルに終端の印がありません。抜けている項目があるかもしれないため、元のファイルは削除しません"
 
 [archive.reason]
 path-traversal = "パスが展開先の外を指しています"
@@ -151,6 +154,7 @@ name-invalid = "無効な名前"
 checksum = "破損（チェックサム不一致）"
 unsupported-method = "未対応の圧縮方式"
 unreadable = "読み取り不可"
+link-loop = "同じフォルダに戻るリンク"
 
 [archive.column]
 name = "名前"
@@ -200,7 +204,8 @@ sandbox = "アーカイブの処理を安全に隔離できなかったため、
 unsupported = "「{name}」: 未対応の形式または方式です（{what}）"
 unknown_format = "「{name}」は不明な形式です"
 memory = "「{name}」の展開には{mb} MBのメモリが必要なため、開きませんでした"
-strict = "「{name}」: {n}項目が拒否されたため、すべて取り消しました"
+strict = "「{name}」: {n}項目が拒否されたため、すべて取り消しました: {items}"
+rollback = "「{name}」: 移動に失敗し、一部を元に戻せませんでした。元のファイルは同じフォルダの「.x-backup-」フォルダにあります。Xを再起動すると、もう一度元に戻します"
 corrupt = "「{name}」は破損しています"
 password_required = "「{name}」にはパスワードが必要です"
 wrong_password = "「{name}」のパスワードが違います"

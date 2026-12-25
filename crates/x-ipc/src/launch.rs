@@ -2,6 +2,7 @@
 
 use std::io;
 use std::sync::Arc;
+use std::time::Duration;
 
 use crate::archive::{FromWorker, Job, JobKind, ToWorker};
 use crate::{FrameError, HandleRef, PROTOCOL_VERSION, Receiver, Sender, WorkerProcess};
@@ -66,9 +67,23 @@ fn start(background: bool, walks: bool) -> io::Result<Link> {
     Ok(Link { tx, rx, worker: Box::new(p) })
 }
 
+/// 첫 인사를 기다리는 시간. 실행 파일의 첫 검사(공증 확인)로 늦을 수 있어 넉넉히 둔다.
+const HELLO: Duration = Duration::from_secs(10);
+
 impl Link {
-    /// 버전을 맞추고 작업과 핸들을 넘긴다.
+    /// 버전을 맞추고 작업과 핸들을 넘긴다. 워커가 답하지 않으면 [`HELLO`] 뒤에 오류로 끝난다.
     pub fn begin(&mut self, job: Job, fds: &[HandleRef<'_>]) -> Result<(), FrameError> {
+        self.begin_within(job, fds, HELLO)
+    }
+
+    pub fn begin_within(&mut self, job: Job, fds: &[HandleRef<'_>], wait: Duration) -> Result<(), FrameError> {
+        let before = self.rx.patience(Some(wait))?;
+        let r = self.greet(job, fds);
+        self.rx.patience(before)?;
+        r
+    }
+
+    fn greet(&mut self, job: Job, fds: &[HandleRef<'_>]) -> Result<(), FrameError> {
         if let (true, Some(dir)) = (job.staging, fds.last()) {
             self.worker.admit(*dir)?;
         }
@@ -78,5 +93,30 @@ impl Link {
             _ => return Err(FrameError::Malformed),
         }
         self.tx.send_with(&ToWorker::Start(Box::new(job)), fds)
+    }
+}
+
+// 워커를 유닉스 소켓으로 흉내 낸다.
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::archive::JobKind;
+
+    struct Nobody;
+
+    impl Worker for Nobody {
+        fn kill(&mut self) {}
+    }
+
+    #[test]
+    fn a_silent_worker_does_not_hold_the_agent() {
+        let (a, _b) = std::os::unix::net::UnixStream::pair().unwrap();
+        let (tx, rx) = crate::channel(a).unwrap();
+        let mut l = Link { tx, rx, worker: Box::new(Nobody) };
+        let t = std::time::Instant::now();
+        assert!(l.begin_within(Job::held(JobKind::Image, "", 0), &[], Duration::from_millis(50)).is_err());
+        assert!(t.elapsed() < Duration::from_secs(5));
+        // 작업이 시작된 뒤의 기다림에는 이 제한이 남지 않는다.
+        assert_eq!(l.rx.patience(None).unwrap(), None);
     }
 }

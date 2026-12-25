@@ -131,6 +131,8 @@ damaged = "{bad} éléments endommagés dans « {name} »"
 create = "« {name} » créée"
 create_many = "{ok} archives créées ({failed} échecs)"
 skipped = "{summary}. {n} éléments ignorés"
+unterminated = "« {name} » n’a pas de marque de fin. Les {n} éléments trouvés sont intacts, mais la suite est peut-être tronquée"
+cut = "{summary}. Le fichier n’a pas de marque de fin, la suite est peut-être tronquée"
 
 [archive.hud]
 reveal = "Ouvrir le dossier"
@@ -142,6 +144,7 @@ create = "Compresser"
 
 [archive.note]
 skipped = "ignoré"
+unterminated = "Le fichier n’a pas de marque de fin. Des éléments peuvent manquer, l’original est donc conservé"
 
 [archive.reason]
 path-traversal = "le chemin sort de la destination"
@@ -151,6 +154,7 @@ name-invalid = "nom non valide"
 checksum = "endommagé (somme de contrôle incorrecte)"
 unsupported-method = "méthode de compression non prise en charge"
 unreadable = "illisible"
+link-loop = "lien qui ramène au même dossier"
 
 [archive.column]
 name = "Nom"
@@ -200,7 +204,8 @@ sandbox = "La tâche d’archive n’a pas pu être isolée de façon sûre : el
 unsupported = "« {name} » : format ou méthode non pris en charge ({what})"
 unknown_format = "« {name} » n’est pas dans un format connu"
 memory = "« {name} » exige {mb} Mo de mémoire pour l’extraction : elle n’a pas été ouverte"
-strict = "« {name} » : {n} éléments refusés, tout a été annulé"
+strict = "« {name} » : {n} éléments refusés, tout a été annulé : {items}"
+rollback = "« {name} » : le déplacement a échoué et certaines modifications n’ont pas pu être annulées. Les fichiers d’origine sont dans le dossier « .x-backup- » à côté, et X réessaiera au redémarrage"
 corrupt = "« {name} » est endommagée"
 password_required = "« {name} » nécessite un mot de passe"
 wrong_password = "Mot de passe incorrect pour « {name} »"

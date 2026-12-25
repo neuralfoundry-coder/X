@@ -99,6 +99,10 @@ fn landlock(a: &Access) -> Result<(), String> {
     };
     for (paths, rights) in [(&a.write, WRITE), (&a.read, READ)] {
         for p in paths {
+            // 고르고 나서 사라진 원본은 허용할 것이 없다. 워커가 "읽을 수 없음"으로 적는다 (FR-ARC-050).
+            if rights == READ && std::fs::symlink_metadata(p).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+                continue;
+            }
             allow(&rules, p, rights & fs)?;
         }
     }

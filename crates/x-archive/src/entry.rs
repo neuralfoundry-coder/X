@@ -66,6 +66,12 @@ pub enum Error {
     Memory(u64),
     #[error("unknown format")]
     UnknownFormat,
+    /// 넣거나 꺼낼 것이 없다.
+    #[error("nothing to do")]
+    Empty,
+    /// 이미 쓰기 시작한 원본을 끝까지 읽지 못했다. 그 항목을 빼고 처음부터 다시 만든다.
+    #[error("source changed while reading")]
+    Broken,
     #[error("no space")]
     NoSpace,
     #[error("io: {0}")]
@@ -77,7 +83,15 @@ pub type Result<T> = std::result::Result<T, Error>;
 impl Error {
     /// 작업 전체를 멈춰야 하는 오류인가. 아니면 그 항목만 실패로 적고 계속한다.
     pub fn fatal(&self) -> bool {
-        matches!(self, Error::Cancelled | Error::Limit | Error::NoSpace | Error::NeedPassword | Error::WrongPassword)
+        matches!(
+            self,
+            Error::Cancelled
+                | Error::Limit
+                | Error::NoSpace
+                | Error::Broken
+                | Error::NeedPassword
+                | Error::WrongPassword
+        )
     }
 
     pub fn corrupt(s: &str) -> Self {
@@ -122,7 +136,8 @@ impl From<Error> for Failure {
             Error::Memory(m) => Failure::Memory(m),
             Error::UnknownFormat => Failure::UnknownFormat,
             Error::NoSpace => Failure::NoSpace,
-            Error::Io(_) => Failure::Io,
+            Error::Empty => Failure::Empty,
+            Error::Io(_) | Error::Broken => Failure::Io,
         }
     }
 }

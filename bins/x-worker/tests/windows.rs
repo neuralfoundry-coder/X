@@ -1,13 +1,13 @@
 //! Windows의 진짜 프로세스로 돌리는 종단 시험과 격리 시험 (FR-ARC-070, 071).
 #![cfg(windows)]
 
-use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use x_ipc::archive::*;
 use x_ipc::launch::{Launcher, Link};
-use x_ipc::{WorkerProcess, borrow, open_source};
+use x_ipc::sources::{Sources, name_of};
+use x_ipc::{FileId, WorkerProcess, borrow, open_source};
 
 const EXE: &str = env!("CARGO_BIN_EXE_x-worker");
 
@@ -32,18 +32,44 @@ fn readable_by_containers() {
     assert!(ok.status.success());
 }
 
+fn job(kind: JobKind, sources: &[PathBuf]) -> Job {
+    let n = sources.len() as u32;
+    Job { staging: true, held: false, ..Job::held(kind, name_of(&sources[0]), n) }
+}
+
+fn create(format: CreateFormat, follow_symlinks: bool) -> CreateOpts {
+    CreateOpts {
+        format,
+        preset: Preset::Fast,
+        file_name: format!("a.{}", format.id()),
+        password: format.supports_password().then(|| Secret::new("pw")),
+        encrypt_names: true,
+        split_bytes: 0,
+        threads: 2,
+        normalize: Normalize::Nfc,
+        exclude: vec![],
+        store_compressed: true,
+        solid: true,
+        follow_symlinks,
+        utc_offset: 0,
+    }
+}
+
 fn run(kind: JobKind, sources: &[PathBuf], staging: &Path, how: &str) -> Result<Report, Failure> {
-    let files: Vec<File> =
-        sources.iter().map(PathBuf::as_path).chain([staging]).map(|p| open_source(p).unwrap()).collect();
-    let names = sources.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
+    let give = match &kind {
+        JobKind::Create(o) => Sources::packing(sources.to_vec(), o.follow_symlinks),
+        _ => Sources::reading(sources.to_vec()),
+    };
+    let staging = open_source(staging).unwrap();
     let mut link = Real.launch_for(&kind, false).unwrap();
-    let fds: Vec<_> = files.iter().map(borrow).collect();
-    link.begin(Job { kind, sources: names, staging: true }, &fds).unwrap();
+    link.begin(job(kind, sources), &[borrow(&staging)]).unwrap();
     let r = loop {
         match link.rx.recv().unwrap() {
             FromWorker::Ready { sandbox } => assert_eq!(sandbox.as_deref(), Some(how)),
             FromWorker::Done(r) => break Ok(*r),
             FromWorker::Failed(f) => break Err(f),
+            // 원본은 격리된 뒤에 묶음으로 넘어간다.
+            FromWorker::Need { first, count } => give.give(&link.tx, first, count).unwrap(),
             FromWorker::Opened(_) => link.tx.send(&ToWorker::Proceed { skip: vec![] }).unwrap(),
             _ => {}
         }
@@ -65,22 +91,8 @@ fn fr_arc_070_jobs_run_isolated_and_leave_no_access_behind() {
         std::fs::create_dir(&packed).unwrap();
         std::fs::create_dir(&out).unwrap();
         let name = format!("a.{}", f.id());
-        let o = CreateOpts {
-            format: f,
-            preset: Preset::Fast,
-            file_name: name.clone(),
-            password: f.supports_password().then(|| Secret::new("pw")),
-            encrypt_names: true,
-            split_bytes: 0,
-            threads: 2,
-            normalize: Normalize::Nfc,
-            exclude: vec![],
-            store_compressed: true,
-            solid: true,
-            follow_symlinks: false,
-            utc_offset: 0,
-        };
-        let r = run(JobKind::Create(o), std::slice::from_ref(&d), &packed, "write-restricted token").unwrap();
+        let r = run(JobKind::Create(create(f, false)), std::slice::from_ref(&d), &packed, "write-restricted token")
+            .unwrap();
         assert_eq!((r.files, r.rejected), (vec![name.clone()], vec![]));
         let read = ReadOpts { passwords: vec![Secret::new("pw")], ..ReadOpts::default() };
         let job = JobKind::Extract(ExtractOpts { read, ..Default::default() });
@@ -114,33 +126,61 @@ fn fr_arc_071_sealed_worker_cannot_walk_folders() {
     std::fs::write(src.join("secret.txt"), "x").unwrap();
     // 핸들은 있지만 그 아래의 파일을 새로 열 수는 없다.
     let mut p = WorkerProcess::spawn(Path::new(EXE), false, false).unwrap();
-    let files = [open_source(&src).unwrap(), open_source(&out).unwrap()];
-    let fds: Vec<_> = files.iter().map(borrow).collect();
-    let o = CreateOpts {
-        format: CreateFormat::Tar,
-        preset: Preset::Fast,
-        file_name: "a.tar".into(),
-        password: None,
-        encrypt_names: false,
-        split_bytes: 0,
-        threads: 1,
-        normalize: Normalize::Nfc,
-        exclude: vec![],
-        store_compressed: true,
-        solid: false,
-        follow_symlinks: false,
-        utc_offset: 0,
-    };
+    let staging = open_source(&out).unwrap();
+    // 압축할 원본은 한꺼번에 받지 않으므로, 묶음 요청에 답해 핸들을 넘긴다.
+    let give = Sources::packing(vec![src.clone()], false);
     p.1.send(&ToWorker::Hello { version: x_ipc::PROTOCOL_VERSION }).unwrap();
     assert!(matches!(p.2.recv().unwrap(), FromWorker::Hello { .. }));
-    let job = Job { kind: JobKind::Create(o), sources: vec!["src".into()], staging: true };
-    p.1.send_with(&ToWorker::Start(Box::new(job)), &fds).unwrap();
+    let job = job(JobKind::Create(create(CreateFormat::Tar, false)), &[src]);
+    p.1.send_with(&ToWorker::Start(Box::new(job)), &[borrow(&staging)]).unwrap();
     loop {
         match p.2.recv() {
             Ok(FromWorker::Done(_)) => panic!("폴더를 읽었다"),
             Ok(FromWorker::Failed(_)) | Err(_) => break,
+            Ok(FromWorker::Need { first, count }) => {
+                let _ = give.give(&p.1, first, count);
+            }
             _ => {}
         }
     }
     assert!(p.0.finish(Duration::from_secs(5)) || std::fs::read_dir(&out).unwrap().next().is_none());
+}
+
+/// 원본이 여러 묶음이어도 핸들이 순서대로 짝지어진다 (FR-ARC-040, 050).
+#[test]
+fn fr_arc_040_050_many_sources_arrive_in_batches() {
+    readable_by_containers();
+    let t = tempfile::tempdir().unwrap();
+    let mut src: Vec<_> = (0..200).map(|i| t.path().join(format!("f{i}"))).collect();
+    for (i, p) in src.iter().enumerate() {
+        std::fs::write(p, format!("{i}")).unwrap();
+    }
+    src.insert(77, t.path().join("없는 것"));
+    let (packed, out) = (t.path().join("p"), t.path().join("o"));
+    std::fs::create_dir(&packed).unwrap();
+    std::fs::create_dir(&out).unwrap();
+    let kind = JobKind::Create(create(CreateFormat::Tar, false));
+    let r = run(kind, &src, &packed, "write-restricted token").unwrap();
+    assert_eq!(r.rejected, [Problem { name: "없는 것".into(), reason: Reason::Unreadable }]);
+    run(JobKind::Extract(ExtractOpts::default()), &[packed.join("a.tar")], &out, "AppContainer").unwrap();
+    for i in 0..200 {
+        assert_eq!(std::fs::read_to_string(out.join(format!("f{i}"))).unwrap(), format!("{i}"));
+    }
+}
+
+/// 이름이 바뀌어도 같은 파일이고, 같은 이름의 새 파일은 다른 파일이다 (FR-ARC-014).
+#[test]
+fn fr_arc_014_file_identity_follows_the_file() {
+    let t = tempfile::tempdir().unwrap();
+    let (a, b, c) = (t.path().join("a"), t.path().join("b"), t.path().join("c"));
+    std::fs::write(&a, "1").unwrap();
+    std::fs::hard_link(&a, &c).unwrap();
+    let id = FileId::of(&a).unwrap();
+    let s = Sources::reading(vec![a.clone()]);
+    std::fs::rename(&a, &b).unwrap();
+    std::fs::write(&a, "1").unwrap();
+    assert_eq!((FileId::of(&b), FileId::of(&c), FileId::followed(&b)), (Some(id), Some(id), Some(id)));
+    assert_ne!(FileId::of(&a), Some(id));
+    assert!(!s.unchanged(), "아직 연 적이 없다");
+    assert!(FileId::of(t.path()).is_some(), "폴더");
 }

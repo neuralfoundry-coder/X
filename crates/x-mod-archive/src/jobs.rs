@@ -13,9 +13,12 @@ use x_i18n::LocalizedText;
 use x_ipc::Sender;
 use x_ipc::archive::{Progress, ToWorker};
 use x_viewmodel::archive::{JobVm, JobsVm, VIEW_JOBS};
-use x_viewmodel::{ActionVm, TileState, TileUpdate};
+use x_viewmodel::{ActionVm, TileJobVm, TileState, TileUpdate};
 
 use crate::ask::size;
+
+/// 패널 타일 아래에 보이는 작업 수.
+const MAX_TILE_JOBS: usize = 3;
 
 /// 끝난 작업을 진행 창에 남겨 두는 개수.
 const KEEP_DONE: usize = 20;
@@ -65,6 +68,19 @@ impl Job {
     pub async fn cancelled(&self) {
         let mut rx = self.cancel.subscribe();
         let _ = rx.wait_for(|c| *c).await;
+    }
+
+    /// 취소를 눌렀는가. 게시하는 동안 항목 사이마다 본다 (FR-ARC-062).
+    pub fn is_cancelled(&self) -> bool {
+        *self.cancel.borrow()
+    }
+
+    pub fn note(&self, notes: Vec<String>) {
+        self.st.lock().notes = notes;
+    }
+
+    pub fn notes(&self) -> Vec<String> {
+        self.st.lock().notes.clone()
     }
 
     pub fn is_paused(&self) -> bool {
@@ -422,8 +438,13 @@ impl Jobs {
             },
             many => self.text(LocalizedText::new("archive.tile.jobs").arg("n", many.len())),
         };
+        // 패널에는 몇 개만 보인다. 나머지는 진행 창에 있다.
+        let running = self.vms().into_iter().filter(|j| j.running).take(MAX_TILE_JOBS);
+        let jobs = running
+            .map(|j| TileJobVm { id: j.id, title: j.title, detail: j.detail, fraction: j.fraction, buttons: j.buttons })
+            .collect();
         let state = if live.is_empty() { TileState::Off } else { TileState::Busy };
-        let tile = TileUpdate::new("archive", subtitle, state);
+        let tile = TileUpdate { jobs, ..TileUpdate::new("archive", subtitle, state) };
         bus.set("ui.tiles.archive", json!([tile]));
         if self.window.load(Ordering::SeqCst) {
             self.send(false);

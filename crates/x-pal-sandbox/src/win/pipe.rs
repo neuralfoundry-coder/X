@@ -67,6 +67,11 @@ impl Pipe {
         self.write.timeout.store(ms, Relaxed);
     }
 
+    pub fn timeout(&self) -> Option<Duration> {
+        let ms = self.read.timeout.load(Relaxed);
+        (ms != INFINITE).then(|| Duration::from_millis(ms.into()))
+    }
+
     /// 이쪽에서 기다리던 호출을 깨우고 앞으로의 호출도 실패하게 한다.
     pub fn shutdown(&self) {
         // SAFETY: 살아 있는 이벤트 핸들.

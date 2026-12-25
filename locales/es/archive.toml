@@ -131,6 +131,8 @@ damaged = "Se encontraron {bad} elementos dañados en «{name}»"
 create = "Se creó «{name}»"
 create_many = "Se crearon {ok} archivos ({failed} con error)"
 skipped = "{summary}. {n} elementos omitidos"
+unterminated = "«{name}» no tiene marca de fin. Los {n} elementos encontrados están intactos, pero el resto puede estar cortado"
+cut = "{summary}. El archivo no tiene marca de fin, así que el resto puede estar cortado"
 
 [archive.hud]
 reveal = "Abrir carpeta"
@@ -142,6 +144,7 @@ create = "Comprimir"
 
 [archive.note]
 skipped = "omitido"
+unterminated = "El archivo no tiene marca de fin. Pueden faltar elementos, así que se conserva el original"
 
 [archive.reason]
 path-traversal = "la ruta apunta fuera del destino"
@@ -151,6 +154,7 @@ name-invalid = "nombre no válido"
 checksum = "dañado (la suma de comprobación no coincide)"
 unsupported-method = "método de compresión no compatible"
 unreadable = "ilegible"
+link-loop = "enlace que vuelve a la misma carpeta"
 
 [archive.column]
 name = "Nombre"
@@ -200,7 +204,8 @@ sandbox = "La tarea de archivo no se pudo aislar de forma segura, así que no se
 unsupported = "«{name}»: formato o método no compatible ({what})"
 unknown_format = "«{name}» no tiene un formato conocido"
 memory = "«{name}» necesita {mb} MB de memoria para extraerse, así que no se abrió"
-strict = "«{name}»: se rechazaron {n} elementos, así que se canceló todo"
+strict = "«{name}»: se rechazaron {n} elementos, así que se canceló todo: {items}"
+rollback = "«{name}»: no se pudo mover el resultado y algunos cambios no se pudieron deshacer. Los archivos originales están en la carpeta «.x-backup-» contigua, y X lo intentará de nuevo al reiniciarse"
 corrupt = "«{name}» está dañado"
 password_required = "«{name}» necesita una contraseña"
 wrong_password = "Contraseña incorrecta para «{name}»"
