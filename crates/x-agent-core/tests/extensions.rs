@@ -491,6 +491,19 @@ async fn fr_cmd_044_huge_and_repeated_writes_do_not_hang() {
     e.r.a.shutdown();
 }
 
+/// 쉬던 호스트를 끝내는 것과 새 호출이 겹쳐도, 온 호출은 끝나는 호스트에 걸려 실패하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_cmd_044_idle_shutdown_never_drops_a_new_call() {
+    let e = rig("ext-idle-race", MANIFEST, &example::component(), Duration::from_millis(3)).await;
+    e.enable().await;
+    for i in 0..60u64 {
+        e.run("write").await.unwrap_or_else(|err| panic!("{i}: {err:?}"));
+        tokio::time::sleep(Duration::from_micros(2500 + i * 30)).await;
+    }
+    assert!(e.started.load(Ordering::SeqCst) > 1, "쉬는 동안 끝난 적이 있어야 한다");
+    e.r.a.shutdown();
+}
+
 /// 부른 쪽이 기다리다 그만둬도 여는 일은 끝까지 가고, 함께 온 호출은 인스턴스 하나를 나눠 쓴다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn fr_lau_048_abandoned_searches_leave_no_orphans() {
