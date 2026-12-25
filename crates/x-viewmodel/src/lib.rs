@@ -6,7 +6,10 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+pub mod capture;
+pub mod capture_select;
 mod context;
+pub mod frames;
 pub mod menubar;
 pub mod overlay;
 pub mod sheet;

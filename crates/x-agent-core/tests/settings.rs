@@ -405,9 +405,22 @@ async fn fr_set_058_disable_shows_impact() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_095_storage_is_cleared_after_confirm() {
     let r = rig_with("storage", with_apps(&[]), Some("[window]\ngap = 2\n")).await;
-    let f = r.dirs.data.join("capture-history");
-    std::fs::create_dir_all(&f).unwrap();
-    std::fs::write(f.join("a.png"), vec![0; 2_000_000]).unwrap();
+    let blobs = r.dirs.data.join("blobs/capture");
+    std::fs::create_dir_all(&blobs).unwrap();
+    let db = x_store::captures::CaptureStore::open(&r.dirs.data.join("state.db")).unwrap();
+    let shot = |name: &str| x_store::captures::CaptureRow {
+        kind: "image".into(),
+        blob: Some(name.into()),
+        bytes: 2_000_000,
+        ..Default::default()
+    };
+    db.insert(&shot("a")).unwrap();
+    let kept = db.insert(&shot("b")).unwrap();
+    db.set_kept(kept, true).unwrap();
+    for n in ["a", "b"] {
+        std::fs::write(blobs.join(n), vec![0; 2_000_000]).unwrap();
+    }
+    let f = blobs.join("a");
     let page = r.page("storage").await;
     let cap = row(&page.sections, "storage.capture");
     assert!(cap.source.contains("MB"), "{}", cap.source);
@@ -417,7 +430,22 @@ async fn fr_set_095_storage_is_cleared_after_confirm() {
     let _ = r.run("settings.data.clear", json!({"kind": "capture"}), Origin::Settings).await;
     assert!(f.exists(), "먼저 묻는다");
     r.a.invoke_async("settings.data.clear", json!({"kind": "capture"}), Origin::Settings, true).await.unwrap();
-    assert!(!f.exists());
+    assert!(!f.exists() && blobs.join("b").exists(), "보관한 항목은 남는다");
+    // 지표는 파일이 아니라 행이다. 모듈을 꺼도 지워진다.
+    r.intent(json!({"intent": "set_module_enabled", "module": "monitor", "enabled": false})).await;
+    r.intent(json!({"intent": "set_module_enabled", "module": "capture", "enabled": false})).await;
+    let state = x_store::StateDb::open(r.dirs.data.join("state.db")).unwrap();
+    let keep = x_core::metrics::Retention { raw_s: 60, minute_s: 60, quarter_s: 60, aggregate: false };
+    let sample = x_core::metrics::Sample { series: "cpu.total".into(), ts: 100, value: 1.0 };
+    x_core::metrics::MetricStore::write(&state, &[sample], 100, keep).unwrap();
+    assert!(row(&r.page("storage").await.sections, "storage.metrics").source.starts_with('1'));
+    db.insert(&shot("c")).unwrap();
+    std::fs::write(blobs.join("c"), b"x").unwrap();
+    for kind in ["metrics", "capture"] {
+        r.a.invoke_async("settings.data.clear", json!({"kind": kind}), Origin::Settings, true).await.unwrap();
+    }
+    assert_eq!(state.metric_rows(), 0);
+    assert!(!blobs.join("c").exists() && blobs.join("b").exists());
     assert_eq!(r.a.config().get("window.gap").unwrap().as_integer(), Some(2));
     r.a.shutdown();
 }

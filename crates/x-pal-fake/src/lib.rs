@@ -33,6 +33,8 @@ pub use context::ContextWorld;
 pub use network::NetworkWorld;
 pub use peripherals::PeripheralWorld;
 
+pub use capture::{CaptureWorld, pattern as screen_pattern};
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -135,6 +137,7 @@ pub struct World {
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
     pub host: host::HostWorld,
+    pub capture: capture::CaptureWorld,
     /// GPU·온도·팬·전력. `None`이면 지원하지 않는 기기다.
     pub sensors: FakeSensors,
     pub notes: FakeNotifications,

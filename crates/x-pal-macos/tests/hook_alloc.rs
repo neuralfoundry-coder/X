@@ -66,6 +66,8 @@ fn table() -> HookTable {
 #[test]
 fn fr_inp_060_hook_never_allocates_and_meets_budget() {
     let shared = HookShared::new(table());
+    // 녹화 중 관찰도 같은 경로를 지난다 (FR-CAP-060).
+    shared.observe.store(true, Ordering::Relaxed);
     let (tx, mut rx) = hook_queue();
     let drain = std::thread::spawn({
         let shared = shared.clone();

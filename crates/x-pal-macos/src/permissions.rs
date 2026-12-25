@@ -6,7 +6,8 @@ use core_foundation::base::TCFType;
 use core_foundation::boolean::CFBoolean;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::string::CFString;
-use x_pal::{Permission, PermissionState, Permissions};
+use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaType, AVMediaTypeAudio, AVMediaTypeVideo};
+use x_pal::{MediaKind, Permission, PermissionState, Permissions};
 
 use crate::ffi::*;
 
@@ -28,6 +29,33 @@ fn ax_trusted(prompt: bool) -> bool {
     unsafe { AXIsProcessTrustedWithOptions(opts.as_concrete_TypeRef()) != 0 }
 }
 
+fn media_type(kind: MediaKind) -> Option<&'static AVMediaType> {
+    // SAFETY: 프레임워크가 제공하는 상수.
+    unsafe { if kind == MediaKind::Microphone { AVMediaTypeAudio } else { AVMediaTypeVideo } }
+}
+
+fn media_state(kind: MediaKind) -> PermissionState {
+    let Some(ty) = media_type(kind) else { return PermissionState::Unknown };
+    // SAFETY: 상태 조회.
+    match unsafe { AVCaptureDevice::authorizationStatusForMediaType(ty) } {
+        AVAuthorizationStatus::Authorized => PermissionState::Granted,
+        AVAuthorizationStatus::NotDetermined => PermissionState::Unknown,
+        _ => PermissionState::Denied,
+    }
+}
+
+/// 시스템 대화상자를 띄웠으면 참.
+fn ask_media(kind: MediaKind) -> bool {
+    let Some(ty) = media_type(kind) else { return false };
+    if media_state(kind) != PermissionState::Unknown {
+        return false;
+    }
+    let done = block2::RcBlock::new(|_: objc2::runtime::Bool| {});
+    // SAFETY: Info.plist에 용도 문구가 있는 앱에서만 부른다. 결과는 다음 조회에서 읽는다.
+    unsafe { AVCaptureDevice::requestAccessForMediaType_completionHandler(ty, &done) };
+    true
+}
+
 pub fn settings_url(p: Permission) -> &'static str {
     match p {
         Permission::Accessibility => "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
@@ -35,6 +63,8 @@ pub fn settings_url(p: Permission) -> &'static str {
         Permission::ScreenRecording => "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
         Permission::FullDiskAccess => "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
         Permission::Automation => "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
+        Permission::Microphone => "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+        Permission::Camera => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
         Permission::Location => "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
         Permission::Notifications => "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
     }
@@ -48,6 +78,8 @@ impl Permissions for MacPermissions {
             Permission::InputMonitoring => state(unsafe { CGPreflightListenEventAccess() }),
             // SAFETY: 인자 없는 조회.
             Permission::ScreenRecording => state(unsafe { CGPreflightScreenCaptureAccess() }),
+            Permission::Microphone => media_state(MediaKind::Microphone),
+            Permission::Camera => media_state(MediaKind::Camera),
             Permission::Location => crate::context::location_status(),
             _ => PermissionState::Unknown,
         }
@@ -66,6 +98,9 @@ impl Permissions for MacPermissions {
                 // SAFETY: 위와 같다.
                 unsafe { CGRequestScreenCaptureAccess() };
             }
+            // 처음이면 시스템이 묻고, 이미 거부했으면 설정에서 켜야 한다.
+            Permission::Microphone if ask_media(MediaKind::Microphone) => {}
+            Permission::Camera if ask_media(MediaKind::Camera) => {}
             Permission::Location => crate::context::request_location(),
             other => self.open_settings(other),
         }

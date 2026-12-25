@@ -2272,292 +2272,393 @@ status = "n/a"
 device = false
 
 ["FR-CAP-001"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_001_area_capture_reaches_clipboard_and_thumbnail", "fr_cap_001_drag_stays_on_starting_display", "fr_cap_001_random_drags_stay_inside"]
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
 
 ["FR-CAP-002"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option"]
+note = "macOS 실기 미확인: 가려진 창의 내용"
 
 ["FR-CAP-003"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option", "fr_cap_003_webp_keeps_transparency"]
+note = "macOS 실기 미확인: 시스템이 주는 그림자와 투명 모서리"
 
 ["FR-CAP-004"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_004_screen_under_pointer_by_id_and_all"]
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
 
 ["FR-CAP-005"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_005_repeat_survives_restart"]
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
 
 ["FR-CAP-006"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_006_countdown_then_capture_or_cancel"]
+note = "macOS 실기 미확인: 세는 동안의 전역 Esc"
 
 ["FR-CAP-007"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
+note = "macOS 실기 미확인: 실제 앱의 자동 스크롤. 이어 붙이기는 x-worker가 아닌 에이전트에서 한다"
 
 ["FR-CAP-008"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_008_freeze_crops_the_first_image"]
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
 
 ["FR-CAP-010"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_010_loupe_reads_exact_pixel_and_formats"]
 
 ["FR-CAP-011"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_011_click_selects_window_and_edges_snap"]
 
 ["FR-CAP-012"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_012_elements_are_offered_and_optional", "fr_cap_012_smallest_element_wins_and_falls_back_to_window"]
+note = "macOS 실기 미확인: AX 요소 읽기"
 
 ["FR-CAP-013"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_013_size_is_in_physical_pixels"]
 
 ["FR-CAP-014"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_014_arrows_move_and_resize_by_exact_pixels", "fr_cap_014_keyboard_only_selection"]
 
 ["FR-CAP-015"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_015_ratio_locks"]
 
 ["FR-CAP-016"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_016_release_adjust_space_and_cancel"]
 
 ["FR-CAP-017"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_017_toolbar_action_travels_with_the_selection", "fr_cap_017_toolbar_actions"]
 
 ["FR-CAP-020"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_020_after_argument_overrides_config"]
 
 ["FR-CAP-021"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_021_thumbnails_time_out_hover_and_stack"]
+note = "macOS 실기 미확인: 썸네일 표시와 파일 끌어내기"
 
 ["FR-CAP-022"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_022_thumbnail_actions"]
+note = "macOS 실기 미확인: 썸네일 표시와 파일 끌어내기"
 
 ["FR-CAP-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_023_any_title_makes_a_safe_name", "fr_cap_023_names_are_nfc_and_portable", "fr_cap_023_tokens"]
 
 ["FR-CAP-024"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_024_save_dir_failure_keeps_the_rest"]
 
 ["FR-CAP-025"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip"]
 
 ["FR-CAP-026"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_026_scale_and_dpi"]
 
 ["FR-CAP-027"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_027_clipboard_has_image_and_file_reference"]
 
 ["FR-CAP-030"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark", "fr_cap_030_text_is_drawn_upright_with_korean"]
 
 ["FR-CAP-031"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_031_style_is_remembered_per_tool", "fr_cap_031_tool_values_survive_restart"]
 
 ["FR-CAP-032"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_032_undo_at_least_100_steps"]
 
 ["FR-CAP-033"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_033_annotations_reopen_from_history", "fr_cap_033_document_roundtrips_as_json"]
 
 ["FR-CAP-034"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_034_select_move_resize_restyle_duplicate_delete_reorder"]
 
 ["FR-CAP-035"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_035_steps_count_up_and_format", "fr_cap_035_steps_renumber_after_delete"]
 
 ["FR-CAP-036"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released"]
 
 ["FR-CAP-037"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_037_text_commits_once_and_can_be_reopened"]
+note = "macOS 실기 미확인: NSTextView 조합 입력"
 
 ["FR-CAP-038"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_038_crop_applies_only_on_export", "fr_cap_038_crop_is_recorded_not_applied", "fr_cap_038_open_file_or_clipboard_image"]
 
 ["FR-CAP-040"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_040_pin_appears_where_it_was_taken"]
+note = "macOS 실기 미확인: 고정 창 조작"
 
 ["FR-CAP-041"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_041_043_pin_resize_opacity_click_through"]
+note = "macOS 실기 미확인: 고정 창 조작"
 
 ["FR-CAP-042"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_042_capture_loads_on_demand_and_takes_intents", "fr_cap_042_pins_restore_undo_and_limit"]
+note = "macOS 실기 미확인: 고정 창 조작"
 
 ["FR-CAP-043"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_041_043_pin_resize_opacity_click_through"]
+note = "macOS 실기 미확인: 고정 창 조작"
 
 ["FR-CAP-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_050_053_054_record_with_options"]
+note = "macOS 실기 미확인: SCStream 녹화와 창 따라가기"
 
 ["FR-CAP-051"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_cap_051_h264_and_hevc_files_are_playable"]
+note = "인코딩·조각 MP4·하드웨어 인코더는 됨. x-worker가 없어 에이전트의 블로킹 풀에서 한다"
 
 ["FR-CAP-052"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_cap_052_frames_come_at_a_steady_rate", "fr_cap_052_frames_timing_and_repeats", "fr_cap_052_record_to_gif"]
+note = "변환은 됨. x-worker가 없어 에이전트의 블로킹 풀에서 한다"
 
 ["FR-CAP-053"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_050_053_054_record_with_options", "fr_cap_053_system_sound_and_microphone_share_one_track", "fr_cap_053_two_sources_become_one_track"]
+note = "macOS 실기 미확인: 시스템 오디오와 마이크 입력"
 
 ["FR-CAP-054"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_050_053_054_record_with_options"]
+note = "macOS 실기 미확인: SCStream 녹화와 창 따라가기"
 
 ["FR-CAP-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_055_stops_when_disk_is_low"]
 
 ["FR-CAP-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_056_countdown_pause_and_elapsed_time", "fr_cap_056_pause_leaves_no_gap_in_the_file", "fr_cap_056_paused_time_is_cut_out"]
+note = "macOS 실기 미확인: 상태 항목 표시와 일시 정지"
 
 ["FR-CAP-057"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_057_trim_keeps_the_chosen_range"]
 
 ["FR-CAP-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_058_interrupted_recording_is_rescued", "fr_cap_058_unfinished_file_plays_up_to_the_last_fragment"]
 
 ["FR-CAP-059"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_059_060_webcam_and_effects_are_drawn_into_the_frame", "fr_cap_059_webcam_position_from_config"]
+note = "macOS 실기 미확인: 웹캠 입력"
 
 ["FR-CAP-060"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_059_060_webcam_and_effects_are_drawn_into_the_frame", "fr_cap_060_clicks_and_keys_only_while_recording", "fr_cap_060_observes_clicks_taken_by_window_drag", "fr_cap_060_observes_only_while_recording"]
+note = "macOS 실기 미확인: 실제 입력 관찰"
 
 ["FR-CAP-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_065_068_text_to_clipboard"]
 
 ["FR-CAP-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_066_korean_and_english_together"]
 
 ["FR-CAP-067"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_067_code_url_is_never_opened_by_itself", "fr_cap_067_qr_is_decoded"]
 
 ["FR-CAP-068"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_065_068_text_to_clipboard", "fr_cap_068_keep_lines_or_merge_paragraphs"]
 
 ["FR-CAP-069"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_069_color_mode_returns_value", "fr_cap_069_colors_are_copied_and_ten_remembered"]
 
 ["FR-CAP-070"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_070_ruler_measures_points_and_edges"]
 
 ["FR-CAP-075"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_075_rows_roundtrip_and_filter", "fr_cap_075_stored_encrypted_and_reopened"]
 
 ["FR-CAP-076"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_076_077_history_grid_filters_and_actions"]
 
 ["FR-CAP-077"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_076_077_history_grid_filters_and_actions", "fr_cap_077_search_recognized_text", "fr_cap_077_text_is_indexed_later"]
 
 ["FR-CAP-078"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay"]
 
 ["FR-CAP-079"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files"]
 
 ["FR-CAP-080"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_080_s3_put_is_signed", "fr_cap_080_webdav_put"]
 
 ["FR-CAP-081"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_081_binary_put_with_header_link", "fr_cap_081_link_rules", "fr_cap_081_multipart_post_and_json_link", "fr_cap_081_targets_are_declarative"]
 
 ["FR-CAP-082"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_082_083_upload_approves_then_copies_link", "fr_cap_082_failure_offers_retry", "fr_cap_082_failures_keep_the_reason"]
 
 ["FR-CAP-083"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_082_083_upload_approves_then_copies_link"]
 
 ["FR-CAP-084"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_084_finds_each_kind", "fr_cap_084_suggestion_covers_only_matching_words", "fr_cap_084_suggestions_change_nothing_until_accepted", "fr_cap_084_suggestions_only_for_pro_and_only_on_approval"]
 
 ["FR-CAP-085"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
 
 ["FR-CAP-086"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_086_custom_patterns_and_bad_ones"]
 
 ["FR-CAP-090"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_090_091_093_own_windows_excluded_except_pins"]
+note = "macOS 실기 미확인: SCContentFilter 제외·예외 창과 포인터"
 
 ["FR-CAP-091"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_090_091_093_own_windows_excluded_except_pins"]
+note = "macOS 실기 미확인: SCContentFilter 제외·예외 창과 포인터"
 
 ["FR-CAP-092"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option"]
+note = "macOS 실기 미확인: SCContentFilter 제외·예외 창과 포인터"
 
 ["FR-CAP-093"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_090_091_093_own_windows_excluded_except_pins"]
+note = "macOS 실기 미확인: Finder 아이콘 층 제외"
 
 ["FR-CAP-094"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_094_no_permission_explains_then_uses_picker", "fr_cap_094_open_settings_path"]
+note = "macOS 실기 미확인: SCContentSharingPicker"
 
 ["FR-CAP-095"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cap_095_cli_area_waits_for_the_result", "fr_cap_095_external_calls_ask_once_and_always_show"]
 
 ["FR-CTX-001"]
 status = "tested"

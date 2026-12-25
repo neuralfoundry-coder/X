@@ -651,6 +651,16 @@ impl InputService {
         self.apply()
     }
 
+    /// 녹화 중 키·클릭 관찰을 켜고 끈다 (FR-CAP-060). 켜려면 훅 권한이 필요하다.
+    pub fn set_observe(&self, on: bool) -> PalResult<()> {
+        self.shared.observe.store(on, Ordering::Relaxed);
+        let r = self.apply();
+        if r.is_err() {
+            self.shared.observe.store(false, Ordering::Relaxed);
+        }
+        r
+    }
+
     /// 입력 변환 표 (입력 모듈). `apps[i]`는 표의 앱 칸 `i + 1`이다. `track_display`면 포인터가 있는
     /// 디스플레이가 바뀔 때 [`HookMsg::DisplayChanged`]를 보낸다. `None`이면 변환이 없다.
     pub fn set_transform(&self, table: Option<InputTable>, apps: Vec<String>, track_display: bool) -> PalResult<()> {
@@ -790,7 +800,7 @@ impl InputService {
     /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
     fn apply(&self) -> PalResult<()> {
         let table = self.build_table();
-        let needs = table.needs_hook();
+        let needs = table.needs_hook() || self.shared.observe.load(Ordering::Relaxed);
         {
             let old = self.shared.table.swap(Arc::new(table));
             let mut retired = self.retired.lock();

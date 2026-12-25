@@ -115,6 +115,8 @@ pub struct Agent {
     /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
     palette_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     settings_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    /// 모듈 화면의 의도: (모듈, 표면, 의도).
+    module_tx: tokio::sync::mpsc::UnboundedSender<(String, String, serde_json::Value)>,
 }
 
 impl std::fmt::Debug for Agent {
@@ -131,6 +133,7 @@ pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
+        Arc::new(x_mod_capture::CaptureModule),
         Arc::new(x_mod_menubar::MenubarModule),
     ]
 }
@@ -187,6 +190,13 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("capture.quality", (1.0, 100.0)),
+        ("capture.record.fps", (30.0, 60.0)),
+        ("capture.record.gif_fps", (10.0, 30.0)),
+        ("capture.record.gif_max_width", (320.0, 3840.0)),
+        ("capture.record.webcam_size", (10.0, 50.0)),
+        ("capture.history.retention_days", (0.0, 3650.0)),
+        ("capture.history.max_size_mb", (64.0, 65536.0)),
         ("monitor.runner.max_fps", (4.0, 20.0)),
         ("context.log_retention_days", (1.0, 365.0)),
         ("context.limits.chain_depth", (2.0, 8.0)),
@@ -274,6 +284,7 @@ impl Agent {
                     "window.rule",
                     "monitor.alerts",
                     "settings.diagnostics.module_log_levels",
+                    "capture.upload",
                     "power.charge.schedule",
                     "context.settle",
                     "menubar.items",
@@ -357,6 +368,7 @@ impl Agent {
 
         let (palette_tx, mut palette_rx) = tokio::sync::mpsc::unbounded_channel();
         let (settings_tx, mut settings_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (module_tx, mut module_rx) = tokio::sync::mpsc::unbounded_channel::<(String, String, _)>();
         let agent = Arc::new(Agent {
             runtime,
             log_level: opts.log_level,
@@ -396,6 +408,7 @@ impl Agent {
             pause: Default::default(),
             palette_tx,
             settings_tx,
+            module_tx,
         });
         catalog.bind(&agent);
         let me = Arc::downgrade(&agent);
@@ -410,6 +423,15 @@ impl Agent {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
                 a.on_shell_intent(json).await;
+            }
+        });
+        let me = Arc::downgrade(&agent);
+        agent.handle.spawn(async move {
+            while let Some((module, surface, json)) = module_rx.recv().await {
+                let Some(a) = me.upgrade() else { break };
+                if let Err(e) = a.manager.intent(&module, &surface, json).await {
+                    a.hud.show(&Feedback::warning("icon.warning", e.message()));
+                }
             }
         });
         let data = agent.dirs.data.clone();
@@ -536,6 +558,16 @@ impl Agent {
         self.handle.spawn(async move {
             let _ = m.ensure_loaded("launcher").await;
         });
+        // 되살릴 고정 창이나 끝내지 못한 녹화가 있을 때만 캡처 모듈을 미리 올린다 (FR-CAP-042, 058).
+        let pending = [x_mod_capture::PINS_KEY, x_mod_capture::RECORDING_KEY]
+            .iter()
+            .any(|k| x_core::store::StateStore::get(self.db.as_ref(), x_mod_capture::MODULE_ID, k).is_some());
+        if pending && self.manager.is_available(x_mod_capture::MODULE_ID) {
+            let m = self.manager.clone();
+            self.handle.spawn(async move {
+                let _ = m.ensure_loaded(x_mod_capture::MODULE_ID).await;
+            });
+        }
         self.status.publish(&self);
         if safe {
             self.launch.lock().reverted = reverted;
@@ -1103,12 +1135,6 @@ impl Agent {
         }
         let text = |k: &str| json[k].as_str().unwrap_or_default();
         match text("intent") {
-            "module" => {
-                let r = self.manager.intent(text("module"), text("surface"), json["payload"].clone()).await;
-                if let Err(e) = r {
-                    self.hud.show(&Feedback::warning("icon.warning", e.message()));
-                }
-            }
             "context" => self.context.ui.intent(self, json).await,
             "status_icon" => menubar_host::on_icon_visibility(self, json["visible"].as_bool().unwrap_or(true)),
             _ => self.settings.intent(self, json).await,
@@ -1117,6 +1143,11 @@ impl Agent {
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
         let _ = self.settings_tx.send(json);
+    }
+
+    /// 모듈이 띄운 화면의 의도. 보낸 순서대로 전한다. 설정 의도와 큐를 나눠 서로 막지 않는다.
+    pub fn module_intent(&self, module: &str, surface: &str, json: serde_json::Value) {
+        let _ = self.module_tx.send((module.into(), surface.into(), json));
     }
 
     pub fn panel(self: &Arc<Self>, visible: bool) {

@@ -57,7 +57,7 @@ fn failed(e: x_config::ConfigError) -> CommandError {
     CommandError::Failed { reason: e.message() }
 }
 
-fn io(_: std::io::Error) -> CommandError {
+fn io<E>(_: E) -> CommandError {
     CommandError::failed("cloud.error.io")
 }
 
@@ -290,16 +290,36 @@ fn size(p: &Path) -> u64 {
     if md.is_file() { md.len() } else { 0 }
 }
 
-/// 이 종류의 파일들. 이름은 각 모듈 명세의 저장 위치를 따른다.
+/// 이 종류의 파일들. 지표와 사용 기록은 `state.db`의 행이라 파일이 없다.
 fn files_of(a: &Agent, kind: &str) -> Vec<PathBuf> {
-    let prefix = match kind {
-        "clipboard" => "clipboard",
-        "capture" => "capture",
-        "metrics" => "metrics",
-        _ => return vec![],
-    };
-    let rd = std::fs::read_dir(&a.dirs.data).into_iter().flatten().flatten();
-    rd.filter(|e| e.file_name().to_string_lossy().starts_with(prefix)).map(|e| e.path()).collect()
+    match kind {
+        "clipboard" => {
+            let rd = std::fs::read_dir(&a.dirs.data).into_iter().flatten().flatten();
+            rd.filter(|e| e.file_name().to_string_lossy().starts_with("clipboard")).map(|e| e.path()).collect()
+        }
+        "capture" => vec![a.dirs.data.join("blobs/capture")],
+        _ => vec![],
+    }
+}
+
+/// 캡처 모듈이 꺼져 있을 때 기록과 그 파일을 지운다. 모듈의 "기록 지우기"처럼 보관한 항목은 남긴다.
+fn clear_captures(data: &Path) -> Result<(), x_store::StoreError> {
+    let db = x_store::captures::CaptureStore::open(&data.join("state.db"))?;
+    let mut ids = Vec::new();
+    db.scan(&Default::default(), |r| {
+        if !r.kept {
+            ids.push(r.id);
+        }
+        true
+    })?;
+    for f in db.delete(&ids)? {
+        let _ = std::fs::remove_file(data.join("blobs/capture").join(f));
+    }
+    Ok(())
+}
+
+fn records(a: &Agent, n: impl std::fmt::Display) -> String {
+    a.localizer.render(&LocalizedText::new("storage.records").arg("n", n.to_string()))
 }
 
 pub fn storage_rows(a: &Agent) -> Vec<SettingRowVm> {
@@ -308,9 +328,8 @@ pub fn storage_rows(a: &Agent) -> Vec<SettingRowVm> {
         .iter()
         .map(|k| {
             let used = match *k {
-                "activity" => {
-                    a.localizer.render(&LocalizedText::new("storage.records").arg("n", a.db.recent(100_000).len()))
-                }
+                "activity" => records(a, a.db.recent(100_000).len()),
+                "metrics" => records(a, a.db.metric_rows()),
                 _ => bytes(files_of(a, k).iter().map(|p| size(p)).sum()),
             };
             let c = ControlVm::Button {
@@ -348,21 +367,16 @@ pub async fn clear(a: &Arc<Agent>, kind: &str) -> CmdResult {
         done = true;
     }
     if !done {
-        let files = files_of(a, kind);
-        let module = if kind == "clipboard" {
-            "launcher"
-        } else if kind == "metrics" {
-            "monitor"
-        } else {
-            kind
-        };
-        // 올라와 있는데 지우는 커맨드가 없으면 열린 파일을 건드리지 않는다.
-        if !files.is_empty() && a.manager.loaded(module).is_some() {
-            return Err(CommandError::failed("storage.busy"));
-        }
-        for f in files {
-            let r = if f.is_dir() { std::fs::remove_dir_all(&f) } else { std::fs::remove_file(&f) };
-            r.map_err(io)?;
+        match kind {
+            "metrics" => x_core::metrics::MetricStore::clear(&*a.db).map_err(io)?,
+            "capture" => clear_captures(&a.dirs.data).map_err(io)?,
+            // 올라와 있는데 지우는 커맨드가 없으면 열린 파일을 건드리지 않는다.
+            _ if a.manager.loaded("launcher").is_some() => return Err(CommandError::failed("storage.busy")),
+            _ => {
+                for f in files_of(a, kind) {
+                    std::fs::remove_file(&f).map_err(io)?;
+                }
+            }
         }
     }
     a.settings.refresh(a);

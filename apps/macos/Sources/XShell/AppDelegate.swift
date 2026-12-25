@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var panel = PanelController(bridge: bridge)
     lazy var sheets = SheetController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
+    lazy var capture = CaptureController(bridge: bridge)
     lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
     lazy var dialog = DialogController(bridge: bridge)
@@ -101,6 +102,7 @@ extension AppDelegate: ViewRouter {
         case "context": context.apply(json: json)
         case "context_override": if let vm = VM.decode(OverrideVm.self, json) { context.ask(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("capture."): capture.route(k, json)
         case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
         case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
@@ -123,6 +125,8 @@ extension AppDelegate: ViewRouter {
             switch r.permission {
             case "input-monitoring": anchor = "Privacy_ListenEvent"
             case "screen-recording": anchor = "Privacy_ScreenCapture"
+            case "microphone": anchor = "Privacy_Microphone"
+            case "camera": anchor = "Privacy_Camera"
             case "location": anchor = "Privacy_LocationServices"
             default: anchor = "Privacy_Accessibility"
             }
