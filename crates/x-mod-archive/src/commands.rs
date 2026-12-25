@@ -98,7 +98,7 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd("archive.job.show", "icon.archive").keywords(&["압축 진행", "progress", "jobs"]),
         cmd("archive.job.pause", "icon.archive").arg(arg("id", ArgKind::String)),
         cmd("archive.job.cancel", "icon.archive").arg(arg("id", ArgKind::String)),
-        cmd("archive.job.reveal", "icon.archive").hidden(),
+        cmd("archive.job.reveal", "icon.archive").arg(arg("id", ArgKind::String)).hidden(),
         cmd("archive.password.manage", "icon.archive.lock").tier(Tier::Pro).keywords(&["저장된 암호", "password"]),
         cmd("archive.repair.run", "icon.archive")
             .tier(Tier::Pro)
@@ -169,7 +169,10 @@ pub async fn handle(core: &Arc<Core>, inv: Invocation) -> CmdResult {
             }
         }
         "archive.job.reveal" => {
-            let last = core.last.lock().clone();
+            let last = match inv.str_arg("id") {
+                Some(id) => core.results.lock().iter().find(|(j, _)| j == id).map(|(_, p)| p.clone()),
+                None => core.last.lock().clone(),
+            };
             core.reveal(&last.ok_or_else(|| CommandError::failed("archive.error.no_job"))?).await;
             Ok(Done::ok())
         }
@@ -227,7 +230,25 @@ async fn paths(core: &Core, inv: &Invocation) -> Res<Vec<PathBuf>> {
     if !inv.origin.is_user_surface() {
         return Err(CommandError::invalid("path", "error.arg.missing"));
     }
+    if let Some(v) = selected(core, inv).await {
+        return Ok(v);
+    }
     core.asks.pick(false, "", vec![]).await.ok_or(CommandError::Cancelled)
+}
+
+/// 파일 관리자에서 고른 항목 (FR-ARC-085). 압축 파일이 필요한 커맨드에는 압축 파일만 준다.
+/// 권한이 없거나 고른 것이 없으면 `None`이고, 부른 쪽이 파일 고르기로 넘어간다.
+async fn selected(core: &Core, inv: &Invocation) -> Option<Vec<PathBuf>> {
+    let s = core.ctx.blocking(|p| p.selection.read()).await.ok()?;
+    let create = inv.command.as_str().starts_with("archive.create.");
+    let v: Vec<PathBuf> = s
+        .files
+        .iter()
+        .filter(|f| create || parts::looks_like_archive(f))
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .collect();
+    (!v.is_empty()).then_some(v)
 }
 
 /// 오래 걸리면 진행 창을 띄운다. 버리면 그만둔다.

@@ -17,6 +17,7 @@ use crate::formats::zip::Zip;
 use crate::formats::zipwrite::{Item as ZipItem, ZipWriter};
 use crate::formats::{Backend, Guard, Sink, extension_matches, open};
 use crate::input::{Control, Input};
+use crate::media::{self, Decode};
 use crate::names::{self, Codec, Guess};
 use crate::output::SplitOut;
 use crate::policy::{self, Item};
@@ -31,6 +32,8 @@ const MAX_SOURCES: usize = 4000;
 pub struct Reach {
     pub write: Vec<PathBuf>,
     pub read: Vec<PathBuf>,
+    /// OS의 이미지 해독기를 쓴다. HEIC는 시스템의 비디오 해독 서비스가 있어야 한다.
+    pub images: bool,
 }
 
 /// 격리에 들어가는 함수. 성공하면 수단의 이름을, 이 OS에 구현이 없으면 `None`을 돌려준다.
@@ -58,7 +61,12 @@ fn path_of(fd: &OwnedFd) -> Option<PathBuf> {
 }
 
 /// 작업 하나를 끝까지 한다. 연결이 끊기면 조용히 끝난다.
-pub fn run(tx: Sender, mut rx: Receiver, isolate: Isolate<'_>) -> std::result::Result<(), FrameError> {
+pub fn run(
+    tx: Sender,
+    mut rx: Receiver,
+    isolate: Isolate<'_>,
+    image: Decode<'_>,
+) -> std::result::Result<(), FrameError> {
     match rx.recv()? {
         ToWorker::Hello { version } if version == PROTOCOL_VERSION => {}
         ToWorker::Hello { version } => return Err(FrameError::Version(version)),
@@ -77,6 +85,7 @@ pub fn run(tx: Sender, mut rx: Receiver, isolate: Isolate<'_>) -> std::result::R
     let reach = Reach {
         write: staging.iter().filter_map(path_of).collect(),
         read: if creating { sources.iter().filter_map(path_of).collect() } else { Vec::new() },
+        images: matches!(job.kind, JobKind::Image),
     };
     match isolate(reach) {
         Ok(sandbox) => tx.send(&FromWorker::Ready { sandbox })?,
@@ -109,7 +118,12 @@ pub fn run(tx: Sender, mut rx: Receiver, isolate: Isolate<'_>) -> std::result::R
     });
 
     let w = Worker { tx: tx.clone(), rx: mrx, ctl };
-    let last = match w.job(*job, sources, staging) {
+    let done = match job.kind {
+        JobKind::Image => media::decode(sources, image).map_err(Stop::Failure),
+        JobKind::Gif { fps } => media::gif(sources, fps).map_err(Stop::Failure),
+        _ => w.job(*job, sources, staging),
+    };
+    let last = match done {
         Ok(r) => FromWorker::Done(Box::new(r)),
         // 해제 라이브러리가 오류를 바꿔 버려도 취소는 취소다.
         Err(_) if w.ctl.is_cancelled() => FromWorker::Failed(Failure::Cancelled),
@@ -277,6 +291,7 @@ impl Worker {
                 }
                 Ok(r)
             }
+            JobKind::Image | JobKind::Gif { .. } => Err(need()),
             JobKind::Browse(o) => self.browse(sources, &job.sources, &o),
         }
     }

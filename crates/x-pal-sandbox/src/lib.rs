@@ -24,6 +24,9 @@ pub struct Access {
     pub write: Vec<PathBuf>,
     /// 이 경로와 그 아래는 읽을 수 있다.
     pub read: Vec<PathBuf>,
+    /// 이미지를 해독한다. HEIC의 HEVC 해독을 맡는 시스템 서비스 하나에만 연결할 수 있다.
+    /// 그 서비스는 따로 격리된 시스템 프로세스다.
+    pub images: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -56,6 +59,9 @@ fn profile(a: &Access) -> Option<String> {
     s.push_str("(deny file-write-setugid)\n");
     for p in &a.read {
         s.push_str(&format!("(allow file-read* (subpath {}))\n", quote(p)?));
+    }
+    if a.images {
+        s.push_str("(allow mach-lookup (global-name \"com.apple.coremedia.videodecoder\"))\n");
     }
     Some(s)
 }
@@ -115,11 +121,13 @@ mod tests {
 
     #[test]
     fn fr_arc_071_profile_denies_by_default_and_escapes_paths() {
-        let a = Access { write: vec![PathBuf::from("/tmp/a\")(allow default)(\"")], read: vec![] };
+        let a = Access { write: vec![PathBuf::from("/tmp/a\")(allow default)(\"")], read: vec![], images: false };
         let p = profile(&a).unwrap();
         assert!(p.starts_with("(version 1)\n(deny default)"));
         assert!(p.contains("\"/tmp/a\\\")(allow default)(\\\"\""));
-        assert!(!p.contains("network") && !p.contains("process"));
-        assert!(profile(&Access { write: vec![PathBuf::from("a\0b")], read: vec![] }).is_none());
+        assert!(!p.contains("network") && !p.contains("process") && !p.contains("mach"));
+        let p = profile(&Access { images: true, ..Access::default() }).unwrap();
+        assert_eq!(p.matches("mach-lookup").count(), 1, "여는 서비스는 하나다: {p}");
+        assert!(profile(&Access { write: vec![PathBuf::from("a\0b")], ..Access::default() }).is_none());
     }
 }

@@ -377,9 +377,9 @@ fn fr_arc_070_malformed_requests_end_the_worker() {
     for bytes in [&[0xff; 8][..], &[1, 0, 0, 0, 99], &[5, 0, 0, 0, 0]] {
         let (mut a, b) = UnixStream::pair().unwrap();
         a.write_all(bytes).unwrap();
-        drop(a);
         let (tx, rx) = x_ipc::channel(b).unwrap();
-        assert!(x_archive::worker::run(tx, rx, &|_| Ok(None)).is_err());
+        drop(a);
+        assert!(x_archive::worker::run(tx, rx, &|_| Ok(None), &x_archive::media::decode_portable).is_err());
     }
 }
 
@@ -389,7 +389,7 @@ fn fr_arc_071_no_sandbox_no_work() {
     let (a, b) = UnixStream::pair().unwrap();
     let w = std::thread::spawn(move || {
         let (tx, rx) = x_ipc::channel(b).unwrap();
-        x_archive::worker::run(tx, rx, &|_| Err("denied".into()))
+        x_archive::worker::run(tx, rx, &|_| Err("denied".into()), &x_archive::media::decode_portable)
     });
     let (tx, mut rx) = x_ipc::channel(a).unwrap();
     tx.send(&ToWorker::Hello { version: x_ipc::PROTOCOL_VERSION }).unwrap();

@@ -23,13 +23,13 @@ final class ArchiveController: NSObject {
     }
 
     func send(_ paths: [String], action: String) {
-        if !paths.isEmpty { bridge.view("archive", "files", ["paths": paths, "action": action]) }
+        if !paths.isEmpty { bridge.moduleIntent("archive", surface: "files", json: VM.json(["paths": paths, "action": action])) }
     }
 
     static func drop(_ paths: [String], bridge: CoreBridge) {
         guard !paths.isEmpty else { return }
         let option = NSEvent.modifierFlags.contains(.option)
-        bridge.view("archive", "files", ["paths": paths, "action": "drop", "option": option])
+        bridge.moduleIntent("archive", surface: "files", json: VM.json(["paths": paths, "action": "drop", "option": option]))
     }
 
     func route(_ kind: String, _ json: String) {

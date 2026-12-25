@@ -14,7 +14,9 @@ use x_pal_fake::Call;
 const SEPARATE: &str = "[widgets]\nlayout = \"separate\"\n";
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start")
+    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    *h.core.instance.lock() = Some(m.clone());
+    m
 }
 
 fn ticks(user: u64, system: u64, idle: u64) -> CpuTicks {
@@ -22,7 +24,7 @@ fn ticks(user: u64, system: u64, idle: u64) -> CpuTicks {
 }
 
 fn net(name: &str, rx: u64, tx: u64) -> NetCounters {
-    NetCounters { interface: name.into(), rx_bytes: rx, tx_bytes: tx }
+    NetCounters { interface: name.into(), rx_bytes: rx, tx_bytes: tx, ..Default::default() }
 }
 
 fn sig(h: &Harness, id: &str) -> Option<Value> {
@@ -36,7 +38,8 @@ fn wakeups(h: &Harness) -> u64 {
 #[test]
 fn manifest_strings_and_load_policy() {
     let m = MonitorModule.manifest();
-    assert_eq!(m.commands.len(), 17);
+    assert_eq!(m.commands.iter().filter(|c| !c.hidden).count(), 17);
+    assert!(m.commands.iter().all(|c| !c.planned));
     let c = Catalog::builtin();
     for lang in Lang::ALL {
         assert!(c.has(lang, &m.title.key));
@@ -223,6 +226,7 @@ async fn panel_toggle_publishes_tiles() {
             app_id: Some("com.example.editor".into()),
             cpu_time_ns: 0,
             resident_bytes: 10,
+            ..Default::default()
         }]
     });
     let m = start(&h, SEPARATE).await;
@@ -253,6 +257,7 @@ async fn processes_show_and_quit() {
                 app_id: Some("a".into()),
                 cpu_time_ns: 0,
                 resident_bytes: 10,
+                ..Default::default()
             },
             ProcessSample {
                 pid: 200,
@@ -260,8 +265,16 @@ async fn processes_show_and_quit() {
                 app_id: Some("b".into()),
                 cpu_time_ns: 0,
                 resident_bytes: 99,
+                ..Default::default()
             },
-            ProcessSample { pid: me, name: "x-agent".into(), app_id: None, cpu_time_ns: 0, resident_bytes: 1 },
+            ProcessSample {
+                pid: me,
+                name: "x-agent".into(),
+                app_id: None,
+                cpu_time_ns: 0,
+                resident_bytes: 1,
+                ..Default::default()
+            },
         ]
     });
     let m = start(&h, NO_WIDGETS).await;
@@ -304,22 +317,17 @@ async fn processes_show_and_quit() {
     assert!(matches!(err, CommandError::Failed { .. }));
 }
 
-/// 온도·팬·GPU는 능력 값의 이유로, 기록·알림 등은 이번 판에 없음으로 답한다.
+/// §7.3: 읽을 수 없는 지표는 능력 값의 이유로 답한다.
 #[tokio::test(start_paused = true)]
-async fn unsupported_and_later_commands() {
+async fn unsupported_metrics_explain_why() {
     let h = Harness::new();
     let m = start(&h, NO_WIDGETS).await;
-    let err = m
-        .handle(
-            Invocation::new("monitor.widget.toggle", Origin::Palette)
-                .with_arg("metric", ArgValue::Str("temperature".into())),
-        )
-        .await
-        .unwrap_err();
-    assert!(matches!(err, CommandError::Unavailable { capability: x_pal::Capability::Unsupported { .. }, .. }));
-    for id in ["monitor.history.show", "monitor.alert.pause", "monitor.runner.toggle", "monitor.receipt.show"] {
-        let err = m.handle(Invocation::new(id, Origin::Palette)).await.unwrap_err();
-        assert_eq!(err.message().key, "monitor.not_in_this_version", "{id}");
+    for id in ["monitor.widget.toggle", "monitor.detail.show"] {
+        let err = m
+            .handle(Invocation::new(id, Origin::Palette).with_arg("metric", ArgValue::Str("temperature".into())))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CommandError::Unavailable { capability: x_pal::Capability::Unsupported { .. }, .. }));
     }
 }
 

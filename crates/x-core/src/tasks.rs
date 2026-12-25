@@ -57,7 +57,7 @@ impl TaskSet {
         let on_panic = self.on_panic.clone();
         let account = self.account.clone();
         let h = self.runtime.spawn(async move {
-            if let Err(p) = AssertUnwindSafe(fut).catch_unwind().await {
+            if let Err(p) = AssertUnwindSafe(account.meter(fut)).catch_unwind().await {
                 account.panic();
                 on_panic(module, panic_message(p.as_ref()));
             }

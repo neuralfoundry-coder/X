@@ -17,7 +17,7 @@ final class ArchiveBrowsers {
         } else if let w = open[vm.id] {
             w.apply(vm)
         } else {
-            let w = BrowserWindow(id: vm.id, owner: self) { [bridge] i in bridge.view("archive", "browser", i) }
+            let w = BrowserWindow(id: vm.id, owner: self) { [bridge] i in bridge.moduleIntent("archive", surface: "browser", json: VM.json(i)) }
             open[vm.id] = w
             w.apply(vm)
             w.show()

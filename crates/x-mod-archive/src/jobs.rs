@@ -71,6 +71,17 @@ impl Job {
         self.paused.load(Ordering::SeqCst)
     }
 
+    pub fn detail_text(&self) -> String {
+        self.st.lock().detail.clone()
+    }
+
+    /// 멈춰 있던 시간을 뺀 실제 작업 시간.
+    pub fn active(&self) -> std::time::Duration {
+        let s = self.st.lock();
+        let idle = s.idle + s.paused_at.map_or_else(Default::default, |p| p.elapsed());
+        s.began.map_or_else(Default::default, |b| b.elapsed().saturating_sub(idle))
+    }
+
     pub fn elapsed(&self) -> std::time::Duration {
         self.started.elapsed()
     }

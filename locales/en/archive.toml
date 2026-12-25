@@ -183,6 +183,7 @@ password = "Password required"
 truncated = "Showing only the beginning"
 
 [archive.association]
+choose = "Choose Formats…"
 title = "Open archives with X"
 message = "Choose which formats open in X when double-clicked. To go back to another app, use Get Info in Finder."
 done = "{n} formats now open in X"
@@ -286,6 +287,7 @@ normal = "Normal"
 max = "Smallest"
 
 [settings.section.archive]
+association = "Default App"
 extract = "Extracting"
 "extract.limits" = "Archive bomb limits"
 create = "Compressing"

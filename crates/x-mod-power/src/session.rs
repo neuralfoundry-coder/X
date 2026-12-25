@@ -36,6 +36,9 @@ pub struct Request {
     pub display: bool,
     /// 배터리 하한 (%). 0이면 끔 (FR-PWR-006).
     pub min_battery: u8,
+    /// 덮개를 닫아도 깨어 있다 (FR-PWR-011).
+    #[serde(default)]
+    pub closed_lid: bool,
 }
 
 impl Request {
@@ -112,6 +115,26 @@ pub fn describe(req: &Request, now: i64) -> LocalizedText {
     }
 }
 
+/// `describe`에 없는 종료 조건들 (FR-PWR-016).
+pub fn conditions(req: &Request, now: i64) -> Vec<LocalizedText> {
+    let mut out = Vec::new();
+    if !req.while_apps.is_empty()
+        && let Some(left) = req.remaining(now)
+    {
+        out.push(remaining_text(left));
+    }
+    if req.while_charging && (!req.while_apps.is_empty() || req.deadline.is_some()) {
+        out.push(LocalizedText::new("power.desc.charging"));
+    }
+    if req.min_battery > 0 {
+        out.push(LocalizedText::new("power.cond.battery").arg("percent", req.min_battery));
+    }
+    if req.closed_lid {
+        out.push(LocalizedText::new("arg.closed-lid"));
+    }
+    out
+}
+
 /// OS 도구에 보일 사유 (FR-PWR-012). 앱 이름만 넣고 창 제목·경로는 넣지 않는다 (§12).
 /// 남은 시간 대신 끝 시각을 쓴다(사유는 어서션을 다시 만들 때만 바뀐다).
 pub fn reason_detail(req: &Request) -> LocalizedText {
@@ -172,6 +195,7 @@ mod tests {
             while_charging: false,
             display: true,
             min_battery: 20,
+            closed_lid: false,
         };
         let v = serde_json::to_value(&r).unwrap();
         assert!(v.get("id").is_none());

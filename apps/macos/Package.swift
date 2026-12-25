@@ -9,7 +9,7 @@ let rustLibDir = ProcessInfo.processInfo.environment["X_RUST_LIB_DIR"]
 
 let package = Package(
     name: "XShell",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS("26.0")],
     targets: [
         .target(
             name: "x_ffiFFI",
@@ -26,11 +26,23 @@ let package = Package(
                 .linkedFramework("AppKit"),
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("CoreGraphics"),
+                .linkedFramework("Carbon"),
                 .linkedFramework("IOKit"),
                 .linkedFramework("Security"),
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("CoreServices"),
+                .linkedFramework("ScreenCaptureKit"),
+                .linkedFramework("Vision"),
+                .linkedFramework("AVFoundation"),
+                .linkedFramework("AVKit"),
+                .linkedFramework("CoreMedia"),
+                .linkedFramework("CoreVideo"),
+                .linkedFramework("CoreText"),
+                .linkedFramework("ImageIO"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("CoreWLAN"),
                 .linkedLibrary("resolv"),
             ]
         ),

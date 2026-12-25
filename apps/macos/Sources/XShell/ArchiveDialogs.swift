@@ -164,7 +164,7 @@ final class ArchiveDialogs: NSObject, NSWindowDelegate {
     }
 
     private func reply(_ id: UInt64, button: String, values: [String: String]) {
-        bridge.view("archive", "dialog", ["id": id, "button": button, "values": values])
+        bridge.moduleIntent("archive", surface: "dialog", json: VM.json(["id": id, "button": button, "values": values]))
     }
 
     /// 닫기 단추는 취소와 같다. 창은 코어의 답이 오면 닫는다.
@@ -192,7 +192,7 @@ final class ArchiveDialogs: NSObject, NSWindowDelegate {
         p.begin { [bridge] r in
             _ = recent
             let paths = r == .OK ? p.urls.map { $0.path } : []
-            bridge.view("archive", "pick", ["id": vm.id, "paths": paths])
+            bridge.moduleIntent("archive", surface: "pick", json: VM.json(["id": vm.id, "paths": paths]))
         }
     }
 }
@@ -287,5 +287,5 @@ final class ArchiveJobs: NSObject, NSWindowDelegate {
         window?.orderFrontRegardless()
     }
 
-    func windowWillClose(_ n: Notification) { bridge.view("archive", "jobs", ["intent": "closed"]) }
+    func windowWillClose(_ n: Notification) { bridge.moduleIntent("archive", surface: "jobs", json: VM.json(["intent": "closed"])) }
 }

@@ -23,7 +23,8 @@ struct State {
     selected: usize,
 }
 
-const MAX_ROWS: usize = 8;
+const MAX_ROWS: usize = 9;
+const ITEM_ROW: &str = "menubar.item:";
 
 impl MinimalPalette {
     pub fn toggle(&self, a: &Arc<Agent>) {
@@ -65,7 +66,12 @@ impl MinimalPalette {
                 };
                 self.push(a);
                 if let Some(id) = id {
-                    let _ = a.invoke_async(&id, serde_json::json!({}), Origin::Palette, false).await;
+                    // 메뉴바 항목 행: 커맨드의 `item` 인자를 골라 둔 것이다 (FR-MNB-050).
+                    let (cmd, args) = match id.strip_prefix(ITEM_ROW) {
+                        Some(item) => ("menubar.item.activate", serde_json::json!({ "item": item })),
+                        None => (id.as_str(), serde_json::json!({})),
+                    };
+                    let _ = a.invoke_async(cmd, args, Origin::Palette, false).await;
                 }
                 return;
             }
@@ -91,34 +97,7 @@ impl MinimalPalette {
                 names.extend(e.spec.keywords.iter().cloned());
                 names.extend(e.aliases.iter().cloned());
                 names.push(e.spec.id.to_string());
-                let score = if forms.is_empty() {
-                    0.1
-                } else {
-                    names
-                        .iter()
-                        .map(|n| {
-                            let k = x_hangul::SearchKeys::new(n);
-                            forms
-                                .iter()
-                                .map(|f| {
-                                    let hay = match f.kind {
-                                        x_hangul::FormKind::Text => &k.text,
-                                        x_hangul::FormKind::Jamo => &k.jamo,
-                                        x_hangul::FormKind::Choseong => &k.choseong,
-                                    };
-                                    let s = if hay.starts_with(&f.text) {
-                                        1.0
-                                    } else if hay.contains(&f.text) {
-                                        0.6
-                                    } else {
-                                        0.0
-                                    };
-                                    s * f.multiplier
-                                })
-                                .fold(0.0f32, f32::max)
-                        })
-                        .fold(0.0f32, f32::max)
-                };
+                let score = if forms.is_empty() { 0.1 } else { best_score(&forms, &names) };
                 (score > 0.0).then(|| {
                     (
                         score,
@@ -136,6 +115,24 @@ impl MinimalPalette {
                 })
             })
             .collect();
+        if !forms.is_empty() {
+            let items = a.manager.env().bus.get(x_mod_menubar::CANDIDATES_SIGNAL);
+            for c in items.as_ref().and_then(|v| v.as_array()).into_iter().flatten() {
+                let text = |k: &str| c[k].as_str().unwrap_or_default().to_string();
+                let score = best_score(&forms, &[text("label"), text("detail")]);
+                if score > 0.0 {
+                    let row = RowVm {
+                        id: format!("{ITEM_ROW}{}", text("value")),
+                        icon: "icon.menubar".into(),
+                        title: text("label"),
+                        subtitle: text("detail"),
+                        source: a.localizer.text("module.menubar.title"),
+                        ..Default::default()
+                    };
+                    scored.push((score, row));
+                }
+            }
+        }
         scored.sort_by(|x, y| y.0.total_cmp(&x.0).then_with(|| x.1.title.cmp(&y.1.title)));
         let mut s = self.state.lock();
         s.rows = scored.into_iter().take(MAX_ROWS).map(|(_, r)| r).collect();
@@ -160,8 +157,32 @@ impl MinimalPalette {
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,
+            handoff: false,
         };
         drop(s);
         a.shell.palette(vm);
     }
+}
+
+fn best_score(forms: &[x_hangul::QueryForm], names: &[String]) -> f32 {
+    let mut best = 0.0f32;
+    for n in names {
+        let k = x_hangul::SearchKeys::new(n);
+        for f in forms {
+            let hay = match f.kind {
+                x_hangul::FormKind::Text => &k.text,
+                x_hangul::FormKind::Jamo => &k.jamo,
+                x_hangul::FormKind::Choseong => &k.choseong,
+            };
+            let s = if hay.starts_with(&f.text) {
+                1.0
+            } else if hay.contains(&f.text) {
+                0.6
+            } else {
+                0.0
+            };
+            best = best.max(s * f.multiplier);
+        }
+    }
+    best
 }

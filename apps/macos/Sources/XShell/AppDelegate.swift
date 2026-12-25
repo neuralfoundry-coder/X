@@ -6,9 +6,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var hud = HudController(bridge: bridge)
     lazy var status = StatusBarController(bridge: bridge)
     lazy var panel = PanelController(bridge: bridge)
+    lazy var sheets = SheetController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
+    lazy var capture = CaptureController(bridge: bridge)
+    lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
     lazy var archive = ArchiveController(bridge: bridge)
+    lazy var context = ContextController(bridge: bridge)
+    lazy var overlay = OverlayController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
@@ -89,11 +94,23 @@ extension AppDelegate: ViewRouter {
         case "palette": if let vm = VM.decode(PaletteVm.self, json) { palette.apply(vm) }
         case "hud": if let vm = VM.decode(HudVm.self, json) { hud.show(vm) }
         case "status_items": if let vm = VM.decode(StatusItemsVm.self, json) { status.apply(vm) }
-        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
+        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.panelAnchor) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
         case let k where k.hasPrefix("archive_"): archive.route(k, json)
+        case "sheet": if let vm = VM.decode(SheetVm.self, json) { sheets.apply(vm, panel: panel, status: status) }
+        case "runner": if let vm = VM.decode(RunnerVm.self, json) { status.apply(vm) }
+        case "actions":
+            if let vm = VM.decode(MenuVm.self, json) {
+                status.apply(vm)
+                panel.apply(vm)
+            }
+        case "context": context.apply(json: json)
+        case "context_override": if let vm = VM.decode(OverrideVm.self, json) { context.ask(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("capture."): capture.route(k, json)
+        case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
+        case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
     }
@@ -107,6 +124,9 @@ extension AppDelegate: ViewRouter {
             switch r.permission {
             case "input-monitoring": anchor = "Privacy_ListenEvent"
             case "screen-recording": anchor = "Privacy_ScreenCapture"
+            case "microphone": anchor = "Privacy_Microphone"
+            case "camera": anchor = "Privacy_Camera"
+            case "location": anchor = "Privacy_LocationServices"
             default: anchor = "Privacy_Accessibility"
             }
             if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(anchor)") { NSWorkspace.shared.open(url) }

@@ -25,6 +25,7 @@ pub mod tree;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use async_trait::async_trait;
 use parking_lot::{Mutex, RwLock};
@@ -48,11 +49,17 @@ pub const MODULE_ID: &str = "archive";
 pub struct ArchiveModule {
     pub memory: Arc<dyn ArchiveMemory>,
     pub launcher: SharedLauncher,
+    /// 이만큼 걸린 작업은 시스템 알림으로도 알린다 (FR-ARC-066).
+    pub long_after: Duration,
 }
 
 impl Default for ArchiveModule {
     fn default() -> Self {
-        Self { memory: Arc::new(Volatile::default()), launcher: Arc::new(ProcessLauncher) }
+        Self {
+            memory: Arc::new(Volatile::default()),
+            launcher: Arc::new(ProcessLauncher),
+            long_after: Duration::from_secs(10),
+        }
     }
 }
 
@@ -86,6 +93,8 @@ impl ModuleFactory for ArchiveModule {
             low_power: AtomicBool::new(false),
             browsers: Mutex::default(),
             last: Mutex::new(None),
+            results: Mutex::default(),
+            long_after: self.long_after,
             ctx,
         });
         // 지난 실행이 남긴 것 (FR-ARC-065).
@@ -167,9 +176,9 @@ impl ModuleInstance for ArchiveInstance {
         core.jobs.cancel_all();
         core.browsers.lock().clear();
         // 취소한 작업이 스테이징을 지울 시간을 준다. 남으면 다음 시작 때 지운다.
-        let _ = tokio::time::timeout(std::time::Duration::from_secs(2), async {
+        let _ = tokio::time::timeout(Duration::from_secs(2), async {
             while !core.jobs.is_idle() {
-                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+                tokio::time::sleep(Duration::from_millis(20)).await;
             }
         })
         .await;

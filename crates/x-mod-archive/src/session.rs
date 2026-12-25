@@ -4,50 +4,15 @@ use std::fs::File;
 use std::io;
 use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use tokio::sync::mpsc;
+use x_ipc::Sender;
 use x_ipc::archive::{Failure, FromWorker, Job, JobKind, ToWorker};
-use x_ipc::{PROTOCOL_VERSION, Receiver, Sender, WorkerProcess};
+pub use x_ipc::launch::{Launcher, Link, ProcessLauncher, SharedLauncher, Worker};
 
 /// 진행 소식이 이만큼 없으면 멈춘 것으로 본다 (specs/04 §11).
 pub const STALL: Duration = Duration::from_secs(60);
-
-/// 띄운 워커. 버리면 끝난다.
-pub trait Worker: Send {
-    fn kill(&mut self);
-}
-
-impl Worker for WorkerProcess {
-    fn kill(&mut self) {
-        WorkerProcess::kill(self);
-    }
-}
-
-pub struct Link {
-    pub tx: Sender,
-    pub rx: Receiver,
-    pub worker: Box<dyn Worker>,
-}
-
-/// 워커를 띄우는 방법. 시험에서는 스레드로 바꾼다.
-pub trait Launcher: Send + Sync {
-    fn launch(&self, background: bool) -> io::Result<Link>;
-}
-
-/// 앱 번들 안, 실행 파일 옆의 `x-worker`.
-#[derive(Debug, Default)]
-pub struct ProcessLauncher;
-
-impl Launcher for ProcessLauncher {
-    fn launch(&self, background: bool) -> io::Result<Link> {
-        let exe = std::env::current_exe()?;
-        let name = if cfg!(windows) { "x-worker.exe" } else { "x-worker" };
-        let (p, tx, rx) = WorkerProcess::spawn(&exe.with_file_name(name), background)?;
-        Ok(Link { tx, rx, worker: Box::new(p) })
-    }
-}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum End {
@@ -90,28 +55,17 @@ impl Session {
             .map(|p| File::open(p).map_err(|e| End::Source(e.kind())))
             .collect::<Result<_, _>>()?;
         let names = sources.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        let Link { tx, mut rx, worker } = launcher.launch(background).map_err(|e| {
+        let mut link = launcher.launch(background).map_err(|e| {
             tracing::error!(kind = %e.kind(), "작업 프로세스를 띄우지 못함");
             End::Launch
         })?;
-        let mut worker = Some(worker);
-        let hello = || -> Result<(), x_ipc::FrameError> {
-            tx.send(&ToWorker::Hello { version: PROTOCOL_VERSION })?;
-            match rx.recv()? {
-                FromWorker::Hello { version: PROTOCOL_VERSION } => {}
-                _ => return Err(x_ipc::FrameError::Malformed),
-            }
-            let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
-            let job = Job { kind: kind.clone(), sources: names, staging: staging.is_some() };
-            tx.send_with(&ToWorker::Start(Box::new(job)), &fds)
-        };
-        if let Err(e) = hello() {
+        let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
+        if let Err(e) = link.begin(Job { kind, sources: names, staging: staging.is_some() }, &fds) {
             tracing::error!(error = %e, "작업 프로세스와 인사하지 못함");
-            if let Some(w) = worker.as_mut() {
-                w.kill();
-            }
+            link.worker.kill();
             return Err(End::Launch);
         }
+        let Link { tx, mut rx, worker } = link;
         // 받는 쪽은 블로킹이라 스레드 하나가 맡는다. 화면이 밀리면 워커도 기다리도록 통로를 좁게 둔다.
         let (up, down) = mpsc::channel(64);
         std::thread::Builder::new()
@@ -126,7 +80,7 @@ impl Session {
                 }
             })
             .map_err(|_| End::Launch)?;
-        Ok(Self { tx, rx: down, worker })
+        Ok(Self { tx, rx: down, worker: Some(worker) })
     }
 
     pub fn sender(&self) -> Sender {
@@ -169,5 +123,3 @@ impl Drop for Session {
         }
     }
 }
-
-pub type SharedLauncher = Arc<dyn Launcher>;

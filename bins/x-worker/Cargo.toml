@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 x-ipc.workspace = true
 x-archive.workspace = true
+x-pal-image.workspace = true
 x-pal-sandbox.workspace = true
 
 [dev-dependencies]

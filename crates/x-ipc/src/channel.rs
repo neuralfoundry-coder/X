@@ -33,7 +33,17 @@ pub struct Receiver {
     fds: VecDeque<OwnedFd>,
 }
 
+/// 상대가 죽은 소켓에 쓸 때 신호(SIGPIPE)로 앱이 끝나지 않고 오류를 받게 한다. 앱의 본체는 Swift라서
+/// Rust 실행 파일처럼 이 신호를 미리 무시해 두지 않는다. 다른 OS는 표준 라이브러리가 호출마다 막는다.
+pub(crate) fn quiet(s: &UnixStream) -> std::io::Result<()> {
+    #[cfg(target_vendor = "apple")]
+    rustix::net::sockopt::set_socket_nosigpipe(s, true)?;
+    let _ = s;
+    Ok(())
+}
+
 pub fn channel(stream: UnixStream) -> std::io::Result<(Sender, Receiver)> {
+    quiet(&stream)?;
     let tx = stream.try_clone()?;
     Ok((Sender(Arc::new(Mutex::new(tx))), Receiver { stream, fds: VecDeque::new() }))
 }

@@ -227,6 +227,12 @@ pub enum JobKind {
     /// 손상된 ZIP에서 읽을 수 있는 항목만 골라 새 ZIP으로 쓴다 (FR-ARC-086). 값은 새 파일 이름.
     Repair(ReadOpts, String),
     Create(CreateOpts),
+    /// 이미지 하나를 해독해 픽셀을 두 번째 핸들에 쓴다 (`crate::media`).
+    Image,
+    /// 첫 핸들에서 픽셀 프레임을 읽어 두 번째 핸들에 GIF로 쓴다 (FR-CAP-052).
+    Gif {
+        fps: u32,
+    },
 }
 
 /// 작업 시작. 핸들 순서: 원본들(`sources`), 그 뒤에 스테이징 폴더(`staging`이면).

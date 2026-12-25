@@ -183,6 +183,7 @@ password = "암호가 필요합니다"
 truncated = "앞부분만 보입니다"
 
 [archive.association]
+choose = "형식 고르기…"
 title = "압축 파일을 X로 열기"
 message = "두 번 눌렀을 때 X로 열 형식을 고르세요. 다른 앱으로 되돌리려면 Finder의 정보 가져오기에서 바꾸세요."
 done = "{n}개 형식을 X로 엽니다"
@@ -286,6 +287,7 @@ normal = "보통"
 max = "가장 작게"
 
 [settings.section.archive]
+association = "기본 앱"
 extract = "풀기"
 "extract.limits" = "압축 폭탄 한도"
 create = "압축하기"

@@ -21,7 +21,7 @@ impl Host {
         let (a, b) = UnixStream::pair().unwrap();
         let thread = std::thread::spawn(move || {
             let (tx, rx) = channel(b).unwrap();
-            let _ = x_archive::worker::run(tx.clone(), rx, &|_| Ok(None));
+            let _ = x_archive::worker::run(tx.clone(), rx, &|_| Ok(None), &x_archive::media::decode_portable);
             tx.shutdown();
         });
         let (tx, mut rx) = channel(a).unwrap();

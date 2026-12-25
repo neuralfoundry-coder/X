@@ -48,6 +48,7 @@ x-mod-capture = { path = "crates/x-mod-capture" }
 x-mod-menubar = { path = "crates/x-mod-menubar" }
 x-context = { path = "crates/x-context" }
 x-archive = { path = "crates/x-archive" }
+x-pal-image = { path = "crates/x-pal-image" }
 x-pal-sandbox = { path = "crates/x-pal-sandbox" }
 
 # 외부

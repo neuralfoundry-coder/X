@@ -5,8 +5,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use x_core::store::{MemoryStore, StateStore};
-use x_core::{ArgValue, CommandError, Done, Invocation, ModuleFactory, ModuleInstance, Origin};
+use x_core::sampler::Group;
+use x_core::store::{Ledger, MemoryStore, StateStore};
+use x_core::{
+    ArgValue, CommandError, Done, Invocation, ModuleFactory, ModuleInstance, Origin, RecoveryContext, RecoveryReason,
+};
 use x_i18n::{Catalog, Lang};
 use x_mod_power::{PowerModule, SESSION_KEY};
 use x_pal::{AppEntry, SystemEvent};
@@ -70,13 +73,13 @@ async fn toggle_acquires_and_releases() {
     assert_eq!(d.feedback.unwrap().text.key, "power.awake.on");
     let a = fake.active_assertions();
     assert_eq!(a.len(), 1);
-    assert!(a[0].0.system && a[0].0.display);
+    assert!(a[0].0.system && a[0].0.display && a[0].0.screensaver);
     assert_eq!(a[0].1, "X 잠자기 방지 — 무기한");
     assert!(active(&te));
     assert_eq!(te.env.bus.get("power.awake.display"), Some(json!(true)));
     let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles[0].state, TileState::On);
-    assert_eq!(tiles[0].subtitle, "무기한");
+    assert_eq!(tiles[0].subtitle, "무기한 · 배터리 20% 미만이면 종료");
     assert_eq!(tiles[1].id, "power.battery");
     assert_eq!(tiles[1].subtitle, "배터리 76% · 배터리 사용 중");
     let items: Vec<StatusItemVm> = serde_json::from_value(te.env.bus.get("ui.status.power").unwrap()).unwrap();
@@ -114,7 +117,7 @@ async fn duration_session_expires() {
     assert_eq!(d.feedback.as_ref().unwrap().text.key, "power.awake.on");
     assert!(te.store.get("power", SESSION_KEY).is_some());
     let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
-    assert_eq!(tiles[0].subtitle, "2시간 남음");
+    assert_eq!(tiles[0].subtitle, "2시간 남음 · 배터리 20% 미만이면 종료");
     assert_eq!(te.env.scheduler.active(), 1, "만료용 일회성 타이머 하나 (§10)");
     advance(7190).await;
     assert_eq!(fake.active_assertions().len(), 1);
@@ -199,7 +202,7 @@ async fn rule_and_user_union() {
     (user.undo.unwrap().run)().await.unwrap();
     assert_eq!(fake.active_assertions().len(), 1);
     let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
-    assert_eq!(tiles[0].subtitle, "규칙 desk");
+    assert_eq!(tiles[0].subtitle, "규칙 desk · 배터리 20% 미만이면 종료");
     (rule2.undo.unwrap().run)().await.unwrap();
     assert!(fake.active_assertions().is_empty());
 }
@@ -345,37 +348,245 @@ async fn session_restored_after_restart() {
     assert!(store.get("power", SESSION_KEY).is_none());
 }
 
-/// §5: 충전 커맨드는 헬퍼가 준비될 때까지 Unavailable. 배터리 정보는 결과와 피드백을 돌려준다.
+/// FR-PWR-010: 화면 보호기 방지는 디스플레이를 켜 두는 세션에만 걸리고 끌 수 있다.
 #[tokio::test(start_paused = true)]
-async fn charge_pending_and_battery_show() {
-    let fake = Fake::new(Profile::Macos);
-    let (inst, _te) = start(&fake, "").await;
-    for c in ["power.charge.set-limit", "power.charge.top-up", "power.charge.restore-default"] {
-        match run(&inst, inv(c)).await {
-            Err(CommandError::Unavailable { reason, .. }) => {
-                assert_eq!(reason.key, "power.charge.pending")
-            }
-            other => panic!("{c}: {other:?}"),
-        }
+async fn fr_pwr_010_screensaver_follows_display_and_setting() {
+    for (cfg, want) in
+        [("", true), ("[awake]\nprevent_screensaver = false", false), ("[awake]\nallow_display_sleep = true", false)]
+    {
+        let fake = Fake::new(Profile::Macos);
+        let (inst, _te) = start(&fake, cfg).await;
+        run(&inst, inv("power.awake.toggle")).await.unwrap();
+        assert_eq!(fake.active_assertions()[0].0.screensaver, want, "{cfg}");
     }
-    let d = run(&inst, inv("power.battery.show")).await.unwrap();
-    let r = d.result.unwrap();
-    assert_eq!(r["percent"], json!(76.0));
-    assert_eq!(r["status"], json!("discharging"));
-    assert_eq!(r["cycle_count"], json!(120));
-    assert_eq!(d.feedback.unwrap().text.key, "power.battery.summary.discharging");
+}
 
+/// FR-PWR-008: 덮개가 닫히면 끝나고 다시 열어도 돌아오지 않는다. 끄면 남는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_008_lid_close_ends_for_good() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "").await;
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    for closed in [true, false] {
+        fake.emit_system(SystemEvent::LidChanged { closed });
+        settle().await;
+        assert!(fake.active_assertions().is_empty());
+    }
+    assert!(te.store.get("power", SESSION_KEY).is_none());
+    let (inst, _te) = start(&fake, "[awake]\nend_on_lid_close = false").await;
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    fake.emit_system(SystemEvent::LidChanged { closed: true });
+    settle().await;
+    assert_eq!(fake.active_assertions().len(), 1);
+}
+
+/// FR-PWR-011: 허용하고 백엔드가 있을 때만 적용한다. 배터리로 바뀌면 풀고, 끝나면 되돌린다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_011_closed_lid_mode() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.on_ac = Some(true));
+    let lid = || inv("power.awake.start").with_arg("closed-lid", ArgValue::Bool(true));
+    let (inst, _te) = start(&fake, "").await;
+    let d = run(&inst, lid()).await.unwrap();
+    assert_eq!(d.result.unwrap()["notes"], json!(["power.awake.closed_lid_not_allowed"]));
+    let (inst, _te) = start(&fake, "[awake]\nclosed_lid_allowed = true").await;
+    let d = run(&inst, lid()).await.unwrap();
+    assert_eq!(d.result.unwrap()["notes"], json!(["power.awake.closed_lid_unavailable"]), "헬퍼가 없다");
+
+    fake.with(|w| w.charge.lid = true);
+    let (inst, te) = start(&fake, "[awake]\nclosed_lid_allowed = true").await;
+    let d = run(&inst, lid()).await.unwrap();
+    assert_eq!(d.result.unwrap()["closed_lid"], json!(true));
+    assert!(fake.with(|w| w.charge.lid_awake));
+    assert_eq!(te.env.bus.get("power.awake.closed-lid"), Some(json!(true)));
+    assert_eq!(te.store.entries("power").len(), 1, "바꾸기 전에 장부에 적는다");
+    fake.emit_system(SystemEvent::LidChanged { closed: true });
+    settle().await;
+    assert!(active(&te), "덮개 닫힘 모드 세션은 끝나지 않는다");
+    fake.emit_system(SystemEvent::PowerSourceChanged { on_ac: false });
+    settle().await;
+    assert!(!fake.with(|w| w.charge.lid_awake), "배터리로 바뀌면 모드를 푼다");
+    assert!(te.store.entries("power").is_empty());
+}
+
+/// FR-PWR-011: 비정상 종료 뒤 장부를 보고 덮개 설정을 되돌린다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_011_recover_turns_lid_mode_off() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| {
+        w.charge.lid = true;
+        w.charge.lid_awake = true;
+    });
+    let store = Arc::new(MemoryStore::default());
+    store.record("power", x_mod_power::LEDGER_LID, json!(false)).unwrap();
+    let rc =
+        RecoveryContext { module: "power", platform: fake.platform(), ledger: store.clone(), state: store.clone() };
+    PowerModule.recover(rc, RecoveryReason::CrashRestart).await.unwrap();
+    assert!(!fake.with(|w| w.charge.lid_awake));
+    assert!(store.entries("power").is_empty());
+}
+
+/// FR-PWR-015: 빠른 선택은 설정을 따르고 타일 아래와 "더 보기" 화면에 같은 목록으로 나온다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_015_presets_on_tile_and_sheet() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "[awake]\npresets = [\"10m\", \"3h\"]").await;
+    let items = te.sink.last("actions").unwrap()["items"].as_array().unwrap().clone();
+    let labels: Vec<&str> = items.iter().map(|i| i["label"].as_str().unwrap()).collect();
+    assert_eq!(labels, ["10분", "3시간", "더 보기"]);
+    assert_eq!(items[0]["args_json"], json!("{\"duration\":600}"));
+    assert_eq!(te.env.bus.get("power.awake.presets"), Some(json!([600, 10800])));
+
+    let view = |id: &str, value: &str| {
+        inv("power.view.intent")
+            .with_arg("sheet", ArgValue::Str("power.awake".into()))
+            .with_arg("id", ArgValue::Str(id.into()))
+            .with_arg("value", ArgValue::Str(value.into()))
+    };
+    run(&inst, view("open", "")).await.unwrap();
+    settle().await;
+    run(&inst, view("opt:display", "false")).await.unwrap();
+    run(&inst, view("opt:battery", "0")).await.unwrap();
+    run(&inst, view("preset:600", "")).await.unwrap();
+    settle().await;
+    let a = fake.active_assertions();
+    assert!(!a[0].0.display, "고른 옵션이 이번 세션에 적용된다");
+    let vm = te.sink.last("sheet").unwrap();
+    let tab = vm["tabs"].as_array().unwrap().iter().find(|t| t["id"] == "preset:600").unwrap();
+    assert_eq!(tab["selected"], json!(true));
+    assert_eq!(vm["value"], json!("10분 남음"));
+    run(&inst, view("close", "")).await.unwrap();
+    assert_eq!(te.sink.last("sheet").unwrap()["visible"], json!(false));
+    assert!(run(&inst, view("nope", "")).await.is_err());
+    let cli = Invocation::new("power.view.intent", Origin::Cli).with_arg("id", ArgValue::Str("consent".into()));
+    assert!(run(&inst, cli).await.is_err(), "화면 밖에서 동의를 대신할 수 없다");
+}
+
+/// FR-PWR-017: 화면이 꺼져 있었으면 HUD 대신 알림 센터로 알린다. 보낼 수 없으면 HUD다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_017_notification_when_display_was_off() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.on_ac = Some(true));
+    let (inst, te) = start(&fake, "").await;
+    fake.emit_system(SystemEvent::DisplaysAsleep(true));
+    settle().await;
+    run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(60))).await.unwrap();
+    advance(61).await;
+    assert!(huds(&te).is_empty());
+    assert_eq!(fake.notifications().last().unwrap().body, "잠자기 방지가 정한 시간이 되어 끝났습니다");
+    run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(60))).await.unwrap();
+    fake.with(|w| w.fail_next.insert("notifications", x_pal::PalError::Timeout));
+    advance(61).await;
+    assert_eq!(huds(&te).len(), 1);
+}
+
+/// FR-PWR-019: 켜 두면 세션 동안만, 사용자가 쉬고 있을 때만 포인터를 움직인다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_019_keep_active_nudges_only_when_idle() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.on_ac = Some(true));
+    let nudges = || fake.with(|w| w.nudges);
+    let (inst, te) = start(&fake, "[awake]\nkeep_active = true\nkeep_active_interval = \"60s\"").await;
+    fake.with(|w| w.idle_seconds = 500.0);
+    advance(200).await;
+    assert_eq!(nudges(), 0, "세션이 없으면 아무것도 하지 않는다");
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    advance(61).await;
+    assert_eq!(nudges(), 1);
+    fake.with(|w| w.idle_seconds = 2.0);
+    advance(120).await;
+    assert_eq!(nudges(), 1, "입력 중이면 건너뛴다");
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    assert_eq!(te.env.scheduler.active(), 0);
+}
+
+/// FR-PWR-033, 034: 배터리는 공유 샘플러로만 읽는다. 볼 이유가 없으면 읽지 않고, 화면이 열리면 5초다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_034_battery_demand_follows_need() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "").await;
+    let rate = || te.env.sampler().effective().get(&Group::Battery).map(|d| d.as_secs());
+    assert_eq!(rate(), None);
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    assert_eq!(rate(), Some(60));
+    run(&inst, inv("power.battery.show")).await.unwrap();
+    assert_eq!(rate(), Some(5));
+    let before = te.env.sampler().reads()[&Group::Battery];
+    advance(50).await;
+    assert_eq!(te.env.sampler().reads()[&Group::Battery] - before, 10, "전원 모듈이 따로 읽지 않는다");
+    let close = inv("power.view.intent").with_arg("id", ArgValue::Str("close".into()));
+    run(&inst, close).await.unwrap();
+    assert_eq!(rate(), Some(60));
+    // 전원 연결은 주기를 기다리지 않는다.
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.charging = Some(true);
+    });
+    fake.emit_system(SystemEvent::PowerSourceChanged { on_ac: true });
+    settle().await;
+    assert_eq!(rate(), None, "어댑터에 꽂혀 있으면 하한을 볼 이유가 없다");
+}
+
+/// FR-PWR-030, 031, 032: 배터리 화면. 기기가 주지 않는 값은 "—"다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_032_battery_sheet_shows_missing_values_as_dash() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| {
+        w.battery.time_to_empty_min = Some(150);
+        w.battery.temperature_c = None;
+        w.battery.adapter_watts = None;
+        w.battery.power_watts = Some(12.34);
+        w.battery.condition = Some(x_pal::BatteryCondition::ServiceRecommended);
+    });
+    let (inst, te) = start(&fake, "").await;
+    let d = run(&inst, inv("power.battery.show")).await.unwrap();
+    assert!(d.feedback.is_none(), "화면이 답이다");
+    let r = d.result.unwrap();
+    assert_eq!((&r["percent"], &r["status"], &r["cycle_count"]), (&json!(76.0), &json!("discharging"), &json!(120)));
+    let vm = te.sink.last("sheet").unwrap();
+    let row = |id: &str| {
+        let rows = vm["sections"].as_array().unwrap().iter().flat_map(|s| s["rows"].as_array().unwrap());
+        rows.clone().find(|r| r["id"] == id).unwrap_or_else(|| panic!("{id}")).clone()
+    };
+    assert_eq!(vm["value"], json!("76%"));
+    assert_eq!(row("time_left")["value"], json!("2시간 30분"));
+    assert_eq!(row("power")["value"], json!("12.3 W"));
+    assert_eq!(row("temperature")["value"], json!("—"));
+    assert_eq!(row("adapter")["value"], json!("—"));
+    assert_eq!(row("cycles")["value"], json!("120"));
+    assert_eq!(row("condition")["value"], json!("서비스 권장"));
+    // 명령줄에는 글로 답한다.
+    let d = run(&inst, Invocation::new("power.battery.show", Origin::Cli)).await.unwrap();
+    assert_eq!(d.feedback.unwrap().text.key, "power.battery.summary.discharging");
+}
+
+/// FR-PWR-036: 배터리가 없으면 커맨드를 숨기고 잠자기 방지는 그대로 동작한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_036_no_battery_hides_battery_parts() {
+    let fake = Fake::new(Profile::Macos);
     fake.with(|w| w.battery.present = false);
-    assert!(matches!(run(&inst, inv("power.battery.show")).await, Err(CommandError::Unavailable { .. })));
+    let (inst, te) = start(&fake, "[charge]\nenabled = true").await;
+    settle().await;
+    let hidden: Vec<String> = serde_json::from_value(te.env.bus.get("command.absent.power").unwrap()).unwrap();
+    assert!(hidden.contains(&"power.battery.show".to_string()) && hidden.contains(&"power.charge.top-up".to_string()));
+    assert!(!hidden.iter().any(|c| c.starts_with("power.awake")));
+    for c in ["power.battery.show", "power.charge.top-up"] {
+        assert!(matches!(run(&inst, inv(c)).await, Err(CommandError::Unavailable { reason, .. })
+            if reason.key == "power.battery.none"));
+    }
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    assert_eq!(fake.active_assertions().len(), 1);
+    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    assert_eq!(tiles.len(), 1);
 }
 
 /// 매니페스트: §5 커맨드 전체, 문구 키(ko·en), 충전 커맨드 위험도.
 #[test]
 fn manifest_is_complete_and_localized() {
     let m = PowerModule.manifest();
-    assert_eq!(m.commands.len(), 11);
+    assert_eq!(m.commands.len(), 12, "§5의 11개와 화면 의도");
     let cat = Catalog::builtin();
-    for c in &m.commands {
+    for c in m.commands.iter().filter(|c| !c.hidden) {
         for lang in Lang::ALL {
             assert!(cat.has(lang, &c.title.key), "{lang:?} {}", c.title.key);
             assert!(cat.has(lang, &c.description.key), "{lang:?} {}", c.description.key);
@@ -406,7 +617,7 @@ async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
     let before = subtitle();
     te.env.bus.set("ui.panel.visible", json!(true));
     advance(1).await;
-    assert_eq!(te.env.scheduler.active(), 2);
+    assert_eq!(te.env.scheduler.active(), 3, "만료, 남은 시간 갱신, 공유 샘플러");
     advance(3600).await;
     assert_ne!(subtitle(), before);
     te.env.bus.set("ui.panel.visible", json!(false));
@@ -415,4 +626,23 @@ async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
     inst.stop().await;
     assert_eq!(te.env.bus.get("power.awake.active"), Some(json!(false)));
     assert_eq!(te.env.bus.get("ui.tiles.power"), Some(json!([])));
+}
+
+/// OS가 거절하면 켜졌다고 하지 않는다. 다음 시도는 정상 동작한다 (FR-PWR-012).
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_012_refused_assertion_is_an_error() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "").await;
+    for cmd in ["power.awake.start", "power.awake.toggle"] {
+        fake.fail_next("power", x_pal::PalError::Os("시험".into()));
+        let r = run(&inst, inv(cmd)).await;
+        assert!(matches!(r, Err(CommandError::Failed { .. })), "{cmd}");
+        settle().await;
+        assert!(!active(&te), "{cmd}");
+        run(&inst, inv(cmd)).await.unwrap();
+        settle().await;
+        assert!(active(&te), "{cmd}");
+        run(&inst, inv("power.awake.stop")).await.unwrap();
+        settle().await;
+    }
 }

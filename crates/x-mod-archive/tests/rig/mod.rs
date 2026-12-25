@@ -97,7 +97,7 @@ impl Launcher for Threads {
                 let _ = tx.send(&FromWorker::Hello { version: x_ipc::PROTOCOL_VERSION });
                 let _ = rx.recv::<x_ipc::archive::ToWorker>();
             } else {
-                let _ = x_archive::worker::run(tx.clone(), rx, &|_| Ok(None));
+                let _ = x_archive::worker::run(tx.clone(), rx, &|_| Ok(None), &x_archive::media::decode_portable);
             }
             tx.shutdown();
         });
@@ -145,6 +145,11 @@ impl Rig {
     }
 
     pub async fn with(memory: Arc<Volatile>) -> Self {
+        Self::build(memory, Duration::from_secs(10)).await
+    }
+
+    /// `long_after`가 지난 작업은 시스템 알림을 보낸다.
+    pub async fn build(memory: Arc<Volatile>, long_after: Duration) -> Self {
         let rt = tokio::runtime::Handle::current();
         let fake = Fake::new(Profile::Macos);
         let platform = fake.platform();
@@ -176,7 +181,7 @@ impl Rig {
             tasks: TaskSet::new("archive", Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")), account.clone(), rt),
             account,
         };
-        let factory = ArchiveModule { memory: memory.clone(), launcher: launcher.clone() };
+        let factory = ArchiveModule { memory: memory.clone(), launcher: launcher.clone(), long_after };
         let module = factory.start(ctx).await.unwrap();
         let answer: Arc<Mutex<Answer>> = Arc::new(Mutex::new(Box::new(|_, _| None)));
         let (up, mut down) = tokio::sync::mpsc::unbounded_channel();

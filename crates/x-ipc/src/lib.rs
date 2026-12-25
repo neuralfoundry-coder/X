@@ -9,6 +9,10 @@ pub mod archive;
 #[cfg(unix)]
 mod channel;
 mod frame;
+#[cfg(unix)]
+pub mod launch;
+#[cfg(unix)]
+pub mod media;
 
 #[cfg(unix)]
 pub use channel::{Receiver, Sender, WorkerProcess, channel, stdin_channel};

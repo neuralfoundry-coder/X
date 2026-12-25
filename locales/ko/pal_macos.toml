@@ -1,2 +1,37 @@
 [pal.macos]
 paste_accessibility = "붙여넣기를 하려면 접근성 권한이 필요합니다"
+screen_recording = "화면을 캡처하려면 화면 기록 권한이 필요합니다"
+microphone = "마이크를 녹음하려면 마이크 권한이 필요합니다"
+camera = "웹캠을 쓰려면 카메라 권한이 필요합니다"
+no_media_device = "연결된 장치가 없습니다"
+menubar_accessibility = "메뉴바 항목을 읽고 누르려면 접근성 권한이 필요합니다"
+menubar_hide = "macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 방법을 제공하지 않습니다. 검색과 클릭 대행은 쓸 수 있습니다"
+menubar_reorder = "macOS 27은 다른 앱의 메뉴바 항목을 옮기는 공개 방법을 제공하지 않습니다. ⌘을 누른 채 직접 끌 수 있습니다"
+menubar_spacing = "macOS는 항목 간격을 바꾸는 공개 설정을 제공하지 않습니다"
+menubar_image = "이 버전에서는 항목 이미지 대신 앱 아이콘을 보여줍니다"
+menubar_pointer = "이 버전에서는 숨긴 항목이 없어 포인터로 드러낼 것이 없습니다"
+menubar_locked = "macOS가 고정한 항목이라 대신 누를 수 없습니다"
+menubar_offscreen_click = "가려진 항목은 일반 클릭만 할 수 있습니다"
+
+[pal.sensors]
+no_hardware = "이 기기에는 해당 하드웨어가 없습니다"
+unverified_os = "이 OS 버전에서 아직 검증되지 않았습니다"
+
+[pal.processes]
+not_permitted = "이 프로세스를 끝낼 권한이 없습니다"
+
+[pal.power]
+nudge_accessibility = "포인터를 움직이려면 손쉬운 사용 권한이 필요합니다"
+
+[pal.notifications]
+not_bundled = "앱으로 실행할 때만 시스템 알림을 보낼 수 있습니다"
+denied = "시스템 설정에서 X의 알림이 꺼져 있습니다"
+
+[pal.charge]
+no_battery = "이 기기에는 배터리가 없습니다"
+intel = "Intel Mac에서는 충전 상한을 바꿀 수 없습니다"
+os_too_old = "충전 상한은 더 새로운 macOS가 필요합니다"
+shortcuts_missing = "충전 상한을 바꿀 단축어가 없습니다"
+shortcuts_howto = "단축어 앱에서 '충전 상한 설정' 동작으로 X Charge 80, 85, 90, 95, 100이라는 단축어를 만드세요"
+value_not_supported = "이 기기에서 고를 수 없는 상한입니다"
+lid_helper = "덮개를 닫은 채 깨어 있으려면 관리자 권한 헬퍼가 필요합니다"

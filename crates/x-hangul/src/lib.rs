@@ -335,8 +335,14 @@ pub fn query_forms(q: &str, layout_correction: bool, choseong_enabled: bool) -> 
         if layout_correction && let Some(en) = hangul_to_qwerty(&text) {
             forms.push(QueryForm { kind: FormKind::Text, text: en, multiplier: 0.8 });
         }
-    } else if layout_correction && let Some(j) = qwerty_to_jamo(&text) {
-        forms.push(QueryForm { kind: FormKind::Jamo, text: j, multiplier: 0.8 });
+    } else if layout_correction {
+        // Shift로 치는 글자(ㅆ, ㅖ 등)가 있으므로 대소문자를 지우기 전 글로 바꾼다.
+        // Caps Lock이 켜져 있었을 수도 있어 소문자로 본 해석도 함께 둔다.
+        let shifted = qwerty_to_jamo(q);
+        let plain = qwerty_to_jamo(&text).filter(|p| Some(p) != shifted.as_ref());
+        for j in shifted.into_iter().chain(plain) {
+            forms.push(QueryForm { kind: FormKind::Jamo, text: j, multiplier: 0.8 });
+        }
     }
     forms
 }
@@ -357,6 +363,17 @@ mod tests {
     #[test]
     fn partial_syllable_is_prefix() {
         assert!(jamo("카카오톡").starts_with(&jamo("캌")));
+    }
+
+    #[test]
+    fn shifted_keys_survive_correction_fr_lau_033() {
+        let jamo_forms = |q: &str| -> Vec<String> {
+            query_forms(q, true, true).into_iter().filter(|f| f.kind == FormKind::Jamo).map(|f| f.text).collect()
+        };
+        assert!(jamo_forms("rPtksrl").contains(&jamo("계산기")));
+        assert!(jamo_forms("skfTl").contains(&jamo("날씨")));
+        assert!(jamo_forms("ZKZKDH").contains(&jamo("카카오")), "Caps Lock");
+        assert_eq!(jamo_forms("zkzkdh").len(), 1);
     }
 
     #[test]

@@ -6,7 +6,9 @@
 //! - [`manager`]: 수명주기, 지연 로드, 패닉 격리 (07 §5.2–5.4)
 //! - [`bus`]: 신호 저장소와 이벤트 버스
 //! - [`scheduler`]: 타이머 코얼레싱 (07 §6)
+//! - [`sampler`]: 지표를 나눠 읽는 공유 샘플러 (07 §6)
 //! - [`accounting`]: 모듈별 리소스 회계 (07 §5.5)
+//! - [`signal`]: 신호의 타입과 등록부 (specs/09 §9)
 //! - [`store`]: 복구 장부와 모듈 상태 저장 인터페이스 (07 §5.1)
 #![forbid(unsafe_code)]
 
@@ -14,9 +16,13 @@ pub mod accounting;
 pub mod args;
 pub mod bus;
 pub mod command;
+pub mod input_store;
 pub mod manager;
+pub mod metrics;
 pub mod module;
+pub mod sampler;
 pub mod scheduler;
+pub mod signal;
 pub mod store;
 pub mod tasks;
 

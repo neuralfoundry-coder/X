@@ -10,7 +10,8 @@ use futures::FutureExt;
 use parking_lot::Mutex;
 use serde::Serialize;
 use x_pal::input::{
-    Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, ScrollRule, hook_queue,
+    CLASS_SLOTS, Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, InputTable,
+    MouseChord, hook_queue,
 };
 use x_pal::{Capability, PalResult};
 
@@ -348,7 +349,7 @@ impl ModuleManager {
         let instance = self.ensure_loaded(&module).await?;
         let account = self.env.accounting.account(&module);
         let start = Instant::now();
-        let r = AssertUnwindSafe(instance.handle(inv)).catch_unwind().await;
+        let r = AssertUnwindSafe(account.meter(instance.handle(inv))).catch_unwind().await;
         account.invocation(start.elapsed().as_nanos() as u64);
         match r {
             Ok(r) => r,
@@ -520,9 +521,26 @@ struct Contrib {
     sequences: Sequences,
     paused: bool,
     passthrough: Vec<(String, Option<Chord>)>,
-    scroll_enabled: bool,
-    scroll_default: ScrollRule,
-    scroll_by_app: HashMap<String, ScrollRule>,
+    /// 키 사본을 받을 때의 제외 앱. `None`이면 사본을 만들지 않는다 (FR-LAU-096).
+    key_copy: Option<Vec<String>>,
+    mouse_hotkeys: HashMap<MouseChord, u32>,
+    /// 입력 모듈이 켜져 있는가. 마우스 단축키는 그때만 동작한다 (FR-CMD-019).
+    input_active: bool,
+    input: Option<InputTable>,
+    /// `input`의 앱 칸 1, 2, …에 해당하는 앱.
+    input_apps: Vec<String>,
+    drag: DragSpec,
+}
+
+/// 창 드래그 구독 (창 모듈, specs/02 §8.2).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DragSpec {
+    /// 왼쪽 버튼 드래그 후보를 알린다.
+    pub candidate: bool,
+    /// 수식키 드래그의 조합.
+    pub modifier: Option<x_pal::input::Mods>,
+    pub modifier_ignore: Vec<String>,
+    pub min_move_us: u64,
 }
 
 /// 순차 단축키 표 (FR-CMD-018).
@@ -540,7 +558,11 @@ pub struct InputService {
     combo: Mutex<EmergencyCombo>,
     contrib: Mutex<Contrib>,
     subscribers: Arc<Mutex<Vec<HookSubscriber>>>,
+    /// 키 사본을 받는 곳은 하나뿐이다. 다른 구독자에게는 넘기지 않는다.
+    key_listener: Arc<Mutex<Option<HookSubscriber>>>,
     slots: Mutex<HashMap<String, u32>>,
+    /// 바꿔 끼운 옛 판정 테이블. 훅이 쓰지 않는 것이 확인된 뒤 여기서 해제한다 (콜백에서 해제하지 않는다).
+    retired: Mutex<Vec<Arc<HookTable>>>,
     drain: Mutex<Option<(std::thread::Thread, Arc<AtomicBool>)>>,
 }
 
@@ -558,7 +580,9 @@ impl InputService {
             combo: Mutex::new(EmergencyCombo::default()),
             contrib: Mutex::default(),
             subscribers: Arc::default(),
+            key_listener: Arc::default(),
             slots: Mutex::default(),
+            retired: Mutex::default(),
             drain: Mutex::new(None),
         })
     }
@@ -613,15 +637,90 @@ impl InputService {
         self.contrib.lock().paused
     }
 
-    /// 스크롤 변환 규칙 (입력 모듈).
-    pub fn set_scroll(&self, enabled: bool, default: ScrollRule, by_app: HashMap<String, ScrollRule>) -> PalResult<()> {
-        {
-            let mut c = self.contrib.lock();
-            c.scroll_enabled = enabled;
-            c.scroll_default = default;
-            c.scroll_by_app = by_app;
-        }
+    /// 마우스 버튼 단축키 (커맨드 시스템, FR-INP-057·FR-CMD-019). 슬롯은 [`Self::set_hotkeys`]와 같은 번호 공간이고
+    /// 같은 [`HookMsg::Hotkey`]로 온다. 가운데 버튼 이상만 받는다. 입력 모듈이 꺼져 있으면 동작하지 않는다.
+    pub fn set_mouse_hotkeys(&self, hotkeys: HashMap<MouseChord, u32>) -> PalResult<()> {
+        self.contrib.lock().mouse_hotkeys = hotkeys;
         self.apply()
+    }
+
+    /// 키 사본 받기 (스니펫 자동 확장). `None`이면 구독을 해제하고, 다른 구독이 없으면 훅도 제거한다.
+    pub fn set_key_listener(&self, listener: Option<HookSubscriber>, excluded_apps: Vec<String>) -> PalResult<()> {
+        self.contrib.lock().key_copy = listener.is_some().then_some(excluded_apps);
+        *self.key_listener.lock() = listener;
+        self.apply()
+    }
+
+    /// 녹화 중 키·클릭 관찰을 켜고 끈다 (FR-CAP-060). 켜려면 훅 권한이 필요하다.
+    pub fn set_observe(&self, on: bool) -> PalResult<()> {
+        self.shared.observe.store(on, Ordering::Relaxed);
+        let r = self.apply();
+        if r.is_err() {
+            self.shared.observe.store(false, Ordering::Relaxed);
+        }
+        r
+    }
+
+    /// 입력 변환 표 (입력 모듈). `apps[i]`는 표의 앱 칸 `i + 1`이다. `track_display`면 포인터가 있는
+    /// 디스플레이가 바뀔 때 [`HookMsg::DisplayChanged`]를 보낸다. `None`이면 변환이 없다.
+    pub fn set_transform(&self, table: Option<InputTable>, apps: Vec<String>, track_display: bool) -> PalResult<()> {
+        let track_device = table.as_ref().is_some_and(|t| t.device_slots as usize > CLASS_SLOTS);
+        let release = {
+            let mut c = self.contrib.lock();
+            let release = c.input.is_some() && table.is_none();
+            c.input = table;
+            c.input_apps = apps;
+            release
+        };
+        let display_changed = self.shared.track_display.swap(track_display, Ordering::AcqRel) != track_display;
+        let device_changed = self.shared.track_device.swap(track_device, Ordering::AcqRel) != track_device;
+        let reinstall = (display_changed || device_changed) && self.hub.installed();
+        self.apply()?;
+        if release {
+            self.hub.release_synthesized();
+        }
+        // 포인터 이동 구독과 장치 판별은 설치할 때 정한다.
+        if reinstall && self.hub.installed() {
+            self.reinstall()?;
+        }
+        Ok(())
+    }
+
+    /// 창 드래그 구독 (창 모듈). 드래그 이벤트는 구독이 있을 때만 OS에서 받으므로,
+    /// 구독이 생기거나 없어지면 훅을 다시 설치한다.
+    pub fn set_drag(&self, drag: DragSpec) -> PalResult<()> {
+        let was = self.shared.table.load().drag.active();
+        self.contrib.lock().drag = drag;
+        let installed = self.hub.installed();
+        self.apply()?;
+        if installed && self.hub.installed() && was != self.shared.table.load().drag.active() {
+            self.reinstall()?;
+        }
+        Ok(())
+    }
+
+    /// 입력 모듈이 변환을 맡고 있는가. 꺼지면 마우스 단축키도 멈춘다.
+    pub fn set_input_active(&self, active: bool) -> PalResult<()> {
+        self.contrib.lock().input_active = active;
+        self.apply()
+    }
+
+    /// 스크롤·버튼 변환만 잠시 멈춘다 (전체 화면 앱, FR-INP-034).
+    pub fn set_suspended(&self, suspended: bool) {
+        self.shared.suspended.store(suspended, Ordering::Release);
+    }
+
+    /// 잠자기에서 깨어난 뒤 훅이 살아 있는지 한 번 확인하고, 끊겼으면 다시 설치한다 (specs/07 §11).
+    pub fn check_alive(&self) -> PalResult<()> {
+        if self.hub.installed() && !self.hub.alive() {
+            self.shared.reinstall_count.fetch_add(1, Ordering::Relaxed);
+            self.reinstall()?;
+            let list = self.subscribers.lock().clone();
+            for s in &list {
+                s(HookMsg::HookReinstalled);
+            }
+        }
+        Ok(())
     }
 
     /// 활성 앱이 바뀜. 콜백은 OS에 묻지 않고 이 슬롯만 본다.
@@ -670,18 +769,30 @@ impl InputService {
             sequence_next: c.sequences.next.clone(),
             sequence_timeout_us: c.sequences.timeout_us,
             hotkeys_paused: c.paused,
-            scroll_enabled: c.scroll_enabled,
-            scroll_default: c.scroll_default,
+            mouse_hotkeys: if c.input_active { c.mouse_hotkeys.clone() } else { HashMap::new() },
+            input: c.input.clone(),
             ..Default::default()
         };
         let passthrough = c.passthrough.clone();
-        let by_app = c.scroll_by_app.clone();
+        let key_copy = c.key_copy.clone();
+        let input_apps = c.input_apps.clone();
+        let drag = c.drag.clone();
         drop(c);
+        t.drag = x_pal::drag::DragTable {
+            candidate: drag.candidate,
+            modifier: drag.modifier,
+            modifier_ignore: drag.modifier_ignore.iter().map(|a| self.slot(a)).collect(),
+            min_move_us: drag.min_move_us,
+        };
         for (app, chord) in passthrough {
             t.passthrough.insert((self.slot(&app), chord));
         }
-        for (app, rule) in by_app {
-            t.scroll_by_app.insert(self.slot(&app), rule);
+        if let Some(input) = &mut t.input {
+            input.apps = input_apps.iter().zip(1u16..).map(|(app, i)| (self.slot(app), i)).collect();
+        }
+        if let Some(excluded) = key_copy {
+            t.key_copy = true;
+            t.key_copy_excluded = excluded.iter().map(|a| self.slot(a)).collect();
         }
         t
     }
@@ -689,8 +800,13 @@ impl InputService {
     /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
     fn apply(&self) -> PalResult<()> {
         let table = self.build_table();
-        let needs = table.needs_hook();
-        self.shared.table.store(Arc::new(table));
+        let needs = table.needs_hook() || self.shared.observe.load(Ordering::Relaxed);
+        {
+            let old = self.shared.table.swap(Arc::new(table));
+            let mut retired = self.retired.lock();
+            retired.push(old);
+            retired.retain(|t| Arc::strong_count(t) > 1);
+        }
         match (needs, self.hub.installed()) {
             (true, false) => self.install(),
             (false, true) => {
@@ -711,7 +827,9 @@ impl InputService {
         let (producer, mut consumer) = hook_queue();
         let stop = Arc::new(AtomicBool::new(false));
         let subs = self.subscribers.clone();
+        let keys = self.key_listener.clone();
         let shared = self.shared.clone();
+        let hub = self.hub.clone();
         let stop2 = stop.clone();
         let handle = std::thread::Builder::new()
             .name("x-input-drain".into())
@@ -723,12 +841,30 @@ impl InputService {
                         let mut any = false;
                         while let Ok(msg) = consumer.pop() {
                             any = true;
+                            if matches!(msg, HookMsg::Key { .. } | HookMsg::KeyReset) {
+                                let l = keys.lock().clone();
+                                if let Some(l) = l {
+                                    l(msg);
+                                }
+                                continue;
+                            }
+                            // 비상 해제: 입력 모듈이 없어도 눌린 합성 입력을 뗀다 (FR-INP-069).
+                            if msg == HookMsg::Bypassed {
+                                hub.release_synthesized();
+                            }
                             let list = subs.lock().clone();
                             for s in &list {
                                 s(msg);
                             }
                         }
                         shared.mark_drained(crate::monotonic_us());
+                        if shared.release_needed.swap(false, Ordering::AcqRel) {
+                            hub.release_synthesized();
+                            let list = subs.lock().clone();
+                            for s in &list {
+                                s(HookMsg::ReleaseHeld);
+                            }
+                        }
                         // mark 직후 들어온 항목이 있으면 한 번 더 비운다.
                         if !any || consumer.is_empty() {
                             break;

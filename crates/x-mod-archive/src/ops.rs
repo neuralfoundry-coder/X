@@ -3,11 +3,13 @@
 //! 압축 파일의 바이트는 여기서 해석하지 않는다. 워커가 보낸 이름은 화면과 충돌 검사에만 쓰고,
 //! 무엇을 옮길지는 스테이징 폴더를 직접 읽어 정한다.
 
+use std::collections::VecDeque;
 use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
 use x_core::{CommandError, ModuleContext};
@@ -35,7 +37,13 @@ pub struct Core {
     pub browsers: crate::browse::Browsers,
     /// 마지막 결과의 위치 ("폴더 열기").
     pub last: Mutex<Option<PathBuf>>,
+    /// 최근 작업의 결과 위치. 알림을 누르면 그 작업의 것을 연다.
+    pub results: Mutex<VecDeque<(String, PathBuf)>>,
+    /// 이만큼 걸린 작업은 시스템 알림으로도 알린다.
+    pub long_after: Duration,
 }
+
+const RESULTS: usize = 20;
 
 /// 어디에 푸는가.
 #[derive(Clone, Debug)]
@@ -440,18 +448,60 @@ impl Core {
     }
 
     /// 작업의 끝을 목록에 적는다.
-    fn settle<T>(&self, job: &Job, r: &Res<T>, done: impl FnOnce(&T) -> (LocalizedText, Vec<String>)) {
+    fn settle<T>(
+        &self,
+        job: &Job,
+        r: &Res<T>,
+        done: impl FnOnce(&T) -> (LocalizedText, Vec<String>, Option<&PathBuf>),
+    ) {
         let l = &self.ctx.env.localizer;
         match r {
             Ok(v) => {
-                let (t, notes) = done(v);
+                let (t, notes, made) = done(v);
                 self.jobs.finish(job, Phase::Done, l.render(&t), notes);
+                if let Some(p) = made {
+                    let mut l = self.results.lock();
+                    if l.len() == RESULTS {
+                        l.pop_front();
+                    }
+                    l.push_back((job.id.clone(), p.clone()));
+                }
+                self.tell(job, made.is_some());
             }
             Err(CommandError::Cancelled) => {
                 self.jobs.finish(job, Phase::Cancelled, l.text("archive.phase.cancelled"), vec![]);
             }
-            Err(e) => self.jobs.finish(job, Phase::Failed, l.render(&e.message()), vec![]),
+            Err(e) => {
+                self.jobs.finish(job, Phase::Failed, l.render(&e.message()), vec![]);
+                self.tell(job, false);
+            }
         }
+    }
+
+    /// 오래 걸린 작업은 자리를 비웠을 수 있으니 시스템 알림으로도 알린다 (FR-ARC-066).
+    /// HUD는 커맨드의 결과가 따로 띄운다. 알림을 보낼 수 없어도 작업의 결과는 바뀌지 않는다.
+    fn tell(&self, job: &Job, reveal: bool) {
+        if job.active() < self.long_after {
+            return;
+        }
+        let (command, args) = if reveal {
+            ("archive.job.reveal", serde_json::json!({ "id": job.id }).to_string())
+        } else {
+            ("archive.job.show", String::new())
+        };
+        let n = x_pal::Notification {
+            id: format!("archive.job.{}", job.id),
+            title: job.title.clone(),
+            body: job.detail_text(),
+            command: command.into(),
+            args_json: args,
+        };
+        let ctx = self.ctx.clone();
+        self.ctx.tasks.spawn(async move {
+            if ctx.blocking(move |p| p.notifications.post(&n)).await.is_err() {
+                tracing::info!("시스템 알림을 보내지 못해 HUD만 띄운다");
+            }
+        });
     }
 
     // ───────────────────────────── 해제 ─────────────────────────────
@@ -460,7 +510,7 @@ impl Core {
         let name = file_name(&req.path);
         let job = self.jobs.add(name.clone(), "icon.archive.extract");
         let r = self.extract_job(&job, &name, req).await;
-        self.settle(&job, &r, |x| (self.extracted_text(x), self.notes(&x.report, &x.published)));
+        self.settle(&job, &r, |x| (self.extracted_text(x), self.notes(&x.report, &x.published), Some(&x.dest)));
         r
     }
 
@@ -777,7 +827,7 @@ impl Core {
             self.run_to_end(&job, &mut s, &name, &mut Answers::default(), interactive).await
         };
         let r = self.until_cancelled(&job, work).await;
-        self.settle(&job, &r, |r| (Self::verified_text(&name, r), self.notes(r, &Published::default())));
+        self.settle(&job, &r, |r| (Self::verified_text(&name, r), self.notes(r, &Published::default()), None));
         r
     }
 
@@ -837,7 +887,9 @@ impl Core {
         let wanted = format!("{}.{}", self.archive_stem(&req.paths), format.id());
         let job = self.jobs.add(wanted.clone(), "icon.archive.create");
         let r = self.create_job(&job, format, &wanted, req).await;
-        self.settle(&job, &r, |c| (Self::created_text(c), self.notes(&c.report, &Published::default())));
+        self.settle(&job, &r, |c| {
+            (Self::created_text(c), self.notes(&c.report, &Published::default()), c.files.first())
+        });
         r
     }
 
@@ -937,7 +989,9 @@ impl Core {
             self.produce(&job, kind, sources, &dest, &wanted, interactive, false).await
         }
         .await;
-        self.settle(&job, &r, |c| (Self::created_text(c), self.notes(&c.report, &Published::default())));
+        self.settle(&job, &r, |c| {
+            (Self::created_text(c), self.notes(&c.report, &Published::default()), c.files.first())
+        });
         r
     }
 }

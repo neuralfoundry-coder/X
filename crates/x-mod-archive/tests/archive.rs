@@ -5,6 +5,7 @@
 mod common;
 mod rig;
 
+use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
@@ -12,7 +13,7 @@ use std::time::Duration;
 use common::{RawZip, Tmp, ZipEntry, paths};
 use rig::*;
 use serde_json::{Value, json};
-use x_core::{CommandError, FeedbackKind, Origin};
+use x_core::{ArgValue, CommandError, FeedbackKind, Invocation, Origin};
 use x_ipc::archive::*;
 use x_mod_archive::memory::{ArchiveMemory, SavedPassword, Volatile, save_passwords};
 
@@ -716,4 +717,75 @@ async fn relative_and_missing_paths_are_refused() {
     ));
     let e = r.run("archive.extract.smart", &[std::path::Path::new("/nonexistent/a.zip")], Origin::Cli).await;
     assert_eq!(e.unwrap_err().message().key, "archive.error.not_found");
+}
+
+async fn until(f: impl Fn() -> bool) {
+    for _ in 0..500 {
+        if f() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("기다리던 일이 일어나지 않았다");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fr_arc_066_long_jobs_post_a_notification_that_opens_their_result() {
+    let t = Tmp::new();
+    let quick = Rig::new().await;
+    let z = t.write("a.zip", &zip(&[("a", "1"), ("b", "2")]));
+    let y = t.write("b.zip", &zip(&[("a", "1"), ("b", "2")]));
+    quick.run("archive.extract.smart", &[&z], Origin::Palette).await.unwrap();
+    assert!(quick.fake.notifications().is_empty(), "짧은 작업은 HUD만");
+
+    let r = Rig::build(Default::default(), Duration::ZERO).await;
+    r.config("[extract]\nconflict = \"rename\"").await;
+    r.run("archive.extract.smart", &[&z], Origin::Palette).await.unwrap();
+    until(|| r.fake.notifications().len() == 1).await;
+    let first = r.fake.notifications().remove(0);
+    assert!(first.body.contains("a 2"), "{first:?}");
+    assert_eq!(first.command, "archive.job.reveal");
+    r.run("archive.extract.smart", &[&y], Origin::Palette).await.unwrap();
+    until(|| r.fake.notifications().len() == 2).await;
+    // 나중 작업이 끝난 뒤에 눌러도 그 알림의 결과를 연다.
+    let args: Value = serde_json::from_str(&first.args_json).unwrap();
+    let id = ArgValue::Str(args["id"].as_str().unwrap().into());
+    r.handle(Invocation::new(first.command.as_str(), Origin::Panel).with_arg("id", id)).await.unwrap();
+    assert_eq!(r.opened(), [t.path("a 2").to_str().unwrap()]);
+    // 실패도 알린다. 알림을 보낼 수 없어도 결과는 그대로다.
+    let bad = t.write("bad.zip", b"PK\x03\x04 broken");
+    assert!(r.run("archive.extract.smart", &[&bad], Origin::Palette).await.is_err());
+    r.fake.set_capability("notifications", x_pal::Capability::unsupported("pal.common.unsupported"));
+    r.run("archive.extract.smart", &[&z], Origin::Palette).await.unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fr_arc_085_commands_use_the_file_manager_selection() {
+    let (t, r) = (Tmp::new(), Rig::new().await);
+    r.config("[extract]\nconflict = \"rename\"").await;
+    let z = t.write("z.zip", &zip(&[("a", "1"), ("b", "2")]));
+    let note = t.write("note.txt", b"x");
+    let select = |v: Vec<&Path>| {
+        let files = v.iter().map(|p| p.to_str().unwrap().to_string()).collect();
+        r.fake.with(|w| w.launcher.selection = x_pal::Selected { text: None, files });
+    };
+    select(vec![&z, &note]);
+    r.run("archive.extract.smart", NONE, Origin::Palette).await.unwrap();
+    assert!(t.path("z/a").exists(), "압축 파일만 푼다");
+    select(vec![&note]);
+    r.run("archive.create.quick", NONE, Origin::Palette).await.unwrap();
+    assert_eq!(paths(t.0.path()).iter().filter(|p| p.starts_with("note") && p.ends_with(".zip")).count(), 1);
+    assert_eq!(r.sink.count("archive_pick"), 0);
+    // 바깥 호출은 화면의 선택을 쓰지 않는다.
+    assert!(r.run("archive.create.quick", NONE, Origin::Cli).await.is_err());
+    // 권한이 없으면 파일 고르기로 넘어간다.
+    let p = z.clone();
+    r.answer(move |k, _| (k == "archive_pick").then(|| json!({ "paths": [p] })));
+    r.fake.set_capability(
+        "selection",
+        x_pal::Capability::blocked("x", x_pal::Remedy::GrantPermission(x_pal::Permission::Accessibility)),
+    );
+    r.run("archive.extract.smart", NONE, Origin::Palette).await.unwrap();
+    assert!(t.path("z 2/a").exists());
+    assert_eq!(r.sink.count("archive_pick"), 1);
 }

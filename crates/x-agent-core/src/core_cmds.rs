@@ -93,6 +93,7 @@ impl CoreHandler for SettingsHandler {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         let a = agent(&self.0)?;
         match inv.command.as_str() {
+            "settings.preset.bind" => crate::menubar_host::internal(&a, &inv).await,
             "settings.window.open" => {
                 a.settings.open(&a, inv.str_arg("path"));
                 Ok(Done::ok())
@@ -105,6 +106,7 @@ impl CoreHandler for SettingsHandler {
                         "input-monitoring" => vec![x_pal::Permission::InputMonitoring],
                         "screen-recording" => vec![x_pal::Permission::ScreenRecording],
                         "accessibility" => vec![x_pal::Permission::Accessibility],
+                        "location" => vec![x_pal::Permission::Location],
                         _ => vec![x_pal::Permission::Accessibility, x_pal::Permission::InputMonitoring],
                     };
                     let missing: Vec<_> =
@@ -136,6 +138,19 @@ impl CoreHandler for SettingsHandler {
                 a.shell.request(ShellRequest::RevealFile {
                     path: a.config.file_path(x_config::ConfigFile::Config).display().to_string(),
                 });
+                Ok(Done::ok())
+            }
+            "settings.config.set" => {
+                // 바깥(CLI·URL·확장)에서는 부를 수 없다. CLI에는 자기 설정 명령이 있다.
+                if inv.origin != Origin::Internal {
+                    return Err(CommandError::Denied { reason: "error.command.internal_only".into() });
+                }
+                let key = inv.str_arg("key").unwrap_or_default();
+                let change = a
+                    .config
+                    .set(key, inv.str_arg("value").unwrap_or_default(), x_config::Target::Config)
+                    .map_err(|e| CommandError::Failed { reason: e.message() })?;
+                a.on_config_change(change).await;
                 Ok(Done::ok())
             }
             "settings.config.reload" => {

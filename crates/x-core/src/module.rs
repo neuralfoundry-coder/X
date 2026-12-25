@@ -57,6 +57,8 @@ pub struct ModuleManifest {
     pub unload_when_idle: bool,
     /// 기본으로 켜져 있는가.
     pub enabled_by_default: bool,
+    /// 팔레트에 결과를 주는 검색 제공자인가 (FR-LAU-047). 참이면 [`ModuleInstance::search`]를 구현한다.
+    pub search_provider: bool,
 }
 
 impl ModuleManifest {
@@ -72,7 +74,13 @@ impl ModuleManifest {
             system: false,
             unload_when_idle: false,
             enabled_by_default: true,
+            search_provider: false,
         }
+    }
+
+    /// 선언한 신호의 타입·단위·안정화 값 (FR-CTX-003). 등록부에 없는 ID는 빠진다.
+    pub fn signal_specs(&self) -> Vec<&'static crate::signal::SignalSpec> {
+        self.signals.iter().filter_map(|id| crate::signal::module_signal(id)).collect()
     }
 }
 
@@ -91,9 +99,52 @@ pub trait Invoker: Send + Sync {
 }
 
 /// 커맨드 목록 조회 (런처의 커맨드 소스, FR-LAU-040). 구현은 `x-command` 레지스트리.
+#[async_trait]
 pub trait CommandCatalog: Send + Sync {
     /// 현재 OS에서 보이는 커맨드 (`X` 등급과 숨김 제외).
     fn entries(&self) -> Vec<CommandEntry>;
+
+    /// 매니페스트에 검색 제공자를 선언한, 켜져 있는 모듈과 확장 (FR-LAU-047, 048).
+    fn providers(&self) -> Vec<ProviderInfo> {
+        Vec::new()
+    }
+
+    /// 제공자에게 묻는다. 빈 질의는 "제안"을 뜻한다 (FR-LAU-011). 시한은 부르는 쪽이 지킨다.
+    async fn search(&self, _provider: &str, _query: &str, _limit: usize) -> Vec<ProviderHit> {
+        Vec::new()
+    }
+
+    /// Pro 기능을 쓸 수 있는가.
+    fn pro(&self) -> bool {
+        false
+    }
+
+    /// `snippets.toml`, `quicklinks.toml`이 있는 설정 디렉터리.
+    fn config_dir(&self) -> Option<PathBuf> {
+        None
+    }
+}
+
+/// 검색 제공자 한 개. 확장은 ID가 `ext.`로 시작한다.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProviderInfo {
+    pub id: String,
+    pub title: LocalizedText,
+}
+
+/// 검색 제공자의 결과 한 줄. 고르면 `command`를 부른다.
+#[derive(Clone, Debug)]
+pub struct ProviderHit {
+    /// 제공자 안에서 유일하고 실행할 때마다 같은 값 (사용 기록의 키).
+    pub id: String,
+    pub title: String,
+    pub subtitle: String,
+    pub icon: String,
+    /// 제목 말고도 맞춰 볼 말 (다른 언어 이름 등).
+    pub keywords: Vec<String>,
+    pub command: Invocation,
+    /// 보조 액션 (이름, 커맨드).
+    pub actions: Vec<(String, Invocation)>,
 }
 
 /// 팔레트에 보일 커맨드 한 줄.
@@ -158,6 +209,23 @@ pub struct ModuleEnv {
     pub runtime: tokio::runtime::Handle,
 }
 
+/// 라이선스 상태 신호 (불리언).
+pub const SIGNAL_PRO: &str = "core.license.pro";
+/// 이 기기에 하드웨어가 없어 숨길 커맨드 ID 목록. 뒤에 모듈 ID를 붙인다 (FR-PWR-036).
+pub const SIGNAL_ABSENT: &str = "command.absent.";
+
+impl ModuleEnv {
+    /// 공유 샘플러 (FR-MON-020). 지표가 필요한 모듈은 PAL을 직접 읽지 말고 이것을 구독한다.
+    pub fn sampler(&self) -> crate::sampler::SharedSampler {
+        self.scheduler.sampler(&self.platform, &self.runtime)
+    }
+
+    /// Pro 기능을 쓸 수 있는가. 라이선스를 아는 쪽이 [`SIGNAL_PRO`]를 올린다. 없으면 Free다.
+    pub fn pro(&self) -> bool {
+        self.bus.get(SIGNAL_PRO) == Some(serde_json::Value::Bool(true))
+    }
+}
+
 impl std::fmt::Debug for ModuleEnv {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ModuleEnv").field("data_dir", &self.data_dir).finish_non_exhaustive()
@@ -189,7 +257,8 @@ impl ModuleContext {
     {
         self.account.pal_call();
         let p = self.env.platform.clone();
-        tokio::task::spawn_blocking(move || f(&p)).await.expect("블로킹 작업이 패닉했다")
+        let a = self.account.clone();
+        tokio::task::spawn_blocking(move || a.measure(|| f(&p))).await.expect("블로킹 작업이 패닉했다")
     }
 }
 
@@ -247,6 +316,12 @@ pub trait ModuleInstance: Send + Sync {
     /// 설정이 바뀌었을 때. 재시작 없이 반영한다.
     async fn on_config_changed(&self, _config: &toml::Value) -> Result<(), ModuleError> {
         Ok(())
+    }
+
+    /// 검색 제공자 (FR-LAU-047). 빈 질의에는 지금 상태에 맞는 제안을 준다.
+    /// 거르기와 순위는 런처가 하므로 후보를 넉넉히 돌려줘도 된다.
+    async fn search(&self, _query: &str, _limit: usize) -> Vec<ProviderHit> {
+        Vec::new()
     }
 
     async fn on_power_hint(&self, _hint: PowerHint) {}

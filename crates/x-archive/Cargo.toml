@@ -37,6 +37,7 @@ cab = "0.6"
 delharc = "0.8"
 udif = "0.7"
 hfsplus = "0.6"
+gif = "0.14"
 # 미리보기: 이미지는 워커 안에서만 해석한다
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico"] }
 

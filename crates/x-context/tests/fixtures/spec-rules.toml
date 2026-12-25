@@ -1,0 +1,68 @@
+[alias]
+office-dock = "17ef:30b4"
+zoom = { macos = "us.zoom.xos", windows = "Zoom.exe", linux = "us.zoom.Zoom" }
+
+[[rule]]
+id = "desk"
+name = "데스크 환경"
+kind = "state"
+while = "env.display.external >= 1 and env.power.source == 'ac'"
+settle = "5s"
+
+  [[rule.do]]
+  run = "window.layout.apply"
+  args = { name = "데스크" }
+  on_exit = "keep"                    # 창 배치는 되돌리지 않는다
+
+  [[rule.do]]
+  run = "power.awake.start"           # 종료 시 이 규칙이 만든 요청만 끝난다
+
+  [[rule.do]]
+  run = "power.charge.set-limit"      # privileged: 저장할 때 한 번 승인
+  args = { limit = "80%" }
+
+  [[rule.do]]
+  run = "context.profile.activate"    # menubar 덮어쓰기를 담은 프로필 (Pro)
+  args = { name = "넓은 화면" }
+
+[[rule]]
+id = "low-battery"
+name = "배터리 부족"
+kind = "state"
+while = "env.power.source == 'battery' and env.battery.percent <= 20"
+
+  [rule.hysteresis]
+  "env.battery.percent" = 5           # 25%를 넘어야 끝난다
+
+  [[rule.do]]
+  run = "power.awake.stop"
+  on_exit = "keep"
+
+  [[rule.do]]
+  run = "context.profile.activate"
+  args = { name = "저전력" }
+
+[[rule]]
+id = "dock-connected"
+name = "사무실 독 연결"
+kind = "event"
+on = "env.usb.devices contains @office-dock"
+if = "not env.session.locked"
+cooldown = "1m"
+notify = true
+
+  [[rule.do]]
+  run = "window.layout.apply"
+  args = { name = "사무실" }
+
+[[rule]]
+id = "travel-full-charge"
+name = "이동 중에는 완충"
+kind = "state"
+while = "env.power.source == 'ac' and env.wifi.ssid ?? '' not in ['', 'home-5g', 'office']"
+settle = "2m"
+priority = 20
+
+  [[rule.do]]
+  run = "power.charge.set-limit"
+  args = { limit = "100%" }

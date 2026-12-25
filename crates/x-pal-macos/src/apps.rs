@@ -147,6 +147,14 @@ impl Apps for MacApps {
         run_checked(Command::new("/usr/bin/open").arg("-b").arg(id))
     }
 
+    fn open_with(&self, id: &str, target: &str) -> PalResult<()> {
+        // `--` 뒤는 옵션으로 해석되지 않는다.
+        if id.is_empty() || id.starts_with('-') || target.is_empty() {
+            return Err(PalError::NotFound);
+        }
+        run_checked(Command::new("/usr/bin/open").arg("-b").arg(id).arg("--").arg(target))
+    }
+
     fn watch(&self, listener: Listener<()>) {
         let listener = Arc::new(listener);
         let l = listener.clone();

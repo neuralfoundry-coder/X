@@ -39,7 +39,7 @@ pub fn settings_manifest() -> ModuleManifest {
         ArgSpec::new(
             "module",
             ArgKind::Enum {
-                values: ["launcher", "window", "power", "input", "monitor", "archive"]
+                values: ["launcher", "window", "power", "input", "monitor", "menubar", "capture", "archive"]
                     .iter()
                     .map(|s| s.to_string())
                     .collect(),
@@ -47,7 +47,15 @@ pub fn settings_manifest() -> ModuleManifest {
         )
         .required()
     };
+    // 모듈이 설정 파일과 프리셋을 쓰는 통로. 코어 내부 호출만 받는다.
+    let internal = |id: &str, args: &[&str]| {
+        let mut c = CommandSpec::new(id, "icon.settings");
+        c.args = args.iter().map(|a| ArgSpec::new(a, ArgKind::String)).collect();
+        c.hidden = true;
+        c
+    };
     m.commands = vec![
+        internal("settings.preset.bind", &["name", "title", "command", "args", "chord"]),
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
@@ -62,6 +70,11 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
         CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
         CommandSpec::new("settings.config.reload", "icon.settings"),
+        // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
+        CommandSpec::new("settings.config.set", "icon.settings")
+            .hidden()
+            .arg(ArgSpec::new("key", ArgKind::String).required())
+            .arg(ArgSpec::new("value", ArgKind::String).required()),
         CommandSpec::new("settings.config.reset", "icon.settings")
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm),

@@ -177,7 +177,7 @@ fn sandbox_probe() {
     let port = std::env::var("X_PROBE_PORT").unwrap();
     // 격리 전에 연 핸들은 계속 쓸 수 있다.
     let mut held = File::open(root.join("outside.txt")).unwrap();
-    let r = enter(&Access { write: vec![root.join("staging")], read: vec![] }).unwrap();
+    let r = enter(&Access { write: vec![root.join("staging")], read: vec![], images: false }).unwrap();
     assert_eq!(r, Isolation::Isolated("sandbox_init"));
 
     let mut s = String::new();
@@ -199,7 +199,7 @@ fn sandbox_probe() {
     assert!(std::net::UdpSocket::bind("127.0.0.1:0").and_then(|u| u.send_to(b"x", "127.0.0.1:9")).is_err(), "UDP");
     assert!(Command::new("/usr/bin/true").status().is_err(), "프로세스 실행");
     // 다시 넓힐 수 없다.
-    assert!(enter(&Access { write: vec!["/".into()], read: vec![] }).is_err(), "격리 풀기");
+    assert!(enter(&Access { write: vec!["/".into()], read: vec![], images: false }).is_err(), "격리 풀기");
     println!("probe ok");
 }
 
@@ -210,4 +210,70 @@ fn channel_survives_a_noisy_peer() {
     let (_tx, mut rx) = channel(a).unwrap();
     (&b).write_all(&[3, 0, 0, 0, 250, 250, 250]).unwrap();
     assert!(rx.recv::<FromWorker>().is_err());
+}
+
+/// 진짜 워커를 띄우는 방법.
+struct Real;
+
+impl x_ipc::launch::Launcher for Real {
+    fn launch(&self, background: bool) -> std::io::Result<x_ipc::launch::Link> {
+        assert_own_build();
+        let (p, tx, rx) = WorkerProcess::spawn(Path::new(EXE), background)?;
+        Ok(x_ipc::launch::Link { tx, rx, worker: Box::new(p) })
+    }
+}
+
+/// FR-CAP-038: 사용자가 연 이미지는 격리된 프로세스에서 해독한다. 깨진 이미지는 오류일 뿐이다.
+#[cfg(target_os = "macos")]
+#[test]
+fn fr_cap_038_images_are_decoded_in_the_worker() {
+    use x_ipc::media::{MediaError, decode_bytes, decode_image};
+    let png = include_bytes!("../../../crates/x-pal-macos/src/capture/testdata/qr.png");
+    let t = tempfile::tempdir().unwrap();
+    let src = t.path().join("a.png");
+    std::fs::write(&src, png).unwrap();
+    let want = decode_bytes(&Real, png).unwrap();
+    assert_eq!((want.w, want.h), (222, 222));
+    let heic = t.path().join("a.heic");
+    let o = Command::new("/usr/bin/sips").args(["-s", "format", "heic"]).arg(&src).arg("--out").arg(&heic).output();
+    assert!(o.unwrap().status.success());
+    let got = decode_image(&Real, &File::open(&heic).unwrap()).unwrap();
+    assert_eq!((got.w, got.h), (222, 222));
+    let far = got.rgba.iter().zip(&want.rgba).filter(|(a, b)| a.abs_diff(**b) > 60).count();
+    assert!(far < want.rgba.len() / 50, "HEIC가 원본과 다르다: {far}");
+
+    let bad = |b: &[u8]| matches!(decode_bytes(&Real, b), Err(MediaError::Failed(Failure::UnknownFormat)));
+    assert!(bad(b"not an image") && bad(&[]));
+    // 폭이 거대하다고 적힌 PNG.
+    let mut huge = png.to_vec();
+    huge[16..24].copy_from_slice(&[0x7f, 0xff, 0xff, 0xff, 0x7f, 0xff, 0xff, 0xff]);
+    assert!(decode_bytes(&Real, &huge).is_err());
+    for n in [20, 60, png.len() / 3] {
+        let _ = decode_bytes(&Real, &png[..n]);
+    }
+    assert!(decode_image(&Real, &File::open(t.path()).unwrap()).is_err(), "폴더");
+}
+
+#[test]
+fn fr_cap_052_gif_is_written_by_the_worker() {
+    use x_ipc::media::GifJob;
+    let t = tempfile::tempdir().unwrap();
+    let new = |n: &str| File::create_new(t.path().join(n)).unwrap();
+    let mut g = GifJob::start(&Real, &new("a.gif"), 15).unwrap();
+    for i in 0..5u8 {
+        g.push(320, 200, &[i * 40, 0, 0, 255].repeat(320 * 200)).unwrap();
+    }
+    g.finish().unwrap();
+    let b = std::fs::read(t.path().join("a.gif")).unwrap();
+    assert!(b.starts_with(b"GIF89a") && b.ends_with(&[0x3b]));
+    assert_eq!(b[6..10], [64, 1, 200, 0]);
+    // 프레임이 없거나 크기가 바뀌거나 픽셀이 모자라면 실패한다.
+    assert!(GifJob::start(&Real, &new("b.gif"), 15).unwrap().finish().is_err());
+    let mut g = GifJob::start(&Real, &new("c.gif"), 15).unwrap();
+    let _ = g.push(4, 4, &[1; 64]);
+    let _ = g.push(5, 4, &[2; 80]);
+    assert!(g.finish().is_err());
+    let mut g = GifJob::start(&Real, &new("d.gif"), 15).unwrap();
+    let _ = g.push(4, 4, &[1; 10]);
+    assert!(g.finish().is_err());
 }
