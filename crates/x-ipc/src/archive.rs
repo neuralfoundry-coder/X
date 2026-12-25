@@ -83,6 +83,8 @@ pub struct ReadOpts {
     pub limits: Limits,
     pub normalize: Normalize,
     pub rules: NameRules,
+    /// 지역 시각과 UTC의 차(초). 형식이 지역 시각만 저장할 때 쓴다. 워커는 시간대 파일을 읽지 못한다.
+    pub utc_offset: i32,
 }
 
 /// 이름이 겹치는 항목을 처리하는 방법.
@@ -184,6 +186,7 @@ pub struct CreateOpts {
     pub store_compressed: bool,
     pub solid: bool,
     pub follow_symlinks: bool,
+    pub utc_offset: i32,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -230,7 +233,7 @@ pub enum ToWorker {
     Close,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Answer {
     Password(Secret),
     /// 한도를 넘어도 계속한다.

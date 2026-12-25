@@ -56,13 +56,12 @@ pub fn safe_path(decoded: &str, form: Normalize, rules: NameRules) -> Result<Saf
         return Err(Reason::NameInvalid);
     }
     let max = rules.max_bytes as usize;
-    let mut parts: Vec<String> = raw.iter().map(|p| component(p, rules, max)).collect();
-    if parts.iter().map(|p| p.len() + 1).sum::<usize>() > MAX_PATH {
-        parts = raw.iter().map(|p| component(p, rules, max.min(60))).collect();
-        if parts.iter().map(|p| p.len() + 1).sum::<usize>() > MAX_PATH {
-            return Err(Reason::NameInvalid);
-        }
-    }
+    // 경로 전체가 길면 구성 요소를 점점 더 줄인다.
+    let fitted = [max, 60, 40, 24].into_iter().find_map(|limit| {
+        let v: Vec<String> = raw.iter().map(|p| component(p, rules, max.min(limit))).collect();
+        (v.iter().map(|p| p.len() + 1).sum::<usize>() <= MAX_PATH).then_some(v)
+    });
+    let parts = fitted.ok_or(Reason::NameInvalid)?;
     let renamed = parts.iter().zip(&raw).any(|(a, b)| a != b);
     Ok(SafePath { parts, renamed })
 }

@@ -1,1 +1,24 @@
-fn main() {}
+//! 작업 프로세스 (ADR-003). 신뢰할 수 없는 압축 파일은 여기서만 해석한다.
+//!
+//! 에이전트가 표준 입력에 물린 소켓으로 작업 하나를 받아, 스스로 샌드박스에 들어간 뒤에 일을 시작한다.
+//! 명령줄 인자와 환경 변수는 쓰지 않는다. 터미널에서 직접 실행하면 아무 일도 하지 않고 끝난다.
+#![forbid(unsafe_code)]
+
+use std::process::ExitCode;
+
+use x_archive::worker::{Reach, run};
+use x_pal_sandbox::{Access, Isolation, enter};
+
+fn isolate(r: Reach) -> Result<Option<String>, String> {
+    Ok(match enter(&Access { write: r.write, read: r.read })? {
+        Isolation::Isolated(how) => Some(how.to_string()),
+        Isolation::Unavailable => None,
+    })
+}
+
+fn main() -> ExitCode {
+    // 패닉 문구에 항목 이름이 섞일 수 있다. 표준 오류로도 내보내지 않는다.
+    std::panic::set_hook(Box::new(|_| {}));
+    let done = x_ipc::stdin_channel().map_err(Into::into).and_then(|(tx, rx)| run(tx, rx, &isolate));
+    if done.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
+}

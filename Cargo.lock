@@ -3627,6 +3627,7 @@ dependencies = [
 name = "x-worker"
 version = "0.1.0"
 dependencies = [
+ "tempfile",
  "x-archive",
  "x-ipc",
  "x-pal-sandbox",
