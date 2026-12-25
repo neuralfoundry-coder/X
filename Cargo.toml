@@ -48,6 +48,7 @@ x-mod-capture = { path = "crates/x-mod-capture" }
 x-mod-menubar = { path = "crates/x-mod-menubar" }
 x-context = { path = "crates/x-context" }
 x-import = { path = "crates/x-import" }
+x-license = { path = "crates/x-license" }
 
 # 외부
 anyhow = "1"
