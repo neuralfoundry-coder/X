@@ -237,6 +237,7 @@ no_upload = "There is no such upload"
 [capture.warn]
 black = "Most of the capture is black. The system hides protected content"
 auto_paused = "Recording was paused because the Mac slept or locked"
+keys_visible = "The keys you press are visible in the recording. Do not type passwords"
 target_gone = "Recording stopped because its window or display went away"
 record_failed = "Recording was interrupted. The video up to that point is kept"
 space_stopped = "Recording stopped because less than 500 MB of disk space is left"
@@ -252,6 +253,7 @@ auto = "Scrolling and capturing"
 manual = "Scroll slowly. Click Finish when you are done"
 progress = "{h} px tall"
 slow = "No overlap was found. Scroll back a little and go slower"
+outside = "Move the pointer back into the selected area to continue"
 lost = "Could not stitch further, so it stopped at {h} px"
 full = "Stopped at the maximum height (32,000 px)"
 
@@ -432,3 +434,6 @@ rounded = "Rounded rectangle"
 fill = "Solid"
 pixelate = "Pixelate"
 blur = "Blur"
+
+[settings.desc.capture.record]
+show_keys = "Draws the keys you press in the recording. Keys are hidden while a password field has secure input on, but apps that do not turn it on will leave the password in the recording"

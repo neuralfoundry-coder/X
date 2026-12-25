@@ -207,6 +207,8 @@ pub trait Recording: Send + Sync {
     fn pause(&self) -> PalResult<()>;
     fn resume(&self) -> PalResult<()>;
     fn effect(&self, e: RecordEffect);
+    /// 대상이 아직 있는지 본다. 없으면 `TargetGone`을 보낸다. 녹화하는 동안 모듈이 1초마다 부른다.
+    fn check(&self) {}
     /// 파일을 마무리한다. 두 번 불러도 된다.
     fn stop(&self) -> PalResult<()>;
 }
@@ -236,6 +238,10 @@ pub trait ScreenCapture: Send + Sync {
         no()
     }
     fn pointer(&self) -> PalResult<Point> {
+        no()
+    }
+    /// 포인터를 옮긴다. 스크롤은 포인터 아래 창으로 가므로 스크롤 캡처를 시작할 때 한 번 쓴다 (FR-CAP-007).
+    fn move_pointer(&self, _to: Point) -> PalResult<()> {
         no()
     }
     fn still(&self, _target: &CaptureTarget, _options: &CaptureOptions) -> PalResult<PixelImage> {

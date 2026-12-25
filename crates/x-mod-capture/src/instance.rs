@@ -43,6 +43,7 @@ pub(crate) const COLORS: &str = "colors";
 /// 묻는 창을 이만큼 내버려 두면 거절로 본다.
 const ASK_TIMEOUT: Duration = Duration::from_secs(120);
 const INDEX_DELAY: Duration = Duration::from_secs(5);
+const MAINTAIN_EVERY: Duration = Duration::from_secs(24 * 3600);
 const SCROLL_TICK: Duration = Duration::from_millis(250);
 
 // ───────────────────────────── 상태 ─────────────────────────────
@@ -181,6 +182,10 @@ pub(crate) struct State {
     pub job: Option<UploadJob>,
     pub code: Option<String>,
     indexing: bool,
+    /// 하루에 한 번 하는 기록 정리.
+    daily: Option<TimerId>,
+    /// 화면이 잠겨 있다.
+    pub locked: bool,
 }
 
 /// OS 글꼴로 그린 글자. 같은 글자를 다시 그리지 않는다.
@@ -253,6 +258,8 @@ pub(crate) async fn start(ctx: ModuleContext) -> Arc<dyn ModuleInstance> {
     }
     inner.clean_drag_dir().await;
     inner.maintain().await;
+    let daily = inner.timer(MAINTAIN_EVERY, true, |i| Box::pin(async move { i.maintain().await }));
+    inner.st.lock().daily = Some(daily);
     Arc::new(Capture(inner))
 }
 
@@ -817,7 +824,7 @@ impl Inner {
                 self.setup_recording(target, area, gif).await?;
                 return Ok(json!({}));
             }
-            Purpose::Scroll { manual } => return self.scroll(target, area, window, manual).await,
+            Purpose::Scroll { manual } => return self.scroll(target, area, window, manual, s.external).await,
             _ => {}
         }
         if let Purpose::Shot { delay, .. } = &purpose
@@ -828,11 +835,18 @@ impl Inner {
         // 멈춘 화면에서 골랐으면 그 이미지에서 자른다. 지연을 두었으면 센 뒤에 다시 찍는다.
         let delayed = matches!(purpose, Purpose::Shot { delay: 1.., .. });
         let frozen = match &target {
-            CaptureTarget::Display { id, .. } if !delayed => {
-                s.frozen.get(&id.0).cloned().zip(s.displays.iter().find(|d| d.id == *id))
+            _ if delayed || s.frozen.is_empty() => None,
+            CaptureTarget::Display { id, .. } => s.displays.iter().find(|d| d.id == *id),
+            // 창도 멈춘 화면에서 자른다. 두 화면에 걸쳤으면 많이 걸친 쪽이다.
+            _ => {
+                let shared = |d: &Display| {
+                    let r = rv(d.frame).intersect(&area);
+                    r.w.max(0.0) * r.h.max(0.0)
+                };
+                s.displays.iter().filter(|d| shared(d) > 0.0).max_by(|a, b| shared(a).total_cmp(&shared(b)))
             }
-            _ => None,
-        };
+        }
+        .and_then(|d| Some((s.frozen.get(&d.id.0)?.clone(), d)));
         let img = match frozen {
             Some((img, d)) => {
                 let k = f64::from(d.scale);
@@ -1223,6 +1237,7 @@ impl Inner {
         area: RectVm,
         window: Option<CaptureWindow>,
         manual: bool,
+        external: bool,
     ) -> Result<Value, CommandError> {
         let cancel_text = self.t("capture.scroll.stop");
         let show = |text: String| {
@@ -1242,7 +1257,7 @@ impl Inner {
         let (img, end) = r?;
         let h = img.h;
         let after = self.cfg.read().after.clone();
-        let v = self.deliver(img, Shot::of("scroll", window.as_ref(), Some(area)), &after, false).await?;
+        let v = self.deliver(img, Shot::of("scroll", window.as_ref(), Some(area)), &after, external).await?;
         match end {
             Step::Lost => {
                 let t = LocalizedText::new("capture.scroll.lost").arg("h", h);
@@ -1271,11 +1286,27 @@ impl Inner {
         let (mut still, mut lost) = (0, 0);
         // 한 번에 화면의 절반을 넘긴다: 겹치는 부분이 넉넉해야 이음매를 찾는다.
         let step = (area.h * 0.5).clamp(40.0, 600.0);
+        // 스크롤은 포인터 아래 창으로 간다. 고르고 나면 포인터가 영역의 모서리나 밖에 있다.
+        let inside = |p: Point| {
+            let (x, y) = (f64::from(p.x), f64::from(p.y));
+            x > area.x && x < area.x + area.w - 1.0 && y > area.y && y < area.y + area.h - 1.0
+        };
+        let pointer = || self.ctx.blocking(|p| p.capture.pointer());
+        if !manual && !pointer().await.is_ok_and(inside) {
+            let to = Point { x: (area.x + area.w / 2.0) as i32, y: (area.y + area.h / 2.0) as i32 };
+            self.ctx.blocking(move |p| p.capture.move_pointer(to)).await?;
+        }
         let end = loop {
             if self.st.lock().scroll_stop {
                 break Step::Still;
             }
             if !manual {
+                // 사용자가 포인터를 밖으로 옮겼으면 다른 창을 스크롤하지 않고 돌아오기를 기다린다.
+                if !pointer().await.is_ok_and(inside) {
+                    show(self.t("capture.scroll.outside"));
+                    self.wait(SCROLL_TICK).await;
+                    continue;
+                }
                 self.ctx.blocking(move |p| p.input.synthesize_scroll(0.0, -step)).await?;
             }
             self.wait(SCROLL_TICK).await;
@@ -1700,7 +1731,8 @@ impl ModuleInstance for Capture {
         i.view("capture.pins", PinsVm::default());
         let timers: Vec<TimerId> = {
             let mut st = i.st.lock();
-            let t = st.thumbs.iter().filter_map(|t| t.timer).collect();
+            let daily = st.daily.take();
+            let t = st.thumbs.iter().filter_map(|t| t.timer).chain(daily).collect();
             st.thumbs.clear();
             t
         };

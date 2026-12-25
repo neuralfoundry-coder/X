@@ -296,6 +296,23 @@ async fn fr_cap_008_freeze_crops_the_first_image() {
 }
 
 #[tokio::test]
+async fn fr_cap_008_frozen_window_is_cut_from_the_first_image() {
+    let t = start("freeze-window", "[area]\nfreeze = true\n").await;
+    t.fake.set_displays(second_display());
+    // 두 화면에 걸친 창은 많이 걸친 쪽에서 자른다.
+    t.fake.with(|w| w.capture.windows[0].frame = Rect::new(20, 30, 100, 50));
+    t.cmd("capture.screenshot.window").await.unwrap();
+    t.view("capture.overlay", |v| v["visible"] == json!(true)).await;
+    t.fake.with(|w| w.capture.screen = Some(PixelImage::filled(600, 400, 2.0, [1, 1, 1, 255])));
+    let n = t.fake.with(|w| w.capture.stills.len());
+    t.select(json!({"outcome":"window","id":11,"action":null})).await;
+    t.thumb().await;
+    let img = t.clip();
+    assert_eq!((img.w, img.h, img.get(0, 0)), (200, 100, screen_pattern(40, 60)));
+    assert_eq!(t.fake.with(|w| w.capture.stills.len()), n, "다시 찍지 않는다");
+}
+
+#[tokio::test]
 async fn selection_toggles_switches_and_cancels_on_display_change() {
     let t = start("toggle", FAST).await;
     t.cmd("capture.screenshot.area").await.unwrap();
@@ -499,6 +516,36 @@ async fn fr_cap_007_lost_overlap_keeps_what_was_stitched() {
     t.area(0.0, 0.0, 100.0, 150.0).await;
     t.hud("400 px에서 멈췄습니다").await;
     assert_eq!(t.clip().h, 400);
+}
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_007_scroll_goes_to_the_selected_area() {
+    let t = start("scroll-at", FAST).await;
+    let page = long_page();
+    let at = |y: i64| image::crop(&page, 0, y, 200, 300);
+    t.fake.with(|w| w.capture.sequence = [0, 150, 300, 450].map(at).into());
+    let scrolls = |t: &T| t.fake.calls().iter().filter(|c| matches!(c, x_pal_fake::Call::SynthScroll(..))).count();
+    // 고른 뒤 포인터는 다른 창 위에 있다.
+    t.fake.with(|w| w.capture.pointer = Point { x: 900, y: 700 });
+    t.cmd("capture.screenshot.scroll").await.unwrap();
+    t.area(0.0, 0.0, 100.0, 150.0).await;
+    for _ in 0..1000 {
+        if scrolls(&t) > 0 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    assert_eq!(t.fake.with(|w| w.capture.pointer), Point { x: 50, y: 75 }, "영역 안에서 스크롤한다");
+    // 정지 버튼을 누르러 나가면 그 아래 창을 스크롤하지 않는다.
+    t.fake.with(|w| w.capture.pointer = Point { x: 900, y: 700 });
+    let hint = |v: &Value| v["text"].as_str().is_some_and(|s| s.contains("영역 안으로"));
+    t.view("capture.scroll", hint).await;
+    let n = scrolls(&t);
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    assert_eq!(scrolls(&t), n);
+    t.fake.with(|w| w.capture.pointer = Point { x: 50, y: 75 });
+    t.thumb().await;
+    assert_eq!(t.clip().h, 750, "돌아오면 이어 간다");
 }
 
 // ───────────────────────────── 고정 ─────────────────────────────
@@ -1084,6 +1131,31 @@ async fn fr_cap_078_history_off_writes_nothing() {
     assert_eq!(t.last("capture.editor").unwrap()["visible"], json!(true));
 }
 
+#[tokio::test(start_paused = true)]
+async fn fr_cap_078_retention_runs_every_day() {
+    let t = start("daily", "[history]\nretention_days = 1\n").await;
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let db = x_store::captures::CaptureStore::open(&t.dir.join("data/state.db")).unwrap();
+    let row = x_store::captures::CaptureRow {
+        created_at: x_core::unix_now() - 3 * 86_400,
+        kind: "image".into(),
+        mode: "area".into(),
+        ..Default::default()
+    };
+    let old = db.insert(&row).unwrap();
+    tokio::time::sleep(Duration::from_secs(23 * 3600)).await;
+    assert!(db.get(old).unwrap().is_some());
+    tokio::time::sleep(Duration::from_secs(2 * 3600)).await;
+    for _ in 0..500 {
+        if db.get(old).unwrap().is_none() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    assert!(db.get(old).unwrap().is_none(), "켜 둔 동안에도 기간이 지난 기록을 지운다");
+    assert_eq!(t.blobs(), 2, "새 기록은 남는다");
+}
+
 // ───────────────────────────── 녹화 ─────────────────────────────
 
 async fn record(t: &T) {
@@ -1183,6 +1255,119 @@ async fn fr_cap_055_stops_when_disk_is_low() {
     tokio::time::sleep(Duration::from_secs(6)).await;
     t.view("capture.record", |v| v["phase"] == json!("trim")).await;
     t.hud("500 MB 아래로").await;
+}
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_055_watches_the_save_volume_too() {
+    let t = start("space-save", FAST).await;
+    // 저장 폴더는 아직 없다. 가장 가까운 상위 폴더가 있는 볼륨을 본다.
+    t.fake.with(|w| w.capture.free_in = vec![(t.dir.join("cache"), 100 << 30), (t.dir.clone(), 100 << 20)]);
+    t.cmd("capture.record.toggle").await.unwrap();
+    t.area(0.0, 0.0, 50.0, 50.0).await;
+    t.view("capture.record", |v| v["phase"] == json!("setup")).await;
+    t.intent("record", json!({"id":"start"})).await;
+    t.hud("500 MB보다 적어").await;
+    t.fake.with(|w| w.capture.free_in.clear());
+    record(&t).await;
+    t.fake.with(|w| w.capture.free_in = vec![(t.dir.join("cache"), 100 << 30), (t.dir.clone(), 100 << 20)]);
+    tokio::time::sleep(Duration::from_secs(6)).await;
+    t.view("capture.record", |v| v["phase"] == json!("trim")).await;
+}
+
+/// 스트림을 여는 동안 끊으면 녹화가 시작되지 않는다.
+#[tokio::test]
+async fn fr_cap_056_stop_and_discard_while_starting() {
+    for way in ["toggle", "discard", "module-stop"] {
+        let t = start(&format!("starting-{way}"), FAST).await;
+        t.fake.with(|w| w.capture.record_delay = Duration::from_millis(300));
+        t.cmd("capture.record.toggle").await.unwrap();
+        t.area(10.0, 10.0, 100.0, 80.0).await;
+        t.view("capture.record", |v| v["phase"] == json!("setup")).await;
+        t.intent("record", json!({"id":"start"})).await;
+        for _ in 0..500 {
+            if t.te.store.get("capture", RECORDING_KEY).is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+        assert!(log(&t).is_empty(), "아직 여는 중이다");
+        match way {
+            "toggle" => drop(t.cmd("capture.record.toggle").await.unwrap()),
+            "discard" => drop(t.cmd("capture.record.discard").await.unwrap()),
+            _ => t.m.stop().await,
+        }
+        for _ in 0..1000 {
+            if t.te.store.get("capture", RECORDING_KEY).is_none() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        assert_eq!(log(&t), ["stop"], "{way}");
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(t.signal("capture.record.active"), json!(false), "{way}");
+        assert_eq!(std::fs::read_dir(t.dir.join("cache/capture")).unwrap().count(), 0, "{way}: 파일이 남지 않는다");
+        assert_eq!(t.m.status()["recording"], json!(false));
+        assert!(t.huds().is_empty(), "스스로 멈춘 것은 오류가 아니다: {:?}", t.huds());
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_056_asks_to_resume_after_unlock_not_while_locked() {
+    let t = start("locked", FAST).await;
+    record(&t).await;
+    let asked = |t: &T| t.huds().iter().filter(|h| h.contains("잠자기나 화면 잠금")).count();
+    t.fake.emit_system(SystemEvent::ScreenLocked(true));
+    t.fake.emit_system(SystemEvent::WillSleep);
+    t.view("capture.record", |v| v["paused"] == json!(true)).await;
+    t.fake.emit_system(SystemEvent::DidWake);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(asked(&t), 0, "잠금 화면 뒤에서 물으면 아무도 보지 못한다");
+    t.fake.emit_system(SystemEvent::ScreenLocked(false));
+    t.hud("잠자기나 화면 잠금").await;
+    assert_eq!(asked(&t), 1);
+    t.cmd("capture.record.pause").await.unwrap();
+    t.fake.emit_system(SystemEvent::DidWake);
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert_eq!(asked(&t), 1, "이어 간 뒤에는 다시 묻지 않는다");
+}
+
+#[tokio::test(start_paused = true)]
+async fn recording_target_is_checked_without_new_frames() {
+    let t = start("target-check", FAST).await;
+    record(&t).await;
+    tokio::time::sleep(Duration::from_millis(5500)).await;
+    let n = t.fake.with(|w| w.capture.record_checks.load(std::sync::atomic::Ordering::Relaxed));
+    assert!((4..=6).contains(&n), "{n}");
+}
+
+#[tokio::test]
+async fn fr_cap_060_keys_are_not_drawn_under_secure_input() {
+    let cfg = "[area]\nmagnifier = false\n[record]\ncountdown = \"0s\"\nshow_clicks = true\n";
+    let t = start_pro("secure", cfg, true).await;
+    t.cmd("capture.record.toggle").await.unwrap();
+    t.area(10.0, 10.0, 100.0, 80.0).await;
+    let v = t.view("capture.record", |v| v["phase"] == json!("setup")).await;
+    assert_eq!(v["toggles"][5]["on"], json!(false), "기본은 꺼짐이다");
+    t.intent("record", json!({"id":"keys"})).await;
+    t.hud("비밀번호를 입력하지").await;
+    t.intent("record", json!({"id":"start"})).await;
+    t.view("capture.record", |v| v["phase"] == json!("recording")).await;
+    let key = |key, at| {
+        t.fake.inject(RawEvent::KeyDown { key, mods: Mods::NONE, repeat: false }, at);
+    };
+    t.fake.with(|w| w.host.secure_input = true);
+    key(Key::C, 1);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert_eq!(log(&t), Vec::<String>::new());
+    t.fake.with(|w| w.host.secure_input = false);
+    key(Key::V, 2);
+    for _ in 0..500 {
+        if !log(&t).is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(2)).await;
+    }
+    assert_eq!(log(&t), ["Key(\"V\")"]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -1368,6 +1553,19 @@ async fn fr_cap_095_cli_area_waits_for_the_result() {
 }
 
 // ───────────────────────────── 업로드 ─────────────────────────────
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_095_external_scroll_capture_is_always_shown() {
+    let t = start("scroll-ext", "after_capture = [\"thumbnail\"]\n[area]\nmagnifier = false\n").await;
+    let page = long_page();
+    let at = |y: i64| image::crop(&page, 0, y, 200, 300);
+    t.fake.with(|w| w.capture.sequence = [0, 150, 300, 450].map(at).into());
+    t.te.store.set("capture", "external_allowed", json!(["url:web"]));
+    t.run(Invocation::new("capture.screenshot.scroll", Origin::Url("web".into()))).await.unwrap();
+    t.area(0.0, 0.0, 100.0, 150.0).await;
+    t.thumb().await;
+    t.hud("기록").await;
+}
 
 fn server(response: &'static str) -> (u16, std::thread::JoinHandle<String>) {
     use std::io::{Read, Write};
