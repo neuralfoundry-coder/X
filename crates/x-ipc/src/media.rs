@@ -15,8 +15,8 @@ use crate::launch::{Launcher, Link};
 /// 소식이 이만큼 없으면 멈춘 것으로 본다.
 const STALL: Duration = Duration::from_secs(60);
 
-/// 이미지 크기의 상한. 받는 쪽도 다시 확인한다.
-pub const MAX_SIDE: u32 = 16_384;
+/// 이미지 크기의 상한. 받는 쪽도 다시 확인한다. 스크롤 캡처(32,000 px)를 줄이지 않고 다시 열 수 있어야 한다.
+pub const MAX_SIDE: u32 = 40_000;
 pub const MAX_PIXELS: u64 = 1 << 28;
 
 /// 알파를 곱하지 않은 sRGB RGBA.
