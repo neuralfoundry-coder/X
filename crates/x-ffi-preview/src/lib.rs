@@ -3,6 +3,7 @@
 //! 확장은 에이전트가 아니라 시스템이 띄우는 별도 프로세스고 App Sandbox 안에서 돈다. 네트워크도, 미리 볼 파일
 //! 밖의 읽기 권한도 없다. 그래서 `x-worker`를 또 띄우지 않고 같은 엔진을 여기서 돌린다. 확장은 부르기 전에
 //! 자기가 격리돼 있는지 확인하고, 아니면 부르지 않는다.
+#![cfg(unix)]
 #![allow(unsafe_code)]
 
 use std::ffi::{CStr, CString, c_char, c_int};

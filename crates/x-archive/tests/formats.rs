@@ -1,5 +1,6 @@
 //! 해제만 하는 형식, 이름 인코딩, 탐색과 미리보기, 복구. 표본은 손으로 만든다.
-
+// 워커를 유닉스 소켓과 스레드로 흉내 낸다. Windows의 종단 시험은 `bins/x-worker/tests/windows.rs`.
+#![cfg(unix)]
 #![allow(clippy::cloned_ref_to_slice_refs)]
 
 mod common;

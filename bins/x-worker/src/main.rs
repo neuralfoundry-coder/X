@@ -20,7 +20,7 @@ fn isolate(r: Reach) -> Result<Option<String>, String> {
     if r.images {
         x_pal_image::warm_up();
     }
-    Ok(match enter(&Access { write: r.write, read: r.read, images: r.images })? {
+    Ok(match enter(&Access { write: r.write, read: r.read, images: r.images, walks: r.walks })? {
         Isolation::Isolated(how) => Some(how.to_string()),
         Isolation::Unavailable => None,
     })

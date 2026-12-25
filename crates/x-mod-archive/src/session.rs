@@ -2,7 +2,6 @@
 
 use std::fs::File;
 use std::io;
-use std::os::fd::AsFd;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -52,14 +51,14 @@ impl Session {
             .iter()
             .map(PathBuf::as_path)
             .chain(staging)
-            .map(|p| File::open(p).map_err(|e| End::Source(e.kind())))
+            .map(|p| x_ipc::open_source(p).map_err(|e| End::Source(e.kind())))
             .collect::<Result<_, _>>()?;
         let names = sources.iter().map(|p| p.file_name().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        let mut link = launcher.launch(background).map_err(|e| {
+        let mut link = launcher.launch_for(&kind, background).map_err(|e| {
             tracing::error!(kind = %e.kind(), "작업 프로세스를 띄우지 못함");
             End::Launch
         })?;
-        let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
+        let fds: Vec<_> = files.iter().map(x_ipc::borrow).collect();
         if let Err(e) = link.begin(Job { kind, sources: names, staging: staging.is_some() }, &fds) {
             tracing::error!(error = %e, "작업 프로세스와 인사하지 못함");
             link.worker.kill();

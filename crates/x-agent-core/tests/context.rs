@@ -431,6 +431,7 @@ async fn fr_ctx_009_control_api_streams_env_changes() {
     let r = boot(root.clone(), true).await;
     let sock = Dirs::with_root(root.clone()).control_socket();
     let mut c = x_control::ControlClient::connect(&sock).unwrap();
+    #[cfg(unix)] // Windows 파이프에는 읽기 시간 제한이 없다.
     c.set_timeout(Some(Duration::from_secs(5))).unwrap();
     let mut c = tokio::task::spawn_blocking(move || c.subscribe(&["env.power.source".into()]).map(|_| c).unwrap())
         .await

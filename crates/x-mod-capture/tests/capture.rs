@@ -1,4 +1,6 @@
 //! 가짜 PAL 위에서 모듈 전체를 돌린다. 실제 화면은 찍지 않는다.
+// 워커를 유닉스 소켓과 스레드로 흉내 낸다. Windows의 종단 시험은 `bins/x-worker/tests/windows.rs`.
+#![cfg(unix)]
 
 mod common;
 

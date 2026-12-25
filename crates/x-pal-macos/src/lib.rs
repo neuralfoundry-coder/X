@@ -24,6 +24,7 @@ mod displays;
 mod ffi;
 #[cfg(target_os = "macos")]
 mod file_ops;
+#[cfg(target_os = "macos")]
 mod hid_source;
 #[cfg(target_os = "macos")]
 mod host;

@@ -1,7 +1,6 @@
 //! 화면 캡처와 녹화 (specs/08 §8.1). ScreenCaptureKit, Vision, AVFoundation만 쓴다.
 
 mod image;
-mod mix;
 mod record;
 mod sck;
 mod video;
