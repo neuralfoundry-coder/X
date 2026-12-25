@@ -15,13 +15,16 @@ use parking_lot::{Mutex, RwLock};
 use x_core::{CommandError, ModuleContext};
 use x_i18n::LocalizedText;
 use x_ipc::archive::*;
+use x_ipc::sources::Sources;
 
 use crate::ask::Asks;
 use crate::config::{Config, Conflict};
 use crate::jobs::{Job, Jobs, Phase};
+use crate::keys::Keys;
 use crate::memory::{self, ArchiveMemory, Remembered};
-use crate::parts;
-use crate::publish::{self, Published};
+use crate::moves::{self, Id, MoveError};
+use crate::parts::{self, PartError};
+use crate::publish::{self, Published, Rules};
 use crate::session::{End, Session, SharedLauncher};
 
 pub type Res<T> = Result<T, CommandError>;
@@ -41,6 +44,8 @@ pub struct Core {
     pub results: Mutex<VecDeque<(String, PathBuf)>>,
     /// 이만큼 걸린 작업은 시스템 알림으로도 알린다.
     pub long_after: Duration,
+    /// 시스템의 언어. 인코딩 추정의 사전 확률에 쓴다 (FR-ARC-021). 앱의 표시 언어와 다를 수 있다.
+    pub locale: String,
 }
 
 const RESULTS: usize = 20;
@@ -131,6 +136,18 @@ fn io_fail(e: &std::io::Error, name: &str) -> CommandError {
     }
 }
 
+fn move_fail(e: MoveError, name: &str) -> CommandError {
+    match e {
+        MoveError::Cancelled => CommandError::Cancelled,
+        MoveError::Taken => fail("exists", name),
+        MoveError::Io(e) => io_fail(&e, name),
+        MoveError::Rollback(e) => {
+            tracing::error!(kind = %e.kind(), "게시를 되돌리지 못해 보관본을 남긴다");
+            fail("rollback", name)
+        }
+    }
+}
+
 /// 실패를 사용자의 말로 바꾼다.
 pub fn explain(e: End, name: &str) -> CommandError {
     let f = match e {
@@ -152,9 +169,15 @@ pub fn explain(e: End, name: &str) -> CommandError {
                 reason: LocalizedText::new("archive.error.memory").arg("name", name).arg("mb", mb),
             };
         }
-        Failure::Strict(p) => {
+        Failure::Strict { items, total } => {
+            // 전체 목록은 작업 창의 메모에 남는다. 여기에는 앞의 몇 개만 적는다 (FR-ARC-079).
+            let shown: Vec<_> = items.iter().take(5).map(|p| format!("{} ({})", p.name, p.reason.id())).collect();
+            let more = if total > 5 { ", …" } else { "" };
             return CommandError::Failed {
-                reason: LocalizedText::new("archive.error.strict").arg("name", name).arg("n", p.len()),
+                reason: LocalizedText::new("archive.error.strict")
+                    .arg("name", name)
+                    .arg("n", total)
+                    .arg("items", shown.join(", ") + more),
             };
         }
         Failure::UnknownFormat => "unknown_format",
@@ -174,13 +197,6 @@ pub fn explain(e: End, name: &str) -> CommandError {
 pub struct Listing {
     pub opened: Opened,
     pub entries: Vec<EntryInfo>,
-}
-
-/// 작업 하나 동안 받은 답.
-#[derive(Default)]
-struct Answers {
-    /// 방금 받은 암호와 저장 여부.
-    typed: Option<(Secret, bool)>,
 }
 
 /// 스테이징 폴더. 저널에 먼저 적고 만든다 (FR-ARC-063, 065).
@@ -208,7 +224,9 @@ impl Staging {
     fn clear(&mut self) {
         self.done = true;
         publish::clean(&self.path);
-        if !publish::exists(&self.path) {
+        // 되돌리지 못한 보관본이 있으면 저널을 남겨 다음 시작 때 다시 되돌린다.
+        let kept = moves::backup_of(&self.path).is_some_and(|b| publish::exists(&b));
+        if !kept && !publish::exists(&self.path) {
             self.memory.journal_remove(&self.id);
         }
     }
@@ -222,18 +240,28 @@ impl Drop for Staging {
     }
 }
 
-/// 저널에 남은 고아 스테이징을 지운다 (FR-ARC-065). 지운 것이 있으면 참.
-pub fn sweep(memory: &dyn ArchiveMemory) -> bool {
-    let left = memory.journal();
-    for (id, staging) in &left {
-        let p = Path::new(staging);
-        publish::clean(p);
+/// 저널에 남은 작업을 정리한다 (FR-ARC-063, 065): 게시하다 끊긴 것은 되돌리고 고아 스테이징은 지운다.
+/// 실제로 되돌리거나 지운 것이 있으면 참.
+pub fn sweep(ops: &dyn x_pal::FileOps, memory: &dyn ArchiveMemory) -> bool {
+    let mut did = false;
+    for (id, staging) in memory.journal() {
+        let p = Path::new(&staging);
+        let backup = moves::backup_of(p).filter(|b| publish::exists(b));
+        let mut undone = true;
+        if let Some(b) = backup {
+            did = true;
+            if let Err(e) = moves::recover(ops, &b) {
+                tracing::error!(kind = %e.kind(), "끊긴 게시를 되돌리지 못했다");
+                undone = false;
+            }
+        }
+        did |= publish::clean(p);
         // 볼륨이 연결되지 않은 경우에는 남겨 두고 다음에 다시 지운다.
-        if !publish::exists(p) && p.parent().is_some_and(Path::exists) {
-            memory.journal_remove(id);
+        if undone && !publish::exists(p) && p.parent().is_some_and(Path::exists) {
+            memory.journal_remove(&id);
         }
     }
-    !left.is_empty()
+    did
 }
 
 /// 워커가 보낸 경로의 첫 마디. 평범한 상대 경로가 아니면 버린다.
@@ -251,30 +279,8 @@ impl Core {
         chrono::Local::now().offset().local_minus_utc()
     }
 
-    /// 열 때 시도할 암호들: 인자, 이 파일에 저장한 것, 저장된 목록(최근에 통한 순서).
-    pub async fn passwords(&self, arg: Option<Secret>, fp: Option<&str>, has_secret: bool) -> Vec<Secret> {
-        let list = self.cfg.read().extract.auto_try_passwords;
-        let fp = fp.filter(|_| has_secret).map(String::from);
-        let mut v = self
-            .ctx
-            .blocking(move |p| {
-                let mut v = Vec::new();
-                v.extend(fp.and_then(|f| memory::file_password(p.secrets.as_ref(), &f)));
-                if list {
-                    v.extend(memory::passwords(p.secrets.as_ref()).into_iter().map(|s| s.password));
-                }
-                v
-            })
-            .await;
-        if let Some(a) = arg {
-            v.insert(0, a);
-        }
-        v
-    }
-
     /// 통한 암호의 사용 시각을 올린다 (FR-ARC-057).
-    async fn touch_password(&self, used: Option<Secret>) {
-        let Some(used) = used else { return };
+    pub async fn touch_password(&self, used: Secret) {
         self.ctx
             .blocking(move |p| {
                 let mut list = memory::passwords(p.secrets.as_ref());
@@ -307,15 +313,16 @@ impl Core {
             .await;
     }
 
-    pub async fn read_opts(&self, dest: Option<&Path>, encoding: Option<String>, passwords: Vec<Secret>) -> ReadOpts {
+    pub async fn read_opts(&self, dest: Option<&Path>, encoding: Option<String>, password: Option<Secret>) -> ReadOpts {
         let dest = dest.map(text);
         let vol = self.ctx.blocking(move |p| dest.and_then(|d| p.file_ops.volume(&d).ok())).await;
         let cfg = self.cfg.read();
         ReadOpts {
             encoding: encoding.filter(|e| e != "auto"),
-            locale: self.ctx.env.localizer.lang().code().into(),
-            passwords,
-            ask_password: false,
+            locale: self.locale.clone(),
+            // 저장된 암호는 미리 보내지 않는다. 워커가 물을 때 하나씩 답한다 (`keys`).
+            passwords: password.into_iter().collect(),
+            ask_password: true,
             limits: cfg.extract.limits.into(),
             normalize: cfg.extract.normalize(),
             rules: vol.map_or_else(NameRules::default, |v| NameRules {
@@ -330,12 +337,12 @@ impl Core {
     pub async fn open_session(
         &self,
         kind: JobKind,
-        sources: Vec<PathBuf>,
+        sources: Arc<Sources>,
         staging: Option<PathBuf>,
         background: bool,
     ) -> Result<Session, End> {
         let l = self.launcher.clone();
-        self.blocking(move || Session::open(l.as_ref(), kind, &sources, staging.as_deref(), background)).await
+        self.blocking(move || Session::open(l.as_ref(), kind, sources, staging.as_deref(), background)).await
     }
 
     pub async fn parts(&self, path: &Path) -> Res<Vec<PathBuf>> {
@@ -348,7 +355,8 @@ impl Core {
             .await;
         match r {
             Ok(Ok(v)) => Ok(v),
-            Ok(Err(missing)) => Err(CommandError::Failed {
+            Ok(Err(PartError::List(e))) => Err(io_fail(&e, &file_name(path))),
+            Ok(Err(PartError::Missing(missing))) => Err(CommandError::Failed {
                 reason: LocalizedText::new("archive.error.missing_part")
                     .arg("name", file_name(path))
                     .arg("part", missing),
@@ -358,19 +366,13 @@ impl Core {
     }
 
     /// 워커의 질문에 답한다. 답을 기다리는 동안은 멈춤으로 세지 않는다.
-    async fn answer(&self, job: &Job, q: Question, name: &str, a: &mut Answers, interactive: bool) -> Res<Answer> {
-        if !interactive {
-            return Ok(Answer::Stop);
-        }
+    async fn answer(&self, job: &Job, q: Question, name: &str, keys: &mut Keys, interactive: bool) -> Res<Answer> {
         self.jobs.set_phase(job, Phase::Asking);
         let r = match q {
             Question::Password { wrong, tried } => {
-                let offer = self.cfg.read().extract.offer_keychain;
-                self.asks.password(name, wrong, tried, offer).await.map(|(p, save)| {
-                    a.typed = Some((p.clone(), save));
-                    Answer::Password(p)
-                })
+                keys.next(self, name, (wrong, tried), interactive).await.map(Answer::Password)
             }
+            Question::Limit { .. } if !interactive => Ok(Answer::Stop),
             Question::Limit { archive_bytes, written, entries } => {
                 Ok(if self.asks.limit(archive_bytes, written, entries).await { Answer::Continue } else { Answer::Stop })
             }
@@ -385,23 +387,25 @@ impl Core {
         job: &Job,
         s: &mut Session,
         name: &str,
-        a: &mut Answers,
+        keys: &mut Keys,
         interactive: bool,
     ) -> Res<Listing> {
         let mut opened = None;
         let mut entries = Vec::new();
         loop {
-            match s.next(|| job.is_paused()).await.map_err(|e| self.crash(e, name))? {
+            match s.next(|| job.is_paused()).await.map_err(|e| self.stopped(job, e, name))? {
                 FromWorker::Opened(o) => opened = Some(*o),
                 FromWorker::Entries { items, last } => {
                     entries.extend(items);
                     if last {
+                        // 이름까지 암호화한 파일은 목록이 왔으면 암호가 맞은 것이다.
+                        keys.confirm();
                         let opened = opened.ok_or_else(|| fail("crashed", name))?;
                         return Ok(Listing { opened, entries });
                     }
                 }
                 FromWorker::Question(q) => {
-                    let ans = self.answer(job, q, name, a, interactive).await?;
+                    let ans = self.answer(job, q, name, keys, interactive).await?;
                     s.send(&ToWorker::Answer(ans)).map_err(|e| self.crash(e, name))?;
                 }
                 FromWorker::Progress(p) => self.jobs.progress(job, p),
@@ -415,15 +419,18 @@ impl Core {
         job: &Job,
         s: &mut Session,
         name: &str,
-        a: &mut Answers,
+        keys: &mut Keys,
         interactive: bool,
     ) -> Res<Report> {
         loop {
-            match s.next(|| job.is_paused()).await.map_err(|e| self.crash(e, name))? {
-                FromWorker::Done(r) => return Ok(*r),
+            match s.next(|| job.is_paused()).await.map_err(|e| self.stopped(job, e, name))? {
+                FromWorker::Done(r) => {
+                    keys.confirm();
+                    return Ok(*r);
+                }
                 FromWorker::Progress(p) => self.jobs.progress(job, p),
                 FromWorker::Question(q) => {
-                    let ans = self.answer(job, q, name, a, interactive).await?;
+                    let ans = self.answer(job, q, name, keys, interactive).await?;
                     s.send(&ToWorker::Answer(ans)).map_err(|e| self.crash(e, name))?;
                 }
                 _ => {}
@@ -436,6 +443,19 @@ impl Core {
             tracing::warn!("작업 프로세스가 비정상 종료했다");
         }
         explain(e, name)
+    }
+
+    /// 작업이 실패로 끝났다. 거부된 항목이 이유면 어떤 항목이 왜 거부됐는지 작업에 적어 둔다 (FR-ARC-079).
+    fn stopped(&self, job: &Job, e: End, name: &str) -> CommandError {
+        if let End::Failure(Failure::Strict { items, .. }) = &e {
+            job.note(items.iter().map(|p| self.refusal(p)).take(500).collect());
+        }
+        self.crash(e, name)
+    }
+
+    fn refusal(&self, p: &Problem) -> String {
+        let reason = self.ctx.env.localizer.text(&format!("archive.reason.{}", p.reason.id()));
+        if p.name.is_empty() { reason } else { format!("{} — {reason}", p.name) }
     }
 
     /// 취소할 수 있는 구간. 취소하면 안의 것이 모두 버려진다(워커 종료 포함).
@@ -472,7 +492,7 @@ impl Core {
                 self.jobs.finish(job, Phase::Cancelled, l.text("archive.phase.cancelled"), vec![]);
             }
             Err(e) => {
-                self.jobs.finish(job, Phase::Failed, l.render(&e.message()), vec![]);
+                self.jobs.finish(job, Phase::Failed, l.render(&e.message()), job.notes());
                 self.tell(job, false);
             }
         }
@@ -515,8 +535,8 @@ impl Core {
     }
 
     async fn extract_job(&self, job: &Arc<Job>, name: &str, req: ExtractReq) -> Res<Extracted> {
-        let sources = self.parts(&req.path).await?;
-        let (fp, mut mem) = self.remembered(&sources[0]).await;
+        let sources = Arc::new(Sources::reading(self.parts(&req.path).await?));
+        let (fp, mut mem) = self.remembered(&sources.paths()[0]).await;
         let before = mem.clone();
         let slot = self.until_cancelled(job, async { Ok(self.jobs.slot().await) }).await?;
         self.jobs.set_phase(job, Phase::Running);
@@ -531,13 +551,13 @@ impl Core {
             })?
         };
 
-        let mut a = Answers::default();
-        let work = self
-            .until_cancelled(job, self.unpack(job, name, &req, &sources, &staging, fp.as_deref(), &mut mem, &mut a));
+        let mut keys = Keys::new(fp.clone(), &mem);
+        let work = self.until_cancelled(job, self.unpack(job, name, &req, &sources, &staging, &mut mem, &mut keys));
         let r = match work.await {
             Ok((report, listing, target, per_item)) => {
                 self.jobs.set_phase(job, Phase::Publishing);
-                self.publish(name, &req, &sources, &staging, target, per_item, report, listing.opened.encoding).await
+                self.publish(job, name, &req, &sources, &staging, target, per_item, report, listing.opened.encoding)
+                    .await
             }
             Err(e) => Err(e),
         };
@@ -549,9 +569,7 @@ impl Core {
         match &r {
             Ok(_) => {
                 mem.crashes = 0;
-                if let Some((p, true)) = &a.typed {
-                    mem.has_secret = self.save_password(fp.clone(), p.clone()).await;
-                }
+                mem.has_secret |= keys.settle(self).await;
             }
             Err(_) if crashed => mem.crashes += 1,
             Err(_) => {}
@@ -576,17 +594,14 @@ impl Core {
         job: &Job,
         name: &str,
         req: &ExtractReq,
-        sources: &[PathBuf],
+        sources: &Arc<Sources>,
         staging: &Staging,
-        fp: Option<&str>,
         mem: &mut Remembered,
-        a: &mut Answers,
+        keys: &mut Keys,
     ) -> Res<(Report, Listing, Target, HashMap<String, Conflict>)> {
         let dest = req.place.dir();
-        let passwords = self.passwords(req.password.clone(), fp, mem.has_secret).await;
         let encoding = req.encoding.clone().filter(|e| e != "auto").or_else(|| mem.encoding.clone());
-        let mut read = self.read_opts(Some(&dest), encoding, passwords.clone()).await;
-        read.ask_password = req.interactive;
+        let read = self.read_opts(Some(&dest), encoding, req.password.clone()).await;
         let opts = ExtractOpts {
             read,
             select: req.select.clone(),
@@ -598,11 +613,11 @@ impl Core {
             strict: req.strict,
         };
         let mut s = self
-            .open_session(JobKind::Extract(opts), sources.to_vec(), Some(staging.path.clone()), req.background)
+            .open_session(JobKind::Extract(opts), sources.clone(), Some(staging.path.clone()), req.background)
             .await
             .map_err(|e| explain(e, name))?;
         job.attach(s.sender());
-        let mut listing = self.listing(job, &mut s, name, a, req.interactive).await?;
+        let mut listing = self.listing(job, &mut s, name, keys, req.interactive).await?;
 
         if listing.opened.encoding.ambiguous && req.interactive {
             self.jobs.set_phase(job, Phase::Asking);
@@ -614,7 +629,7 @@ impl Core {
                 let want = [r.get("other"), r.get("encoding")].into_iter().find(|e| !e.is_empty()).unwrap_or(&now);
                 if want != now {
                     s.send(&ToWorker::Reencode(want.into())).map_err(|e| self.crash(e, name))?;
-                    listing = self.listing(job, &mut s, name, a, true).await?;
+                    listing = self.listing(job, &mut s, name, keys, true).await?;
                     if r.button.is_empty() {
                         let shown: Vec<String> = listing.entries.iter().take(3).map(|e| e.path.clone()).collect();
                         let label = self.asks.encoding_label(want);
@@ -636,7 +651,6 @@ impl Core {
         let d = text(&dest);
         if let Ok(v) = self.ctx.blocking(move |p| p.file_ops.volume(&d)).await
             && v.free_bytes < need
-            && req.select.is_none()
         {
             return Err(CommandError::Failed {
                 reason: LocalizedText::new("archive.error.space")
@@ -652,9 +666,17 @@ impl Core {
             Place::Smart(d) | Place::Here(d) => Target::Into(d.clone()),
         };
         let (per_item, skip) = self.collisions(job, req, &target, &listing.entries).await?;
+        // 뺄 항목이 아주 많으면 나눠 보낸다. 한 메시지의 크기에는 한도가 있다.
+        let mut skip = skip.chunks(1_000_000).peekable();
+        while let Some(part) = skip.next_if(|p| p.len() == 1_000_000) {
+            s.send(&ToWorker::Skip(part.to_vec())).map_err(|e| self.crash(e, name))?;
+        }
+        let skip = skip.next().unwrap_or_default().to_vec();
         s.send(&ToWorker::Proceed { skip }).map_err(|e| self.crash(e, name))?;
-        let report = self.run_to_end(job, &mut s, name, a, req.interactive).await?;
-        self.touch_password(report.password_index.and_then(|i| passwords.get(i as usize).cloned())).await;
+        let report = self.run_to_end(job, &mut s, name, keys, req.interactive).await?;
+        if let Some(p) = req.password.clone().filter(|_| report.password_index.is_some()) {
+            self.touch_password(p).await;
+        }
         Ok((report, listing, target, per_item))
     }
 
@@ -679,8 +701,7 @@ impl Core {
         let r = root.clone();
         let taken: Vec<String> =
             self.blocking(move || tops.into_iter().filter(|t| publish::exists(&r.join(t))).collect()).await;
-        // 고른 항목만 풀 때는 결과의 최상위 이름을 미리 알 수 없다. 게시할 때 정책을 적용한다.
-        if req.select.is_some() || taken.is_empty() {
+        if taken.is_empty() {
             return Ok((per, vec![]));
         }
         let mut all = (req.conflict != Conflict::Ask).then_some(req.conflict);
@@ -722,16 +743,17 @@ impl Core {
     #[allow(clippy::too_many_arguments)]
     async fn publish(
         &self,
+        job: &Arc<Job>,
         name: &str,
         req: &ExtractReq,
-        sources: &[PathBuf],
+        sources: &Arc<Sources>,
         staging: &Staging,
         target: Target,
         per: HashMap<String, Conflict>,
         report: Report,
         encoding: EncodingReport,
     ) -> Res<Extracted> {
-        let (staging, sources) = (staging.path.clone(), sources.to_vec());
+        let (staging, sources, job) = (staging.path.clone(), sources.clone(), job.clone());
         // 물어서 정한 답은 `per`에 있다. 그 사이에 생긴 파일은 지우지 않고 번호를 붙인다.
         let policy = if req.conflict == Conflict::Ask { Conflict::Rename } else { req.conflict };
         let delete = req.delete_source && req.select.is_none();
@@ -740,25 +762,22 @@ impl Core {
             .blocking(move |p| {
                 let ops = p.file_ops.as_ref();
                 let fail_io = |e: std::io::Error| io_fail(&e, &name);
-                if !publish::inspect(&staging).map_err(fail_io)? {
-                    tracing::error!("작업 프로세스의 출력이 정책을 어겨 버린다");
-                    return Err(fail("unsafe", &name));
-                }
-                // 출처 표식은 보이는 자리로 옮기기 전에 붙인다 (FR-ARC-077).
-                match ops.origin_mark(&text(&sources[0])) {
-                    Ok(Some(mark)) => {
-                        ops.set_origin_mark(&text(&staging), &mark).map_err(|_| fail("mark", &name))?;
-                    }
-                    Ok(None) | Err(x_pal::PalError::Unsupported { .. }) => {}
-                    Err(_) => return Err(fail("mark", &name)),
-                }
+                let moved = |e: MoveError| move_fail(e, &name);
+                let cancel = || job.is_cancelled();
+                approve(ops, &staging, &sources.paths()[0], &name)?;
+                // 원본은 어떤 정책에서도 덮어쓰지 않는다. 링크로 열었으면 링크와 그 대상 모두 원본이다.
+                let keep: Vec<Id> =
+                    sources.paths().iter().flat_map(|p| [Id::of(p), Id::followed(p)]).flatten().collect();
+                let rules = |policy| Rules { policy, per_item: &per, keep: &keep, cancel: &cancel };
                 let (published, dest) = match target {
                     Target::Folder(f) => {
                         let c = per.values().next().copied().unwrap_or(policy);
-                        publish::publish_folder(ops, &staging, &f, c).map_err(fail_io)?
+                        // 물은 것은 폴더 이름이다. 안의 항목에는 같은 답을 적용한다.
+                        let inside = Rules { per_item: &HashMap::new(), ..rules(c) };
+                        publish::publish_folder(ops, &staging, &f, &inside).map_err(moved)?
                     }
                     Target::Into(d) => {
-                        let r = publish::publish(ops, &staging, &d, policy, &per).map_err(fail_io)?;
+                        let r = publish::publish(ops, &staging, &d, &rules(policy)).map_err(moved)?;
                         let dest = match &r.created[..] {
                             [one] if r.overwritten == 0 && r.skipped.is_empty() => one.clone(),
                             _ => d,
@@ -768,15 +787,16 @@ impl Core {
                     Target::Exact(to) => {
                         let mut names = publish::children(&staging).map_err(fail_io)?;
                         let (Some(n), true) = (names.pop(), names.is_empty()) else { return Err(fail("empty", &name)) };
-                        if !ops.rename_new(&text(&staging.join(n)), &text(&to)).map_err(|_| fail("io", &name))? {
-                            return Err(fail("exists", &name));
-                        }
+                        let step = moves::Step { from: staging.join(n), to: to.clone(), over: false };
+                        moves::run(ops, &staging, &[step], true, &cancel).map_err(moved)?;
                         (Published { created: vec![to.clone()], ..Published::default() }, to)
                     }
                 };
                 let clean = report.rejected.is_empty() && report.skipped.is_empty() && published.skipped.is_empty();
-                let paths: Vec<String> = sources.iter().map(|s| text(s)).collect();
-                let source_deleted = delete && clean && ops.trash(&paths).is_ok();
+                let paths: Vec<String> = sources.paths().iter().map(|s| text(s)).collect();
+                // 끝 표시가 없으면 뒤가 잘렸을 수 있다. 푸는 사이에 바뀐 파일은 우리가 푼 원본이 아니다.
+                let whole = clean && !report.unterminated;
+                let source_deleted = delete && whole && sources.unchanged() && ops.trash(&paths).is_ok();
                 Ok(Extracted { dest, report, encoding, published, source_deleted })
             })
             .await
@@ -788,11 +808,10 @@ impl Core {
 
     fn notes(&self, r: &Report, p: &Published) -> Vec<String> {
         let l = &self.ctx.env.localizer;
-        let reason = |r: Reason| l.text(&format!("archive.reason.{}", r.id()));
         let skipped = l.text("archive.note.skipped");
-        r.rejected
-            .iter()
-            .map(|x| format!("{} — {}", x.name, reason(x.reason)))
+        let warn = r.unterminated.then(|| l.text("archive.note.unterminated"));
+        warn.into_iter()
+            .chain(r.rejected.iter().map(|x| self.refusal(x)))
             .chain(r.renamed.iter().chain(&p.renamed).map(|(a, b)| format!("{a} → {b}")))
             .chain(r.skipped.iter().chain(&p.skipped).map(|s| format!("{s} — {skipped}")))
             .take(500)
@@ -812,19 +831,26 @@ impl Core {
         let name = file_name(&path);
         let job = self.jobs.add(name.clone(), "icon.archive");
         let work = async {
-            let sources = self.parts(&path).await?;
-            let (fp, mem) = self.remembered(&sources[0]).await;
+            let sources = Arc::new(Sources::reading(self.parts(&path).await?));
+            let (fp, mut mem) = self.remembered(&sources.paths()[0]).await;
             let _slot = self.jobs.slot().await;
             self.jobs.set_phase(&job, Phase::Running);
-            let pw = self.passwords(password, fp.as_deref(), mem.has_secret).await;
-            let mut read = self.read_opts(None, mem.encoding.clone(), pw).await;
-            read.ask_password = interactive;
+            let read = self.read_opts(None, mem.encoding.clone(), password.clone()).await;
+            let mut keys = Keys::new(fp.clone(), &mem);
             let mut s = self
                 .open_session(JobKind::Verify(read), sources, None, background)
                 .await
                 .map_err(|e| explain(e, &name))?;
             job.attach(s.sender());
-            self.run_to_end(&job, &mut s, &name, &mut Answers::default(), interactive).await
+            let r = self.run_to_end(&job, &mut s, &name, &mut keys, interactive).await?;
+            if let Some(p) = password.filter(|_| r.password_index.is_some()) {
+                self.touch_password(p).await;
+            }
+            if keys.settle(self).await && !mem.has_secret {
+                mem.has_secret = true;
+                self.remember(fp, mem).await;
+            }
+            Ok(r)
         };
         let r = self.until_cancelled(&job, work).await;
         self.settle(&job, &r, |r| (Self::verified_text(&name, r), self.notes(r, &Published::default()), None));
@@ -832,17 +858,21 @@ impl Core {
     }
 
     pub fn verified_text(name: &str, r: &Report) -> LocalizedText {
-        let key = if r.rejected.is_empty() { "archive.done.verify" } else { "archive.done.damaged" };
+        let key = match r.rejected.is_empty() {
+            true if r.unterminated => "archive.done.unterminated",
+            true => "archive.done.verify",
+            false => "archive.done.damaged",
+        };
         LocalizedText::new(key).arg("name", name).arg("n", r.entries).arg("bad", r.rejected.len())
     }
 
     /// 목록만 (`archive.browse.list`).
     pub async fn list(&self, path: PathBuf, password: Option<Secret>, encoding: Option<String>) -> Res<Listing> {
         let name = file_name(&path);
-        let sources = self.parts(&path).await?;
-        let (fp, mem) = self.remembered(&sources[0]).await;
-        let pw = self.passwords(password, fp.as_deref(), mem.has_secret).await;
-        let read = self.read_opts(None, encoding.or(mem.encoding), pw).await;
+        let sources = Arc::new(Sources::reading(self.parts(&path).await?));
+        let (fp, mem) = self.remembered(&sources.paths()[0]).await;
+        let mut keys = Keys::new(fp, &mem);
+        let read = self.read_opts(None, encoding.or(mem.encoding), password).await;
         let mut s =
             self.open_session(JobKind::Browse(read), sources, None, false).await.map_err(|e| explain(e, &name))?;
         let (mut opened, mut entries) = (None, Vec::new());
@@ -852,11 +882,19 @@ impl Core {
                 FromWorker::Entries { items, last } => {
                     entries.extend(items);
                     if last {
+                        keys.confirm();
+                        keys.settle(self).await;
                         return Ok(Listing { opened: opened.ok_or_else(|| fail("crashed", &name))?, entries });
                     }
                 }
-                FromWorker::Question(_) => {
-                    s.send(&ToWorker::Answer(Answer::Stop)).map_err(|e| self.crash(e, &name))?;
+                FromWorker::Question(q) => {
+                    let a = match q {
+                        Question::Password { wrong, tried } => {
+                            Answer::Password(keys.next(self, &name, (wrong, tried), false).await?)
+                        }
+                        Question::Limit { .. } => Answer::Stop,
+                    };
+                    s.send(&ToWorker::Answer(a)).map_err(|e| self.crash(e, &name))?;
                 }
                 _ => {}
             }
@@ -911,7 +949,7 @@ impl Core {
             let cfg = self.cfg.read();
             let mut exclude = req.exclude.clone();
             // 만들고 있는 파일 자신은 넣지 않는다 (specs/04 §11).
-            exclude.push(format!("{}*", publish::PREFIX));
+            exclude.extend([format!("{}*", publish::PREFIX), format!("{}*", moves::BACKUP)]);
             CreateOpts {
                 format,
                 preset: req.preset,
@@ -928,7 +966,8 @@ impl Core {
                 utc_offset: Self::utc_offset(),
             }
         };
-        self.produce(job, JobKind::Create(opts), req.paths.clone(), &dest, wanted, false, req.background).await
+        let sources = Sources::packing(req.paths.clone(), req.follow_symlinks);
+        self.produce(job, JobKind::Create(opts), sources, &dest, wanted, false, req.background).await
     }
 
     /// 파일을 만드는 작업의 공통 부분: 스테이징, 실행, 겹치지 않는 이름으로 게시.
@@ -937,7 +976,7 @@ impl Core {
         &self,
         job: &Arc<Job>,
         kind: JobKind,
-        sources: Vec<PathBuf>,
+        sources: Sources,
         dest: &Path,
         wanted: &str,
         interactive: bool,
@@ -949,22 +988,29 @@ impl Core {
             let (m, d, id) = (self.memory.clone(), dest.to_path_buf(), job.id.clone());
             self.blocking(move || Staging::create(&m, &d, &id)).await.map_err(|_| fail("dest", &text(dest)))?
         };
+        let sources = Arc::new(sources);
+        // 고친 파일은 원본에서 나온 것이므로 푼 파일과 같은 검사와 출처 표식을 거친다 (FR-ARC-077).
+        let from = matches!(kind, JobKind::Repair(..)).then(|| sources.paths()[0].clone());
         let work = async {
             let mut s = self
                 .open_session(kind, sources, Some(staging.path.clone()), background)
                 .await
                 .map_err(|e| explain(e, wanted))?;
             job.attach(s.sender());
-            self.run_to_end(job, &mut s, wanted, &mut Answers::default(), interactive).await
+            self.run_to_end(job, &mut s, wanted, &mut Keys::default(), interactive).await
         };
         let r = match self.until_cancelled(job, work).await {
             Ok(report) => {
                 self.jobs.set_phase(job, Phase::Publishing);
-                let (st, d, w) = (staging.path.clone(), dest.to_path_buf(), wanted.to_string());
+                let (st, d, w, j) = (staging.path.clone(), dest.to_path_buf(), wanted.to_string(), job.clone());
                 self.ctx
                     .blocking(move |p| {
-                        let files = place_archive(p.file_ops.as_ref(), &st, &d, &w, &report.files)
-                            .map_err(|e| io_fail(&e, &w))?;
+                        let ops = p.file_ops.as_ref();
+                        if let Some(from) = from {
+                            approve(ops, &st, &from, &w)?;
+                        }
+                        let files = place_archive(ops, &st, &d, &w, &report.files, &|| j.is_cancelled())
+                            .map_err(|e| move_fail(e, &w))?;
                         Ok(Created { files, report })
                     })
                     .await
@@ -982,9 +1028,9 @@ impl Core {
         let wanted = format!("{} {suffix}.zip", parts::folder_name(&file_name(&path)));
         let job = self.jobs.add(file_name(&path), "icon.archive");
         let r = async {
-            let sources = self.parts(&path).await?;
+            let sources = Sources::reading(self.parts(&path).await?);
             let dest = dest.or_else(|| path.parent().map(PathBuf::from)).unwrap_or_else(|| "/".into());
-            let read = self.read_opts(None, None, vec![]).await;
+            let read = self.read_opts(None, None, None).await;
             let kind = JobKind::Repair(read, wanted.clone());
             self.produce(&job, kind, sources, &dest, &wanted, interactive, false).await
         }
@@ -1005,6 +1051,19 @@ enum Target {
     Exact(PathBuf),
 }
 
+/// 게시 전 검사와 출처 표식. 표식은 보이는 자리로 옮기기 전에 붙인다 (FR-ARC-077).
+fn approve(ops: &dyn x_pal::FileOps, staging: &Path, source: &Path, name: &str) -> Res<()> {
+    if !publish::inspect(staging).map_err(|e| io_fail(&e, name))? {
+        tracing::error!("작업 프로세스의 출력이 정책을 어겨 버린다");
+        return Err(fail("unsafe", name));
+    }
+    match ops.origin_mark(&text(source)) {
+        Ok(Some(mark)) => ops.set_origin_mark(&text(staging), &mark).map_err(|_| fail("mark", name)),
+        Ok(None) | Err(x_pal::PalError::Unsupported { .. }) => Ok(()),
+        Err(_) => Err(fail("mark", name)),
+    }
+}
+
 /// 만든 파일(분할이면 여러 개)을 겹치지 않는 번호로 함께 옮긴다.
 fn place_archive(
     ops: &dyn x_pal::FileOps,
@@ -1012,34 +1071,31 @@ fn place_archive(
     dest: &Path,
     wanted: &str,
     files: &[String],
-) -> std::io::Result<Vec<PathBuf>> {
-    'next: for n in 1..100_000 {
+    cancel: &dyn Fn() -> bool,
+) -> Result<Vec<PathBuf>, MoveError> {
+    for n in 1..100_000 {
         let base = if n == 1 { wanted.to_string() } else { numbered_name(wanted, n) };
         // 분할이면 `.001`이 붙어 있다. 워커가 준 이름은 뒤의 조각 번호만 쓴다.
-        let to: Vec<PathBuf> = files
+        let steps: Vec<moves::Step> = files
             .iter()
             .map(|f| {
                 let tail = f.strip_prefix(wanted).filter(|t| t.bytes().all(|b| b == b'.' || b.is_ascii_digit()));
-                dest.join(format!("{base}{}", tail.unwrap_or_default()))
+                moves::Step {
+                    from: staging.join(Path::new(f).file_name().unwrap_or_default()),
+                    to: dest.join(format!("{base}{}", tail.unwrap_or_default())),
+                    over: false,
+                }
             })
             .collect();
         // 나눈 파일과 나누지 않은 파일이 섞여 보이지 않게 둘 다 본다.
-        if publish::exists(&dest.join(&base)) || to.iter().any(|t| publish::exists(t)) {
+        if publish::exists(&dest.join(&base)) || steps.iter().any(|s| publish::exists(&s.to)) {
             continue;
         }
-        for (i, (f, t)) in files.iter().zip(&to).enumerate() {
-            let from = staging.join(Path::new(f).file_name().unwrap_or_default());
-            let moved = ops.rename_new(&text(&from), &text(t)).map_err(|e| std::io::Error::other(e.to_string()));
-            if !matches!(moved, Ok(true)) {
-                // 그 사이에 누가 같은 이름을 만들었다. 옮긴 것을 되돌리고 다음 번호로 간다.
-                for (f, t) in files.iter().zip(&to).take(i) {
-                    let _ = std::fs::rename(t, staging.join(f));
-                }
-                moved?;
-                continue 'next;
-            }
+        match moves::run(ops, staging, &steps, true, cancel) {
+            // 그 사이에 누가 같은 이름을 만들었다. 모두 되돌렸으니 옮길 것을 제자리로 돌리고 다음 번호로 간다.
+            Err(MoveError::Taken) => moves::unback(staging, &steps)?,
+            r => return r.map(|m| m.into_iter().map(|m| m.to).collect()),
         }
-        return Ok(to);
     }
-    Err(std::io::ErrorKind::AlreadyExists.into())
+    Err(MoveError::Taken)
 }

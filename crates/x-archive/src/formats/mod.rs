@@ -83,6 +83,10 @@ pub trait Backend {
     fn damaged(&self) -> bool {
         false
     }
+    /// 끝 표시가 없다. 항목 사이에서 잘렸으면 뒤에 더 있었는지 알 수 없다.
+    fn unterminated(&self) -> bool {
+        false
+    }
     /// 항목 `index`의 암호로 맞는지 확인하고, 맞으면 기억한다.
     fn try_password(&mut self, _index: usize, _password: &Secret) -> Result<bool> {
         Ok(true)

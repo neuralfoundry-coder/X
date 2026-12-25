@@ -333,4 +333,21 @@ mod tests {
         let e = Input::new(vec![f], ctl).unwrap().read(&mut [0]).unwrap_err();
         assert!(matches!(Error::from(e), Error::Cancelled));
     }
+
+    #[test]
+    fn fr_arc_060_reports_a_few_times_a_second() {
+        let n = Arc::new(AtomicU64::new(0));
+        let c = n.clone();
+        let ctl = Control::new(move |_| {
+            c.fetch_add(1, Relaxed);
+        });
+        let t = Instant::now();
+        while t.elapsed() < Duration::from_secs(1) {
+            ctl.check().unwrap();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        // 바쁜 기계에서는 덜 올 수 있지만 많이 오지는 않는다.
+        let n = n.load(Relaxed);
+        assert!((4..=10).contains(&n), "{n}");
+    }
 }

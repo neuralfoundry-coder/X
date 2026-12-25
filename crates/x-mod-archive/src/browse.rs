@@ -12,10 +12,12 @@ use tokio::sync::mpsc;
 use x_core::{ArgValue, CommandError, Invocation, Origin};
 use x_i18n::LocalizedText;
 use x_ipc::archive::*;
+use x_ipc::sources::Sources;
 use x_viewmodel::archive::*;
 
 use crate::ask::{Asks, size};
 use crate::config::Conflict;
+use crate::keys::Keys;
 use crate::memory::Remembered;
 use crate::ops::{Core, ExtractReq, Place, Res, fail, file_name, text};
 use crate::parts;
@@ -85,7 +87,11 @@ struct Browser {
     tree: Tree,
     offset: u32,
     selected: Vec<String>,
+    /// 통한 것이 확인된 암호.
     password: Option<Secret>,
+    keys: Keys,
+    /// 미리보기에 암호를 하나 주고 결과를 기다린다.
+    trying: bool,
     preview: Option<EntryPreviewVm>,
     previewing: Option<u32>,
     notice: String,
@@ -96,15 +102,14 @@ struct Browser {
 /// 창을 연다. 첫 목록을 받을 때까지 기다린다.
 pub async fn open(core: &Arc<Core>, path: PathBuf, temp: Option<PathBuf>) -> Res<()> {
     let name = file_name(&path);
-    let sources = core.parts(&path).await?;
-    let (fp, memory) = core.remembered(&sources[0]).await;
-    let pw = core.passwords(None, fp.as_deref(), memory.has_secret).await;
-    let mut read = core.read_opts(None, memory.encoding.clone(), pw).await;
-    read.ask_password = true;
+    let sources = Arc::new(Sources::reading(core.parts(&path).await?));
+    let (fp, memory) = core.remembered(&sources.paths()[0]).await;
+    let read = core.read_opts(None, memory.encoding.clone(), None).await;
     let session =
         core.open_session(JobKind::Browse(read), sources, None, false).await.map_err(|_| fail("worker", &name))?;
     let id = core.asks.next_id();
     let (tx, rx) = mpsc::unbounded_channel();
+    let keys = Keys::new(fp.clone(), &memory);
     let mut b = Browser {
         core: core.clone(),
         id,
@@ -118,6 +123,8 @@ pub async fn open(core: &Arc<Core>, path: PathBuf, temp: Option<PathBuf>) -> Res
         offset: 0,
         selected: Vec::new(),
         password: None,
+        keys,
+        trying: false,
         preview: None,
         previewing: None,
         notice: String::new(),
@@ -168,14 +175,7 @@ impl Browser {
                 FromWorker::Question(q) => {
                     let a = match q {
                         Question::Password { wrong, tried } => {
-                            let offer = self.core.cfg.read().extract.offer_keychain;
-                            let (p, save) = self.core.asks.password(&name, wrong, tried, offer).await?;
-                            self.password = Some(p.clone());
-                            if save {
-                                self.memory.has_secret = self.core.save_password(self.fp.clone(), p.clone()).await;
-                                self.core.remember(self.fp.clone(), self.memory.clone()).await;
-                            }
-                            Answer::Password(p)
+                            Answer::Password(self.keys.next(&self.core, &name, (wrong, tried), true).await?)
                         }
                         Question::Limit { archive_bytes, written, entries } => {
                             if self.core.asks.limit(archive_bytes, written, entries).await {
@@ -190,6 +190,8 @@ impl Browser {
                 _ => {}
             }
         }
+        // 이름까지 암호화한 파일은 목록이 왔으면 암호가 맞은 것이다. 그때에만 저장한다 (FR-ARC-056).
+        self.accept().await;
         let entries = std::mem::take(&mut self.entries);
         let (tree, entries) = self.core.blocking(move || (Tree::new(&entries), entries)).await;
         (self.tree, self.entries) = (tree, entries);
@@ -199,6 +201,17 @@ impl Browser {
             self.opened.comment.chars().take(500).collect()
         };
         Ok(())
+    }
+
+    /// 준 암호가 통했다. 저장하기로 했으면 저장하고 순서를 올린다.
+    async fn accept(&mut self) {
+        self.trying = false;
+        self.keys.confirm();
+        self.password = self.keys.working().cloned().or(self.password.take());
+        if self.keys.settle(&self.core).await && !self.memory.has_secret {
+            self.memory.has_secret = true;
+            self.core.remember(self.fp.clone(), self.memory.clone()).await;
+        }
     }
 
     async fn run(mut self, mut rx: mpsc::UnboundedReceiver<Intent>) {
@@ -381,14 +394,16 @@ impl Browser {
         }
         if let PreviewData::Unavailable(PreviewReason::Password) = data {
             let name = file_name(&self.path);
-            let known = self.password.is_some();
-            if let (Ok((p, _)), Some(s)) = (self.asks().password(&name, known, 0, false).await, &self.session) {
-                self.password = Some(p.clone());
+            let next = self.keys.next(&self.core, &name, (self.trying, 0), true).await;
+            self.trying = next.is_ok();
+            if let (Ok(p), Some(s)) = (next, &self.session) {
                 let _ = s.send(&ToWorker::Answer(Answer::Password(p)));
                 let max = self.core.cfg.read().extract.preview_max_mb.clamp(1, 2048) << 20;
                 let _ = s.send(&ToWorker::Preview { index, max_bytes: max, max_pixels: PREVIEW_PIXELS });
                 return;
             }
+        } else if self.trying && !matches!(data, PreviewData::Unavailable(_)) {
+            self.accept().await;
         }
         let note = |r: PreviewReason| {
             self.asks().text(match r {

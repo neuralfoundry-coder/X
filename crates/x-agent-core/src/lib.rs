@@ -127,7 +127,7 @@ impl std::fmt::Debug for Agent {
 }
 
 /// 모듈 팩토리 목록. 새 모듈은 여기에 더한다.
-pub fn module_factories(db: &Arc<StateDb>) -> Vec<Arc<dyn ModuleFactory>> {
+pub fn module_factories(db: &Arc<StateDb>, system_lang: &str) -> Vec<Arc<dyn ModuleFactory>> {
     vec![
         Arc::new(x_mod_launcher::LauncherModule),
         Arc::new(x_mod_window::WindowModule),
@@ -136,6 +136,7 @@ pub fn module_factories(db: &Arc<StateDb>) -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_monitor::MonitorModule),
         Arc::new(x_mod_archive::ArchiveModule {
             memory: Arc::new(archive::DbMemory(db.clone())),
+            locale: system_lang.into(),
             ..Default::default()
         }),
         Arc::<x_mod_capture::CaptureModule>::default(),
@@ -346,7 +347,8 @@ impl Agent {
             runtime: handle.clone(),
         };
         let cfg = config.clone();
-        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories(&db));
+        let manager =
+            ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories(&db, &opts.system_lang));
         manager.set_safe_mode(launch.safe_mode);
 
         let mut manifests = manager.manifests();

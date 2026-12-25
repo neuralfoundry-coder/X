@@ -2,7 +2,6 @@
 //!
 //! 메시지는 따로 도는 스레드가 받는다. 정지와 취소는 거기서 바로 처리하고 나머지는 작업 스레드로 넘긴다.
 
-use std::fs::File;
 use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,6 +12,7 @@ use x_ipc::{FrameError, PROTOCOL_VERSION, Receiver, Sender};
 
 use crate::entry::{Error, Kind, RawEntry, Result};
 use crate::extract::{Options, extract};
+use crate::feed::{self, Feed};
 use crate::formats::zip::Zip;
 use crate::formats::zipwrite::{Item as ZipItem, ZipWriter};
 use crate::formats::{Backend, Guard, Sink, extension_matches, open};
@@ -25,8 +25,12 @@ use crate::preview::preview;
 
 /// 목록 한 묶음의 항목 수 (§7).
 const BATCH: usize = 2000;
-/// 핸들 수의 상한. 분할 조각과 압축 대상 모두에 적용된다.
-const MAX_SOURCES: usize = 4000;
+/// 목록 한 묶음의 글자 수. 이름이 아주 길면 항목 수가 적어도 끊는다.
+const BATCH_BYTES: usize = 2 << 20;
+/// 분할 조각의 상한. 읽는 동안 모두 열어 둔다.
+const MAX_PARTS: u32 = 4000;
+/// 화면과 결과에 보일 이름의 길이. 거부한 항목의 이름은 길이에 제한이 없다.
+const MAX_SHOWN: usize = 1024;
 
 /// 이 프로세스가 앞으로 접근해도 되는 곳.
 pub struct Reach {
@@ -74,17 +78,17 @@ pub fn run(
     }
     tx.send(&FromWorker::Hello { version: PROTOCOL_VERSION })?;
     let ToWorker::Start(job) = rx.recv()? else { return Err(FrameError::Malformed) };
-    if job.sources.len() > MAX_SOURCES {
+    if job.sources > MAX_PARTS && (job.held || !matches!(job.kind, JobKind::Create(_))) {
         return Err(FrameError::Malformed);
     }
-    let mut sources = rx.take_fds(job.sources.len() + job.staging as usize)?;
-    let staging = if job.staging { sources.pop() } else { None };
+    let mut held = rx.take_fds(if job.held { job.sources as usize } else { 0 } + job.staging as usize)?;
+    let staging = if job.staging { held.pop() } else { None };
 
     // 압축할 때만 원본 폴더를 훑는다. 푸는 작업은 열린 핸들만으로 충분하다.
     let creating = matches!(job.kind, JobKind::Create(_));
     let reach = Reach {
         write: staging.iter().filter_map(path_of).collect(),
-        read: if creating { sources.iter().filter_map(path_of).collect() } else { Vec::new() },
+        read: if creating { job.reach.clone() } else { Vec::new() },
         images: matches!(job.kind, JobKind::Image),
     };
     match isolate(reach) {
@@ -97,12 +101,21 @@ pub fn run(
         let _ = out.send(&FromWorker::Progress(p));
     });
     let (mtx, mrx) = mpsc::channel();
+    let (stx, srx) = mpsc::channel();
     let c = ctl.clone();
     std::thread::spawn(move || {
         loop {
             match rx.recv() {
                 Ok(ToWorker::Pause(on)) => c.pause(on),
                 Ok(ToWorker::Cancel) => c.cancel(),
+                Ok(ToWorker::Sources(infos)) => match rx.take_fds(feed::handles(&infos)) {
+                    // 받을 쪽이 끝났으면 버린다.
+                    Ok(fds) => drop(stx.send(feed::pair(infos, fds))),
+                    Err(_) => {
+                        c.cancel();
+                        return;
+                    }
+                },
                 Ok(ToWorker::Close) | Err(_) => {
                     // 창이 닫혔거나 에이전트가 없어졌다. 하던 일을 멈춘다. `mtx`가 버려져 기다리던 쪽도 깨어난다.
                     c.cancel();
@@ -119,12 +132,24 @@ pub fn run(
 
     let w = Worker { tx: tx.clone(), rx: mrx, ctl };
     let done = match job.kind {
-        JobKind::Image => media::decode(sources, image).map_err(Stop::Failure),
-        JobKind::Gif { fps } => media::gif(sources, fps).map_err(Stop::Failure),
-        _ => w.job(*job, sources, staging),
+        JobKind::Image => media::decode(held, image).map_err(Stop::Failure),
+        JobKind::Gif { fps } => media::gif(held, fps).map_err(Stop::Failure),
+        _ => {
+            let feed = match job.held {
+                true => Feed::held(&job.name, held),
+                false => Feed::asking(job.sources as usize, tx.clone(), srx),
+            };
+            w.job(*job, feed, staging)
+        }
     };
     let last = match done {
-        Ok(r) => FromWorker::Done(Box::new(r)),
+        Ok(r) => {
+            let (early, last) = clip_report(r).split();
+            for m in early {
+                tx.send(&FromWorker::Partial(Box::new(m)))?;
+            }
+            FromWorker::Done(Box::new(last))
+        }
         // 해제 라이브러리가 오류를 바꿔 버려도 취소는 취소다.
         Err(_) if w.ctl.is_cancelled() => FromWorker::Failed(Failure::Cancelled),
         Err(Stop::Failure(f)) => FromWorker::Failed(f),
@@ -135,6 +160,31 @@ pub fn run(
         Err(FrameError::Io(_)) => Ok(()),
         r => r,
     }
+}
+
+fn shown(s: &str) -> String {
+    let mut s = s.to_string();
+    clip(&mut s);
+    s
+}
+
+/// 화면과 결과에 보일 만큼만 남긴다.
+fn clip(s: &mut String) {
+    if s.len() > MAX_SHOWN {
+        let mut cut = MAX_SHOWN;
+        while !s.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        s.truncate(cut);
+        s.push('…');
+    }
+}
+
+fn clip_report(mut r: Report) -> Report {
+    r.renamed.iter_mut().for_each(|(a, _)| clip(a));
+    r.skipped.iter_mut().for_each(clip);
+    r.rejected.iter_mut().for_each(|p| clip(&mut p.name));
+    r
 }
 
 enum Stop {
@@ -149,8 +199,12 @@ impl From<Error> for Stop {
 }
 
 impl From<FrameError> for Stop {
-    fn from(_: FrameError) -> Self {
-        Stop::Failure(Failure::Cancelled)
+    fn from(e: FrameError) -> Self {
+        // 연결이 끊긴 것만 취소다. 너무 큰 메시지 같은 우리 쪽 잘못을 취소로 숨기지 않는다.
+        Stop::Failure(match e {
+            FrameError::Closed | FrameError::Io(_) => Failure::Cancelled,
+            _ => Failure::Io,
+        })
     }
 }
 
@@ -183,10 +237,12 @@ impl<'a> Keys<'a> {
 
     /// 맞는 암호를 찾을 때까지 알고 있는 것을 시도하고, 다 틀리면 그 자리에서 묻는다 (FR-ARC-055, 057).
     fn unlock(&mut self, mut test: impl FnMut(&Secret) -> Result<bool>) -> std::result::Result<(), Stop> {
-        for (p, i) in &self.known {
+        for at in 0..self.known.len() {
             self.worker.ctl.check()?;
-            if test(p)? {
-                self.used = self.used.or(*i);
+            if test(&self.known[at].0)? {
+                self.used = self.used.or(self.known[at].1);
+                // 다음 항목도 같은 암호일 때가 많다.
+                self.known[..=at].rotate_right(1);
                 return Ok(());
             }
         }
@@ -231,52 +287,61 @@ impl Worker {
         }
     }
 
-    fn job(&self, job: Job, sources: Vec<OwnedFd>, staging: Option<OwnedFd>) -> std::result::Result<Report, Stop> {
+    fn job(&self, job: Job, feed: Feed, staging: Option<OwnedFd>) -> std::result::Result<Report, Stop> {
         let need = || Stop::Failure(Failure::Io);
         match job.kind {
             JobKind::Create(o) => {
                 let dir = Arc::new(staging.ok_or_else(need)?);
-                Ok(crate::create::create(sources, &job.sources, dir, &o, &self.ctl)?)
+                Ok(crate::create::create(feed, dir, &o, &self.ctl)?)
             }
             JobKind::Repair(o, name) => {
-                let input = self.input(sources)?;
+                let input = self.input(feed)?;
                 self.repair(&input, &o, &name, Arc::new(staging.ok_or_else(need)?))
             }
             JobKind::Verify(o) => {
-                let input = self.input(sources)?;
+                let input = self.input(feed)?;
                 let mut keys = Keys::new(self, &o);
-                let mut a = self.open(&input, &job.sources[0], &o, &mut keys, Collision::Rename)?;
-                self.write(&mut a, &o, &mut keys, None)
+                let mut a = self.open(&input, &job.name, &o, &mut keys, Collision::Rename)?;
+                self.write(&mut a, &o, &mut keys, Collision::Rename, None)
             }
             JobKind::Extract(o) => {
-                let input = self.input(sources)?;
+                let input = self.input(feed)?;
                 let mut keys = Keys::new(self, &o.read);
-                let mut a = self.open(&input, &job.sources[0], &o.read, &mut keys, o.collision)?;
+                let mut a = self.open(&input, &job.name, &o.read, &mut keys, o.collision)?;
                 let pick = |a: &mut Opened_| {
                     if let Some(s) = &o.select {
                         policy::select(&a.entries, &mut a.items, s, o.read.rules, o.collision);
                     }
                 };
                 pick(&mut a);
-                self.announce(&a, &job.sources[0], &o.read)?;
-                let skip = loop {
+                self.announce(&a, &job.name, &o.read)?;
+                let mut skip = Vec::new();
+                loop {
                     match self.rx.recv() {
-                        Ok(ToWorker::Proceed { skip }) => break skip,
+                        Ok(ToWorker::Skip(mut more)) => skip.append(&mut more),
+                        Ok(ToWorker::Proceed { skip: mut more }) => {
+                            skip.append(&mut more);
+                            break;
+                        }
                         Ok(ToWorker::Reencode(e)) => {
                             self.reencode(&mut a, &e, &o.read, o.collision);
                             pick(&mut a);
-                            self.announce(&a, &job.sources[0], &o.read)?;
+                            self.announce(&a, &job.name, &o.read)?;
                         }
                         Ok(_) => self.ctl.check()?,
                         Err(_) => return Err(Stop::Failure(Failure::Cancelled)),
                     }
-                };
+                }
                 for i in skip {
                     if let Some(it) = a.items.get_mut(i as usize) {
                         it.skipped = true;
                     }
                 }
-                let strict = |r: &[Problem]| Err(Stop::Failure(Failure::Strict(r.to_vec())));
+                let strict = |r: &[Problem]| {
+                    let mut items = r[..r.len().min(MAX_STRICT)].to_vec();
+                    items.iter_mut().for_each(|p| clip(&mut p.name));
+                    Err(Stop::Failure(Failure::Strict { items, total: r.len() as u64 }))
+                };
                 let early: Vec<Problem> = a
                     .items
                     .iter()
@@ -285,23 +350,22 @@ impl Worker {
                 if o.strict && !early.is_empty() {
                     return strict(&early);
                 }
-                let r = self.write(&mut a, &o.read, &mut keys, Some(&staging.ok_or_else(need)?))?;
+                let r = self.write(&mut a, &o.read, &mut keys, o.collision, Some(&staging.ok_or_else(need)?))?;
                 if o.strict && !r.rejected.is_empty() {
                     return strict(&r.rejected);
                 }
                 Ok(r)
             }
             JobKind::Image | JobKind::Gif { .. } => Err(need()),
-            JobKind::Browse(o) => self.browse(sources, &job.sources, &o),
+            JobKind::Browse(o) => self.browse(feed, &job.name, &o),
         }
     }
 
-    fn input(&self, sources: Vec<OwnedFd>) -> std::result::Result<Input, Stop> {
-        if sources.is_empty() {
+    fn input(&self, feed: Feed) -> std::result::Result<Input, Stop> {
+        if feed.is_empty() {
             return Err(Stop::Failure(Failure::Empty));
         }
-        let files = sources.into_iter().map(File::from).collect();
-        Ok(Input::new(files, self.ctl.clone()).map_err(Error::from)?)
+        Ok(Input::new(feed.files()?, self.ctl.clone()).map_err(Error::from)?)
     }
 
     fn open(
@@ -373,7 +437,9 @@ impl Worker {
             undeclared,
             ambiguous: undeclared && !chosen && a.guess.ambiguous,
             candidates: if undeclared {
-                names::candidates(&a.guess.ranked, &names::sample_names(raw.iter().copied(), 3))
+                let mut c = names::candidates(&a.guess.ranked, &names::sample_names(raw.iter().copied(), 3));
+                c.iter_mut().flat_map(|c| &mut c.samples).for_each(clip);
+                c
             } else {
                 Vec::new()
             },
@@ -402,14 +468,19 @@ impl Worker {
         })))?;
         let mut from = 0;
         loop {
-            let to = (from + BATCH).min(a.entries.len());
+            // 이름의 길이까지 보고 끊는다. 한 묶음이 프레임 한도를 넘지 않아야 한다.
+            let (mut to, mut bytes) = (from, 0);
+            while to < a.entries.len() && to - from < BATCH && bytes < BATCH_BYTES {
+                bytes += a.items[to].shown.len().min(MAX_SHOWN) + 100;
+                to += 1;
+            }
             let items = (from..to)
                 .filter(|i| !a.items[*i].ignored && !a.items[*i].skipped)
                 .map(|i| {
                     let (e, it) = (&a.entries[i], &a.items[i]);
                     EntryInfo {
                         index: i as u32,
-                        path: if it.rejected.is_some() { it.shown.clone() } else { it.path() },
+                        path: if it.rejected.is_some() { shown(&it.shown) } else { it.path() },
                         kind: match e.kind {
                             Kind::File => EntryKind::File,
                             Kind::Dir => EntryKind::Dir,
@@ -440,6 +511,7 @@ impl Worker {
         a: &mut Opened_,
         o: &ReadOpts,
         keys: &mut Keys<'_>,
+        collision: Collision,
         root: Option<&OwnedFd>,
     ) -> std::result::Result<Report, Stop> {
         for i in 0..a.entries.len() {
@@ -460,6 +532,7 @@ impl Worker {
             normalize: o.normalize,
             rules: o.rules,
             limits: o.limits,
+            collision,
             archive_bytes: a.archive_bytes,
         };
         let mut ask = |q| self.ask_limit(q);
@@ -467,22 +540,23 @@ impl Worker {
         if a.backend.damaged() {
             r.rejected.push(Problem { name: String::new(), reason: Reason::Unreadable });
         }
+        r.unterminated = a.backend.unterminated();
         r.password_index = keys.used;
         self.ctl.send();
         Ok(r)
     }
 
-    fn browse(&self, sources: Vec<OwnedFd>, names: &[String], o: &ReadOpts) -> std::result::Result<Report, Stop> {
-        let input = self.input(sources)?;
+    fn browse(&self, feed: Feed, name: &str, o: &ReadOpts) -> std::result::Result<Report, Stop> {
+        let input = self.input(feed)?;
         let mut keys = Keys::new(self, o);
-        let mut a = self.open(&input, &names[0], o, &mut keys, Collision::Rename)?;
-        self.announce(&a, &names[0], o)?;
+        let mut a = self.open(&input, name, o, &mut keys, Collision::Rename)?;
+        self.announce(&a, name, o)?;
         let mut password = keys.known.first().map(|k| k.0.clone());
         while let Ok(m) = self.rx.recv() {
             match m {
                 ToWorker::Reencode(e) => {
                     self.reencode(&mut a, &e, o, Collision::Rename);
-                    self.announce(&a, &names[0], o)?;
+                    self.announce(&a, name, o)?;
                 }
                 ToWorker::Preview { index, max_bytes, max_pixels } => {
                     let path = a.items.get(index as usize).map(Item::path).unwrap_or_default();
@@ -517,12 +591,26 @@ impl Worker {
         }
         let mut z = Zip::rebuild(input, o.utc_offset)?;
         let entries = z.entries().to_vec();
+        if entries.len() as u64 > o.limits.entries {
+            let q = Question::Limit { archive_bytes: input.len(), written: 0, entries: entries.len() as u64 };
+            if !self.ask_limit(q)? {
+                return Err(Error::Limit.into());
+            }
+        }
         let guess = names::guess(entries.iter().filter(|e| !e.utf8).map(|e| e.name.as_slice()), &o.locale);
         let codec = o.encoding.as_deref().and_then(Codec::from_name).unwrap_or(guess.codec);
         self.ctl.reset(entries.iter().map(|e| e.size.unwrap_or(0)).sum(), entries.len() as u64);
         let mut r = Report::default();
         // 두 번 읽는다: 먼저 체크섬이 맞는 항목을 가리고, 맞는 것만 다시 압축한다. 내용을 메모리에 쌓지 않기 위해서다.
-        let mut check = Checked { bad: Default::default() };
+        let mut ask = |q| self.ask_limit(q);
+        let mut check = Checked {
+            bad: Default::default(),
+            written: 0,
+            limits: o.limits,
+            archive_bytes: input.len(),
+            accepted: false,
+            ask: &mut ask,
+        };
         z.read(&|i| !entries[i].encrypted, &mut check)?;
         let out = SplitOut::new(dir, name, 0, self.ctl.clone());
         let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -564,15 +652,29 @@ impl Worker {
 }
 
 /// 내용은 버리고 실패한 항목만 적는다.
-struct Checked {
+struct Checked<'a> {
     bad: std::collections::HashMap<usize, Reason>,
+    /// 풀 때와 같은 한도를 둔다 (FR-ARC-074).
+    written: u64,
+    limits: Limits,
+    archive_bytes: u64,
+    accepted: bool,
+    ask: crate::extract::Ask<'a>,
 }
 
-impl Sink for Checked {
+impl Sink for Checked<'_> {
     fn begin(&mut self, _: usize) -> Result<()> {
         Ok(())
     }
-    fn data(&mut self, _: &[u8]) -> Result<()> {
+    fn data(&mut self, b: &[u8]) -> Result<()> {
+        self.written += b.len() as u64;
+        if !self.accepted && crate::extract::over(&self.limits, self.archive_bytes, self.written) {
+            let q = Question::Limit { archive_bytes: self.archive_bytes, written: self.written, entries: 0 };
+            if !(self.ask)(q)? {
+                return Err(Error::Limit);
+            }
+            self.accepted = true;
+        }
         Ok(())
     }
     fn end(&mut self, i: usize, e: Option<Error>) -> Result<()> {

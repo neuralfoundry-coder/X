@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use rustix::fs::{AtFlags, Mode, OFlags, openat, renameat, unlinkat};
 
-use crate::entry::{Result, carry};
+use crate::entry::{Error, Result, carry};
 use crate::input::Control;
 
 pub struct SplitOut {
@@ -75,6 +75,22 @@ impl SplitOut {
         }
         Ok(names)
     }
+}
+
+/// 만들다 만 출력을 지운다. 다시 만들기 전에 부른다.
+pub fn wipe(dir: &OwnedFd, name: &str) -> Result<()> {
+    let gone = |n: &str| match unlinkat(dir, n, AtFlags::empty()) {
+        Ok(()) => Ok(true),
+        Err(rustix::io::Errno::NOENT) => Ok(false),
+        Err(e) => Err(Error::from(e)),
+    };
+    gone(name)?;
+    for i in 1.. {
+        if !gone(&format!("{name}.{i:03}"))? {
+            break;
+        }
+    }
+    Ok(())
 }
 
 impl Write for SplitOut {

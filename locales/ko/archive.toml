@@ -129,6 +129,8 @@ extract = "‘{name}’에 {n}개 항목을 풀었습니다"
 many = "압축 파일 {ok}개를 풀었습니다 (실패 {failed}개, 항목 {n}개)"
 rejected = "{summary}. {n}개 거부됨"
 verify = "‘{name}’에 손상이 없습니다 ({n}개 항목)"
+unterminated = "‘{name}’에 끝 표시가 없습니다. 찾은 항목 {n}개는 손상이 없지만 뒤가 잘렸을 수 있습니다"
+cut = "{summary}. 파일에 끝 표시가 없어 뒤가 잘렸을 수 있습니다"
 damaged = "‘{name}’에서 손상된 항목 {bad}개를 찾았습니다"
 create = "‘{name}’을(를) 만들었습니다"
 create_many = "압축 파일 {ok}개를 만들었습니다 (실패 {failed}개)"
@@ -144,6 +146,7 @@ create = "압축"
 
 [archive.note]
 skipped = "건너뜀"
+unterminated = "파일에 끝 표시가 없습니다. 뒤가 잘려 빠진 항목이 있을 수 있어 원본을 지우지 않습니다"
 
 [archive.reason]
 path-traversal = "대상 폴더 밖을 가리키는 경로"
@@ -153,6 +156,7 @@ name-invalid = "쓸 수 없는 이름"
 checksum = "손상됨 (체크섬 불일치)"
 unsupported-method = "지원하지 않는 압축 방식"
 unreadable = "읽을 수 없음"
+link-loop = "같은 폴더를 되풀이해 가리키는 링크"
 
 [archive.column]
 name = "이름"
@@ -202,7 +206,7 @@ sandbox = "안전하게 격리할 수 없어 압축 작업을 시작하지 않�
 unsupported = "‘{name}’: 지원하지 않는 형식이나 방식입니다 ({what})"
 unknown_format = "‘{name}’은(는) 알 수 없는 형식입니다"
 memory = "‘{name}’을(를) 풀려면 메모리가 {mb} MB 필요해 열지 않았습니다"
-strict = "‘{name}’: 거부된 항목이 {n}개 있어 전체를 취소했습니다"
+strict = "‘{name}’: 거부된 항목이 {n}개 있어 전체를 취소했습니다: {items}"
 corrupt = "‘{name}’이(가) 손상되었습니다"
 password_required = "‘{name}’을(를) 열려면 암호가 필요합니다"
 wrong_password = "‘{name}’의 암호가 맞지 않습니다"
@@ -212,6 +216,7 @@ missing_part = "‘{name}’을(를) 풀려면 ‘{part}’ 조각이 필요합�
 dest = "‘{name}’에 쓸 수 없습니다. 다른 위치를 고르세요"
 unsafe = "‘{name}’의 결과가 안전 검사를 통과하지 못해 지웠습니다"
 mark = "‘{name}’: 다운로드한 파일이라는 표시를 붙이지 못해 결과를 지웠습니다"
+rollback = "‘{name}’: 옮기다 실패했고 일부를 되돌리지 못했습니다. 바꾸려던 원래 파일은 같은 폴더의 ‘.x-backup-’ 폴더에 있고, X를 다시 시작하면 다시 되돌립니다"
 exists = "‘{name}’: 같은 이름의 파일이 이미 있습니다"
 format_option = "{format} 형식은 암호와 나누기를 지원하지 않습니다"
 relative = "전체 경로를 적어야 합니다"

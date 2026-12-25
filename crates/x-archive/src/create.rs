@@ -1,7 +1,8 @@
-//! 압축 만들기 (specs/04 §4.5). 원본은 이미 열린 핸들로 받고, 그 아래만 상대 경로로 연다.
+//! 압축 만들기 (specs/04 §4.5). 원본은 이미 열린 핸들로 묶음씩 받고, 폴더 안의 것만 상대 경로로 연다.
 
+use std::collections::HashMap;
 use std::fs::File;
-use std::io::{self, BufWriter, Cursor, Read, Write};
+use std::io::{self, BufWriter, Cursor, Read, Seek, Write};
 use std::num::NonZeroU64;
 use std::os::fd::{AsFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
@@ -11,13 +12,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, fstat, openat, readlinkat, statat};
 use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderConfiguration, EncoderMethod, Password};
-use x_ipc::archive::{CreateFormat, CreateOpts, Preset, Problem, Reason, Report, numbered_name};
+use x_ipc::archive::{CreateFormat, CreateOpts, Preset, Problem, Reason, Report, SourceKind, numbered_name};
 
 use crate::entry::{Error, Result, carry};
+use crate::feed::Feed;
 use crate::formats::sevenz;
 use crate::formats::zipwrite::{Item as ZipItem, ZipWriter};
 use crate::input::Control;
-use crate::output::SplitOut;
+use crate::output::{SplitOut, wipe};
 use crate::policy::normalize;
 
 /// 이미 압축된 파일 종류 (FR-ARC-044).
@@ -29,8 +31,12 @@ const COMPRESSED: &[&str] = &[
 ];
 
 const MAX_DEPTH: usize = 128;
-/// 스테이징 폴더의 접두어. 압축 대상 안에 있어도 넣지 않는다.
-pub const STAGING_PREFIX: &str = ".x-partial-";
+/// 스테이징과 보관 폴더의 접두어. 압축 대상 안에 있어도 넣지 않는다.
+const OURS: [&str; 2] = [".x-partial-", ".x-backup-"];
+/// 링크를 따라가 같은 폴더에 들어가는 횟수의 상한. 서로 가리키는 폴더들이 있으면 갈래가 지수로 늘어난다.
+const MAX_REVISIT: u32 = 16;
+/// 쓰는 도중에 원본이 사라져 처음부터 다시 만드는 횟수의 상한.
+const MAX_RESTART: usize = 5;
 
 /// 글로브: `*`와 `?`. `/`가 없으면 이름에, 있으면 경로 전체에 맞춘다. 대소문자를 구분하지 않는다.
 pub fn glob(pattern: &str, path: &str) -> bool {
@@ -61,14 +67,14 @@ pub fn glob(pattern: &str, path: &str) -> bool {
     p[i..].iter().all(|c| *c == '*')
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 enum What {
     File,
     Dir,
     Link(Vec<u8>),
 }
 
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 struct Item {
     /// 압축 파일에 쓸 이름. 정규화했다.
     name: String,
@@ -86,14 +92,19 @@ struct Walk<'a> {
     ctl: &'a Control,
     items: Vec<Item>,
     problems: Vec<Problem>,
+    /// 지금 내려와 있는 폴더들의 (장치, inode). 링크를 따라갈 때만 채운다.
+    above: Vec<(u64, u64)>,
+    linked: HashMap<(u64, u64), u32>,
 }
 
 /// 원본들을 훑어 넣을 항목을 정한다. 읽을 수 없는 것은 적고 넘어간다 (FR-ARC-050).
-fn walk(roots: &[OwnedFd], names: &[String], opts: &CreateOpts, ctl: &Control) -> Result<(Vec<Item>, Vec<Problem>)> {
-    let mut w = Walk { opts, ctl, items: Vec::new(), problems: Vec::new() };
+fn walk(feed: &Feed, opts: &CreateOpts, ctl: &Control) -> Result<(Vec<Item>, Vec<Problem>)> {
+    let mut w = Walk { opts, ctl, items: Vec::new(), problems: Vec::new(), above: Vec::new(), linked: HashMap::new() };
     let mut used = std::collections::HashSet::new();
-    for (i, fd) in roots.iter().enumerate() {
-        let base = normalize(names.get(i).map_or("", |s| s), opts.normalize);
+    for i in 0..feed.len() {
+        ctl.check()?;
+        let src = feed.get(i)?;
+        let base = normalize(&src.name, opts.normalize);
         // 다른 폴더에서 온 같은 이름
         let mut name = base.clone();
         let mut n = 2;
@@ -101,7 +112,22 @@ fn walk(roots: &[OwnedFd], names: &[String], opts: &CreateOpts, ctl: &Control) -
             name = numbered_name(&base, n);
             n += 1;
         }
-        w.visit(fd, i, Vec::new(), name, 0)?;
+        match (&src.kind, &src.fd) {
+            _ if w.excluded(&name) => {}
+            (SourceKind::Handle, Some(fd)) => w.visit(fd, i, Vec::new(), name, 0)?,
+            // 고른 것이 링크면 링크로 넣는다 (FR-ARC-049).
+            (SourceKind::Link { target, mtime }, _) => w.items.push(Item {
+                name,
+                root: i,
+                rel: Vec::new(),
+                size: target.len() as u64,
+                what: What::Link(target.clone()),
+                mode: 0o120_777,
+                mtime: *mtime,
+            }),
+            (SourceKind::Special, _) => w.problems.push(Problem { name, reason: Reason::SpecialFile }),
+            _ => w.unreadable(name),
+        }
     }
     Ok((w.items, w.problems))
 }
@@ -111,10 +137,30 @@ impl Walk<'_> {
         self.problems.push(Problem { name, reason: Reason::Unreadable });
     }
 
+    fn excluded(&self, name: &str) -> bool {
+        let last = name.rsplit('/').next().unwrap_or(name);
+        OURS.iter().any(|p| last.starts_with(p)) || self.opts.exclude.iter().any(|p| glob(p, name))
+    }
+
+    /// 링크를 따라 이 폴더에 들어가도 되는가.
+    fn enter(&mut self, root: &OwnedFd, rel: &[u8], id: (u64, u64)) -> bool {
+        if self.above.contains(&id) {
+            return false;
+        }
+        let link = !rel.is_empty()
+            && statat(root, rel, AtFlags::SYMLINK_NOFOLLOW)
+                .is_ok_and(|s| FileType::from_raw_mode(s.st_mode) == FileType::Symlink);
+        if !link {
+            return true;
+        }
+        let n = self.linked.entry(id).or_default();
+        *n += 1;
+        *n <= MAX_REVISIT
+    }
+
     fn visit(&mut self, root: &OwnedFd, index: usize, rel: Vec<u8>, name: String, depth: usize) -> Result<()> {
         self.ctl.check()?;
-        let last = name.rsplit('/').next().unwrap_or(&name);
-        if last.starts_with(STAGING_PREFIX) || self.opts.exclude.iter().any(|p| glob(p, &name)) {
+        if self.excluded(&name) {
             return Ok(());
         }
         let flags = if self.opts.follow_symlinks { AtFlags::empty() } else { AtFlags::SYMLINK_NOFOLLOW };
@@ -126,7 +172,6 @@ impl Walk<'_> {
         let what = match FileType::from_raw_mode(st.st_mode) {
             FileType::RegularFile => What::File,
             FileType::Directory => What::Dir,
-            // 핸들로 받은 링크 자신은 상위 폴더를 거치지 않고 읽는다.
             FileType::Symlink => match readlinkat(root, &rel[..], Vec::new()) {
                 Ok(t) => What::Link(t.into_bytes()),
                 Err(_) => {
@@ -140,6 +185,11 @@ impl Walk<'_> {
             }
         };
         let is_dir = matches!(what, What::Dir);
+        let id = (st.st_dev as u64, st.st_ino);
+        if is_dir && self.opts.follow_symlinks && !self.enter(root, &rel, id) {
+            self.problems.push(Problem { name, reason: Reason::LinkLoop });
+            return Ok(());
+        }
         self.items.push(Item {
             name: name.clone(),
             root: index,
@@ -174,6 +224,7 @@ impl Walk<'_> {
             self.unreadable(name);
             return Ok(());
         };
+        self.above.push(id);
         for n in list {
             let mut r = rel.clone();
             if !r.is_empty() {
@@ -183,6 +234,7 @@ impl Walk<'_> {
             let child = normalize(&String::from_utf8_lossy(&n), self.opts.normalize);
             self.visit(root, index, r, format!("{name}/{child}"), depth + 1)?;
         }
+        self.above.pop();
         Ok(())
     }
 }
@@ -210,28 +262,38 @@ fn note(problems: &Problems, name: &str) {
 }
 
 struct Job<'a> {
-    roots: &'a Arc<Vec<OwnedFd>>,
+    feed: &'a Arc<Feed>,
     opts: &'a CreateOpts,
     ctl: &'a Arc<Control>,
     problems: Problems,
+    /// 쓰는 도중에 읽지 못하게 된 항목.
+    broken: Problems,
 }
 
-fn open(roots: &[OwnedFd], it: &Item, follow: bool, ctl: &Arc<Control>) -> io::Result<Source> {
-    let file = if it.rel.is_empty() {
-        File::from(roots[it.root].as_fd().try_clone_to_owned()?)
+fn open(feed: &Feed, it: &Item, follow: bool, ctl: &Arc<Control>) -> io::Result<Source> {
+    let root = feed.get(it.root).map_err(carry)?;
+    let root = root.fd.as_ref().ok_or(io::ErrorKind::NotFound)?;
+    let mut file = if it.rel.is_empty() {
+        File::from(root.as_fd().try_clone_to_owned()?)
     } else {
         let mut flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
         if !follow {
             flags |= OFlags::NOFOLLOW;
         }
-        File::from(openat(&roots[it.root], &it.rel[..], flags, Mode::empty())?)
+        File::from(openat(root, &it.rel[..], flags, Mode::empty())?)
     };
+    // 훑은 뒤에 다른 것으로 바뀌었으면 넣지 않는다.
+    if !file.metadata()?.is_file() {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
+    // 복제한 핸들은 읽던 위치를 나눠 쓴다.
+    file.rewind()?;
     Ok(Source { file, ctl: ctl.clone() })
 }
 
 impl Job<'_> {
     fn open(&self, it: &Item) -> io::Result<Source> {
-        open(self.roots, it, self.opts.follow_symlinks, self.ctl)
+        open(self.feed, it, self.opts.follow_symlinks, self.ctl)
     }
 
     fn threads(&self) -> usize {
@@ -254,31 +316,42 @@ impl Job<'_> {
 }
 
 /// 압축 파일을 만든다. 결과의 `rejected`에는 넣지 못한 원본이 들어 있다.
-pub fn create(
-    roots: Vec<OwnedFd>,
-    names: &[String],
-    staging: Arc<OwnedFd>,
-    opts: &CreateOpts,
-    ctl: &Arc<Control>,
-) -> Result<Report> {
-    let (items, problems) = walk(&roots, names, opts, ctl)?;
-    if items.is_empty() {
-        return Err(Error::corrupt("nothing to add"));
-    }
-    let total = items.iter().map(|i| i.size).sum();
-    ctl.reset(total, items.len() as u64);
-    ctl.send();
-    let roots = Arc::new(roots);
-    let job = Job { roots: &roots, opts, ctl, problems: Arc::new(Mutex::new(problems)) };
+pub fn create(feed: Feed, staging: Arc<OwnedFd>, opts: &CreateOpts, ctl: &Arc<Control>) -> Result<Report> {
+    let (mut items, mut found) = walk(&feed, opts, ctl)?;
+    let feed = Arc::new(feed);
     let part = if opts.format.supports_password() { opts.split_bytes } else { 0 };
-    let out = SplitOut::new(staging, &opts.file_name, part, ctl.clone());
-    let (files, entries) = match opts.format {
-        CreateFormat::Zip => zip(&job, &items, out)?,
-        CreateFormat::SevenZ => sevenz(&job, items, out)?,
-        _ => tar(&job, &items, out)?,
-    };
-    let rejected = std::mem::take(&mut *job.problems.lock().unwrap_or_else(PoisonError::into_inner));
-    Ok(Report { entries, bytes: ctl.bytes.load(Relaxed), rejected, files, ..Report::default() })
+    for _ in 0..MAX_RESTART {
+        if items.is_empty() {
+            return Err(Error::Empty);
+        }
+        ctl.reset(items.iter().map(|i| i.size).sum(), items.len() as u64);
+        ctl.send();
+        let job = Job { feed: &feed, opts, ctl, problems: Problems::default(), broken: Problems::default() };
+        let out = SplitOut::new(staging.clone(), &opts.file_name, part, ctl.clone());
+        let r = match opts.format {
+            CreateFormat::Zip => zip(&job, &items, out),
+            CreateFormat::SevenZ => sevenz(&job, items.clone(), out),
+            _ => tar(&job, &items, out),
+        };
+        let take = |p: &Problems| std::mem::take(&mut *p.lock().unwrap_or_else(PoisonError::into_inner));
+        let broken = take(&job.broken);
+        if broken.is_empty() {
+            let (files, entries) = r?;
+            if entries == 0 {
+                return Err(Error::Empty);
+            }
+            found.extend(take(&job.problems));
+            return Ok(Report { entries, bytes: ctl.bytes.load(Relaxed), rejected: found, files, ..Report::default() });
+        }
+        // 이 형식들은 쓴 것을 무를 수 없다. 잘린 내용이나 0으로 채운 내용을 남기지 않고, 그 항목을 뺀 채
+        // 다시 만든다 (FR-ARC-050).
+        ctl.check()?;
+        wipe(&staging, &opts.file_name)?;
+        items.retain(|i| !broken.iter().any(|b| b.name == i.name));
+        found.extend(broken);
+    }
+    // 원본이 계속 바뀐다.
+    Err(Error::Broken)
 }
 
 fn zip(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64)> {
@@ -323,11 +396,11 @@ fn zip(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64
 
 /// 7z 블록에 이어서 넣는 원본. 차례가 왔을 때 열어 핸들을 많이 잡지 않는다.
 struct Lazy {
-    roots: Arc<Vec<OwnedFd>>,
+    feed: Arc<Feed>,
     item: Item,
     follow: bool,
     ctl: Arc<Control>,
-    problems: Problems,
+    broken: Problems,
     src: Option<Box<dyn Read>>,
 }
 
@@ -337,12 +410,9 @@ impl Read for Lazy {
             self.ctl.current(&self.item.name);
             self.src = Some(match &self.item.what {
                 What::Link(t) => Box::new(Cursor::new(t.clone())),
-                _ => match open(&self.roots, &self.item, self.follow, &self.ctl) {
+                _ => match open(&self.feed, &self.item, self.follow, &self.ctl) {
                     Ok(f) => Box::new(f),
-                    Err(_) => {
-                        note(&self.problems, &self.item.name);
-                        Box::new(io::empty())
-                    }
+                    Err(e) => return Err(self.give_up(e)),
                 },
             });
         }
@@ -354,13 +424,25 @@ impl Read for Lazy {
                 self.src = Some(Box::new(io::empty()));
                 Ok(0)
             }
-            Err(e) if !e.get_ref().is_some_and(|r| r.is::<crate::entry::Carried>()) => {
-                // 읽다가 실패하면 여기까지로 끝내고 결과에 적는다. 블록은 계속된다.
-                note(&self.problems, &self.item.name);
-                self.src = Some(Box::new(io::empty()));
-                Ok(0)
-            }
+            Err(e) if e.kind() != io::ErrorKind::Interrupted => Err(self.give_up(e)),
             r => r,
+        }
+    }
+}
+
+impl Lazy {
+    fn give_up(&self, e: io::Error) -> io::Error {
+        broken(&self.broken, &self.item.name, e)
+    }
+}
+
+/// 이미 머리를 썼거나 블록에 이어 넣던 항목을 못 읽게 됐다. 적어 두고 만들기를 멈춘다.
+fn broken(list: &Problems, name: &str, e: io::Error) -> io::Error {
+    match Error::from(e) {
+        e @ (Error::Cancelled | Error::Broken) => carry(e),
+        _ => {
+            note(list, name);
+            carry(Error::Broken)
         }
     }
 }
@@ -413,11 +495,11 @@ fn sevenz(job: &Job<'_>, items: Vec<Item>, out: SplitOut) -> Result<(Vec<String>
         }
         let copy = level == 0 || job.stored(&it.name);
         let lazy = Lazy {
-            roots: job.roots.clone(),
+            feed: job.feed.clone(),
             item: it,
             follow: job.opts.follow_symlinks,
             ctl: job.ctl.clone(),
-            problems: job.problems.clone(),
+            broken: job.broken.clone(),
             src: None,
         };
         if copy { plain.push((e, lazy)) } else { packed.push((e, lazy)) }
@@ -521,36 +603,29 @@ impl Write for TarOut {
     }
 }
 
-/// tar는 머리에 적은 크기만큼 정확히 써야 한다. 그새 줄어든 파일은 0으로 채우고 표시한다.
-struct Exact {
+/// tar는 머리에 적은 크기만큼 정확히 써야 한다. 그새 줄어든 파일은 넣을 수 없다.
+struct Exact<'a> {
     src: Source,
     left: u64,
-    short: bool,
+    broken: &'a Problems,
+    name: &'a str,
 }
 
-impl Read for Exact {
+impl Read for Exact<'_> {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let want = (buf.len() as u64).min(self.left) as usize;
         if want == 0 {
             return Ok(0);
         }
-        let n = if self.short {
-            0
-        } else {
-            self.src.read(&mut buf[..want]).or_else(|e| match Error::from(e) {
-                e if e.fatal() => Err(carry(e)),
-                _ => Ok(0),
-            })?
-        };
-        let n = if n == 0 {
-            self.short = true;
-            buf[..want].fill(0);
-            want
-        } else {
-            n
-        };
-        self.left -= n as u64;
-        Ok(n)
+        match self.src.read(&mut buf[..want]) {
+            Ok(0) => Err(broken(self.broken, self.name, io::ErrorKind::UnexpectedEof.into())),
+            Ok(n) => {
+                self.left -= n as u64;
+                Ok(n)
+            }
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => Err(e),
+            Err(e) => Err(broken(self.broken, self.name, e)),
+        }
     }
 }
 
@@ -589,11 +664,8 @@ fn tar(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64
                 let size = src.file.metadata()?.len();
                 h.set_size(size);
                 h.set_entry_type(tar::EntryType::Regular);
-                let mut r = Exact { src, left: size, short: false };
-                b.append_data(&mut h, &name, &mut r)?;
-                if r.short {
-                    note(&job.problems, &it.name);
-                }
+                let r = Exact { src, left: size, broken: &job.broken, name: &it.name };
+                b.append_data(&mut h, &name, r)?;
             }
             _ => {
                 h.set_entry_type(tar::EntryType::Directory);

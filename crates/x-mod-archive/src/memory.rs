@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use x_ipc::archive::Secret;
 use x_pal::{PalResult, Secrets};
+use zeroize::Zeroizing;
 
 /// 지문 하나에 대한 기억. 경로와 이름은 없다.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -100,8 +101,8 @@ fn file_key(fingerprint: &str) -> String {
 }
 
 pub fn file_password(s: &dyn Secrets, fingerprint: &str) -> Option<Secret> {
-    let b = s.get(&file_key(fingerprint)).ok()??;
-    String::from_utf8(b).ok().map(Secret::new)
+    let b = Zeroizing::new(s.get(&file_key(fingerprint)).ok()??);
+    std::str::from_utf8(&b).ok().map(Secret::new)
 }
 
 pub fn save_file_password(s: &dyn Secrets, fingerprint: &str, p: &Secret) -> PalResult<()> {
@@ -114,14 +115,24 @@ pub fn forget_file_password(s: &dyn Secrets, fingerprint: &str) {
 
 /// 암호 목록. 최근에 통한 순서로 돌려준다.
 pub fn passwords(s: &dyn Secrets) -> Vec<SavedPassword> {
-    let mut v: Vec<SavedPassword> =
-        s.get(LIST_KEY).ok().flatten().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut v: Vec<SavedPassword> = s
+        .get(LIST_KEY)
+        .ok()
+        .flatten()
+        .map(Zeroizing::new)
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
     v.sort_by_key(|p| std::cmp::Reverse(p.last_used));
     v
 }
 
 pub fn save_passwords(s: &dyn Secrets, list: &[SavedPassword]) -> PalResult<()> {
-    let Ok(json) = serde_json::to_vec(list) else { return Ok(()) };
+    // 도중에 버퍼를 늘리면 지우지 않은 사본이 남는다. JSON으로 적으면 글자 하나가 최대 6바이트가 된다.
+    let room = list.iter().map(|p| (p.label.len() + p.password.expose().len()) * 6 + 80).sum::<usize>() + 2;
+    let mut json = Zeroizing::new(Vec::with_capacity(room));
+    if serde_json::to_writer(&mut *json, list).is_err() {
+        return Ok(());
+    }
     if list.is_empty() { s.delete(LIST_KEY) } else { s.set(LIST_KEY, &json) }
 }
 

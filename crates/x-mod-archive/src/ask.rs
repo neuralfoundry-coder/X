@@ -29,6 +29,13 @@ pub struct Reply {
     pub paths: Vec<String>,
 }
 
+/// 암호 창의 값에는 암호가 들어 있다 (FR-ARC-058).
+impl Drop for Reply {
+    fn drop(&mut self) {
+        self.values.values_mut().for_each(zeroize::Zeroize::zeroize);
+    }
+}
+
 impl Reply {
     pub fn on(&self, k: &str) -> bool {
         self.values.get(k).is_some_and(|v| v == "true")
@@ -181,7 +188,8 @@ impl Asks {
         );
         let r = rx.recv().await;
         self.waiting.open.lock().remove(&id);
-        r.map(|r| r.paths.into_iter().map(PathBuf::from).collect::<Vec<_>>()).filter(|p| !p.is_empty())
+        r.map(|mut r| std::mem::take(&mut r.paths).into_iter().map(PathBuf::from).collect::<Vec<_>>())
+            .filter(|p| !p.is_empty())
     }
 
     /// 암호 (FR-ARC-055, 056). (암호, 키체인에 저장)

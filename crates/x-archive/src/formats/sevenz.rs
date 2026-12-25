@@ -17,6 +17,8 @@ pub struct SevenZ {
     archive: Archive,
     entries: Vec<RawEntry>,
     password: Password,
+    /// 맞는 것을 확인한 암호. 파일 전체가 같은 암호를 쓰므로 항목마다 다시 풀어 보지 않는다.
+    proven: Option<Secret>,
 }
 
 pub(crate) fn error(e: E7) -> Error {
@@ -51,7 +53,7 @@ impl SevenZ {
             e => e,
         })?;
         let entries = archive.files.iter().enumerate().map(|(i, f)| convert(&archive, i, f)).collect();
-        Ok(Self { input: input.clone(), archive, entries, password: pw })
+        Ok(Self { input: input.clone(), archive, entries, password: pw, proven: None })
     }
 
     fn blocks(&self) -> impl Iterator<Item = (usize, std::ops::Range<usize>)> + '_ {
@@ -100,6 +102,9 @@ impl Backend for SevenZ {
     }
 
     fn try_password(&mut self, _index: usize, password: &Secret) -> Result<bool> {
+        if self.proven.as_ref() == Some(password) {
+            return Ok(true);
+        }
         let pw = Password::from(password.expose());
         // 암호 자체를 확인할 값이 형식에 없다. 암호화된 블록 가운데 가장 작은 첫 파일을 풀어 체크섬을 본다.
         let pick = self
@@ -122,6 +127,7 @@ impl Backend for SevenZ {
         match r.map_err(error) {
             Ok(_) => {
                 self.password = pw;
+                self.proven = Some(password.clone());
                 Ok(true)
             }
             Err(e @ (Error::Cancelled | Error::Memory(_) | Error::Unsupported(_) | Error::Io(_))) => Err(e),

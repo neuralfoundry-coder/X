@@ -9,6 +9,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 
 use x_ipc::archive::*;
+use x_ipc::sources::{SourceError, Sources, name_of};
 use x_ipc::{PROTOCOL_VERSION, WorkerProcess, channel};
 
 const EXE: &str = env!("CARGO_BIN_EXE_x-worker");
@@ -20,28 +21,57 @@ fn assert_own_build() {
     assert!(exe.windows(mine.len()).any(|w| w == mine), "다른 작업 사본이 만든 x-worker다. 다시 빌드해야 한다");
 }
 
-fn start(
-    kind: JobKind,
-    sources: &[PathBuf],
-    staging: Option<&Path>,
-) -> (WorkerProcess, x_ipc::Sender, x_ipc::Receiver) {
+fn start(kind: JobKind, sources: &[PathBuf], staging: Option<&Path>) -> (WorkerProcess, x_ipc::Sender, Rx) {
     assert_own_build();
     let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false).unwrap();
     tx.send(&ToWorker::Hello { version: PROTOCOL_VERSION }).unwrap();
     assert!(matches!(rx.recv().unwrap(), FromWorker::Hello { version: PROTOCOL_VERSION }));
-    let files: Vec<File> =
-        sources.iter().map(PathBuf::as_path).chain(staging).map(|p| File::open(p).unwrap()).collect();
-    let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
-    let names = sources.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
-    let job = Job { kind, sources: names, staging: staging.is_some() };
+    let give = match &kind {
+        JobKind::Create(o) => Sources::packing(sources.to_vec(), o.follow_symlinks),
+        _ => Sources::reading(sources.to_vec()),
+    };
+    let job = Job {
+        kind,
+        name: name_of(&sources[0]),
+        sources: sources.len() as u32,
+        held: false,
+        staging: staging.is_some(),
+        reach: give.reach(),
+    };
+    let staging = staging.map(|p| File::open(p).unwrap());
+    let fds: Vec<_> = staging.iter().map(|f| f.as_fd()).collect();
     tx.send_with(&ToWorker::Start(Box::new(job)), &fds).unwrap();
     let FromWorker::Ready { sandbox } = rx.recv().unwrap() else { panic!() };
     // macOS에서는 격리되지 않은 채로 일을 시작하지 않는다.
     assert_eq!(sandbox.is_some(), cfg!(target_os = "macos"));
+    let rx = Rx { tx: tx.clone(), rx, give };
     (p, tx, rx)
 }
 
-fn finish(tx: &x_ipc::Sender, rx: &mut x_ipc::Receiver) -> Result<Report, Failure> {
+/// 원본 요청에는 스스로 답하는 받는 쪽. 핸들은 워커가 격리된 뒤에 넘어간다.
+struct Rx {
+    tx: x_ipc::Sender,
+    rx: x_ipc::Receiver,
+    give: Sources,
+}
+
+impl Rx {
+    fn recv(&mut self) -> Result<FromWorker, x_ipc::FrameError> {
+        loop {
+            match self.rx.recv()? {
+                FromWorker::Need { first, count } => match self.give.give(&self.tx, first, count) {
+                    Ok(()) => {}
+                    // 워커가 이미 죽었다.
+                    Err(SourceError::Frame(e)) => return Err(e),
+                    Err(e) => panic!("{e:?}"),
+                },
+                m => return Ok(m),
+            }
+        }
+    }
+}
+
+fn finish(tx: &x_ipc::Sender, rx: &mut Rx) -> Result<Report, Failure> {
     loop {
         match rx.recv().unwrap() {
             FromWorker::Done(r) => return Ok(*r),
@@ -98,6 +128,111 @@ fn fr_arc_070_jobs_run_inside_the_sandbox() {
     }
 }
 
+fn options(format: CreateFormat, follow_symlinks: bool) -> CreateOpts {
+    CreateOpts {
+        format,
+        preset: Preset::Fast,
+        file_name: format!("a.{}", format.id()),
+        password: None,
+        encrypt_names: false,
+        split_bytes: 0,
+        threads: 2,
+        normalize: Normalize::Nfc,
+        exclude: vec![],
+        store_compressed: true,
+        solid: true,
+        follow_symlinks,
+        utc_offset: 0,
+    }
+}
+
+/// 압축 파일의 (이름, 종류) 목록.
+fn listing(p: &Path) -> Vec<(String, EntryKind)> {
+    let (_p, _tx, mut rx) = start(JobKind::Browse(ReadOpts::default()), &[p.into()], None);
+    let mut v = Vec::new();
+    loop {
+        match rx.recv().unwrap() {
+            FromWorker::Entries { items, last } => {
+                v.extend(items.into_iter().map(|e| (e.path, e.kind)));
+                if last {
+                    v.sort_by(|a, b| a.0.cmp(&b.0));
+                    return v;
+                }
+            }
+            FromWorker::Opened(_) | FromWorker::Progress(_) => {}
+            m => panic!("{m:?}"),
+        }
+    }
+}
+
+/// 링크를 따라가는 옵션이 격리된 워커에서도 폴더 밖의 대상을 읽는다. 따라가지 않으면 링크 그대로다.
+#[test]
+fn fr_arc_049_links_out_of_the_folder_inside_the_sandbox() {
+    use std::os::unix::fs::symlink;
+    let t = tempfile::tempdir().unwrap();
+    let at = |n: &str| t.path().join(n);
+    for d in ["src", "far/deep", "farther", "out1", "out2"] {
+        std::fs::create_dir_all(at(d)).unwrap();
+    }
+    std::fs::write(at("far/deep/f"), "far").unwrap();
+    std::fs::write(at("farther/g"), "farther").unwrap();
+    std::fs::write(at("secret"), "secret").unwrap();
+    std::fs::write(at("lone"), "lone").unwrap();
+    symlink(at("far"), at("src/dir")).unwrap();
+    symlink("../lone", at("src/file")).unwrap();
+    symlink("../../farther", at("far/deep/more")).unwrap();
+    symlink("..", at("far/deep/up")).unwrap();
+    symlink("nowhere", at("src/broken")).unwrap();
+    symlink("src", at("chosen")).unwrap();
+
+    let run = |src: &str, out: &str, follow| {
+        let o = options(CreateFormat::Tar, follow);
+        let (_p, tx, mut rx) = start(JobKind::Create(o), &[at(src)], Some(&at(out)));
+        (finish(&tx, &mut rx).unwrap(), listing(&at(out).join("a.tar")))
+    };
+    let (r, l) = run("src", "out1", false);
+    assert_eq!(r.rejected, []);
+    let links = l.iter().filter(|e| e.1 == EntryKind::Symlink).count();
+    assert_eq!((l.len(), links), (4, 3), "{l:?}");
+
+    let (r, l) = run("chosen", "out2", true);
+    let names: Vec<_> = l.iter().map(|e| e.0.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "chosen",
+            "chosen/dir",
+            "chosen/dir/deep",
+            "chosen/dir/deep/f",
+            "chosen/dir/deep/more",
+            "chosen/dir/deep/more/g",
+            "chosen/file"
+        ],
+        "{r:?}"
+    );
+    let mut bad: Vec<_> = r.rejected.iter().map(|p| (p.name.as_str(), p.reason)).collect();
+    bad.sort();
+    assert_eq!(bad, [("chosen/broken", Reason::Unreadable), ("chosen/dir/deep/up", Reason::LinkLoop)]);
+}
+
+/// 폴더와 파일을 아주 많이 골라도 격리된 채로 모두 넣는다.
+#[test]
+fn fr_arc_040_071_many_folders_inside_the_sandbox() {
+    let t = tempfile::tempdir().unwrap();
+    let mut src = Vec::new();
+    for i in 0..700 {
+        let d = t.path().join(format!("p{}/d{i}", i % 3));
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(d.join("f"), "x").unwrap();
+        std::fs::write(d.with_extension("txt"), "y").unwrap();
+        src.extend([d.clone(), d.with_extension("txt")]);
+    }
+    let out = tempfile::tempdir().unwrap();
+    let (_p, tx, mut rx) = start(JobKind::Create(options(CreateFormat::Zip, false)), &src, Some(out.path()));
+    let r = finish(&tx, &mut rx).unwrap();
+    assert_eq!((r.entries, r.rejected), (2100, vec![]));
+}
+
 #[test]
 fn fr_arc_058_nothing_shows_in_the_process_list() {
     let t = tempfile::tempdir().unwrap();
@@ -107,13 +242,10 @@ fn fr_arc_058_nothing_shows_in_the_process_list() {
     let read = ReadOpts { passwords: vec![Secret::new("top-secret")], ..ReadOpts::default() };
     let (p, _tx, _rx) = start(JobKind::Browse(read), &[t.path().join(name)], None);
     let o = Command::new("/bin/ps").args(["-Ewwo", "command=", "-p", &p.id().to_string()]).output();
-    // 이 환경에서 `ps`를 쓸 수 없으면 확인할 것이 없다.
-    if let Ok(o) = o
-        && !o.stdout.is_empty()
-    {
-        let s = String::from_utf8_lossy(&o.stdout).into_owned();
-        assert_eq!(s.trim(), EXE);
-    }
+    let o = o.expect("ps를 띄우지 못했다");
+    let s = String::from_utf8_lossy(&o.stdout).into_owned();
+    // 아무것도 보지 못했으면 확인한 것이 아니다.
+    assert_eq!(s.trim(), EXE, "{}", String::from_utf8_lossy(&o.stderr));
 }
 
 #[test]
@@ -124,7 +256,7 @@ fn killing_the_worker_closes_the_channel() {
     let name = create(&src, t.path(), CreateFormat::Tar);
     let (mut p, _tx, mut rx) = start(JobKind::Browse(ReadOpts::default()), &[t.path().join(name)], None);
     p.kill();
-    while let Ok(m) = rx.recv::<FromWorker>() {
+    while let Ok(m) = rx.recv() {
         assert!(!matches!(m, FromWorker::Done(_)));
     }
 }

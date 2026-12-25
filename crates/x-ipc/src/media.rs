@@ -96,7 +96,7 @@ impl Running {
         let link = launcher.launch(false).map_err(|_| MediaError::Launch)?;
         let mut r = Self { link, data };
         let fds = if data_first { [theirs.as_fd(), other.as_fd()] } else { [other.as_fd(), theirs.as_fd()] };
-        let job = Job { kind, sources: vec!["in".into(), "out".into()], staging: false };
+        let job = Job::held(kind, "", 2);
         r.link.begin(job, &fds).map_err(|_| MediaError::Launch)?;
         Ok(r)
     }

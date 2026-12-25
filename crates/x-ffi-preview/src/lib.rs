@@ -58,7 +58,7 @@ fn list(file: &File, name: &str, lang: &str) -> Value {
         wtx.shutdown();
     });
     let read = ReadOpts { locale: lang.code().into(), ..ReadOpts::default() };
-    let job = Job { kind: JobKind::Browse(read), sources: vec![name.into()], staging: false };
+    let job = Job::held(JobKind::Browse(read), name, 1);
     let mut link = Link { tx, rx, worker: Box::new(Here) };
     if link.begin(job, &[file.as_fd()]).is_err() {
         return broken();

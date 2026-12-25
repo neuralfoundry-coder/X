@@ -2,6 +2,8 @@
 //!
 //! 흐름: 에이전트 `Hello` → 워커 `Hello` → 에이전트 `Start`(+핸들) → 워커가 샌드박스에 들어가고 `Ready`
 //! → 작업별 메시지 → 워커 `Done` 또는 `Failed` → 종료.
+//!
+//! 원본은 워커가 `Need`로 달라고 할 때 에이전트가 묶음으로 열어 `Sources`로 넘긴다 (`crate::sources`).
 
 use serde::{Deserialize, Serialize};
 use zeroize::{Zeroize, ZeroizeOnDrop};
@@ -235,13 +237,47 @@ pub enum JobKind {
     },
 }
 
-/// 작업 시작. 핸들 순서: 원본들(`sources`), 그 뒤에 스테이징 폴더(`staging`이면).
+/// 작업 시작. 핸들 순서: 원본들(`held`이면), 그 뒤에 스테이징 폴더(`staging`이면).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Job {
     pub kind: JobKind,
-    /// 원본의 파일 이름. 읽기 작업에서는 이어 읽을 조각의 순서이고, 압축에서는 넣을 항목이다.
-    pub sources: Vec<String>,
+    /// 첫 원본의 파일 이름. 읽기 작업에서 확장자를 본다.
+    pub name: String,
+    /// 원본의 수. 읽기 작업에서는 이어 읽을 조각이고, 압축에서는 넣을 항목이다.
+    pub sources: u32,
+    /// 원본의 핸들을 이 메시지에 실었다. 아니면 워커가 [`FromWorker::Need`]로 달라고 한다.
+    pub held: bool,
     pub staging: bool,
+    /// 핸들 없이 경로로 읽어도 되는 곳 (압축할 폴더). 샌드박스의 허용 목록이 된다.
+    pub reach: Vec<std::path::PathBuf>,
+}
+
+impl Job {
+    /// 핸들을 모두 함께 보내는 작업.
+    pub fn held(kind: JobKind, name: impl Into<String>, sources: u32) -> Self {
+        Self { kind, name: name.into(), sources, held: true, staging: false, reach: Vec::new() }
+    }
+}
+
+/// 한 번에 주고받는 원본의 수.
+pub const SOURCE_BATCH: usize = 32;
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SourceKind {
+    /// 파일이나 폴더. 핸들이 순서대로 딸려 온다.
+    Handle,
+    /// 고른 것이 심볼릭 링크다. 따라가지 않는다 (FR-ARC-049).
+    Link { target: Vec<u8>, mtime: i64 },
+    /// 장치, FIFO, 소켓.
+    Special,
+    /// 그 사이에 사라졌거나 열 수 없다 (FR-ARC-050).
+    Missing,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceInfo {
+    pub name: String,
+    pub kind: SourceKind,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -250,8 +286,12 @@ pub enum ToWorker {
         version: u32,
     },
     Start(Box<Job>),
+    /// [`FromWorker::Need`]의 답. 핸들이 딸려 온다.
+    Sources(Vec<SourceInfo>),
     /// `Opened` 뒤: 인코딩을 바꿔 다시 해석한다. 압축 파일을 다시 읽지 않는다.
     Reencode(String),
+    /// `Proceed` 앞: 목록이 길어 나눠 보내는 뺄 항목들.
+    Skip(Vec<u32>),
     /// `Opened` 뒤: 이 항목들을 빼고 쓰기 시작한다.
     Proceed {
         skip: Vec<u32>,
@@ -294,7 +334,7 @@ pub enum EntryKind {
 }
 
 /// 항목을 만들지 않은 이유 (specs/04 §8.7).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum Reason {
     PathTraversal,
     LinkEscape,
@@ -305,6 +345,8 @@ pub enum Reason {
     Unsupported,
     /// 읽을 수 없었다 (손상, 압축 중 사라진 원본).
     Unreadable,
+    /// 따라가면 자기 상위 폴더로 돌아오거나 같은 폴더를 거듭 넣게 되는 링크.
+    LinkLoop,
 }
 
 impl Reason {
@@ -317,6 +359,7 @@ impl Reason {
             Self::Checksum => "checksum",
             Self::Unsupported => "unsupported-method",
             Self::Unreadable => "unreadable",
+            Self::LinkLoop => "link-loop",
         }
     }
 }
@@ -396,13 +439,67 @@ pub struct Report {
     pub renamed: Vec<(String, String)>,
     pub skipped: Vec<String>,
     pub rejected: Vec<Problem>,
-    /// 풀지 않은 macOS 부가 정보 항목 수 (`__MACOSX`).
+    /// 풀지 않은 macOS 부가 정보 항목 수 (`__MACOSX`, `.DS_Store`).
     pub metadata: u64,
     /// 통한 암호가 미리 받은 목록의 몇 번째였는가.
     pub password_index: Option<u32>,
     /// 만든 파일 이름 (압축, 복구).
     pub files: Vec<String>,
+    /// 끝 표시가 없는 tar였다. 항목 사이에서 잘렸으면 뒤의 항목이 더 있었는지 알 수 없다.
+    pub unterminated: bool,
 }
+
+/// 메시지 하나에 담는 목록의 어림 크기. 프레임 한도보다 넉넉히 작다.
+pub const CHUNK_BYTES: usize = 4 << 20;
+
+impl Report {
+    /// 앞서 온 묶음의 목록을 앞에 붙인다.
+    pub fn after(mut self, mut early: Report) -> Self {
+        early.renamed.append(&mut self.renamed);
+        early.skipped.append(&mut self.skipped);
+        early.rejected.append(&mut self.rejected);
+        Self { renamed: early.renamed, skipped: early.skipped, rejected: early.rejected, ..self }
+    }
+
+    /// 목록이 차지하는 어림 크기.
+    pub fn weight(&self) -> usize {
+        let r: usize = self.renamed.iter().map(|(a, b)| a.len() + b.len() + 64).sum();
+        let s: usize = self.skipped.iter().map(|s| s.len() + 32).sum();
+        r + s + self.rejected.iter().map(|p| p.name.len() + 40).sum::<usize>()
+    }
+
+    /// 한 메시지에 들어가도록 나눈다. 마지막 것이 `Done`에 실린다.
+    pub fn split(mut self) -> (Vec<Report>, Report) {
+        let (mut out, mut now, mut size) = (Vec::new(), Report::default(), 0);
+        if self.weight() <= CHUNK_BYTES {
+            return (out, self);
+        }
+        let mut grow = |now: &mut Report, n: usize| {
+            size += n;
+            if size > CHUNK_BYTES {
+                size = n;
+                out.push(std::mem::take(now));
+            }
+        };
+        for x in std::mem::take(&mut self.renamed) {
+            grow(&mut now, x.0.len() + x.1.len() + 64);
+            now.renamed.push(x);
+        }
+        for x in std::mem::take(&mut self.skipped) {
+            grow(&mut now, x.len() + 32);
+            now.skipped.push(x);
+        }
+        for x in std::mem::take(&mut self.rejected) {
+            grow(&mut now, x.name.len() + 40);
+            now.rejected.push(x);
+        }
+        out.push(now);
+        (out, self)
+    }
+}
+
+/// `strict`로 끝난 작업이 이름을 알려 주는 항목 수. 전체 수는 따로 보낸다.
+pub const MAX_STRICT: usize = 1000;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum PreviewData {
@@ -453,7 +550,7 @@ pub enum Failure {
     #[error("needs more memory: {0} MiB")]
     Memory(u64),
     #[error("rejected entries in strict mode")]
-    Strict(Vec<Problem>),
+    Strict { items: Vec<Problem>, total: u64 },
     #[error("nothing to do")]
     Empty,
     #[error("sandbox unavailable")]
@@ -471,6 +568,11 @@ pub enum FromWorker {
     Ready {
         sandbox: Option<String>,
     },
+    /// 원본 `first`부터 `count`개를 열어 달라. 답은 [`ToWorker::Sources`]다.
+    Need {
+        first: u32,
+        count: u32,
+    },
     Opened(Box<Opened>),
     /// 목록 묶음. `last`면 끝이다.
     Entries {
@@ -483,6 +585,8 @@ pub enum FromWorker {
         index: u32,
         data: PreviewData,
     },
+    /// `Done` 앞: 길어서 나눠 보내는 결과 목록.
+    Partial(Box<Report>),
     Done(Box<Report>),
     Failed(Failure),
 }
@@ -507,7 +611,27 @@ pub fn numbered_name(name: &str, n: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::numbered_name;
+    use super::*;
+
+    #[test]
+    fn fr_arc_079_long_reports_split_and_join() {
+        let name = |i: usize| format!("{i}{}", "가".repeat(300));
+        let r = Report {
+            entries: 7,
+            renamed: (0..9000).map(|i| (name(i), name(i + 1))).collect(),
+            skipped: (0..9000).map(name).collect(),
+            rejected: (0..9000).map(|i| Problem { name: name(i), reason: Reason::Checksum }).collect(),
+            ..Report::default()
+        };
+        let (early, last) = r.clone().split();
+        assert!(early.len() > 3);
+        for m in &early {
+            assert!(crate::encode(&FromWorker::Partial(Box::new(m.clone()))).unwrap().len() < 2 * CHUNK_BYTES);
+        }
+        let early = early.into_iter().reduce(|a, b| b.after(a)).unwrap();
+        assert_eq!(last.after(early), r);
+        assert_eq!(Report::default().split().0.len(), 0);
+    }
 
     #[test]
     fn fr_arc_015_numbering() {

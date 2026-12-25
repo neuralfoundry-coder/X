@@ -1,5 +1,6 @@
 use serde::Serialize;
 use serde::de::DeserializeOwned;
+use zeroize::Zeroizing;
 
 /// 프레임 본문의 최대 크기. 미리보기 픽셀 한 장(1600×1600×4)이 들어갈 만큼이다.
 pub const MAX_FRAME: usize = 16 << 20;
@@ -20,14 +21,15 @@ pub enum FrameError {
     Io(#[from] std::io::Error),
 }
 
-/// 길이 접두를 붙인 프레임 하나.
-pub fn encode<T: Serialize>(msg: &T) -> Result<Vec<u8>, FrameError> {
-    let buf = postcard::to_extend(msg, vec![0u8; 4]).map_err(|_| FrameError::Malformed)?;
-    let len = buf.len() - 4;
+/// 길이 접두를 붙인 프레임 하나. 암호가 들어 있을 수 있어 버릴 때 지운다 (FR-ARC-058).
+pub fn encode<T: Serialize>(msg: &T) -> Result<Zeroizing<Vec<u8>>, FrameError> {
+    let len = postcard::experimental::serialized_size(msg).map_err(|_| FrameError::Malformed)?;
     if len > MAX_FRAME {
         return Err(FrameError::TooLarge(len));
     }
-    let mut buf = buf;
+    // 처음부터 다 들어갈 만큼 잡는다. 도중에 늘리면 지우지 않은 사본이 남는다.
+    let mut buf = Zeroizing::new(vec![0u8; len + 4]);
+    postcard::to_slice(msg, &mut buf[4..]).map_err(|_| FrameError::Malformed)?;
     buf[..4].copy_from_slice(&(len as u32).to_le_bytes());
     Ok(buf)
 }

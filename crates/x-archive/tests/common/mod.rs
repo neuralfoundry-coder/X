@@ -8,11 +8,14 @@ use std::path::{Path, PathBuf};
 
 use unicode_normalization::UnicodeNormalization;
 use x_ipc::archive::*;
+use x_ipc::sources::{Sources, name_of};
 use x_ipc::{PROTOCOL_VERSION, Receiver, Sender, channel};
 
 pub struct Host {
     pub tx: Sender,
     pub rx: Receiver,
+    give: Sources,
+    early: Report,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -27,18 +30,34 @@ impl Host {
         let (tx, mut rx) = channel(a).unwrap();
         tx.send(&ToWorker::Hello { version: PROTOCOL_VERSION }).unwrap();
         assert!(matches!(rx.recv().unwrap(), FromWorker::Hello { .. }));
-        let files: Vec<File> =
-            sources.iter().chain(staging.map(PathBuf::from).iter()).map(|p| File::open(p).unwrap()).collect();
-        let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
-        let names = sources.iter().map(|p| p.file_name().unwrap().to_str().unwrap().to_string()).collect();
-        let job = Job { kind, sources: names, staging: staging.is_some() };
+        let give = match &kind {
+            JobKind::Create(o) => Sources::packing(sources.to_vec(), o.follow_symlinks),
+            _ => Sources::reading(sources.to_vec()),
+        };
+        let job = Job {
+            kind,
+            name: name_of(&sources[0]),
+            sources: sources.len() as u32,
+            held: false,
+            staging: staging.is_some(),
+            reach: give.reach(),
+        };
+        let staging = staging.map(|p| File::open(p).unwrap());
+        let fds: Vec<_> = staging.iter().map(|f| f.as_fd()).collect();
         tx.send_with(&ToWorker::Start(Box::new(job)), &fds).unwrap();
         assert!(matches!(rx.recv().unwrap(), FromWorker::Ready { .. }));
-        Self { tx, rx, thread: Some(thread) }
+        Self { tx, rx, give, early: Report::default(), thread: Some(thread) }
     }
 
     pub fn recv(&mut self) -> FromWorker {
-        self.rx.recv().unwrap()
+        loop {
+            match self.rx.recv().unwrap() {
+                FromWorker::Need { first, count } => self.give.give(&self.tx, first, count).unwrap(),
+                FromWorker::Partial(r) => self.early = r.after(std::mem::take(&mut self.early)),
+                FromWorker::Done(r) => return FromWorker::Done(Box::new(r.after(std::mem::take(&mut self.early)))),
+                m => return m,
+            }
+        }
     }
 
     /// 요약과 전체 목록.

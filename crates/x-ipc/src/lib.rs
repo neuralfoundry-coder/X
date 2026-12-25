@@ -13,10 +13,12 @@ mod frame;
 pub mod launch;
 #[cfg(unix)]
 pub mod media;
+#[cfg(unix)]
+pub mod sources;
 
 #[cfg(unix)]
 pub use channel::{Receiver, Sender, WorkerProcess, channel, stdin_channel};
 pub use frame::{FrameError, MAX_FRAME, decode, encode};
 
 /// 프로토콜 버전. 맞지 않으면 연결을 거부한다.
-pub const PROTOCOL_VERSION: u32 = 1;
+pub const PROTOCOL_VERSION: u32 = 2;

@@ -114,6 +114,14 @@ fn shorten(s: String, max: usize) -> String {
     format!("{}{ext}", &s[..cut])
 }
 
+/// 겹치는 이름에 번호를 붙인다. 파일 시스템의 길이 한도를 지킨다.
+pub fn numbered(name: &str, n: u32, rules: NameRules) -> String {
+    let max = rules.max_bytes as usize;
+    let s = numbered_name(name, n);
+    // 줄이다가 번호가 잘리면 모두 같은 이름이 된다. 이름을 먼저 줄이고 번호를 붙인다.
+    if s.len() <= max { s } else { numbered_name(&shorten(name.to_string(), max.saturating_sub(12)), n) }
+}
+
 /// 링크 대상이 추출 루트 안에 머무르는가 (FR-ARC-073).
 ///
 /// `..`는 앞부분에만 허용한다. 링크의 상위 폴더는 진짜 폴더이므로 앞의 `..`는 글자대로 셀 수 있지만,
@@ -160,9 +168,9 @@ impl Item {
     }
 }
 
-/// macOS가 만든 부가 정보 (FR-ARC-010).
+/// macOS가 만든 부가 정보 (FR-ARC-010). 풀면 사용자의 폴더 보기 설정을 덮어쓴다.
 pub fn is_metadata(parts: &[String]) -> bool {
-    parts.first().is_some_and(|p| p == "__MACOSX")
+    parts.first().is_some_and(|p| p == "__MACOSX") || parts.last().is_some_and(|p| p == ".DS_Store")
 }
 
 pub fn decode(e: &RawEntry, codec: Codec) -> String {
@@ -241,8 +249,7 @@ fn resolve(entries: &[RawEntry], items: &mut [Item], rules: NameRules, on_collis
                 let mut parts = items[i].parts.clone();
                 let last = parts.pop().unwrap_or_default();
                 for n in 2.. {
-                    let name = shorten(numbered_name(&last, n), rules.max_bytes as usize);
-                    parts.push(name);
+                    parts.push(numbered(&last, n, rules));
                     let k = fold(&parts, cs);
                     if !files.contains_key(&k) && !dirs.contains(&k) {
                         files.insert(k, i);
@@ -280,7 +287,7 @@ pub fn top_level(items: &[Item], rules: NameRules) -> Vec<String> {
     let mut out = Vec::new();
     for it in items.iter().filter(|i| i.wanted()) {
         let Some(first) = it.parts.first() else { continue };
-        if first != ".DS_Store" && seen.insert(fold(std::slice::from_ref(first), rules.case_sensitive)) {
+        if seen.insert(fold(std::slice::from_ref(first), rules.case_sensitive)) {
             out.push(first.clone());
             if out.len() == 2 {
                 break;

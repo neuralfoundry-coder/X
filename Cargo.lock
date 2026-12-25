@@ -4496,13 +4496,16 @@ dependencies = [
  "futures",
  "parking_lot",
  "proptest",
+ "rustix",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
+ "thiserror",
  "tokio",
  "toml",
  "tracing",
+ "tracing-subscriber",
  "unicode-normalization",
  "x-archive",
  "x-core",
@@ -4511,6 +4514,7 @@ dependencies = [
  "x-pal",
  "x-pal-fake",
  "x-viewmodel",
+ "zeroize",
 ]
 
 [[package]]
