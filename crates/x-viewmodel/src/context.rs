@@ -25,6 +25,7 @@ pub struct OpVm {
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct ContextVm {
+    pub visible: bool,
     pub title: String,
     pub tabs: Vec<ChoiceVm>,
     pub tab: String,
@@ -154,6 +155,8 @@ pub struct RuleEditorVm {
     pub signals: Vec<ChoiceVm>,
     pub commands: Vec<ChoiceVm>,
     pub add_action_label: String,
+    /// "현재 디스플레이 구성에 이름 붙이기" (specs/09 §8.6).
+    pub name_layout_label: String,
     /// 저장을 막지 않는 경고 (순환 가능성).
     pub warnings: Vec<String>,
     pub errors: Vec<String>,

@@ -128,6 +128,15 @@ impl Dispatcher {
         *self.policy.write() = p;
     }
 
+    /// 커맨드를 거치지 않고 한 사용자 동작의 되돌리기를 쌓는다.
+    pub fn push_undo(&self, command: CommandId, u: Undo) {
+        self.undo.push(command, u);
+    }
+
+    pub fn policy(&self) -> Policy {
+        self.policy.read().clone()
+    }
+
     pub fn set_trust(&self, f: TrustFn) {
         *self.trust.write() = Some(f);
     }

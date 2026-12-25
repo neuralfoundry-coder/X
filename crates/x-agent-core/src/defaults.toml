@@ -164,3 +164,18 @@ critical = 0
 
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]
+
+[context]
+dry_run = false               # 엔진 전체 드라이런
+startup_settle = "5s"         # 0s–60s
+wake_settle = "3s"            # 0s–30s
+action_timeout = "10s"
+log_retention_days = 30       # 1–365
+
+[context.limits]
+chain_depth = 4               # 2–8
+rate_count = 5
+rate_window = "60s"
+causal_window = "2s"
+
+[context.settle]

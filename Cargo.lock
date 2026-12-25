@@ -2362,6 +2362,7 @@ dependencies = [
  "tracing-subscriber",
  "x-command",
  "x-config",
+ "x-context",
  "x-control",
  "x-core",
  "x-hangul",

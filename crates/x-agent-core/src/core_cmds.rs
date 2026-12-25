@@ -105,6 +105,7 @@ impl CoreHandler for SettingsHandler {
                         "input-monitoring" => vec![x_pal::Permission::InputMonitoring],
                         "screen-recording" => vec![x_pal::Permission::ScreenRecording],
                         "accessibility" => vec![x_pal::Permission::Accessibility],
+                        "location" => vec![x_pal::Permission::Location],
                         _ => vec![x_pal::Permission::Accessibility, x_pal::Permission::InputMonitoring],
                     };
                     let missing: Vec<_> =

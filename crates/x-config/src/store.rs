@@ -600,6 +600,11 @@ impl ConfigStore {
         self.schema.read().is_protected(key)
     }
 
+    /// 쓰기 전에 값을 검사한다. 모르는 키는 통과한다.
+    pub fn check_value(&self, key: &str, v: &Value) -> Result<(), ConfigError> {
+        self.validate_for_write(key, v, None).map(|_| ())
+    }
+
     /// 켜진 프로필을 바꾼다 (낮은 우선순위부터). 바뀐 구획을 돌려준다.
     pub fn set_profiles(&self, layers: Vec<ProfileLayer>) -> ConfigChange {
         {

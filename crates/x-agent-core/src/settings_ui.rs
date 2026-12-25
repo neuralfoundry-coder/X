@@ -29,7 +29,7 @@ const NAV: &[(&str, &str, bool)] = &[
 ];
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["menubar", "archive", "capture", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -117,6 +117,9 @@ impl SettingsUi {
                         && let Some((source, command)) = rest.rsplit_once(':')
                     {
                         a.db.trust_remove(kind, source, command);
+                        if let Some(e) = a.context.engine() {
+                            e.recheck();
+                        }
                     }
                 } else if let Some(cmd) = key.strip_prefix("keymap.") {
                     let v = toml_value.trim().trim_matches('"').to_string();
@@ -124,6 +127,8 @@ impl SettingsUi {
                         tracing::warn!(error = %e, "단축키 저장 실패");
                     }
                     a.apply_keymap();
+                } else if a.context.ui.ask_override(a, &key, &toml_value) {
+                    // 프로필이 정한 값이다. 어디에 쓸지 묻고 답을 기다린다 (FR-CTX-047).
                 } else {
                     match a.config.set(&key, &toml_value, Target::Config) {
                         Ok(change) => a.on_config_change(change).await,
@@ -177,8 +182,21 @@ impl SettingsUi {
             Source::File => "settings.source.file",
             Source::OsOverride => "settings.source.os",
             Source::Local => "settings.source.local",
+            Source::Profile => "settings.source.profile",
             Source::Session => "settings.source.session",
         })
+    }
+
+    /// 값의 출처. 프로필이 정했으면 어느 프로필인지와 기본 설정 값을 함께 보인다 (FR-CTX-045).
+    fn source_text(a: &Agent, e: Option<&x_config::Explain>) -> String {
+        let Some(e) = e else { return Self::source_label(a, Source::Default) };
+        let Some(p) = e.layers.iter().rev().find_map(|l| l.profile.as_ref()) else {
+            return Self::source_label(a, e.source);
+        };
+        let base = e.layers.iter().rev().find(|l| !matches!(l.source, Source::Profile | Source::Session));
+        let key = if e.source == Source::Session { "settings.source.pinned" } else { "settings.source.profile_named" };
+        let base = base.map(|l| l.value.to_string()).unwrap_or_default();
+        a.localizer.render(&LocalizedText::new(key).arg("profile", &p.1).arg("value", base))
     }
 
     fn row(a: &Agent, key: &str, value: &toml::Value) -> SettingRowVm {
@@ -227,7 +245,7 @@ impl SettingsUi {
             description: if d == dk { String::new() } else { d },
             control,
             modified: source != Source::Default && default.as_ref() != Some(value),
-            source: Self::source_label(a, source),
+            source: Self::source_text(a, explain.as_ref()),
             show_key: a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(true),
             disabled_reason: None,
             pro: false,
@@ -254,6 +272,7 @@ impl SettingsUi {
         }
         let section_keys: Vec<&str> = match id {
             "general" => vec!["settings", "command"],
+            "automation" => vec!["context"],
             other => vec![other],
         };
         let mut sections = Vec::new();
@@ -319,6 +338,15 @@ impl SettingsUi {
                 });
             }
         }
+        if id == "automation" {
+            let (rules, paused) = a.context.engine().map(|e| (e.rules().len(), e.is_paused())).unwrap_or_default();
+            availability.push(AvailabilityVm {
+                status: a.localizer.text(if paused { "context.engine.paused" } else { "settings.status.available" }),
+                reason: a.localizer.render(&LocalizedText::new("context.settings.summary").arg("count", rules)),
+                remedy_label: Some(a.localizer.text("context.settings.open")),
+                remedy_command: Some("context.rule.edit".into()),
+            });
+        }
         let errors: Vec<String> = a
             .config
             .issues()
@@ -332,7 +360,7 @@ impl SettingsUi {
                 s
             })
             .collect();
-        let is_module = !matches!(id, "general");
+        let is_module = !matches!(id, "general" | "automation");
         SettingsPageVm {
             id: id.into(),
             title,
@@ -416,6 +444,8 @@ impl SettingsUi {
             a.db.trust_list()
                 .into_iter()
                 .map(|(kind, source, command)| {
+                    // 규칙의 출처에는 인자의 지문이 붙어 있다. 이름만 보인다.
+                    let who = source.split('#').next().unwrap_or_default().to_string();
                     let title = a.dispatcher.registry().get(&CommandId::new(&command)).map(|e| e.spec.title.clone());
                     SettingRowVm {
                         key: format!("trust:{kind}:{source}:{command}"),
@@ -425,7 +455,7 @@ impl SettingsUi {
                         modified: false,
                         source: a
                             .localizer
-                            .render(&LocalizedText::new(format!("command.trust.kind.{kind}")).arg("source", source)),
+                            .render(&LocalizedText::new(format!("command.trust.kind.{kind}")).arg("source", who)),
                         show_key: false,
                         disabled_reason: None,
                         pro: false,
@@ -438,7 +468,7 @@ impl SettingsUi {
     fn permissions_page(a: &Arc<Agent>) -> SettingsPageVm {
         let mut availability = Vec::new();
         if let Some(p) = &a.permissions {
-            for perm in [Permission::Accessibility, Permission::InputMonitoring] {
+            for perm in [Permission::Accessibility, Permission::InputMonitoring, Permission::Location] {
                 let st = p.status(perm);
                 availability.push(AvailabilityVm {
                     status: a.localizer.text(&format!("settings.permission.{}", perm.id())),

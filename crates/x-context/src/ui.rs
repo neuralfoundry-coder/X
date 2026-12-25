@@ -567,6 +567,7 @@ pub fn editor(e: &Engine, x: &dyn Text, commands: &[CommandEntry], s: &EditorSta
             })
             .collect(),
         add_action_label: x.t("context.editor.add_action"),
+        name_layout_label: x.t("context.editor.name_layout"),
         warnings,
         can_save: errors.is_empty(),
         errors: errors.iter().map(|t| x.render(t)).collect(),

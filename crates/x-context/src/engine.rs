@@ -585,6 +585,10 @@ impl Engine {
         profiles::resolve(&c.profiles, &c.activations)
     }
 
+    pub fn activations(&self) -> Vec<Activation> {
+        self.core.lock().activations.clone()
+    }
+
     pub fn profiles(&self) -> Vec<Profile> {
         self.core.lock().profiles.clone()
     }
