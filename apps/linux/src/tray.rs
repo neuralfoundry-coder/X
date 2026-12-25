@@ -246,6 +246,10 @@ impl Live {
         Ok(Self { conn, item, name })
     }
 
+    fn get<T>(&self, f: impl FnOnce(&Item) -> T) -> T {
+        f(&self.item.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
     fn register(&self) -> bool {
         let m = "RegisterStatusNotifierItem";
         self.conn.call_method(Some(WATCHER), "/StatusNotifierWatcher", Some(WATCHER), m, &(&self.name,)).is_ok()
@@ -282,6 +286,8 @@ impl Live {
 
 enum Cmd {
     Items(Vec<Item>),
+    /// 그림만 바꾼다. 애니메이션이 쓴다.
+    Icon(String, Pixmap),
     /// 감시자가 나타났거나 사라졌다.
     Host(bool),
 }
@@ -302,9 +308,7 @@ impl Tray {
                 match c {
                     Cmd::Items(want) => {
                         // 순서가 바뀌면 호스트가 다시 줄 세우도록 새로 만든다.
-                        let ids = |v: &[Live]| -> Vec<String> {
-                            v.iter().map(|l| l.item.lock().unwrap_or_else(|e| e.into_inner()).id.clone()).collect()
-                        };
+                        let ids = |v: &[Live]| -> Vec<String> { v.iter().map(|l| l.get(|i| i.id.clone())).collect() };
                         let new: Vec<&str> = want.iter().map(|w| w.id.as_str()).collect();
                         if ids(&live) != new {
                             let keep = ids(&live).iter().zip(&new).take_while(|(a, b)| a == *b).count();
@@ -330,6 +334,14 @@ impl Tray {
                             }
                         }
                     }
+                    Cmd::Icon(id, p) => {
+                        // 호스트가 없으면 보이지 않으므로 버스를 깨우지 않는다.
+                        if host == Some(true)
+                            && let Some(l) = live.iter().find(|l| l.get(|i| i.id == id))
+                        {
+                            l.update(Item { pixmap: p, ..l.get(Item::clone) });
+                        }
+                    }
                     Cmd::Host(on) => {
                         if on {
                             live.iter().for_each(|l| {
@@ -348,6 +360,10 @@ impl Tray {
 
     pub fn set(&self, items: Vec<Item>) {
         let _ = self.0.send(Cmd::Items(items));
+    }
+
+    pub fn icon(&self, id: &str, p: Pixmap) {
+        let _ = self.0.send(Cmd::Icon(id.into(), p));
     }
 }
 

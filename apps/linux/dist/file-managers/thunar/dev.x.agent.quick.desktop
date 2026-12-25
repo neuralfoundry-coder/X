@@ -1,0 +1,8 @@
+# Thunar의 "보내기" 메뉴 (FR-ARC-080). /usr/share/Thunar/sendto/에 놓는다.
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=X: Quick Compress
+Name[ko]=X: 바로 압축
+Icon=dev.x.agent
+Exec=x-agent --files archive.create.quick %F

@@ -51,7 +51,8 @@ fn start() -> (Engine, Fake) {
     e.add(MOUSE, &info(DeviceClass::Mouse, "m"), &mut os);
     e.add(PAD, &info(DeviceClass::Trackpad, "p"), &mut os);
     e.add(KBD, &info(DeviceClass::Keyboard, "k"), &mut os);
-    e.message(ToDaemon::Hello { protocol: PROTOCOL, combo: EmergencyCombo::BothShiftEsc }, SEC, &mut os).unwrap();
+    e.message(ToDaemon::Hello { protocol: PROTOCOL, nonce: 0, combo: EmergencyCombo::BothShiftEsc }, SEC, &mut os)
+        .unwrap();
     (e, os)
 }
 
@@ -144,10 +145,76 @@ fn smooth_scroll_and_buttons_go_to_the_agent() {
     e.frame(MOUSE, &[ev(EV_KEY, BTN_LEFT + 2, 0)], SEC, &mut os);
     assert_eq!(os.take(), [ev(EV_KEY, BTN_LEFT + 4, 1), ev(EV_KEY, BTN_LEFT + 4, 0)]);
     // 에이전트가 보간한 스크롤을 낸다.
-    e.message(ToDaemon::Synth(vec![Synth::Wheel { x: 0, y: -90 }, Synth::Wheel { x: 0, y: -40 }]), SEC, &mut os)
-        .unwrap();
+    e.message(ToDaemon::Wheel { x: 0, y: -90 }, SEC, &mut os).unwrap();
+    e.message(ToDaemon::Wheel { x: 0, y: -40 }, SEC, &mut os).unwrap();
     let hi = |v| ev(EV_REL, REL_WHEEL_HI_RES, v);
     assert_eq!(os.take(), [hi(-90), hi(-40), ev(EV_REL, REL_WHEEL, -1)]);
+}
+
+/// 옆 버튼에 Ctrl+C, 바퀴 버튼에 제스처를 배정한 표.
+fn copy_on_side() -> WireTable {
+    let mut r = invert();
+    r.buttons[3] = ButtonAction::Act(5);
+    r.buttons[4] = ButtonAction::Act(6);
+    r.buttons[5] = ButtonAction::Act(7);
+    r.modifiers[2] = ScrollModifier::Zoom;
+    let c = |key| Chord { mods: Mods::CTRL, key };
+    WireTable { chords: Some([(5, c(Key::C)), (6, c(Key::V))].into()), ..table(r) }
+}
+
+/// 소켓으로는 아무 키도 낼 수 없다. 키는 물리 버튼이 표의 동작을 일으킬 때만 나온다 (specs/07 §12).
+#[test]
+fn fr_inp_080_keys_come_only_from_physical_buttons() {
+    let (mut e, mut os) = start();
+    send(&mut e, &mut os, copy_on_side());
+    e.take_out();
+    // 물리 휠이 돌지 않았으면 스크롤도 낼 수 없다.
+    e.message(ToDaemon::Wheel { x: 50, y: 5000 }, SEC, &mut os).unwrap();
+    assert!(os.take().is_empty());
+
+    let (ctrl, c, v) = (Key::LeftCtrl, Key::C, Key::V);
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE, 1)], SEC, &mut os);
+    assert_eq!(os.take(), [key(ctrl, 1), key(c, 1)]);
+    // 두 조합이 겹쳐도 함께 쓰는 수식키는 마지막에 뗀다.
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE + 1, 1)], SEC, &mut os);
+    assert_eq!(os.take(), [key(v, 1)]);
+    // 누르고 있는 동안 표가 바뀌어도 누른 것을 뗀다.
+    send(&mut e, &mut os, table(invert()));
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE, 0)], SEC, &mut os);
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE + 1, 0)], SEC, &mut os);
+    assert_eq!(os.take(), [key(c, 0), key(v, 0), key(ctrl, 0)]);
+    assert!(msgs(&mut e).iter().all(|m| !matches!(m, HookMsg::ButtonAct { .. })), "에이전트가 또 누르지 않는다");
+
+    // 표에 조합이 없는 동작은 에이전트의 일이다.
+    send(&mut e, &mut os, copy_on_side());
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE + 2, 1)], SEC, &mut os);
+    assert!(os.take().is_empty() && msgs(&mut e).contains(&HookMsg::ButtonAct { id: 7, down: true }));
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE + 2, 0)], SEC, &mut os);
+
+    // Alt+휠은 확대·축소다. 이 표는 방향을 뒤집으므로 위로 굴리면 Ctrl+-다.
+    e.frame(KBD, &[key(Key::LeftAlt, 1)], SEC, &mut os);
+    e.frame(MOUSE, &[ev(EV_REL, REL_WHEEL, 1)], SEC, &mut os);
+    assert_eq!(os.take(), [key(ctrl, 1), key(Key::Minus, 1), key(Key::Minus, 0), key(ctrl, 0)]);
+    assert!(os.down.is_empty());
+}
+
+#[test]
+fn smooth_scroll_is_limited_by_the_physical_wheel() {
+    let (mut e, mut os) = start();
+    let r = Resolved { scroll: ScrollParams { smooth: true, ..ScrollParams::IDENTITY }, ..Default::default() };
+    send(&mut e, &mut os, table(r));
+    e.frame(MOUSE, &[ev(EV_REL, REL_WHEEL, 1)], SEC, &mut os);
+    let sum = |os: &mut Fake| -> i32 { os.take().iter().filter(|e| e.code == REL_WHEEL_HI_RES).map(|e| e.value).sum() };
+    for _ in 0..100 {
+        e.message(ToDaemon::Wheel { x: 0, y: i32::MIN + 1 }, SEC, &mut os).unwrap();
+    }
+    assert_eq!(sum(&mut os), -WHEEL_PER_TICK * NOTCH);
+    e.message(ToDaemon::Alive { seq: 1 }, 3 * SEC, &mut os).unwrap();
+    e.frame(MOUSE, &[ev(EV_REL, REL_WHEEL, 1)], 3 * SEC, &mut os);
+    e.message(ToDaemon::Wheel { x: 0, y: 120 }, 3 * SEC + WHEEL_US - 1, &mut os).unwrap();
+    assert_eq!(sum(&mut os), 120);
+    e.message(ToDaemon::Wheel { x: 0, y: 120 }, 3 * SEC + WHEEL_US, &mut os).unwrap();
+    assert_eq!(sum(&mut os), 0, "휠이 멈추고 나면 끝난다");
 }
 
 #[test]
@@ -170,10 +237,10 @@ fn mouse_hotkeys_use_keyboard_modifiers() {
 #[test]
 fn fr_inp_077_078_watchdog_and_closed_socket_release_everything() {
     let (mut e, mut os) = start();
-    send(&mut e, &mut os, table(invert()));
+    send(&mut e, &mut os, copy_on_side());
     e.frame(MOUSE, &[ev(EV_KEY, BTN_LEFT, 1)], SEC, &mut os);
-    e.message(ToDaemon::Synth(vec![Synth::Key { code: 42, down: true }]), SEC, &mut os).unwrap();
-    assert_eq!(os.down.len(), 2);
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE, 1)], SEC, &mut os);
+    assert_eq!(os.down.len(), 3);
     let end = e.deadline().unwrap();
     assert_eq!(end, SEC + WATCHDOG_US);
     e.tick(end - 1, &mut os);
@@ -182,18 +249,20 @@ fn fr_inp_077_078_watchdog_and_closed_socket_release_everything() {
     assert!(!os.has(MOUSE) && os.down.is_empty(), "버튼을 누르고 있어도 떼고 놓는다");
     // 물러난 뒤에는 합성도 하지 않는다.
     os.take();
-    e.message(ToDaemon::Synth(vec![Synth::Click { button: 0 }]), end, &mut os).unwrap();
+    e.message(ToDaemon::Wheel { x: 0, y: 120 }, end, &mut os).unwrap();
     assert!(os.take().is_empty());
     // 신호가 돌아오면 다시 잡는다.
     e.message(ToDaemon::Alive { seq: 2 }, end + SEC, &mut os).unwrap();
     assert!(os.has(MOUSE));
 
-    e.message(ToDaemon::Synth(vec![Synth::Key { code: 42, down: true }]), end + SEC, &mut os).unwrap();
+    e.frame(MOUSE, &[ev(EV_KEY, SIDE, 1)], end + SEC, &mut os);
+    assert_eq!(os.down.len(), 2);
     e.disconnected(&mut os);
     assert!(!os.has(MOUSE) && os.down.is_empty());
     assert!(e.take_out().is_empty() && e.deadline().is_none());
     // 다시 연결하면 새 표를 받을 때까지 아무것도 잡지 않는다.
-    e.message(ToDaemon::Hello { protocol: PROTOCOL, combo: EmergencyCombo::BothShiftEsc }, end, &mut os).unwrap();
+    e.message(ToDaemon::Hello { protocol: PROTOCOL, nonce: 0, combo: EmergencyCombo::BothShiftEsc }, end, &mut os)
+        .unwrap();
     assert!(!os.has(MOUSE));
     send(&mut e, &mut os, table(invert()));
     assert!(os.has(MOUSE));
@@ -266,7 +335,7 @@ fn fr_inp_080_bad_tables_keep_the_old_one() {
     // 인사 없이 온 메시지와 다른 판은 연결을 끊는다.
     let mut e = Engine::new(true);
     assert!(e.message(ToDaemon::Resume, 0, &mut os).is_err());
-    assert!(e.message(ToDaemon::Hello { protocol: 99, combo: EmergencyCombo::EscFive }, 0, &mut os).is_err());
+    assert!(e.message(ToDaemon::Hello { protocol: 99, nonce: 0, combo: EmergencyCombo::EscFive }, 0, &mut os).is_err());
 }
 
 #[test]
@@ -289,7 +358,8 @@ fn fr_inp_069_unplugged_mouse_lets_go_of_buttons() {
 fn without_uinput_nothing_is_grabbed() {
     let (mut e, mut os) = (Engine::new(false), Fake::default());
     e.add(MOUSE, &info(DeviceClass::Mouse, "m"), &mut os);
-    e.message(ToDaemon::Hello { protocol: PROTOCOL, combo: EmergencyCombo::BothShiftEsc }, 1, &mut os).unwrap();
+    e.message(ToDaemon::Hello { protocol: PROTOCOL, nonce: 0, combo: EmergencyCombo::BothShiftEsc }, 1, &mut os)
+        .unwrap();
     assert!(matches!(e.take_out()[0], FromDaemon::Ready { uinput: false, mice: 1, .. }));
     send(&mut e, &mut os, table(invert()));
     assert!(!os.has(MOUSE));
@@ -312,7 +382,7 @@ proptest! {
                 }
                 2 => send(&mut e, &mut os, WireTable::default()),
                 3 | 4 => e.frame(MOUSE, &[ev(EV_KEY, BTN_LEFT + n, i32::from(on))], now, &mut os),
-                5 => e.message(ToDaemon::Synth(vec![Synth::Key { code: 30 + n, down: on }]), now, &mut os).unwrap(),
+                5 => send(&mut e, &mut os, copy_on_side()),
                 6 => e.tick(now, &mut os),
                 7 => e.message(ToDaemon::Alive { seq: 1 }, now, &mut os).unwrap(),
                 _ if on => e.remove(MOUSE, &mut os),

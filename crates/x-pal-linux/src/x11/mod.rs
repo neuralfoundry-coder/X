@@ -127,6 +127,10 @@ impl std::fmt::Debug for X11 {
 }
 
 impl X11 {
+    pub fn display_name(&self) -> String {
+        self.display.clone().or_else(|| std::env::var("DISPLAY").ok()).unwrap_or_default()
+    }
+
     /// `display`가 없으면 `DISPLAY`의 서버.
     pub fn connect(display: Option<&str>) -> PalResult<Arc<Self>> {
         let no = |_| PalError::unsupported("pal.linux.no_display");

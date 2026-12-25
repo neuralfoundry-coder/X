@@ -24,17 +24,20 @@ impl Slot {
         if let Some(c) = &*c {
             return Ok(c.clone());
         }
+        let conn = self.open()?;
+        *c = Some(conn.clone());
+        Ok(conn)
+    }
+
+    fn open(&self) -> PalResult<Connection> {
         let b = match (&self.address, self.system) {
             (Some(a), _) => Builder::address(a.as_str()),
             (None, true) => Builder::system(),
             (None, false) => Builder::session(),
         };
-        let conn = b
-            .map(|b| b.method_timeout(TIMEOUT))
+        b.map(|b| b.method_timeout(TIMEOUT))
             .and_then(Builder::build)
-            .map_err(|_| PalError::unsupported("pal.linux.no_bus"))?;
-        *c = Some(conn.clone());
-        Ok(conn)
+            .map_err(|_| PalError::unsupported("pal.linux.no_bus"))
     }
 }
 
@@ -68,6 +71,11 @@ impl Buses {
 
     pub fn session(&self) -> PalResult<Connection> {
         self.session.get()
+    }
+
+    /// 따로 여는 세션 버스 연결. 닫으면 그 연결의 포털 세션과 신호 스레드가 함께 끝난다.
+    pub fn own_session(&self) -> PalResult<Connection> {
+        self.session.open()
     }
 
     pub fn proxy(&self, t: Target) -> PalResult<Proxy<'static>> {

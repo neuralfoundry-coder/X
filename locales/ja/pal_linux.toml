@@ -43,7 +43,16 @@ no_pointer_position = "Waylandではポインタの位置を取得できませ�
 no_ocr = "テキスト認識にはtesseractが必要です。パッケージマネージャでインストールしてください"
 no_ocr_language = "選択した言語のtesseractデータがありません。言語パッケージをインストールしてください"
 no_barcode = "QRコードとバーコードの読み取りには、zbarのツール（zbarimg）が必要です"
-no_record = "画面収録は、Linuxではまだ対応していません"
+no_record = "録画にはGStreamerのツールとH.264エンコーダが必要です。gstreamer1.0-toolsとプラグインをパッケージマネージャでインストールしてください"
+no_camera = "カメラが接続されていません"
+no_sound = "サウンドサーバ（PipeWireまたはPulseAudio）に接続できません"
+no_hevc = "このデバイスにはHEVCのハードウェアエンコーダがありません。H.264を使ってください"
+no_screencast = "このデスクトップには画面共有ポータルがないため、録画できません"
+other_screen = "選択した範囲とは別の画面が共有されました。範囲のある画面を選んでください"
+no_synth_scroll = "Waylandでは代わりに画面をスクロールできません。キャプチャ中に自分でスクロールしてください"
+no_synth_keys = "Waylandでは、割り当てたボタン以外のキーを代わりに押すことはできません"
+inputd_busy = "別のXがすでに入力の変換を使っています。1つだけ残して終了してください"
+inputd_refused = "入力サービスは、このXがインストールされたプログラムであることを確認できませんでした。アップデートした場合はXを再起動し、そうでなければパッケージを再インストールしてください"
 no_open_with = "このアプリには、渡されたファイルを開かせることができません"
 
 [pal.linux.shortcut]

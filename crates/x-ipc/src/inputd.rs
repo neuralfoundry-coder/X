@@ -3,14 +3,15 @@
 //! 길이(u32 LE) + JSON 한 덩이. 받는 쪽은 [`MAX_FRAME`]보다 큰 것을 읽지 않는다.
 //! `x-inputd`는 여기 있는 것만 받고, 표는 [`WireTable::check`]를 통과해야 쓴다 (FR-INP-080).
 
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 
 use serde::{Deserialize, Serialize};
 use x_pal::input::{
-    ButtonAction, EmergencyCombo, HookMsg, HookTable, InputTable, Key, MAX_BUTTONS, MouseChord, ScrollModifier,
+    ButtonAction, Chord, EmergencyCombo, HookMsg, HookTable, InputTable, Key, MAX_BUTTONS, MouseChord, ScrollModifier,
 };
 
-pub const PROTOCOL: u32 = 1;
+pub const PROTOCOL: u32 = 2;
 pub const MAX_FRAME: usize = 1 << 20;
 /// `$XDG_RUNTIME_DIR` 아래의 소켓 이름.
 pub const SOCKET: &str = "x-inputd.sock";
@@ -27,6 +28,11 @@ pub fn device_id(vendor: u16, product: u16, phys: &str) -> String {
     format!("{vendor:04x}:{product:04x}:{phys}")
 }
 
+/// 물리 휠 한 줄이 허락하는 보간 스크롤의 줄 수. 설정에서 고를 수 있는 가장 큰 거리(5줄 × 10배)보다 조금 크다.
+pub const WHEEL_PER_TICK: i32 = 60;
+/// 물리 휠이 멈춘 뒤 보간 스크롤을 받는 시간.
+pub const WHEEL_US: u64 = 3_000_000;
+
 /// 판정 테이블 중 `x-inputd`가 쓰는 부분. 키보드 단축키는 담지 않는다(키보드는 그랩하지 않는다).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct WireTable {
@@ -36,21 +42,27 @@ pub struct WireTable {
     pub hotkeys_paused: bool,
     /// 모든 조합을 그대로 받는 앱의 슬롯.
     pub passthrough_apps: Vec<u32>,
+    /// 데몬이 직접 누를 조합: 동작 번호 → 조합. 물리 버튼이 그 동작을 일으킬 때만 낸다.
+    /// 없으면 에이전트가 화면 서버로 누른다(X11).
+    pub chords: Option<BTreeMap<u32, Chord>>,
 }
 
 /// 표가 가질 수 있는 가장 큰 칸 수. 장치 32 × 앱 64 × 디스플레이 8.
 const MAX_CELLS: usize = 32 * 64 * 8;
 
 impl WireTable {
-    pub fn from_table(t: &HookTable, generation: u64) -> Self {
+    /// `keys`면 조합을 데몬이 누른다.
+    pub fn from_table(t: &HookTable, generation: u64, keys: bool) -> Self {
         let mut mouse_hotkeys: Vec<_> = t.mouse_hotkeys.iter().map(|(c, s)| (*c, *s)).collect();
         mouse_hotkeys.sort_unstable();
         let mut passthrough_apps: Vec<u32> =
             t.passthrough.iter().filter(|(_, c)| c.is_none()).map(|(a, _)| *a).collect();
         passthrough_apps.sort_unstable();
         // 데몬은 포인터의 화면 위치를 모른다. 디스플레이 조건은 "그 밖"의 값을 쓴다.
-        let input = t.input.clone().map(|i| InputTable { displays: Vec::new(), ..i });
-        Self { generation, input, mouse_hotkeys, hotkeys_paused: t.hotkeys_paused, passthrough_apps }
+        let input = t.input.clone().map(|i| InputTable { displays: Vec::new(), chords: Default::default(), ..i });
+        let chords =
+            keys.then(|| t.input.iter().flat_map(|i| &i.chords).map(|(id, c)| (*id, *c)).collect::<BTreeMap<_, _>>());
+        Self { generation, input, mouse_hotkeys, hotkeys_paused: t.hotkeys_paused, passthrough_apps, chords }
     }
 
     pub fn into_table(self) -> HookTable {
@@ -65,7 +77,8 @@ impl WireTable {
 
     /// 범위 검사. 틀리면 이유를 돌려주고 표를 쓰지 않는다.
     pub fn check(&self) -> Result<(), &'static str> {
-        if self.mouse_hotkeys.len() > 256 || self.passthrough_apps.len() > 1024 {
+        let chords = self.chords.as_ref().map_or(0, BTreeMap::len);
+        if self.mouse_hotkeys.len() > 256 || self.passthrough_apps.len() > 1024 || chords > 256 {
             return Err("too many entries");
         }
         if self.mouse_hotkeys.iter().any(|(c, _)| c.button as usize >= MAX_BUTTONS) {
@@ -100,28 +113,12 @@ impl WireTable {
     }
 }
 
-/// 데몬이 가상 장치로 낼 합성 입력.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub enum Synth {
-    /// 1/120 줄 단위. 위와 오른쪽이 양수다(evdev 규약).
-    Wheel {
-        x: i32,
-        y: i32,
-    },
-    /// evdev 키 번호.
-    Key {
-        code: u16,
-        down: bool,
-    },
-    Click {
-        button: u8,
-    },
-}
-
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum ToDaemon {
+    /// 첫 메시지. [`FromDaemon::Challenge`]의 값을 되돌려야 한다.
     Hello {
         protocol: u32,
+        nonce: u64,
         combo: EmergencyCombo,
     },
     Table(WireTable),
@@ -133,7 +130,12 @@ pub enum ToDaemon {
     Alive {
         seq: u64,
     },
-    Synth(Vec<Synth>),
+    /// 보간한 스크롤 (1/120 줄, 위와 오른쪽이 양수). 방금 굴린 물리 휠이 허락한 만큼만 낸다.
+    /// 키나 클릭을 내라는 요청은 없다. 그것은 [`WireTable`]과 물리 버튼이 정한다.
+    Wheel {
+        x: i32,
+        y: i32,
+    },
     /// 눌린 채 합성한 것을 모두 뗀다 (FR-INP-069).
     ReleaseSynth,
     /// 사용자가 비상 해제를 풀었다.
@@ -142,6 +144,14 @@ pub enum ToDaemon {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum FromDaemon {
+    /// 연결을 받아들였다. 이 값은 지금 살아 있는 상대만 안다.
+    Challenge {
+        nonce: u64,
+    },
+    /// 연결을 받지 않았다. 바로 끊는다.
+    Refused {
+        reason: String,
+    },
     Ready {
         protocol: u32,
         uinput: bool,
@@ -357,6 +367,8 @@ mod tests {
         assert!(bad(|t| t.resolved[0].scroll.speed = f32::INFINITY));
         assert!(bad(|t| t.resolved[0].scroll.speed = -1.0));
         assert!(bad(|t| t.resolved[0].buttons[3] = ButtonAction::Remap(99)));
+        let many = (0..300).map(|i| (i, Chord { mods: x_pal::input::Mods::NONE, key: Key::A })).collect();
+        assert!(WireTable { chords: Some(many), ..Default::default() }.check().is_err());
         assert!(bad(|t| (t.device_slots, t.app_slots, t.display_slots) = (u16::MAX, u16::MAX, u16::MAX)));
     }
 
@@ -369,7 +381,7 @@ mod tests {
             passthrough: [(5, None)].into(),
             ..Default::default()
         };
-        let m = ToDaemon::Table(WireTable::from_table(&t, 1));
+        let m = ToDaemon::Table(WireTable::from_table(&t, 1, true));
         let mut buf = Vec::new();
         write_frame(&mut buf, &m).unwrap();
         let ToDaemon::Table(got) = read_frame(&mut buf.as_slice()).unwrap() else { panic!() };

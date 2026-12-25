@@ -171,3 +171,188 @@ fn fr_win_085_sway_displays_windows_clipboard_and_reasons() {
     assert!(!p.text.capabilities().is_available());
     std::thread::sleep(Duration::from_millis(50));
 }
+
+type Dict = std::collections::HashMap<String, zbus::zvariant::OwnedValue>;
+
+/// 화면 공유 포털 흉내. 사용자가 고르는 창 대신 정해진 노드를 준다. PipeWire 연결은 진짜다.
+struct Portal {
+    node: std::sync::Arc<std::sync::atomic::AtomicU32>,
+    at: std::sync::Arc<std::sync::atomic::AtomicI32>,
+    asked: mpsc::Sender<(u32, u32)>,
+}
+
+impl Portal {
+    async fn answer(
+        &self,
+        c: &zbus::Connection,
+        h: &zbus::message::Header<'_>,
+        o: &Dict,
+        r: Dict,
+    ) -> zbus::zvariant::OwnedObjectPath {
+        let me = h.sender().unwrap().trim_start_matches(':').replace('.', "_");
+        let t = <&str>::try_from(&o["handle_token"]).unwrap();
+        let p = format!("/org/freedesktop/portal/desktop/request/{me}/{t}");
+        let i = "org.freedesktop.portal.Request";
+        c.emit_signal(None::<&str>, p.as_str(), i, "Response", &(0u32, r)).await.unwrap();
+        p.try_into().unwrap()
+    }
+}
+
+fn value<'a>(v: impl Into<zbus::zvariant::Value<'a>>) -> zbus::zvariant::OwnedValue {
+    v.into().try_into().unwrap()
+}
+
+#[zbus::interface(name = "org.freedesktop.portal.ScreenCast")]
+impl Portal {
+    #[zbus(property, name = "version")]
+    fn version(&self) -> u32 {
+        5
+    }
+    async fn create_session(
+        &self,
+        #[zbus(connection)] c: &zbus::Connection,
+        #[zbus(header)] h: zbus::message::Header<'_>,
+        o: Dict,
+    ) -> zbus::zvariant::OwnedObjectPath {
+        let r = Dict::from([("session_handle".into(), value("/org/test/session"))]);
+        self.answer(c, &h, &o, r).await
+    }
+    async fn select_sources(
+        &self,
+        #[zbus(connection)] c: &zbus::Connection,
+        #[zbus(header)] h: zbus::message::Header<'_>,
+        _session: zbus::zvariant::OwnedObjectPath,
+        o: Dict,
+    ) -> zbus::zvariant::OwnedObjectPath {
+        let n = |k: &str| u32::try_from(&o[k]).unwrap();
+        self.asked.send((n("types"), n("cursor_mode"))).unwrap();
+        self.answer(c, &h, &o, Dict::new()).await
+    }
+    async fn start(
+        &self,
+        #[zbus(connection)] c: &zbus::Connection,
+        #[zbus(header)] h: zbus::message::Header<'_>,
+        _session: zbus::zvariant::OwnedObjectPath,
+        _parent: String,
+        o: Dict,
+    ) -> zbus::zvariant::OwnedObjectPath {
+        let x = self.at.load(std::sync::atomic::Ordering::SeqCst);
+        let s = Dict::from([("size".into(), value((1600i32, 900i32))), ("position".into(), value((x, 0i32)))]);
+        self.answer(
+            c,
+            &h,
+            &o,
+            Dict::from([("streams".into(), value(vec![(self.node.load(std::sync::atomic::Ordering::SeqCst), s)]))]),
+        )
+        .await
+    }
+    async fn open_pipe_wire_remote(
+        &self,
+        _session: zbus::zvariant::OwnedObjectPath,
+        _o: Dict,
+    ) -> zbus::zvariant::OwnedFd {
+        let p = std::path::Path::new(&std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("pipewire-0");
+        let s = std::os::unix::net::UnixStream::connect(p).unwrap();
+        std::os::fd::OwnedFd::from(s).into()
+    }
+}
+
+/// 포털 흉내와 진짜 PipeWire로 화면 공유 녹화의 전 과정을 돌린다.
+#[test]
+fn fr_cap_050_055_records_through_the_screencast_portal() {
+    if !inside("fr_cap_050_055_records_through_the_screencast_portal") {
+        return;
+    }
+    let (bus, d) = (common::Bus::start(), dirs());
+    let quiet = |c: &mut Command| {
+        spawn(c.env("DBUS_SESSION_BUS_ADDRESS", &bus.address).stdout(Stdio::null()).stderr(Stdio::null()))
+    };
+    let _pw = quiet(&mut Command::new("pipewire"));
+    let sock = std::path::Path::new(&std::env::var_os("XDG_RUNTIME_DIR").unwrap()).join("pipewire-0");
+    until("PipeWire", || sock.exists().then_some(()));
+    let _wp = quiet(Command::new("wireplumber").env("HOME", d.path()));
+    // 왼쪽 반은 파랑, 오른쪽 반은 빨강.
+    let src = "videotestsrc is-live=true pattern=red ! video/x-raw,format=BGRx,width=800,height=900,framerate=30/1 \
+               ! videobox left=-800 fill=blue ! pipewiresink mode=provide \
+               stream-properties=props,node.name=x-test-screen,media.class=Video/Source";
+    // 받는 쪽이 떠나면 이 원본도 끝나므로 녹화마다 새로 띄운다.
+    let play = || quiet(Command::new("gst-launch-1.0").arg("-q").args(src.split_whitespace()));
+    let find = || {
+        let o = Command::new("pw-cli").args(["ls", "Node"]).output().ok()?;
+        let t = String::from_utf8_lossy(&o.stdout).into_owned();
+        let head = &t[..t.find("x-test-screen")?];
+        head[head.rfind("\tid ")? + 4..].split(',').next()?.parse::<u32>().ok()
+    };
+    let source = play();
+    let node = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(until("노드", find)));
+    let at = std::sync::Arc::new(std::sync::atomic::AtomicI32::new(0));
+    let (asked, asks) = mpsc::channel();
+    let server = bus.connect();
+    let path = "/org/freedesktop/portal/desktop";
+    server.object_server().at(path, Portal { node: node.clone(), at: at.clone(), asked }).unwrap();
+    server.request_name("org.freedesktop.portal.Desktop").unwrap();
+
+    let a = Some(bus.address.clone());
+    let p = platform_with(&Session::detect(), Roots::under(d.path()), Buses::with(a.clone(), a));
+    assert!(p.capture.record_capabilities().is_available());
+    let spec = |target, name: &str| RecordSpec {
+        target,
+        options: CaptureOptions { cursor: true, ..Default::default() },
+        path: d.path().join(name),
+        codec: VideoCodec::H264,
+        fps: 30,
+        native_scale: true,
+        system_audio: false,
+        microphone: false,
+        webcam: None,
+        effects: false,
+    };
+    let area = |name| {
+        let rect = Some(RectF::new(700.0, 100.0, 200.0, 120.0));
+        spec(CaptureTarget::Display { id: DisplayId("HEADLESS-1".into()), rect }, name)
+    };
+    let s = area("a.mp4");
+    let file = s.path.clone();
+    let r = p.capture.record(s, Box::new(|_| {})).unwrap();
+    assert_eq!(asks.recv().unwrap(), (1, 2), "화면만 고르게 하고 포인터를 넣는다");
+    std::thread::sleep(Duration::from_millis(1200));
+    r.stop().unwrap();
+    let mut last = None;
+    p.capture
+        .video_frames(&file, 10, 4000, &mut |f| {
+            last = Some(f);
+            true
+        })
+        .unwrap();
+    let f = last.unwrap();
+    assert_eq!((f.w, f.h), (200, 120));
+    let (l, r) = (f.get(40, 60), f.get(160, 60));
+    assert!(l[2] > 180 && l[0] < 70 && r[0] > 180 && r[2] < 70, "고른 영역만 담긴다: {l:?} {r:?}");
+
+    // 영역이 있는 화면이 아닌 다른 화면을 골랐으면 엉뚱한 곳을 녹화하지 않는다.
+    at.store(1600, std::sync::atomic::Ordering::SeqCst);
+    assert!(matches!(p.capture.record(area("b.mp4"), Box::new(|_| {})), Err(PalError::Rejected { .. })));
+
+    drop(source);
+    until("이전 노드가 없어진다", || find().is_none().then_some(()));
+    let source = play();
+    node.store(until("노드", find), std::sync::atomic::Ordering::SeqCst);
+    // 창은 포털의 선택에 맡긴다. 공유가 끝나면 대상이 없어진 것으로 알린다.
+    asks.recv().unwrap();
+    let (tx, rx) = mpsc::channel();
+    let s = spec(CaptureTarget::Window(1), "c.mp4");
+    let file = s.path.clone();
+    let r = p.capture.record(s, Box::new(move |e| drop(tx.send(e)))).unwrap();
+    assert_eq!(asks.recv().unwrap(), (2, 2));
+    std::thread::sleep(Duration::from_millis(1200));
+    r.check();
+    assert!(rx.recv_timeout(Duration::from_millis(200)).is_err());
+    let i = "org.freedesktop.portal.Session";
+    server.emit_signal(None::<&str>, "/org/test/session", i, "Closed", &(Dict::new(),)).unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    r.check();
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)).unwrap(), RecordEvent::TargetGone);
+    r.stop().unwrap();
+    assert!(p.capture.video_info(&file).unwrap().duration_ms > 700);
+    drop(source);
+}

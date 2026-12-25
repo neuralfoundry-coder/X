@@ -87,6 +87,11 @@ impl Session {
         let later = "schema = 1\n[[preset]]\nname = \"later\"\ntitle = \"나중에\"\n\
                      command = \"capture.screenshot.screen\"\nargs = { delay = \"5s\" }\n";
         std::fs::write(home.path().join(".config/x/commands.toml"), later).unwrap();
+        // 신호가 없어 도는 일이 없는 규칙. 자동화 창 시험이 연다.
+        let rules = "[[rule]]\nid = \"r\"\nname = \"battery\"\nkind = \"state\"\nenabled = false\n\
+                     while = \"env.battery.percent < 20 and env.power.source == 'battery'\"\n\
+                     do = [{ run = \"power.awake.start\" }]\n";
+        std::fs::write(home.path().join(".config/x/rules.toml"), rules).unwrap();
         let items = Arc::new(Mutex::new(Vec::new()));
         let tray = bus.connect();
         if host {
@@ -349,13 +354,11 @@ fn hud_shows_results_without_taking_focus() {
     let s = Session::start(true);
     let app = s.app_window();
     s.move_to(5, 5);
-    s.run("launcher.palette.toggle", json!({}));
-    s.focused(s.shown("x-palette"));
     // 되돌릴 것이 없다고 알린다.
-    s.type_text("undo");
-    std::thread::sleep(Duration::from_millis(400));
-    s.shot("palette-undo");
-    s.key(ENTER);
+    let held = [CTRL, ALT].map(|k| s.code(k));
+    held.iter().for_each(|k| s.fake(KEY_PRESS_EVENT, *k, (0, 0)));
+    s.key('z' as u32);
+    held.iter().for_each(|k| s.fake(KEY_RELEASE_EVENT, *k, (0, 0)));
     let h = s.shown("x-hud");
     let (x, y, w, height) = s.frame(h);
     assert!((x + w / 2 - 800).abs() <= 1 && y + height == 900 - 120, "{x} {y} {w} {height}");
@@ -374,8 +377,7 @@ fn fr_win_038_the_question_does_not_take_focus() {
     let s =
         Session::with(true, &config.replace("[window]\nenabled = true", "[window]\nenabled = false"), Some("Unknown"));
     let app = s.app_window();
-    let mut c = ControlClient::connect(s.socket()).unwrap();
-    c.call("config.set", json!({"key": "window.enabled", "value": true})).unwrap();
+    std::fs::write(s.home.path().join(".config/x/config.toml"), &config).unwrap();
     s.shown(title);
     s.shot("ask");
     s.focused(app);
@@ -778,4 +780,130 @@ fn fr_cap_069_070_color_and_ruler_read_the_screen() {
     s.shot("capture-ruler");
     s.key(ESC);
     s.gone("x-capture");
+}
+
+#[test]
+fn fr_ctx_057_070_072_automation_window_edits_simulates_and_adds_rules() {
+    let s = Session::start(true);
+    let rules = || std::fs::read_to_string(s.home.path().join(".config/x/rules.toml")).unwrap();
+    s.run("context.rule.edit", json!({}));
+    let w = s.shown("자동화");
+    s.focused(w);
+    s.shot("context-rules");
+    // 이미 열린 창에서 규칙 편집으로 넘어간다.
+    s.run("context.rule.edit", json!({"id": "r"}));
+    std::thread::sleep(Duration::from_millis(400));
+    s.shot("context-editor");
+    // 값을 고치고 칸을 떠나지 않은 채 바로 저장해도 마지막 글자까지 들어간다.
+    let (x, y, ..) = s.frame(w);
+    s.click(x + 510, y + 193);
+    s.chord(CTRL, 'a' as u32);
+    s.type_text("35");
+    s.click(x + 773, y + 547);
+    until("저장한 규칙", || rules().contains("env.battery.percent < 35 and").then_some(()));
+    assert!(rules().contains("power.awake.start"));
+    s.run("context.rule.edit", json!({"id": "r"}));
+    std::thread::sleep(Duration::from_millis(400));
+    // Esc는 편집만 그만두고, 한 번 더 누르면 창을 닫는다.
+    s.key(ESC);
+    std::thread::sleep(Duration::from_millis(400));
+    assert!(s.window("자동화").is_some(), "편집만 닫힌다");
+    assert!(rules().contains("\"battery\""), "그만두면 바꾸지 않는다");
+    for (id, shot) in [
+        ("context.simulator.show", "context-simulator"),
+        ("context.gallery.show", "context-gallery"),
+        ("context.log.show", "context-log"),
+    ] {
+        s.run(id, json!({}));
+        std::thread::sleep(Duration::from_millis(400));
+        s.shot(shot);
+    }
+    s.key(ESC);
+    s.gone("자동화");
+    // 닫은 뒤 다시 열린다.
+    s.run("context.gallery.show", json!({}));
+    s.shown("자동화");
+}
+
+#[test]
+fn fr_mon_080_083_the_runner_moves_in_the_tray_icon() {
+    let s = Session::with(true, &format!("{CONFIG}[monitor.runner]\nenabled = true\ncharacter = \"orbit\"\n"), None);
+    let name = s.item(0);
+    let icon = || {
+        let p = "org.freedesktop.DBus.Properties";
+        let m = s.sni(&name, "/StatusNotifierItem", p, "Get", &("org.kde.StatusNotifierItem", "IconPixmap"));
+        format!("{:?}", m.body().deserialize::<zbus::zvariant::Value<'_>>().unwrap())
+    };
+    // 가장 느린 단계도 초당 한 프레임이다 (§8.4).
+    let mut seen = std::collections::HashSet::new();
+    until("그림이 세 번 넘게 바뀐다", || {
+        seen.insert(icon());
+        (seen.len() > 3).then_some(())
+    });
+    assert_eq!(s.items.lock().unwrap().iter().filter(|i| **i == name).count(), 1, "항목을 새로 만들지 않는다");
+}
+
+#[test]
+fn fr_arc_080_file_manager_menus_run_the_archive_commands() {
+    let s = Session::with(true, &format!("{CONFIG}[archive]\nenabled = true\n"), None);
+    let dir = s.home.path().join("files");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("한글 a.txt"), "hello").unwrap();
+    let path = dir.join("한글 a.txt");
+    // 메뉴 파일에 적힌 그대로 부른다.
+    let dist = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist/file-managers");
+    let exec = |file: &str, group: &str, path: &Path| {
+        let all = std::fs::read_to_string(dist.join(file)).unwrap();
+        let part = &all[all.find(group).unwrap()..];
+        let line = part.lines().find_map(|l| l.strip_prefix("Exec=x-agent ")).unwrap();
+        let args: Vec<&str> = line.split(' ').map(|a| if a == "%F" { path.to_str().unwrap() } else { a }).collect();
+        assert!(s.command(&args).stderr(Stdio::inherit()).status().unwrap().success());
+    };
+    let made = |ext: &'static str| {
+        let dir = dir.clone();
+        move || {
+            std::fs::read_dir(&dir).unwrap().flatten().map(|e| e.path()).find(|p| p.extension() == Some(ext.as_ref()))
+        }
+    };
+    exec("kio/dev.x.agent.compress.desktop", "[Desktop Action quick]", &path);
+    let zip = until("압축 파일", made("zip"));
+    std::fs::remove_file(&path).unwrap();
+    exec("thunar/dev.x.agent.here.desktop", "[Desktop Entry]", &zip);
+    until("풀린 파일", || std::fs::read_to_string(&path).ok().filter(|t| t == "hello"));
+    // 모르는 동작은 아무것도 하지 않는다.
+    assert!(s.command(&["--files", "settings.app.quit", path.to_str().unwrap()]).status().unwrap().success());
+    std::thread::sleep(Duration::from_millis(300));
+    ControlClient::connect(s.socket()).unwrap();
+}
+
+/// Nautilus는 띄우지 않고, 확장이 쓰는 두 모듈만 흉내 내 메뉴와 부르는 명령을 본다.
+#[test]
+fn fr_arc_080_nautilus_extension_offers_the_right_menu() {
+    let ext = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist/file-managers/nautilus/x_archive.py");
+    let code = r#"
+import runpy, subprocess, sys, types
+gi, repo = types.ModuleType("gi"), types.ModuleType("gi.repository")
+class Item:
+    def __init__(self, name, label): self.name, self.label = name, label
+    def connect(self, _, f, *a): self.go = lambda: f(self, *a)
+repo.GObject = types.SimpleNamespace(GObject=type("G", (), {}))
+repo.Nautilus = types.SimpleNamespace(MenuProvider=type("M", (), {}), MenuItem=Item)
+sys.modules.update({"gi": gi, "gi.repository": repo})
+ran = []
+subprocess.Popen = lambda a, **k: ran.append(a)
+class File:
+    def __init__(self, path, mime, scheme="file"): self.p, self.m, self.s = path, mime, scheme
+    def get_uri_scheme(self): return self.s
+    def get_mime_type(self): return self.m
+    def get_location(self): return types.SimpleNamespace(get_path=lambda: self.p)
+menu = runpy.run_path(sys.argv[1])["XArchiveMenu"]()
+zipf, text = File("/a b.zip", "application/zip"), File("/c.txt", "text/plain")
+names = lambda *a: [i.name for i in menu.get_file_items(*a)]
+assert names([zipf]) == ["X::archive.extract." + n for n in ("smart", "here", "to")] + ["X::archive.browse.open"]
+assert names(None, [zipf, text]) == ["X::archive.create.quick", "X::archive.create.custom"]
+assert names([File("/x", "text/plain", "sftp")]) == []
+menu.get_file_items([zipf])[0].go()
+assert ran == [["x-agent", "--files", "archive.extract.smart", "/a b.zip"]], ran
+"#;
+    assert!(Command::new("python3").args(["-c", code]).arg(ext).status().unwrap().success());
 }
