@@ -178,7 +178,7 @@ impl Ctx<'_> {
 
     fn process_row(&self, p: &ProcInfo, sort: ProcSort) -> SheetRowVm {
         let cpu = p.cpu_percent.map(|v| format!("{v:.1}%")).unwrap_or_else(|| self.t().missing());
-        let mem = self.t().size(p.resident_bytes);
+        let mem = p.resident_bytes.map(|b| self.t().size(b)).unwrap_or_else(|| self.t().missing());
         let mut r = SheetRowVm::new(format!("proc:{}", p.pid), &p.name, String::new());
         (r.value, r.subtitle) = match sort {
             ProcSort::Cpu => (cpu, mem),
@@ -641,9 +641,9 @@ impl Ctx<'_> {
             v.value = t.tra(
                 "monitor.receipt.os",
                 &[
-                    ("cpu", &seconds(p.cpu_time_ns)),
+                    ("cpu", &p.cpu_time_ns.map(&seconds).unwrap_or_else(|| t.missing())),
                     ("share", &share(p.cpu_percent)),
-                    ("memory", &t.size(p.resident_bytes)),
+                    ("memory", &p.resident_bytes.map(|b| t.size(b)).unwrap_or_else(|| t.missing())),
                 ],
             );
             if p.pid == me {

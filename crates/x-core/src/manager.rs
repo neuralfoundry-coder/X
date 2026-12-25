@@ -361,6 +361,15 @@ impl ModuleManager {
         }
     }
 
+    /// 확인을 묻기 전에 대상을 인자에 고정한다. 모듈을 올릴 수 없으면 그대로 둔다.
+    pub async fn pin(&self, inv: &mut Invocation) {
+        let module = inv.command.module().to_string();
+        let Ok(instance) = self.ensure_loaded(&module).await else { return };
+        if let Err(p) = AssertUnwindSafe(instance.pin(inv)).catch_unwind().await {
+            self.fault(&module, panic_message(p.as_ref())).await;
+        }
+    }
+
     /// 화면 의도를 모듈에 넘긴다.
     pub async fn intent(&self, module: &str, surface: &str, intent: serde_json::Value) -> Result<(), CommandError> {
         let instance = self.ensure_loaded(module).await?;

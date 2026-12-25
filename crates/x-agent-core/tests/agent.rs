@@ -638,6 +638,34 @@ async fn fr_cmd_042_trust_by_source_and_revoke() {
     a.shutdown();
 }
 
+/// FR-MON-072: 확인 창은 대상 프로세스를 고정해 묻고, 그 사이 PID가 재사용되면 종료하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_carries_the_pinned_process() {
+    let fake = Fake::new(Profile::Macos);
+    let proc_ =
+        |name: &str, at| x_pal::ProcessSample { pid: 4242, name: name.into(), started_us: at, ..Default::default() };
+    fake.with(|w| w.processes = vec![proc_("victim", 5)]);
+    let (a, rec) = start(&fake, "pinned").await;
+    let ask =
+        || a.invoke_async("monitor.process.force-quit", serde_json::json!({"process": "4242"}), Origin::Palette, false);
+    let ok = || {
+        let act = rec.huds.lock().last().cloned().unwrap().action.unwrap();
+        let args = serde_json::from_str(&act.args_json).unwrap();
+        let a = a.clone();
+        async move { a.invoke_async(&act.command, args, Origin::Hud, false).await }
+    };
+    let killed = || fake.calls().iter().any(|c| matches!(c, x_pal_fake::Call::Terminate(..)));
+    assert!(matches!(ask().await, Err(x_core::CommandError::NeedsConfirmation)));
+    assert!(rec.huds.lock().last().unwrap().text.contains("victim"));
+    fake.with(|w| w.processes = vec![proc_("bystander", 9)]);
+    assert!(ok().await.is_err());
+    assert!(!killed());
+    assert!(ask().await.is_err());
+    ok().await.unwrap();
+    assert!(killed());
+    a.shutdown();
+}
+
 /// FR-CMD-037: 활동 기록에는 커맨드, 표면, 결과만 남고 인자 값은 남지 않는다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_037_activity_has_no_argument_values() {

@@ -903,7 +903,7 @@ fn errors_of(a: &Agent, page: &str) -> Vec<String> {
 /// 이 프로세스가 쓰는 메모리.
 fn own_memory(a: &Agent) -> Option<u64> {
     let pid = std::process::id() as i32;
-    a.manager.env().platform.processes.list().ok()?.into_iter().find(|p| p.pid == pid).map(|p| p.resident_bytes)
+    a.manager.env().platform.processes.list().ok()?.into_iter().find(|p| p.pid == pid)?.resident_bytes
 }
 
 fn summary(a: &Agent, caps: &[&x_pal::Capability]) -> String {

@@ -520,7 +520,12 @@ impl Dispatcher {
             }
             None => {}
         }
-        self.check_risk(&spec, inv)?;
+        if let Err(e) = self.check_risk(&spec, inv) {
+            if e == CommandError::NeedsConfirmation && !self.core.read().contains_key(module) {
+                self.manager.pin(inv).await;
+            }
+            return Err(e);
+        }
 
         let core = self.core.read().get(module).cloned().or_else(|| {
             (!self.manager.is_available(module)).then(|| self.fallback.read().get(&spec.id).cloned()).flatten()

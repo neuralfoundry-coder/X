@@ -209,8 +209,7 @@ impl Inner {
             }
         }
         // 먼저 고정해 둔 창에도 원본이 있다.
-        let stale: Vec<i64> =
-            self.st.lock().pins.iter().filter(|p| p.capture == Some(id)).map(|p| p.id).collect();
+        let stale: Vec<i64> = self.st.lock().pins.iter().filter(|p| p.capture == Some(id)).map(|p| p.id).collect();
         if !stale.is_empty() {
             let (f, n) = (flat.clone(), stale.len());
             let files = self
@@ -409,8 +408,7 @@ impl Inner {
     pub async fn purge_drags(&self, which: impl Fn(i64) -> bool) {
         let gone: Vec<DragFile> = {
             let mut st = self.st.lock();
-            let (gone, keep) =
-                std::mem::take(&mut st.drags).into_iter().partition(|d| which(d.capture) && !d.dragging);
+            let (gone, keep) = std::mem::take(&mut st.drags).into_iter().partition(|d| which(d.capture) && !d.dragging);
             st.drags = keep;
             gone
         };

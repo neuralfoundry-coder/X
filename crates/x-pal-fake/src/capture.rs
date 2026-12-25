@@ -242,10 +242,7 @@ impl ScreenCapture for Fake {
         Ok(self.with(|w| {
             w.capture.recordings.push(spec);
             w.capture.record_events = Some(Arc::new(events));
-            Box::new(FakeRecording {
-                log: w.capture.record_log.clone(),
-                checks: w.capture.record_checks.clone(),
-            })
+            Box::new(FakeRecording { log: w.capture.record_log.clone(), checks: w.capture.record_checks.clone() })
         }))
     }
     fn video_info(&self, path: &Path) -> PalResult<VideoInfo> {

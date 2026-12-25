@@ -224,8 +224,8 @@ async fn panel_toggle_publishes_tiles() {
             pid: 100,
             name: "editor".into(),
             app_id: Some("com.example.editor".into()),
-            cpu_time_ns: 0,
-            resident_bytes: 10,
+            cpu_time_ns: Some(0),
+            resident_bytes: Some(10),
             ..Default::default()
         }]
     });
@@ -255,24 +255,24 @@ async fn processes_show_and_quit() {
                 pid: 100,
                 name: "editor".into(),
                 app_id: Some("a".into()),
-                cpu_time_ns: 0,
-                resident_bytes: 10,
+                cpu_time_ns: Some(0),
+                resident_bytes: Some(10),
                 ..Default::default()
             },
             ProcessSample {
                 pid: 200,
                 name: "big".into(),
                 app_id: Some("b".into()),
-                cpu_time_ns: 0,
-                resident_bytes: 99,
+                cpu_time_ns: Some(0),
+                resident_bytes: Some(99),
                 ..Default::default()
             },
             ProcessSample {
                 pid: me,
                 name: "x-agent".into(),
                 app_id: None,
-                cpu_time_ns: 0,
-                resident_bytes: 1,
+                cpu_time_ns: Some(0),
+                resident_bytes: Some(1),
                 ..Default::default()
             },
         ]
