@@ -249,11 +249,12 @@ async fn fr_cmd_045_other_clients_need_approval() {
         i.context.client = client.map(String::from);
         i
     };
-    let app = Some("/Applications/Other.app/other");
+    let path = "/Applications/Other.app/other";
+    let app = Some(path);
     r.d.run(from("t.grant.read", None)).await.expect("xctl은 바로 실행");
     r.d.run(from("t.other.touch", app)).await.expect("OS 권한을 쓰지 않으면 바로 실행");
     assert!(matches!(r.d.run(from("t.grant.read", app)).await, Err(CommandError::NeedsConfirmation)));
-    r.trust.lock().insert(("client".into(), app.unwrap().into(), "t.grant.read".into()));
+    r.trust.lock().insert(("client".into(), path.into(), "t.grant.read".into()));
     r.d.run(from("t.grant.read", app)).await.unwrap();
     assert!(
         matches!(r.d.run(from("t.grant.read", Some("/tmp/evil"))).await, Err(CommandError::NeedsConfirmation)),
@@ -261,7 +262,7 @@ async fn fr_cmd_045_other_clients_need_approval() {
     );
     // xctl에 준 허용도, 클라이언트 허용도 위험한 커맨드를 풀지 않는다.
     r.trust.lock().insert(("cli".into(), String::new(), "t.risky.delete".into()));
-    r.trust.lock().insert(("client".into(), app.unwrap().into(), "t.risky.delete".into()));
+    r.trust.lock().insert(("client".into(), path.into(), "t.risky.delete".into()));
     assert!(matches!(r.d.run(from("t.risky.delete", app)).await, Err(CommandError::NeedsConfirmation)));
     r.d.run(from("t.risky.delete", None)).await.unwrap();
 }

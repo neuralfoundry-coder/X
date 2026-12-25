@@ -360,6 +360,10 @@ async fn refresh_devices(a: &Arc<Agent>) {
 
 /// 7일이 지났으면 새 토큰을 받는다. 실패하면 유예 기간 동안 지금 것을 쓴다.
 pub async fn refresh_license(a: &Arc<Agent>) {
+    // 활성화한 적이 없으면 확인할 것도, 다시 정할 티어도 없다.
+    if a.token().is_none() {
+        return;
+    }
     let due = a.cloud.st.lock().claims.as_ref().is_some_and(|c| c.needs_refresh(unix_now()));
     if let (true, Some(k)) = (due, a.token()) {
         let s = a.cloud.service.clone();

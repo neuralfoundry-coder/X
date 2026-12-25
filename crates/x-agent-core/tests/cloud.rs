@@ -68,6 +68,8 @@ async fn fr_set_061_license_opens_pro_commands() {
     }
     let text = std::fs::read(r.dirs.data.join("state.db")).unwrap();
     assert!(!String::from_utf8_lossy(&text).contains(GOOD_KEY), "활동 기록에도 남지 않는다");
+    let signal = || r.a.manager().env().bus.get("core.license.pro");
+    assert_eq!(signal(), Some(json!(true)), "모듈은 이 신호로 Pro 여부를 안다");
     let page = r.page("license").await;
     assert!(rows(&page.sections).iter().any(|x| x.control == ControlVm::Info { value: "이 기기".into() }));
 
@@ -77,6 +79,7 @@ async fn fr_set_061_license_opens_pro_commands() {
     other.fake.with(|w| w.secrets = secrets);
     r.a.invoke_async("settings.license.deactivate", json!({}), Origin::Settings, true).await.unwrap();
     assert!(!r.a.is_pro());
+    assert_eq!(signal(), Some(json!(false)));
     let token = other.fake.with(|w| w.secrets.values().next().cloned()).unwrap();
     let e = other
         .run("settings.license.activate", json!({ "key": String::from_utf8_lossy(&token) }), Origin::Settings)

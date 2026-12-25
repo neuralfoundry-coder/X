@@ -15,6 +15,7 @@ use x_viewmodel::*;
 #[derive(Default)]
 pub struct Recorder {
     pub huds: Mutex<Vec<HudVm>>,
+    pub palettes: Mutex<Vec<PaletteVm>>,
     pub panels: Mutex<Vec<PanelVm>>,
     pub settings: Mutex<Vec<SettingsVm>>,
     pub status: Mutex<Vec<StatusItemsVm>>,
@@ -23,7 +24,9 @@ pub struct Recorder {
 }
 
 impl ShellSink for Recorder {
-    fn palette(&self, _: PaletteVm) {}
+    fn palette(&self, vm: PaletteVm) {
+        self.palettes.lock().push(vm);
+    }
     fn hud(&self, vm: HudVm) {
         self.huds.lock().push(vm)
     }

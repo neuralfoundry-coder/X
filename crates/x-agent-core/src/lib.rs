@@ -1041,7 +1041,9 @@ impl Agent {
     }
 
     async fn on_palette_intent(self: &Arc<Self>, json: serde_json::Value) {
-        if self.manager.is_available("launcher")
+        // 패널에서 인자를 받으려고 연 최소 팔레트는 런처가 켜져 있어도 스스로 처리한다.
+        if !self.palette.is_filling()
+            && self.manager.is_available("launcher")
             && self.manager.intent("launcher", "palette", json.clone()).await.is_ok()
         {
             return;

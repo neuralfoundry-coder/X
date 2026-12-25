@@ -733,3 +733,6 @@ id = "ID"
 url = "Address"
 kind = "Kind"
 later = "Next launch"
+
+[palette]
+bad_value = "{arg} is not valid"

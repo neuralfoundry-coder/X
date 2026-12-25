@@ -51,8 +51,6 @@ struct CheatsheetView: View {
     }
 }
 
-private final class KeyPanel: NSPanel { override var canBecomeKey: Bool { true } }
-
 final class CheatsheetController: NSObject, NSWindowDelegate {
     private let bridge: CoreBridge
     private let model = CheatsheetModel()

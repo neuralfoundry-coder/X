@@ -79,6 +79,10 @@ impl CoreViews {
             CoreViewIntent::PanelSearch { text } => a.status.search(a, text),
             CoreViewIntent::PanelRun { command } => {
                 a.panel(false);
+                // 필수 인자가 있으면 최소 팔레트로 받는다.
+                if a.palette.ask_args(a, &command) {
+                    return;
+                }
                 a.invoke(&command, serde_json::json!({}), Origin::Panel, false);
             }
             CoreViewIntent::PanelTileAdd { id } => a.status.edit_tiles(a, |t| t.push(id)).await,

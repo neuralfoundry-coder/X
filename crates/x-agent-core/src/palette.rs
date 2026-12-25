@@ -4,7 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use parking_lot::Mutex;
-use x_core::{CommandCatalog, Origin};
+use x_core::{ArgKind, ArgSpec, CommandCatalog, CommandId, Origin};
 use x_viewmodel::{HintVm, PaletteIntent, PaletteMode, PaletteVm, RowVm, SectionVm};
 
 use crate::Agent;
@@ -21,6 +21,17 @@ struct State {
     query: String,
     rows: Vec<RowVm>,
     selected: usize,
+    /// 필수 인자를 받는 중인 커맨드.
+    filling: Option<Filling>,
+    error: Option<String>,
+}
+
+struct Filling {
+    command: CommandId,
+    title: String,
+    args: serde_json::Map<String, serde_json::Value>,
+    /// 남은 필수 인자. 맨 앞을 받는다.
+    pending: Vec<ArgSpec>,
 }
 
 const MAX_ROWS: usize = 8;
@@ -34,6 +45,7 @@ impl MinimalPalette {
             s.visible = visible;
             s.query.clear();
             s.selected = 0;
+            (s.filling, s.error) = (None, None);
         }
         if visible {
             self.generation.store(x_viewmodel::next_palette_epoch(), Ordering::SeqCst);
@@ -46,7 +58,10 @@ impl MinimalPalette {
         let Ok(intent) = serde_json::from_value::<PaletteIntent>(json) else { return };
         match intent {
             PaletteIntent::QueryChanged { text, .. } => {
-                self.state.lock().query = text;
+                {
+                    let mut s = self.state.lock();
+                    (s.query, s.error) = (text, None);
+                }
                 self.search(a);
             }
             PaletteIntent::Move { delta } => {
@@ -54,16 +69,27 @@ impl MinimalPalette {
                 let n = s.rows.len().max(1) as i64;
                 s.selected = ((s.selected as i64 + delta as i64).rem_euclid(n)) as usize;
             }
+            PaletteIntent::Activate { .. } | PaletteIntent::ActivateRow { .. }
+                if self.state.lock().filling.is_some() =>
+            {
+                let row = match &intent {
+                    PaletteIntent::ActivateRow { id } => Some(id.clone()),
+                    _ => None,
+                };
+                return self.fill(a, row).await;
+            }
             PaletteIntent::Activate { .. } | PaletteIntent::ActivateRow { .. } => {
                 let id = {
-                    let mut s = self.state.lock();
-                    let id = match &intent {
+                    let s = self.state.lock();
+                    match &intent {
                         PaletteIntent::ActivateRow { id } => Some(id.clone()),
                         _ => s.rows.get(s.selected).map(|r| r.id.clone()),
-                    };
-                    s.visible = false;
-                    id
+                    }
                 };
+                if id.as_deref().is_some_and(|id| self.ask_args(a, id)) {
+                    return;
+                }
+                self.state.lock().visible = false;
                 self.push(a);
                 if let Some(id) = id {
                     // 메뉴바 항목 행: 커맨드의 `item` 인자를 골라 둔 것이다 (FR-MNB-050).
@@ -75,16 +101,106 @@ impl MinimalPalette {
                 }
                 return;
             }
+            PaletteIntent::Back if self.state.lock().filling.is_some() => {
+                {
+                    let mut s = self.state.lock();
+                    (s.filling, s.error) = (None, None);
+                    s.query.clear();
+                    // 런처가 켜져 있으면 돌아갈 목록이 런처의 것이다.
+                    s.visible = !a.manager.is_available("launcher");
+                }
+                self.search(a);
+            }
             PaletteIntent::Back | PaletteIntent::Close => {
-                self.state.lock().visible = false;
+                let mut s = self.state.lock();
+                (s.visible, s.filling) = (false, None);
             }
             _ => {}
         }
         self.push(a);
     }
 
+    pub fn is_filling(&self) -> bool {
+        let s = self.state.lock();
+        s.visible && s.filling.is_some()
+    }
+
+    /// 필수 인자가 있는 커맨드면 받는 화면으로 바꾸고 true (FR-CMD-011).
+    pub fn ask_args(&self, a: &Arc<Agent>, id: &str) -> bool {
+        let command = CommandId::new(id);
+        let reg = a.dispatcher.registry();
+        let Some(spec) = reg.get(&command).map(|e| &e.spec) else { return false };
+        let pending: Vec<_> = spec.args.iter().filter(|x| x.required && x.default.is_none()).cloned().collect();
+        if pending.is_empty() || a.dispatcher.availability(&command).is_err() {
+            return false;
+        }
+        let title = a.localizer.render(&spec.title);
+        {
+            let mut s = self.state.lock();
+            if !s.visible {
+                self.generation.store(x_viewmodel::next_palette_epoch(), Ordering::SeqCst);
+            }
+            s.visible = true;
+            s.query.clear();
+            s.error = None;
+            s.filling = Some(Filling { command, title, args: Default::default(), pending });
+        }
+        self.search(a);
+        self.push(a);
+        true
+    }
+
+    /// 입력한 글자나 고른 값을 인자로 받는다. 틀리면 이유를 보이고 그대로 둔다.
+    async fn fill(&self, a: &Arc<Agent>, row: Option<String>) {
+        let ready = {
+            let mut s = self.state.lock();
+            let typed = row.or_else(|| s.rows.get(s.selected).map(|r| r.id.clone())).unwrap_or_else(|| s.query.clone());
+            let Some(f) = s.filling.as_mut() else { return };
+            let spec = &f.pending[0];
+            match x_core::args::parse_value(&spec.kind, typed.trim()).filter(|_| !typed.trim().is_empty()) {
+                Some(v) => {
+                    f.args.insert(spec.name.clone(), v.to_json());
+                    f.pending.remove(0);
+                    let done = f.pending.is_empty();
+                    s.query.clear();
+                    if done { s.filling.take() } else { None }
+                }
+                None => {
+                    let label = a.localizer.render(&spec.label);
+                    let t = x_i18n::LocalizedText::new("palette.bad_value").arg("arg", label);
+                    s.error = Some(a.localizer.render(&t));
+                    None
+                }
+            }
+        };
+        if let Some(f) = ready {
+            self.state.lock().visible = false;
+            self.push(a);
+            let _ = a.invoke_async(f.command.as_str(), f.args.into(), Origin::Palette, false).await;
+            return;
+        }
+        self.search(a);
+        self.push(a);
+    }
+
     fn search(&self, a: &Arc<Agent>) {
         let q = self.state.lock().query.clone();
+        {
+            let mut s = self.state.lock();
+            if let Some(f) = &s.filling {
+                let values = match &f.pending[0].kind {
+                    ArgKind::Enum { values } => values.clone(),
+                    ArgKind::Bool => vec!["true".into(), "false".into()],
+                    _ => vec![],
+                };
+                let q = q.trim().to_lowercase();
+                let row =
+                    |v: String| RowVm { id: v.clone(), title: v, icon: "icon.command".into(), ..Default::default() };
+                s.rows = values.into_iter().filter(|v| v.to_lowercase().contains(&q)).map(row).collect();
+                s.selected = 0;
+                return;
+            }
+        }
         let mut rows = find_commands(a, &q, MAX_ROWS);
         rows.extend(menubar_rows(a, &q));
         rows.truncate(MAX_ROWS);
@@ -96,18 +212,31 @@ impl MinimalPalette {
     fn push(&self, a: &Arc<Agent>) {
         let g = self.generation.fetch_add(1, Ordering::SeqCst) + 1;
         let s = self.state.lock();
+        let label = s.filling.as_ref().map(|f| a.localizer.render(&f.pending[0].label));
         let vm = PaletteVm {
             generation: g,
             visible: s.visible,
             query: s.query.clone(),
-            placeholder: a.localizer.text("palette.placeholder.commands"),
-            mode: PaletteMode::Root,
-            sections: vec![SectionVm { title: a.localizer.text("palette.source.command"), rows: s.rows.clone() }],
+            placeholder: match label {
+                Some(ref l) => l.clone(),
+                None => a.localizer.text("palette.placeholder.commands"),
+            },
+            sections: vec![SectionVm {
+                title: label.clone().unwrap_or_else(|| a.localizer.text("palette.source.command")),
+                rows: s.rows.clone(),
+            }],
+            mode: match (&s.filling, label.clone()) {
+                (Some(f), Some(arg_label)) => PaletteMode::Args { chip: f.title.clone(), arg_label },
+                _ => PaletteMode::Root,
+            },
             selected: s.selected as u32,
             total: s.rows.len() as u32,
             preview: None,
             footer: vec![HintVm { keys: "↵".into(), label: a.localizer.text("palette.hint.run") }],
-            message: s.rows.is_empty().then(|| a.localizer.text("palette.empty")),
+            message: match &s.error {
+                Some(e) => Some(e.clone()),
+                None => (s.rows.is_empty() && s.filling.is_none()).then(|| a.localizer.text("palette.empty")),
+            },
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,

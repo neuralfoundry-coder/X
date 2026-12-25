@@ -505,3 +505,108 @@ async fn fr_set_070_control_api_bundles() {
     assert!(call("config.import", json!({"path": "/nope.xbundle", "dry_run": true})).await.is_err());
     r.a.shutdown();
 }
+
+/// 최소 팔레트가 필수 인자를 차례로 받는다. 틀린 값은 이유를 보이고 남는다. 패널 검색에서도 같다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_011_063_required_arguments_are_asked() {
+    for launcher in [false, true] {
+        let cfg = format!("[launcher]\nenabled = {launcher}\n[power]\nenabled = true\n");
+        let d = dirs(&format!("args-{launcher}"));
+        std::fs::write(d.config.join("config.toml"), &cfg).unwrap();
+        let r = start(Fake::new(Profile::Macos), d).await;
+        let last = || r.rec.palettes.lock().last().cloned().unwrap();
+        let send = async |i: serde_json::Value| {
+            r.a.palette_intent(i);
+            settle().await;
+        };
+        if launcher {
+            r.a.panel(true);
+            r.intent(json!({"view": "panel_run", "command": "settings.module.enable"})).await;
+        } else {
+            r.run("command.palette.toggle", json!({}), Origin::Hotkey).await.unwrap();
+            send(json!({"intent": "query_changed", "text": "settings.module.enable", "composing": false})).await;
+            send(json!({"intent": "activate", "secondary": false})).await;
+        }
+        assert!(matches!(last().mode, PaletteMode::Args { .. }) && last().visible, "{:?}", last().mode);
+        assert!(last().sections[0].rows.len() > 5, "고를 수 있는 값을 보인다");
+        send(json!({"intent": "query_changed", "text": "없는 모듈", "composing": false})).await;
+        send(json!({"intent": "activate", "secondary": false})).await;
+        assert!(last().visible && last().message.is_some(), "틀린 값");
+        send(json!({"intent": "query_changed", "text": "monitor", "composing": false})).await;
+        send(json!({"intent": "activate", "secondary": false})).await;
+        assert!(!last().visible);
+        assert!(r.a.manager().is_enabled("monitor"));
+        r.a.shutdown();
+    }
+}
+
+/// 레지스트리는 모듈을 올리지 않고도 모든 커맨드를 안다. 커맨드마다 두 언어의 이름과 설명, 아이콘이 있고,
+/// 바꾸는 신호는 어느 모듈이 선언한 것이다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_001_002_047_every_command_is_declared() {
+    let d = dirs("declared");
+    std::fs::write(d.config.join("config.toml"), "[window]\nenabled = false\n").unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    assert!(r.a.manager().loaded("window").is_none());
+    let cat = x_i18n::Catalog::builtin();
+    let reg = r.a.dispatcher().registry();
+    let known: Vec<_> = r.a.manager().manifests().iter().flat_map(|m| m.signals.clone()).collect();
+    let mut signals = 0;
+    for m in r.a.manager().manifests() {
+        for c in &m.commands {
+            let c = &reg.get(&c.id).unwrap_or_else(|| panic!("{} 없음", c.id)).spec;
+            assert!(!c.icon.is_empty(), "{}", c.id);
+            if !c.hidden {
+                for lang in x_i18n::Lang::ALL {
+                    assert!(cat.has(lang, &c.title.key) && cat.has(lang, &c.description.key), "{lang:?} {}", c.id);
+                }
+            }
+            for s in &c.affects_signals {
+                assert!(known.contains(&s.as_str()), "{}: 선언하지 않은 신호 {s}", c.id);
+                signals += 1;
+            }
+        }
+    }
+    assert!(signals > 5 && reg.get(&"window.snap.left-half".into()).is_some());
+    r.a.shutdown();
+}
+
+/// 예외로 둔 앱이 앞에 있으면 단축키를 가로채지 않는다. 조합을 적은 예외는 그 조합만 넘긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_024_exceptions_pass_through() {
+    let d = dirs("pass");
+    let km = "[bindings]\n\"window.snap.maximize\" = \"Ctrl+Alt+Y\"\n\"window.snap.center\" = \"Ctrl+Alt+0\"\n\
+              [[exceptions]]\napps = [\"com.example.all\"]\npassthrough = [\"*\"]\n\
+              [[exceptions]]\napps = [\"com.example.one\"]\npassthrough = [\"Ctrl+Alt+Y\"]\n";
+    std::fs::write(d.config.join("keymap.toml"), km).unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    let mut taken = Vec::new();
+    for app in ["com.example.other", "com.example.all", "com.example.one"] {
+        r.fake.activate(app);
+        settle().await;
+        taken.push([Key::Y, Key::Num0].map(|k| press(&r.fake, k, MOD()) != Decision::Pass));
+    }
+    assert_eq!(taken, [[true, true], [false, false], [false, true]]);
+    r.a.shutdown();
+}
+
+/// 꺼진 모듈의 타일은 없고, 규칙이 한 일은 아래쪽에 한 줄로 보인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_061_065_tiles_and_automation_line() {
+    let r = start(Fake::new(Profile::Macos), dirs("tiles")).await;
+    let _ = r.run("window.snap.center", json!({}), Origin::Panel).await;
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    assert_eq!(r.rec.panel_vm().automation, "");
+    let has = |vm: &PanelVm| vm.tiles.iter().any(|t| t.id == "power.awake");
+    assert!(has(&r.rec.panel_vm()));
+    let _ = r.run("window.snap.maximize", json!({}), Origin::Rule("회의".into())).await;
+    settle().await;
+    let line = r.rec.panel_vm().automation;
+    assert!(line.contains("최대화"), "{line}");
+    r.a.on_shell_intent(json!({"intent": "set_module_enabled", "module": "power", "enabled": false})).await;
+    if r.a.manager().is_enabled("power") {
+        r.button("module-disable", "disable").await;
+    }
+    assert!(!has(&r.rec.panel_vm()));
+    r.a.shutdown();
+}

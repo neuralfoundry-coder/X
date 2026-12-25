@@ -733,3 +733,6 @@ id = "ID"
 url = "주소"
 kind = "종류"
 later = "다음 실행 때"
+
+[palette]
+bad_value = "{arg} 값이 올바르지 않습니다"

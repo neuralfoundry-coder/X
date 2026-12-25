@@ -113,7 +113,7 @@ extension AppDelegate: ViewRouter {
             let file = URL(fileURLWithPath: p)
             let editor = NSWorkspace.shared.urlForApplication(toOpen: file)
                 ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit")
-            if let editor { NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: .init()) }
+            if let editor { NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration()) }
         case "reveal_file": if let p = r.path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }
         case "open_permission_settings", "request_permission":
             let anchor: String

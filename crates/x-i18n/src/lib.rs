@@ -200,6 +200,24 @@ mod tests {
         assert!(missing_ko.is_empty(), "ko에 없는 키: {missing_ko:?}");
     }
 
+    /// 추가 언어는 영어에 있는 문구만 옮기고, 자리표시자를 지키며, 빠진 문구는 영어로 보인다.
+    #[test]
+    fn fr_set_121_122_extra_languages_fall_back_to_english() {
+        let c = Catalog::builtin();
+        for lang in Lang::SUPPORTED {
+            assert_ne!(c.text(lang, "settings.ui.search"), "settings.ui.search", "{lang:?}");
+            for k in c.keys(lang) {
+                assert!(c.has(Lang::En, k), "{lang:?}: 영어에 없는 문구 {k}");
+                let slots = |l| c.text(l, k).matches('{').count();
+                assert_eq!(slots(lang), slots(Lang::En), "{lang:?} {k}");
+            }
+            if !Lang::ALL.contains(&lang) {
+                assert_ne!(c.text(lang, "module.settings.title"), c.text(Lang::En, "module.settings.title"));
+                assert_eq!(c.text(lang, "setup.unknown_step"), c.text(Lang::En, "setup.unknown_step"));
+            }
+        }
+    }
+
     #[test]
     fn render_substitutes_args() {
         let mut c = Catalog::default();

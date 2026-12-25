@@ -368,8 +368,8 @@ impl SettingsUi {
         };
         let error = a.config.issues().into_iter().find(|i| i.key.as_deref() == Some(key));
         let base = (!matches!(source, Source::Default | Source::File)).then(|| {
-            let layers = explain.iter().flat_map(|e| &e.layers);
-            let v = layers.filter(|l| l.source == Source::File).last().map(|l| &l.value).or(default.as_ref());
+            let mut layers = explain.iter().flat_map(|e| &e.layers);
+            let v = layers.rfind(|l| l.source == Source::File).map(|l| &l.value).or(default.as_ref());
             v.map(|v| v.to_string()).unwrap_or_default()
         });
         SettingRowVm {
@@ -517,16 +517,14 @@ impl SettingsUi {
         if id == "menubar" {
             availability = crate::menubar_host::availability(a);
         }
-        if id == "input" {
-            if a.input.bypassed() {
-                availability.push(AvailabilityVm {
-                    status: a.localizer.text("input.bypass.badge"),
-                    reason: a.localizer.text("input.bypass.hud"),
-                    remedy_label: Some(a.localizer.text("input.bypass.resume")),
-                    remedy_command: Some("input.transform.resume".into()),
-                    remedy_args: "{}".into(),
-                });
-            }
+        if id == "input" && a.input.bypassed() {
+            availability.push(AvailabilityVm {
+                status: a.localizer.text("input.bypass.badge"),
+                reason: a.localizer.text("input.bypass.hud"),
+                remedy_label: Some(a.localizer.text("input.bypass.resume")),
+                remedy_command: Some("input.transform.resume".into()),
+                remedy_args: "{}".into(),
+            });
         }
         SettingsPageVm {
             id: id.into(),

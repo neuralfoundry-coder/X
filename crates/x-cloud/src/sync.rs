@@ -70,7 +70,7 @@ fn unwrap(blob: &str, me: &StaticSecret) -> Option<Key> {
     if !shared.was_contributory() {
         return None;
     }
-    open(&derive(shared.as_bytes(), &salt, "x-sync-wrap"), b"master", &c.to_vec())?.try_into().ok()
+    open(&derive(shared.as_bytes(), &salt, "x-sync-wrap"), b"master", c)?.try_into().ok()
 }
 
 const ALPHABET: &[u8; 32] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

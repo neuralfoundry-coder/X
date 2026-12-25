@@ -645,3 +645,21 @@ async fn fr_set_020_import_errors() {
     assert!(all.contains("파일이 없습니다"), "{all}");
     r.a.shutdown();
 }
+
+/// 오류로 내려간 모듈은 이유와 다시 시도를 설정 창과 패널에 보인다 (FR-SET-105).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_105_faulted_module_offers_retry() {
+    let r = rig_with("fault", with_apps(&[]), Some("[window]\ngap = 2\n")).await;
+    r.a.manager().ensure_loaded("monitor").await.unwrap();
+    r.a.manager().fault("monitor", "센서를 읽지 못함".into()).await;
+    let page = r.page("monitor").await;
+    let a = page.availability.iter().find(|a| a.reason.contains("센서를 읽지 못함")).expect("이유");
+    assert_eq!(a.remedy_command.as_deref(), Some("settings.module.enable"));
+    let args: serde_json::Value = serde_json::from_str(&a.remedy_args).unwrap();
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    assert!(r.rec.panel_vm().tiles.iter().any(|t| t.id == "notice.fault.monitor"));
+    r.run("settings.module.enable", args, Origin::Settings).await.unwrap();
+    settle().await;
+    assert!(r.page("monitor").await.availability.iter().all(|a| !a.reason.contains("센서를 읽지 못함")));
+    r.a.shutdown();
+}
