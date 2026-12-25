@@ -3,11 +3,16 @@
 //! - 산술: `+ - * / ^ %`, 괄호, 소수, 기본 함수(`sqrt` `sin` `cos` `tan` `ln` `log` `abs` `round`)와 상수(`pi` `e`)
 //! - 단위 변환: 길이, 무게, 온도, 넓이(평), 부피, 데이터 크기, 시간, 속도
 //! - 날짜: `오늘+3일`, `today + 3 days`, `2026-12-25까지`, `12월 25일까지`, `next friday`
-//! - 통화는 꺼져 있으면 안내 행만 낸다 (FR-LAU-103).
+//! - 한국어 수: `3만 5천`, `1.5억 / 12` (FR-LAU-105)
+//! - 통화: 꺼져 있으면 안내 행만, 켜져 있으면 받아 둔 환율표로 계산한다 (FR-LAU-103). 여기서는 요청하지 않는다.
 //!
-//! 계산은 f64로 하고 결과를 `decimal_places` 자리에서 반올림해 `0.1 + 0.2`가 `0.3`으로 보이게 한다.
+//! 계산은 십진수([`Num`])로 한다. 28자리를 넘거나 삼각 함수처럼 십진으로 떨어지지 않는 것만 f64로 넘어간다.
 
 use chrono::{Datelike, Days, Months, NaiveDate, Weekday};
+use rust_decimal::prelude::{FromPrimitive, ToPrimitive};
+use rust_decimal::{Decimal, MathematicalOps, RoundingStrategy};
+
+use crate::rates::{RateTable, STALE_SECS};
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum CalcOutcome {
@@ -17,9 +22,124 @@ pub enum CalcOutcome {
     Date { date: Option<NaiveDate>, until: Option<i64>, diff: Option<i64>, expr: String },
     /// 통화 변환이 꺼져 있음 (안내 행).
     CurrencyDisabled,
+    /// 환율 변환 결과. `as_of`는 환율 기준 시각(유닉스 초), `stale`은 받은 지 24시간이 넘었는가.
+    Currency { display: String, copy: String, expr: String, as_of: i64, stale: bool },
+    /// 켜져 있지만 환율표가 없다 (§11).
+    CurrencyUnavailable,
 }
 
-pub fn evaluate(query: &str, today: NaiveDate, decimals: u32, currency_enabled: bool) -> Option<CalcOutcome> {
+/// 환율 변환 상태.
+#[derive(Clone, Copy, Debug)]
+pub enum Currency<'a> {
+    Off,
+    On { table: Option<&'a RateTable>, now: i64 },
+}
+
+/// 십진수. 넘치거나 무리수가 되면 f64로 바뀐다.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Num {
+    Dec(Decimal),
+    F(f64),
+}
+
+impl Num {
+    fn f(self) -> f64 {
+        match self {
+            Num::Dec(d) => d.to_f64().unwrap_or(f64::NAN),
+            Num::F(f) => f,
+        }
+    }
+    fn from_f64(v: f64) -> Self {
+        Decimal::from_f64(v).map_or(Num::F(v), Num::Dec)
+    }
+    fn parse(t: &str) -> Option<Self> {
+        let d = if t.contains('e') { Decimal::from_scientific(t).ok() } else { t.parse().ok() };
+        match d {
+            Some(d) => Some(Num::Dec(d)),
+            // f64 해석기는 "1.2.3" 같은 틀린 수를 거른다.
+            None => t.parse::<f64>().ok().map(Num::F),
+        }
+    }
+    fn op(self, o: Num, dec: fn(Decimal, Decimal) -> Option<Decimal>, flt: fn(f64, f64) -> f64) -> Num {
+        if let (Num::Dec(a), Num::Dec(b)) = (self, o)
+            && let Some(r) = dec(a, b)
+        {
+            return Num::Dec(r);
+        }
+        Num::F(flt(self.f(), o.f()))
+    }
+    fn add(self, o: Num) -> Num {
+        self.op(o, Decimal::checked_add, |a, b| a + b)
+    }
+    fn sub(self, o: Num) -> Num {
+        self.op(o, Decimal::checked_sub, |a, b| a - b)
+    }
+    fn mul(self, o: Num) -> Num {
+        self.op(o, Decimal::checked_mul, |a, b| a * b)
+    }
+    /// 0으로 나누면 유한하지 않은 값이 되고, 결과로 내지 않는다.
+    fn div(self, o: Num) -> Num {
+        self.op(o, Decimal::checked_div, |a, b| a / b)
+    }
+    fn neg(self) -> Num {
+        match self {
+            Num::Dec(d) => Num::Dec(-d),
+            Num::F(f) => Num::F(-f),
+        }
+    }
+    /// 정수 지수는 곱셈으로 정확히 계산한다.
+    fn pow(self, e: Num) -> Num {
+        if let (Num::Dec(b), Num::Dec(x)) = (self, e)
+            && x.fract().is_zero()
+            && let Some(n) = x.to_i64().filter(|n| n.unsigned_abs() <= 1024)
+        {
+            let mut acc = Some(Decimal::ONE);
+            for _ in 0..n.unsigned_abs() {
+                acc = acc.and_then(|a| a.checked_mul(b));
+            }
+            if n < 0 {
+                acc = acc.and_then(|a| Decimal::ONE.checked_div(a));
+            }
+            // 아주 작은 값이 0으로 잘리면 f64로 넘긴다.
+            if let Some(a) = acc.filter(|a| !a.is_zero() || b.is_zero()) {
+                return Num::Dec(a);
+            }
+        }
+        Num::F(self.f().powf(e.f()))
+    }
+    fn func(self, name: &str) -> Option<Num> {
+        let dec: Option<Decimal> = match (name, self) {
+            ("sqrt", Num::Dec(d)) => d.sqrt(),
+            ("abs", Num::Dec(d)) => Some(d.abs()),
+            ("round", Num::Dec(d)) => Some(d.round_dp_with_strategy(0, RoundingStrategy::MidpointAwayFromZero)),
+            ("floor", Num::Dec(d)) => Some(d.floor()),
+            ("ceil", Num::Dec(d)) => Some(d.ceil()),
+            _ => None,
+        };
+        if let Some(d) = dec {
+            return Some(Num::Dec(d));
+        }
+        let func: fn(f64) -> f64 = match name {
+            "sqrt" => f64::sqrt,
+            "sin" => f64::sin,
+            "cos" => f64::cos,
+            "tan" => f64::tan,
+            "ln" => f64::ln,
+            "log" => f64::log10,
+            "abs" => f64::abs,
+            "round" => f64::round,
+            "floor" => f64::floor,
+            "ceil" => f64::ceil,
+            _ => return None,
+        };
+        Some(Num::F(func(self.f())))
+    }
+    fn is_finite(self) -> bool {
+        self.f().is_finite()
+    }
+}
+
+pub fn evaluate(query: &str, today: NaiveDate, decimals: u32, currency: Currency<'_>) -> Option<CalcOutcome> {
     let q = query.trim();
     if q.is_empty() || q.chars().count() > 200 {
         return None;
@@ -28,15 +148,21 @@ pub fn evaluate(query: &str, today: NaiveDate, decimals: u32, currency_enabled: 
     if let Some(d) = eval_date(&lower, today) {
         return Some(d);
     }
-    if !currency_enabled && looks_like_currency(&lower) {
-        return Some(CalcOutcome::CurrencyDisabled);
+    match currency {
+        Currency::Off if looks_like_currency(&lower) => return Some(CalcOutcome::CurrencyDisabled),
+        Currency::Off => {}
+        Currency::On { table, now } => {
+            if let Some((amount, from, to)) = parse_currency(&lower, table) {
+                return Some(convert_currency(amount, &from, &to, table, now, decimals));
+            }
+        }
     }
     if let Some(v) = eval_units(&lower, decimals) {
         return Some(v);
     }
-    let src = normalize_ops(&lower);
+    let (src, korean) = korean_numbers(&normalize_ops(&lower));
     let (v, is_expr) = parse_expr_full(&src)?;
-    if !is_expr {
+    if !is_expr && !korean {
         return None;
     }
     let copy = fmt_num(v, decimals, false)?;
@@ -64,13 +190,106 @@ fn normalize_ops(s: &str) -> String {
     out.replace("**", "^")
 }
 
+/// 한국어 수 표현을 아라비아 숫자로 바꾼다 (FR-LAU-105). 두 번째 값은 숫자가 섞인 표현을 바꿨는가이다.
+/// 한글로만 쓴 수("이백")는 보통 낱말과 겹치므로 식 안에 있을 때만 결과가 된다.
+fn korean_numbers(s: &str) -> (String, bool) {
+    let chars: Vec<char> = s.chars().collect();
+    let mut out = String::with_capacity(s.len());
+    let mut mixed = false;
+    let mut i = 0;
+    while i < chars.len() {
+        let boundary = i == 0 || !(x_hangul::is_syllable(chars[i - 1]) || chars[i - 1].is_ascii_alphanumeric());
+        if boundary && let Some((v, len, digits)) = korean_run(&chars[i..]) {
+            out.push_str(&v.normalize().to_string());
+            mixed |= digits;
+            i += len;
+        } else if chars[i].is_ascii_digit() || chars[i] == '.' {
+            // 한 숫자 묶음을 중간부터 다시 보지 않는다.
+            while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+                out.push(chars[i]);
+                i += 1;
+            }
+        } else {
+            out.push(chars[i]);
+            i += 1;
+        }
+    }
+    (out, mixed)
+}
+
+/// 맨 앞에서 시작하는 한국어 수: (값, 길이, 아라비아 숫자가 있었는가). 만·천 같은 단위가 하나는 있어야 한다.
+fn korean_run(c: &[char]) -> Option<(Decimal, usize, bool)> {
+    let digit = |c: char| "영일이삼사오육칠팔구".chars().position(|d| d == c).map(Decimal::from);
+    let small = |c: char| match c {
+        '십' => Some(10u64),
+        '백' => Some(100),
+        '천' => Some(1000),
+        _ => None,
+    };
+    let big = |c: char| match c {
+        '만' => Some(10_000u64),
+        '억' => Some(100_000_000),
+        '조' => Some(1_000_000_000_000),
+        '경' => Some(10_000_000_000_000_000),
+        _ => None,
+    };
+    let (mut total, mut section, mut cur) = (Decimal::ZERO, Decimal::ZERO, None::<Decimal>);
+    let (mut last_big, mut last_small) = (u64::MAX, u64::MAX);
+    let (mut units, mut ascii) = (0, false);
+    let (mut i, mut end) = (0, 0);
+    while i < c.len() {
+        if c[i] == ' ' && units > 0 && cur.is_none() {
+            i += 1;
+            continue;
+        }
+        if c[i].is_ascii_digit() && cur.is_none() {
+            let start = i;
+            while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') {
+                i += 1;
+            }
+            let v: Decimal = c[start..i].iter().collect::<String>().parse().ok()?;
+            // 앞 단위보다 작은 수만 이어 붙인다 ("3만 5000" = 35000).
+            let limit = if last_small != u64::MAX { last_small } else { last_big };
+            if limit != u64::MAX && v >= Decimal::from(limit) {
+                break;
+            }
+            cur = Some(v);
+            ascii = true;
+        } else if let (Some(v), None) = (digit(c[i]), cur) {
+            cur = Some(v);
+            i += 1;
+        } else if let Some(u) = small(c[i]).filter(|u| *u < last_small) {
+            section = section.checked_add(cur.take().unwrap_or(Decimal::ONE).checked_mul(u.into())?)?;
+            last_small = u;
+            units += 1;
+            i += 1;
+        } else if let Some(u) = big(c[i]).filter(|u| *u < last_big) {
+            let head = section + cur.take().unwrap_or(Decimal::ZERO);
+            let head = if head.is_zero() && section.is_zero() { Decimal::ONE } else { head };
+            total = total.checked_add(head.checked_mul(u.into())?)?;
+            section = Decimal::ZERO;
+            last_big = u;
+            last_small = u64::MAX;
+            units += 1;
+            i += 1;
+        } else {
+            break;
+        }
+        end = i;
+    }
+    if units == 0 {
+        return None;
+    }
+    Some((total + section + cur.unwrap_or(Decimal::ZERO), end, ascii))
+}
+
 fn is_num_ctx(c: char) -> bool {
     c.is_ascii_digit() || c == ' ' || c == ')' || c == '('
 }
 
 #[derive(Clone, Debug, PartialEq)]
 enum Tok {
-    Num(f64),
+    Num(Num),
     Op(char),
     LParen,
     RParen,
@@ -103,7 +322,7 @@ fn tokenize(s: &str) -> Option<Vec<Tok>> {
                 }
             }
             let t: String = chars[start..i].iter().collect();
-            out.push(Tok::Num(t.parse().ok()?));
+            out.push(Tok::Num(Num::parse(&t)?));
         } else if "+-*/^%".contains(c) {
             out.push(Tok::Op(c));
             i += 1;
@@ -144,38 +363,38 @@ impl Parser {
     }
 
     /// (값, 퍼센트 리터럴인가)
-    fn expr(&mut self) -> Option<(f64, bool)> {
+    fn expr(&mut self) -> Option<(Num, bool)> {
         let (mut acc, mut pct) = self.term()?;
         while let Some(Tok::Op(op @ ('+' | '-'))) = self.peek().cloned() {
             self.pos += 1;
             self.ops += 1;
             let (rhs, rpct) = self.term()?;
             // a ± b% = a × (1 ± b/100)
-            let rhs = if rpct && !pct { acc * rhs } else { rhs };
-            acc = if op == '+' { acc + rhs } else { acc - rhs };
+            let rhs = if rpct && !pct { acc.mul(rhs) } else { rhs };
+            acc = if op == '+' { acc.add(rhs) } else { acc.sub(rhs) };
             pct = false;
         }
         Some((acc, pct))
     }
 
-    fn term(&mut self) -> Option<(f64, bool)> {
+    fn term(&mut self) -> Option<(Num, bool)> {
         let (mut acc, mut pct) = self.unary()?;
         while let Some(Tok::Op(op @ ('*' | '/'))) = self.peek().cloned() {
             self.pos += 1;
             self.ops += 1;
             let (rhs, _) = self.unary()?;
-            acc = if op == '*' { acc * rhs } else { acc / rhs };
+            acc = if op == '*' { acc.mul(rhs) } else { acc.div(rhs) };
             pct = false;
         }
         Some((acc, pct))
     }
 
-    fn unary(&mut self) -> Option<(f64, bool)> {
+    fn unary(&mut self) -> Option<(Num, bool)> {
         match self.peek() {
             Some(Tok::Op('-')) => {
                 self.pos += 1;
                 let (v, p) = self.unary()?;
-                Some((-v, p))
+                Some((v.neg(), p))
             }
             Some(Tok::Op('+')) => {
                 self.pos += 1;
@@ -185,28 +404,28 @@ impl Parser {
         }
     }
 
-    fn power(&mut self) -> Option<(f64, bool)> {
+    fn power(&mut self) -> Option<(Num, bool)> {
         let (base, pct) = self.postfix()?;
         if let Some(Tok::Op('^')) = self.peek() {
             self.pos += 1;
             self.ops += 1;
             let (exp, _) = self.unary()?;
-            return Some((base.powf(exp), false));
+            return Some((base.pow(exp), false));
         }
         Some((base, pct))
     }
 
-    fn postfix(&mut self) -> Option<(f64, bool)> {
+    fn postfix(&mut self) -> Option<(Num, bool)> {
         let v = self.primary()?;
         if let Some(Tok::Op('%')) = self.peek() {
             self.pos += 1;
             self.ops += 1;
-            return Some((v / 100.0, true));
+            return Some((v.div(Num::Dec(Decimal::ONE_HUNDRED)), true));
         }
         Some((v, false))
     }
 
-    fn primary(&mut self) -> Option<f64> {
+    fn primary(&mut self) -> Option<Num> {
         match self.next()? {
             Tok::Num(n) => Some(n),
             Tok::LParen => {
@@ -214,22 +433,9 @@ impl Parser {
                 (self.next()? == Tok::RParen).then_some(v)
             }
             Tok::Ident(name) => match name.as_str() {
-                "pi" | "π" => Some(std::f64::consts::PI),
-                "e" => Some(std::f64::consts::E),
+                "pi" | "π" => Some(Num::Dec(Decimal::PI)),
+                "e" => Some(Num::Dec(Decimal::E)),
                 f => {
-                    let func: fn(f64) -> f64 = match f {
-                        "sqrt" => f64::sqrt,
-                        "sin" => f64::sin,
-                        "cos" => f64::cos,
-                        "tan" => f64::tan,
-                        "ln" => f64::ln,
-                        "log" => f64::log10,
-                        "abs" => f64::abs,
-                        "round" => f64::round,
-                        "floor" => f64::floor,
-                        "ceil" => f64::ceil,
-                        _ => return None,
-                    };
                     if self.next()? != Tok::LParen {
                         return None;
                     }
@@ -238,7 +444,7 @@ impl Parser {
                         return None;
                     }
                     self.ops += 1;
-                    Some(func(v))
+                    v.func(f)
                 }
             },
             _ => None,
@@ -247,7 +453,7 @@ impl Parser {
 }
 
 /// 전체가 수식으로 해석될 때만 (값, 연산이 있었는가).
-fn parse_expr_full(s: &str) -> Option<(f64, bool)> {
+fn parse_expr_full(s: &str) -> Option<(Num, bool)> {
     let toks = tokenize(s)?;
     if toks.is_empty() {
         return None;
@@ -261,20 +467,22 @@ fn parse_expr_full(s: &str) -> Option<(f64, bool)> {
 }
 
 /// 수 하나 또는 수식의 값 (단위 앞부분).
-fn parse_value(s: &str) -> Option<f64> {
-    parse_expr_full(&normalize_ops(s.trim())).map(|(v, _)| v)
+fn parse_value(s: &str) -> Option<Num> {
+    parse_expr_full(&korean_numbers(&normalize_ops(s.trim())).0).map(|(v, _)| v)
 }
 
 /// 반올림하고 끝의 0을 지운다. `group`이면 천 단위 쉼표.
-pub fn fmt_num(v: f64, decimals: u32, group: bool) -> Option<String> {
-    if !v.is_finite() {
+pub fn fmt_num(v: Num, decimals: u32, group: bool) -> Option<String> {
+    let f = v.f();
+    if !f.is_finite() {
         return None;
     }
-    if v.abs() >= 1e21 {
-        return Some(format!("{v:e}"));
-    }
-    let decimals = decimals.min(12) as usize;
-    let mut s = format!("{v:.decimals$}");
+    let decimals = decimals.min(12);
+    let mut s = match v {
+        Num::Dec(d) => d.round_dp_with_strategy(decimals, RoundingStrategy::MidpointAwayFromZero).to_string(),
+        Num::F(f) if f.abs() >= 1e21 => return Some(format!("{f:e}")),
+        Num::F(f) => format!("{f:.0$}", decimals as usize),
+    };
     if s.contains('.') {
         while s.ends_with('0') {
             s.pop();
@@ -416,27 +624,29 @@ fn split_unit_suffix(s: &str) -> Option<(&str, &'static Unit)> {
     best.map(|(h, u, _)| (h, u))
 }
 
-fn to_base(v: f64, u: &Unit) -> f64 {
+fn to_base(v: Num, u: &Unit) -> Num {
+    let n = Num::from_f64;
     if u.dim == Dim::Temp {
         match u.factor as i32 {
             0 => v,
-            1 => (v - 32.0) * 5.0 / 9.0,
-            _ => v - 273.15,
+            1 => v.sub(n(32.0)).mul(n(5.0)).div(n(9.0)),
+            _ => v.sub(n(273.15)),
         }
     } else {
-        v * u.factor
+        v.mul(n(u.factor))
     }
 }
 
-fn from_base(v: f64, u: &Unit) -> f64 {
+fn from_base(v: Num, u: &Unit) -> Num {
+    let n = Num::from_f64;
     if u.dim == Dim::Temp {
         match u.factor as i32 {
             0 => v,
-            1 => v * 9.0 / 5.0 + 32.0,
-            _ => v + 273.15,
+            1 => v.mul(n(9.0)).div(n(5.0)).add(n(32.0)),
+            _ => v.add(n(273.15)),
         }
     } else {
-        v / u.factor
+        v.div(n(u.factor))
     }
 }
 
@@ -501,7 +711,7 @@ fn eval_units(s: &str, decimals: u32) -> Option<CalcOutcome> {
     }
     let out = from_base(to_base(v, from), to);
     // 변환 결과는 1 이상이면 소수 둘째 자리까지 ("32평" → "105.79 ㎡")
-    let places = if out.abs() >= 1.0 { decimals.min(2) } else { decimals };
+    let places = if out.f().abs() >= 1.0 { decimals.min(2) } else { decimals };
     let display = format!("{} {}", fmt_num(out, places, true)?, to.symbol);
     let copy = fmt_num(out, places, false)?;
     let expr = format!("{} {}", fmt_num(v, decimals, true)?, from.symbol);
@@ -521,6 +731,86 @@ fn looks_like_currency(s: &str) -> bool {
                 || t.starts_with(c) && parse_value(&t[c.len()..]).is_some()
                 || t.split_whitespace().any(|w| w == c) && t.split_whitespace().count() <= 4
         })
+}
+
+/// 통화 이름 → ISO 코드. 세 글자 코드는 환율표에 있으면 그대로 받는다.
+fn currency_code(name: &str, table: Option<&RateTable>) -> Option<String> {
+    let n = name.trim();
+    let code = match n {
+        "$" | "달러" | "불" | "dollar" | "dollars" => "USD",
+        "₩" | "원" | "won" => "KRW",
+        "€" | "유로" | "euro" | "euros" => "EUR",
+        "¥" | "엔" | "엔화" | "yen" => "JPY",
+        "위안" | "위안화" | "yuan" => "CNY",
+        "£" | "파운드화" => "GBP",
+        _ => {
+            let up = n.to_ascii_uppercase();
+            let known = ["USD", "KRW", "EUR", "JPY", "CNY", "GBP"].contains(&up.as_str());
+            let listed = table.is_some_and(|t| t.has(&up));
+            return (up.len() == 3 && up.is_ascii() && (known || listed)).then_some(up);
+        }
+    };
+    Some(code.to_string())
+}
+
+/// 금액과 통화 하나: `100달러`, `$100`, `3만원`, `100 usd`.
+fn parse_money(s: &str, table: Option<&RateTable>) -> Option<(Num, String)> {
+    let s = s.trim();
+    let cut = |c: char| c.is_ascii_digit() || c == ')' || "십백천만억조경".contains(c);
+    // 뒤에 붙은 통화
+    if let Some((i, c)) = s.char_indices().rev().find(|(_, c)| cut(*c)) {
+        let at = i + c.len_utf8();
+        if let (Some(v), Some(code)) = (parse_value(&s[..at]), currency_code(&s[at..], table)) {
+            return Some((v, code));
+        }
+    }
+    // 앞에 붙은 기호
+    let at = s.char_indices().find(|(_, c)| c.is_ascii_digit() || *c == '(').map(|(i, _)| i)?;
+    Some((parse_value(&s[at..])?, currency_code(&s[..at], table)?))
+}
+
+/// (금액, 원래 통화, 바꿀 통화). 바꿀 통화가 없으면 원화, 원화면 달러로 바꾼다.
+fn parse_currency(s: &str, table: Option<&RateTable>) -> Option<(Num, String, String)> {
+    for w in CONVERT_WORDS {
+        if let Some((a, b)) = s.split_once(w) {
+            let b = b.trim().trim_end_matches("으로").trim_end_matches('로');
+            if let (Some((v, from)), Some(to)) = (parse_money(a, table), currency_code(b, table)) {
+                return Some((v, from, to));
+            }
+        }
+    }
+    if let Some((a, b)) = s.rsplit_once(' ') {
+        let b = b.trim_end_matches("으로").trim_end_matches('로');
+        if let (Some((v, from)), Some(to)) = (parse_money(a, table), currency_code(b, table)) {
+            return Some((v, from, to));
+        }
+    }
+    let (v, from) = parse_money(s, table)?;
+    let to = if from == "KRW" { "USD" } else { "KRW" };
+    Some((v, from, to.to_string()))
+}
+
+fn convert_currency(
+    v: Num,
+    from: &str,
+    to: &str,
+    table: Option<&RateTable>,
+    now: i64,
+    decimals: u32,
+) -> CalcOutcome {
+    let done = || {
+        let t = table?;
+        let out = v.div(Num::Dec(t.rate(from)?)).mul(Num::Dec(t.rate(to)?));
+        let places = decimals.min(2);
+        Some(CalcOutcome::Currency {
+            display: format!("{} {to}", fmt_num(out, places, true)?),
+            copy: fmt_num(out, places, false)?,
+            expr: format!("{} {from}", fmt_num(v, decimals, true)?),
+            as_of: t.as_of,
+            stale: now - t.fetched_at > STALE_SECS,
+        })
+    };
+    done().unwrap_or(CalcOutcome::CurrencyUnavailable)
 }
 
 // ───────────────────────────── 날짜 ─────────────────────────────
@@ -679,7 +969,7 @@ mod tests {
     }
 
     fn val(q: &str) -> String {
-        match evaluate(q, today(), 6, false) {
+        match evaluate(q, today(), 6, Currency::Off) {
             Some(CalcOutcome::Value { display, .. }) => display,
             other => panic!("{q}: {other:?}"),
         }
@@ -697,10 +987,10 @@ mod tests {
         assert_eq!(val("50%"), "0.5");
         assert_eq!(val("sqrt(16)"), "4");
         assert_eq!(val("3 × 4"), "12");
-        assert!(evaluate("42", today(), 6, false).is_none());
-        assert!(evaluate("1/0", today(), 6, false).is_none());
-        assert!(evaluate("hello", today(), 6, false).is_none());
-        assert!(evaluate("1+", today(), 6, false).is_none());
+        assert!(evaluate("42", today(), 6, Currency::Off).is_none());
+        assert!(evaluate("1/0", today(), 6, Currency::Off).is_none());
+        assert!(evaluate("hello", today(), 6, Currency::Off).is_none());
+        assert!(evaluate("1+", today(), 6, Currency::Off).is_none());
     }
 
     #[test]
@@ -713,32 +1003,32 @@ mod tests {
         assert_eq!(val("1 gib in mb"), "1,073.74 MB");
         assert_eq!(val("2 kg to lb"), "4.41 lb");
         assert_eq!(val("1 km to m"), "1,000 m");
-        assert!(evaluate("5 kg to km", today(), 6, false).is_none());
+        assert!(evaluate("5 kg to km", today(), 6, Currency::Off).is_none());
     }
 
     #[test]
     fn dates_fr_lau_102() {
-        match evaluate("오늘+3일", today(), 6, false) {
+        match evaluate("오늘+3일", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { date, .. }) => assert_eq!(date, NaiveDate::from_ymd_opt(2026, 11, 22)),
             o => panic!("{o:?}"),
         }
-        match evaluate("today + 3 days", today(), 6, false) {
+        match evaluate("today + 3 days", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { date, .. }) => assert_eq!(date, NaiveDate::from_ymd_opt(2026, 11, 22)),
             o => panic!("{o:?}"),
         }
-        match evaluate("2026-12-25까지", today(), 6, false) {
+        match evaluate("2026-12-25까지", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { until, .. }) => assert_eq!(until, Some(36)),
             o => panic!("{o:?}"),
         }
-        match evaluate("12월 25일까지", today(), 6, false) {
+        match evaluate("12월 25일까지", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { until, .. }) => assert_eq!(until, Some(36)),
             o => panic!("{o:?}"),
         }
-        match evaluate("next friday", today(), 6, false) {
+        match evaluate("next friday", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { date, .. }) => assert_eq!(date, NaiveDate::from_ymd_opt(2026, 11, 20)),
             o => panic!("{o:?}"),
         }
-        match evaluate("2026-12-25 - 2026-11-19", today(), 6, false) {
+        match evaluate("2026-12-25 - 2026-11-19", today(), 6, Currency::Off) {
             Some(CalcOutcome::Date { diff, .. }) => assert_eq!(diff, Some(36)),
             o => panic!("{o:?}"),
         }
@@ -746,7 +1036,109 @@ mod tests {
 
     #[test]
     fn currency_off_fr_lau_103() {
-        assert_eq!(evaluate("100 usd", today(), 6, false), Some(CalcOutcome::CurrencyDisabled));
-        assert_eq!(evaluate("100달러", today(), 6, false), Some(CalcOutcome::CurrencyDisabled));
+        assert_eq!(evaluate("100 usd", today(), 6, Currency::Off), Some(CalcOutcome::CurrencyDisabled));
+        assert_eq!(evaluate("100달러", today(), 6, Currency::Off), Some(CalcOutcome::CurrencyDisabled));
+    }
+
+    /// 십진 연산: 이진 부동소수점에서 어긋나는 식이 정확히 나온다. 큰 수와 거듭제곱도 자릿수를 잃지 않는다.
+    #[test]
+    fn decimal_is_exact_fr_lau_100() {
+        let copy = |q: &str| match evaluate(q, today(), 12, Currency::Off) {
+            Some(CalcOutcome::Value { copy, .. }) => copy,
+            o => panic!("{q}: {o:?}"),
+        };
+        assert_eq!(copy("0.1 + 0.2"), "0.3");
+        assert_eq!(copy("0.1 * 3 - 0.3"), "0");
+        assert_eq!(copy("1.005 * 1000"), "1005");
+        assert_eq!(copy("4.35 * 100"), "435");
+        assert_eq!(copy("9007199254740993 + 0"), "9007199254740993");
+        assert_eq!(copy("2^64"), "18446744073709551616");
+        assert_eq!(copy("10 / 3 * 3"), "10");
+        assert_eq!(copy("2^-1"), "0.5");
+        assert_eq!(copy("sqrt(2)^2"), "2");
+        assert_eq!(copy("sin(0)"), "0");
+        // 십진 범위를 넘으면 f64로 이어서 계산한다.
+        assert!(copy("2^200").contains('e'));
+        assert!(evaluate("0^-1", today(), 6, Currency::Off).is_none());
+        assert!(evaluate("sqrt(-1)", today(), 6, Currency::Off).is_none());
+        assert!(evaluate("1.2.3 + 1", today(), 6, Currency::Off).is_none());
+    }
+
+    #[test]
+    fn korean_numbers_fr_lau_105() {
+        for (q, want) in [
+            ("3만 5천", "35,000"),
+            ("3만5천", "35,000"),
+            ("3만 5000", "35,000"),
+            ("1.5억 / 12", "12,500,000"),
+            ("3천만 + 1", "30,000,001"),
+            ("2조 3억 4만", "2,000,300,040,000"),
+            ("1만 * 2", "20,000"),
+            ("삼백이십 + 5", "325"),
+            ("이만 / 2", "10,000"),
+            ("1천5백 - 500", "1,000"),
+        ] {
+            assert_eq!(val(q), want, "{q}");
+        }
+        assert_eq!(val("3천평"), "9,917.36 ㎡");
+        // 보통 낱말은 수가 되지 않는다.
+        for q in ["만", "백", "이백", "만일", "천 원", "조경", "5만 3만"] {
+            assert!(!matches!(evaluate(q, today(), 6, Currency::Off), Some(CalcOutcome::Value { .. })), "{q}");
+        }
+    }
+
+    #[test]
+    fn currency_on_uses_table_fr_lau_103() {
+        let table = RateTable::parse(
+            br#"{"base":"EUR","date":"2026-11-18","rates":{"USD":1.1,"KRW":1650,"JPY":165,"DKK":7.5}}"#,
+            1_000,
+        )
+        .unwrap();
+        let on = |now| Currency::On { table: Some(&table), now };
+        let get = |q: &str, now| match evaluate(q, today(), 6, on(now)) {
+            Some(CalcOutcome::Currency { display, stale, .. }) => (display, stale),
+            o => panic!("{q}: {o:?}"),
+        };
+        assert_eq!(get("100 usd", 1_000), ("150,000 KRW".into(), false));
+        assert_eq!(get("100달러", 1_000).0, "150,000 KRW");
+        assert_eq!(get("$100 to eur", 1_000).0, "90.91 EUR");
+        assert_eq!(get("3만원", 1_000).0, "20 USD");
+        assert_eq!(get("3만원 엔으로", 1_000).0, "3,000 JPY");
+        assert_eq!(get("15 dkk eur", 1_000).0, "2 EUR");
+        assert!(get("100 usd", 1_000 + STALE_SECS + 1).1, "24시간이 지나면 오래됨");
+        let none = Currency::On { table: None, now: 0 };
+        assert_eq!(evaluate("100 usd", today(), 6, none), Some(CalcOutcome::CurrencyUnavailable));
+        // 환율이 켜져 있어도 단위와 산술은 그대로다.
+        assert!(matches!(evaluate("32평", today(), 6, on(0)), Some(CalcOutcome::Value { .. })));
+        assert!(matches!(evaluate("1+1", today(), 6, on(0)), Some(CalcOutcome::Value { .. })));
+    }
+
+    proptest::proptest! {
+        /// 어떤 입력에도 패닉하지 않는다.
+        #[test]
+        fn never_panics_fr_lau_100(q in "[0-9+*/^%().,a-z 만천억원평$-]{0,40}") {
+            let _ = evaluate(&q, today(), 6, Currency::Off);
+            let _ = evaluate(&q, today(), 6, Currency::On { table: None, now: 0 });
+        }
+
+        /// 소수 덧셈은 정수로 한 계산과 같다.
+        #[test]
+        fn decimal_addition_matches_integers_fr_lau_100(a in 0i64..1_000_000_000, b in 0i64..1_000_000_000) {
+            let f = |n: i64| format!("{}.{:03}", n / 1000, n % 1000);
+            let r = evaluate(&format!("{} + {}", f(a), f(b)), today(), 6, Currency::Off);
+            let want = f(a + b);
+            let want = want.trim_end_matches('0').trim_end_matches('.').to_string();
+            let ok = matches!(r, Some(CalcOutcome::Value { copy, .. }) if copy == want);
+            proptest::prop_assert!(ok);
+        }
+
+        /// 한국어 수는 값이 보존된다.
+        #[test]
+        fn korean_round_trip_fr_lau_105(man in 1u64..10_000, rest in 1u64..10_000) {
+            let r = evaluate(&format!("{man}만 {rest} + 0"), today(), 6, Currency::Off);
+            let want = (man * 10_000 + rest).to_string();
+            let ok = matches!(r, Some(CalcOutcome::Value { copy, .. }) if copy == want);
+            proptest::prop_assert!(ok);
+        }
     }
 }

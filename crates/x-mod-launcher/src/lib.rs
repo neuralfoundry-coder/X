@@ -16,6 +16,7 @@ pub mod index;
 mod instance;
 pub mod matcher;
 pub mod palette;
+pub mod rates;
 pub mod usage;
 
 #[cfg(test)]

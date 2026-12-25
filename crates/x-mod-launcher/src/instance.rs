@@ -391,7 +391,7 @@ impl Shared {
         }
         sort_hits(&mut hits);
         let mut calc_row = None;
-        if let Some(out) = evaluate(q, self.today(), cfg.calculator.decimal_places, cfg.calculator.currency) {
+        if let Some(out) = evaluate(q, self.today(), cfg.calculator.decimal_places, crate::calc::Currency::Off) {
             calc_row = Some(self.calc_hit(out));
         }
         if hits.is_empty() && calc_row.is_none() {
@@ -432,7 +432,7 @@ impl Shared {
                 let copy = date.map(|d| d.format("%Y-%m-%d").to_string()).unwrap_or_else(|| parts.join(" · "));
                 (parts.join(" · "), expr.clone(), copy, expr)
             }
-            CalcOutcome::CurrencyDisabled => {
+            CalcOutcome::Currency { .. } | CalcOutcome::CurrencyUnavailable | CalcOutcome::CurrencyDisabled => {
                 let data = Arc::new(RowData {
                     id: "calc".into(),
                     source: Source::Calc,
