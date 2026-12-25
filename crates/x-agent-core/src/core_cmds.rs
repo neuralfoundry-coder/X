@@ -138,6 +138,19 @@ impl CoreHandler for SettingsHandler {
                 });
                 Ok(Done::ok())
             }
+            "settings.config.set" => {
+                // 바깥(CLI·URL·확장)에서는 부를 수 없다. CLI에는 자기 설정 명령이 있다.
+                if inv.origin != Origin::Internal {
+                    return Err(CommandError::Denied { reason: "error.command.internal_only".into() });
+                }
+                let key = inv.str_arg("key").unwrap_or_default();
+                let change = a
+                    .config
+                    .set(key, inv.str_arg("value").unwrap_or_default(), x_config::Target::Config)
+                    .map_err(|e| CommandError::Failed { reason: e.message() })?;
+                a.on_config_change(change).await;
+                Ok(Done::ok())
+            }
             "settings.config.reload" => {
                 let change = a.config.reload();
                 let n = change.errors.iter().filter(|e| e.is_error()).count();

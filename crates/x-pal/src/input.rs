@@ -776,6 +776,11 @@ impl HookCore {
         }
     }
 
+    /// PAL이 끌기 이벤트까지 구독해야 하는가. 설치할 때 한 번 본다.
+    pub fn wants_drag(&self) -> bool {
+        self.shared.table.load().drag.active()
+    }
+
     /// 위치가 있는 버튼 이벤트. PAL은 드래그 구독이 있을 때 [`Self::on_event`]보다 먼저 부르고,
     /// `Pass`일 때만 이어서 `on_event`를 부른다. 할당과 락이 없다.
     pub fn on_pointer(&mut self, ev: &PointerEvent, synthetic: bool, now_us: u64) -> Decision {

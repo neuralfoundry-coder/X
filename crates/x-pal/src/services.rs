@@ -25,7 +25,7 @@ pub trait Displays: Send + Sync {
 /// 위치와 크기를 쓰는 순서 (specs/02 §8.5 `position-last`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FrameOrder {
-    /// 위치 → 크기 → 위치.
+    /// 백엔드의 기본 순서. 위치를 바꾼 뒤 크기를 한 번 더 맞춘다.
     #[default]
     PositionFirst,
     /// 크기 → 위치.

@@ -336,28 +336,26 @@ async fn window_argument_selects_target() {
     assert_eq!(fake.frame(W1), START);
 }
 
-/// §5: 이번 버전에 없는 커맨드는 이유와 함께 Unavailable.
+/// FR-WIN-025: 가상 데스크톱 이동은 공개 API가 없어 이유와 함께 거절한다.
 #[tokio::test]
-async fn later_commands_are_unavailable() {
+async fn fr_win_025_desktop_move_is_unsupported() {
     let fake = Fake::new(Profile::Macos);
     let (inst, _te) = start(&fake, "").await;
-    for c in
-        ["window.layout.save", "window.zone.snap", "window.desktop.next", "window.radial.show", "window.drag.toggle"]
-    {
+    for c in ["window.desktop.next", "window.desktop.previous"] {
         match run(&inst, c).await {
-            Err(CommandError::Unavailable { reason, .. }) => {
-                assert_eq!(reason.key, "window.not_in_this_version")
-            }
+            Err(CommandError::Unavailable { reason, .. }) => assert_eq!(reason.key, "window.desktop.unsupported"),
             other => panic!("{c}: {other:?}"),
         }
     }
+    assert_eq!(fake.frame(W1), START);
 }
 
 /// 매니페스트: §5 커맨드 전체, 문구 키(ko·en), 권한, macOS 가상 데스크톱 X 등급.
 #[test]
 fn manifest_is_complete_and_localized() {
     let m = WindowModule.manifest();
-    assert_eq!(m.commands.len(), 37);
+    assert_eq!(m.commands.len(), 49);
+    assert!(m.commands.iter().all(|c| !c.planned));
     let cat = Catalog::builtin();
     assert!(cat.has(Lang::Ko, "module.window.title") && cat.has(Lang::En, "module.window.title"));
     for c in &m.commands {
@@ -387,7 +385,7 @@ fn manifest_is_complete_and_localized() {
         "window.undo.closed",
         "window.restore.no_free_frame",
         "window.display.only_one",
-        "window.not_in_this_version",
+        "window.desktop.unsupported",
     ] {
         assert!(cat.has(Lang::Ko, key) && cat.has(Lang::En, key), "{key}");
     }

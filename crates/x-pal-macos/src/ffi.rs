@@ -59,6 +59,8 @@ pub const kCGEventLeftMouseUp: u32 = 2;
 pub const kCGEventRightMouseDown: u32 = 3;
 pub const kCGEventRightMouseUp: u32 = 4;
 pub const kCGEventMouseMoved: u32 = 5;
+pub const kCGEventLeftMouseDragged: u32 = 6;
+pub const kCGEventRightMouseDragged: u32 = 7;
 pub const kCGEventKeyDown: u32 = 10;
 pub const kCGEventKeyUp: u32 = 11;
 pub const kCGEventFlagsChanged: u32 = 12;
@@ -109,6 +111,11 @@ pub const kCGEventSourceStateHIDSystemState: i32 = 1;
 
 pub const kCGDisplayBeginConfigurationFlag: u32 = 1;
 
+// CGWindowListOption
+pub const kCGWindowListOptionAll: u32 = 0;
+pub const kCGWindowListOptionOnScreenOnly: u32 = 1;
+pub const kCGWindowListExcludeDesktopElements: u32 = 1 << 4;
+
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
     pub fn CGEventTapCreate(
@@ -125,6 +132,7 @@ unsafe extern "C" {
     pub fn CGEventSetIntegerValueField(event: CGEventRef, field: u32, value: i64);
     pub fn CGEventGetDoubleValueField(event: CGEventRef, field: u32) -> f64;
     pub fn CGEventSetDoubleValueField(event: CGEventRef, field: u32, value: f64);
+    pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
     pub fn CGEventGetFlags(event: CGEventRef) -> u64;
     pub fn CGEventSetFlags(event: CGEventRef, flags: u64);
     pub fn CGEventCreateKeyboardEvent(source: CGEventSourceRef, keycode: u16, key_down: bool) -> CGEventRef;
@@ -152,6 +160,8 @@ unsafe extern "C" {
     pub fn CGDisplayCopyDisplayMode(display: CGDirectDisplayID) -> CGDisplayModeRef;
     pub fn CGDisplayModeGetPixelWidth(mode: CGDisplayModeRef) -> usize;
     pub fn CGDisplayModeGetWidth(mode: CGDisplayModeRef) -> usize;
+    pub fn CGDisplayModeGetRefreshRate(mode: CGDisplayModeRef) -> f64;
+    pub fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> CFArrayRef;
     pub fn CGDisplayModeRelease(mode: CGDisplayModeRef);
     pub fn CGDisplayRegisterReconfigurationCallback(
         callback: CGDisplayReconfigurationCallBack,
@@ -163,6 +173,9 @@ unsafe extern "C" {
 
 pub type AXUIElementRef = *const c_void;
 pub type AXValueRef = *const c_void;
+pub type AXObserverRef = *mut c_void;
+pub type AXObserverCallback =
+    unsafe extern "C" fn(observer: AXObserverRef, element: AXUIElementRef, name: CFStringRef, refcon: *mut c_void);
 pub const kAXErrorSuccess: i32 = 0;
 pub const kAXValueCGPointType: u32 = 1;
 pub const kAXValueCGSizeType: u32 = 2;
@@ -179,6 +192,16 @@ unsafe extern "C" {
     pub fn AXUIElementPerformAction(el: AXUIElementRef, action: CFStringRef) -> i32;
     pub fn AXUIElementGetPid(el: AXUIElementRef, pid: *mut i32) -> i32;
     pub fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> i32;
+    pub fn AXObserverCreate(pid: i32, callback: AXObserverCallback, out: *mut AXObserverRef) -> i32;
+    pub fn AXObserverAddNotification(
+        observer: AXObserverRef,
+        element: AXUIElementRef,
+        name: CFStringRef,
+        refcon: *mut c_void,
+    ) -> i32;
+    pub fn AXObserverGetRunLoopSource(observer: AXObserverRef) -> CFRunLoopSourceRef;
+    /// ColorSync. ApplicationServices가 다시 내보낸다. Create 규칙.
+    pub fn CGDisplayCreateUUIDFromDisplayID(display: CGDirectDisplayID) -> *const c_void;
     pub fn AXValueCreate(ty: u32, value: *const c_void) -> AXValueRef;
     pub fn AXValueGetValue(value: AXValueRef, ty: u32, out: *mut c_void) -> u8;
 }

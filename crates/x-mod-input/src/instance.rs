@@ -205,7 +205,7 @@ impl InputInstance {
                     HookMsg::HookReinstalled => {
                         let _ = tx.send(Event::Hook(msg));
                     }
-                    HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } => {}
+                    HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } | HookMsg::Drag(_) => {}
                 }
             }));
         }

@@ -33,3 +33,14 @@ pub fn at(w: &World, p: Point) -> Option<WindowInfo> {
     let hit = |i: &&WindowInfo| i.frame.contains_point(p) && !w.window_extra.hidden.contains(&i.id);
     w.focused.and_then(|id| w.windows.get(&id)).filter(hit).or_else(|| w.windows.values().find(hit)).cloned()
 }
+
+impl crate::Fake {
+    pub fn window_extra<R>(&self, f: impl FnOnce(&mut WindowExtra) -> R) -> R {
+        self.with(|w| f(&mut w.window_extra))
+    }
+
+    /// 이미 열려 있던 창을 놓는다. 생성 알림은 오지 않는다.
+    pub fn put_window(&self, info: WindowInfo) {
+        self.with(|w| w.windows.insert(info.id, info));
+    }
+}

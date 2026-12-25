@@ -59,6 +59,11 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
         CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
         CommandSpec::new("settings.config.reload", "icon.settings"),
+        // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
+        CommandSpec::new("settings.config.set", "icon.settings")
+            .hidden()
+            .arg(ArgSpec::new("key", ArgKind::String).required())
+            .arg(ArgSpec::new("value", ArgKind::String).required()),
         CommandSpec::new("settings.config.reset", "icon.settings")
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm),

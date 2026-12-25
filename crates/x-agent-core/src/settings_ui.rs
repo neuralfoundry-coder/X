@@ -40,6 +40,15 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "command.key_mode" => &["physical", "character"],
         "launcher.palette.display" => &["active-window", "pointer"],
         "launcher.clipboard.default_action" => &["paste", "copy"],
+        "window.drag.native" => &["ask", "x", "os"],
+        "window.drag.zone_modifier" => &["shift", "alt", "ctrl", "cmd"],
+        "window.drag.edges.corners" => &["quarters", "none"],
+        "window.drag.edges.top" | "window.drag.edges.bottom" => {
+            &["maximize", "almost-maximize", "thirds", "top-half", "bottom-half", "none"]
+        }
+        "window.drag.edges.left" => &["left-half", "first-third", "first-two-thirds", "maximize", "none"],
+        "window.drag.edges.right" => &["right-half", "last-third", "last-two-thirds", "maximize", "none"],
+        "window.preview.motion" => &["system", "full", "reduced"],
         "input.fullscreen" => &["keep", "off"],
         "input.safety.bypass" => &["both-shift-esc", "esc-x5"],
         "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => {
@@ -117,6 +126,16 @@ impl SettingsUi {
                         && let Some((source, command)) = rest.rsplit_once(':')
                     {
                         a.db.trust_remove(kind, source, command);
+                    }
+                } else if let Some((module, key)) = key.strip_prefix("module:").and_then(|k| k.split_once(':')) {
+                    // 모듈이 `ui.settings.<모듈>`로 내놓은 행은 그 모듈이 처리한다.
+                    let value: toml::Value = toml::from_str::<toml::Table>(&format!("v = {toml_value}"))
+                        .ok()
+                        .and_then(|mut t| t.remove("v"))
+                        .unwrap_or(toml::Value::String(toml_value.clone()));
+                    let intent = serde_json::json!({ "key": key, "value": value });
+                    if let Err(e) = a.manager.intent(module, "settings", intent).await {
+                        a.hud.show(&x_core::Feedback::warning("icon.warning", e.message()));
                     }
                 } else if let Some(cmd) = key.strip_prefix("keymap.") {
                     let v = toml_value.trim().trim_matches('"').to_string();
@@ -214,6 +233,10 @@ impl SettingsUi {
                     .collect(),
             },
             (toml::Value::String(s), None) => ControlVm::Text { value: s.clone() },
+            // 표의 목록(구역 세트, 규칙)은 글자로 고치면 깨지므로 보여 주기만 한다.
+            (toml::Value::Array(arr), _) if arr.iter().any(|v| v.is_table()) => {
+                ControlVm::Info { value: arr.len().to_string() }
+            }
             (toml::Value::Array(arr), _) => ControlVm::List {
                 values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect(),
             },
@@ -291,6 +314,12 @@ impl SettingsUi {
                 };
                 sections.push(SettingSectionVm { title, rows });
             }
+        }
+        // 설정 값이 아닌 목록(저장한 배치 등)은 모듈이 신호로 내놓는다.
+        if let Some(v) = a.manager.env().bus.get(&format!("ui.settings.{id}"))
+            && let Ok(mut own) = serde_json::from_value::<Vec<SettingSectionVm>>(v)
+        {
+            sections.append(&mut own);
         }
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.get(id);
