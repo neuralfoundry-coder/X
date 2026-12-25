@@ -49,6 +49,8 @@ use crate::session::{
 use crate::view::{Draft, Open};
 
 pub const MODULE_ID: &str = "power";
+/// 팔레트의 기간 인자 후보 (FR-PWR-015).
+pub const ARGS_SIGNAL: &str = "ui.args.power.duration";
 /// 내보내는 신호 (§9).
 pub const SIGNALS: [&str; 8] = [
     "power.awake.active",
@@ -1231,6 +1233,7 @@ impl Inner {
         bus.set("power.awake.closed-lid", json!(false));
         bus.set("ui.status.power", json!([]));
         bus.set("ui.tiles.power", json!([]));
+        bus.set(ARGS_SIGNAL, json!([]));
         drop(st);
         self.stop_charge().await;
         self.close_sheet(None);

@@ -1139,3 +1139,33 @@ async fn argument_candidates_come_from_signal_fr_lau_007() {
     enter().await;
     assert_eq!(first_title(&h.query("com.x#1").await), "com.x#1");
 }
+
+/// 기간 후보는 빠른 선택이고 목록에 없는 값도 받는다. 후보를 기다리는 인자는 묻는 동안에만 알린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074() {
+    let h = Harness::new("").await;
+    let bus = h.shared().ctx.env.bus.clone();
+    let wanted = || bus.get("ui.args.wanted").unwrap_or_default();
+    h.run("launcher.palette.open").await.unwrap();
+    assert_eq!(wanted(), serde_json::Value::Null);
+    h.query("keep awake").await;
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    assert_eq!(wanted(), serde_json::json!("power.duration"));
+    // 모듈이 나중에 후보를 올려도 열린 목록에 반영된다.
+    let c = |v: &str, l: &str| serde_json::json!({ "value": v, "label": l, "detail": "" });
+    bus.set("ui.args.power.duration", serde_json::json!([c("900s", "15분"), c("3600s", "1시간")]));
+    for _ in 0..200 {
+        if h.sink.last().total == 2 {
+            break;
+        }
+        ms(10).await;
+    }
+    assert_eq!(h.sink.last().rows().map(|r| r.title.clone()).collect::<Vec<_>>(), ["15분", "1시간"]);
+    assert_eq!(first_title(&h.query("45m").await), "45m", "목록에 없는 기간");
+    h.query("15").await;
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    ms(80).await;
+    let call = h.invoker.calls.lock().pop().unwrap();
+    assert_eq!(call.args.get("duration"), Some(&ArgValue::Int(900)));
+    assert_eq!(wanted(), serde_json::Value::Null, "닫으면 거둔다");
+}

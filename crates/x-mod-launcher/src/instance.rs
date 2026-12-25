@@ -12,6 +12,7 @@ use parking_lot::{Mutex, RwLock};
 use serde_json::json;
 use x_core::args::{first_missing, parse_value};
 use x_core::bus::CoreEvent;
+use x_core::module::SIGNAL_ARGS_WANTED;
 use x_core::scheduler::TimerId;
 use x_core::{
     ArgKind, ArgValue, ArgValues, CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError,
@@ -50,7 +51,15 @@ const SLICE_BUDGET: Duration = Duration::from_millis(4);
 const MAX_FILES: usize = 500;
 const PREVIEW_BYTES: usize = 8 * 1024;
 /// 화면이 다른 사람에게 보이고 있다는 신호 (FR-LAU-084).
+const ARGS_PREFIX: &str = "ui.args.";
 const SHARING_SIGNALS: [&str; 2] = ["capture.record.active", "system.screen.shared"];
+
+/// 지금 받고 있는 인자의 이름 (`power.duration`).
+fn wanted_arg(mode: &Mode) -> Option<String> {
+    let Mode::Args(a) = mode else { return None };
+    let (arg, _) = a.next()?;
+    Some(format!("{}.{}", a.spec.id.module(), arg.name))
+}
 
 #[derive(Debug, Default)]
 struct ClipWatch {
@@ -326,7 +335,7 @@ impl Shared {
         }
     }
 
-    /// 화면 공유가 시작되거나 끝나면 열려 있는 팔레트를 다시 그린다 (FR-LAU-084).
+    /// 화면 공유가 시작되거나 끝나면, 또 기다리던 인자 후보가 오면 열려 있는 팔레트를 다시 그린다 (FR-LAU-084, 007).
     fn watch_sharing(self: &Arc<Self>) {
         let mut rx = self.ctx.env.bus.subscribe();
         let weak = Arc::downgrade(self);
@@ -337,6 +346,10 @@ impl Shared {
                     Ok(CoreEvent::Signal { id, .. }) if SHARING_SIGNALS.contains(&id.as_str()) => {
                         let Some(s) = weak.upgrade() else { return };
                         s.after_async_result();
+                    }
+                    Ok(CoreEvent::Signal { id, .. }) if id.starts_with(ARGS_PREFIX) && id != SIGNAL_ARGS_WANTED => {
+                        let Some(s) = weak.upgrade() else { return };
+                        s.after_candidates(&id);
                     }
                     Ok(_) | Err(RecvError::Lagged(_)) => {}
                     Err(RecvError::Closed) => return,
@@ -377,6 +390,18 @@ impl Shared {
         engine.set_windows(&list, &names);
         drop(engine);
         self.after_async_result();
+    }
+
+    /// 기다리던 인자의 후보가 새로 왔다.
+    fn after_candidates(self: &Arc<Self>, signal: &str) {
+        let mut st = self.palette.lock();
+        if !st.visible || st.actions.is_some() || wanted_arg(&st.mode).as_deref() != signal.strip_prefix(ARGS_PREFIX) {
+            return;
+        }
+        let (fresh, msg) = self.compute(&mut st);
+        st.merge_late(fresh);
+        st.message = msg;
+        self.push_vm(&st);
     }
 
     /// 비동기 결과가 도착했을 때 팔레트를 다시 계산한다 (FR-LAU-022 규칙으로 합침).
@@ -1179,6 +1204,15 @@ impl Shared {
             .collect();
         if !pq.is_empty() {
             sort_hits(&mut hits);
+            // 후보는 빠른 선택일 뿐이다. 기간처럼 형식이 있는 인자는 목록에 없는 값도 받는다.
+            if !matches!(arg.kind, ArgKind::String)
+                && let Some(v) = parse_value(&arg.kind, q)
+                && !hits.iter().any(|h| matches!(&h.data.target, Target::ArgValue { value } if *value == v))
+            {
+                let target = Target::ArgValue { value: v };
+                let row = self.mk("arg:value".into(), Source::Arg, q.to_string(), a.icon.clone(), target);
+                hits.push(Hit::plain(Arc::new(row), 0.0, Section::Args));
+            }
         } else if skippable {
             hits.insert(0, self.skip_row(a));
         }
@@ -1462,6 +1496,8 @@ impl Shared {
     }
 
     pub(crate) fn push_vm(&self, st: &PaletteState) {
+        let wanted = if st.visible { wanted_arg(&st.mode) } else { None };
+        self.ctx.env.bus.set(SIGNAL_ARGS_WANTED, json!(wanted));
         self.ctx.env.shell.palette(self.build_vm(st));
     }
 

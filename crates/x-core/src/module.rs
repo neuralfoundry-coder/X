@@ -226,6 +226,10 @@ pub const SIGNAL_PRO: &str = "core.license.pro";
 /// 이 기기에 하드웨어가 없어 숨길 커맨드 ID 목록. 뒤에 모듈 ID를 붙인다 (FR-PWR-036).
 pub const SIGNAL_ABSENT: &str = "command.absent.";
 
+/// 팔레트가 지금 후보를 기다리는 인자(`"<모듈>.<인자>"`). 입력 단계가 아니면 null이다.
+/// 후보를 살아 있는 값으로 만드는 모듈은 이 동안에만 갱신하고 `ui.args.<모듈>.<인자>`에 올린다 (FR-LAU-007).
+pub const SIGNAL_ARGS_WANTED: &str = "ui.args.wanted";
+
 impl ModuleEnv {
     /// 공유 샘플러 (FR-MON-020). 지표가 필요한 모듈은 PAL을 직접 읽지 말고 이것을 구독한다.
     pub fn sampler(&self) -> crate::sampler::SharedSampler {

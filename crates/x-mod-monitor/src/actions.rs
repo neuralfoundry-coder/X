@@ -300,6 +300,11 @@ impl Inner {
 
     async fn quit_named(&self, inv: &Invocation, force: bool, shows: bool) -> CmdResult {
         let target = inv.str_arg("process").ok_or_else(|| missing("process"))?.to_string();
+        // 팔레트 후보에서 고른 값: PID와 시작 시각.
+        if let Some((pid, started)) = target.split_once('@').and_then(|(p, t)| Some((p.parse().ok()?, t.parse().ok()?)))
+        {
+            return self.terminate(pid, started, force).await;
+        }
         let list = self.ctx.blocking(|p| p.processes.list()).await?;
         let found: Vec<_> = match target.parse::<i32>() {
             Ok(pid) => list.iter().filter(|p| p.pid == pid).collect(),

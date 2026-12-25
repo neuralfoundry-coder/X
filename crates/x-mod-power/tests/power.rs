@@ -646,3 +646,21 @@ async fn fr_pwr_012_refused_assertion_is_an_error() {
         settle().await;
     }
 }
+
+/// 팔레트의 기간 인자 후보는 설정의 빠른 선택 목록이고, 설정을 바꾸면 따라간다 (FR-PWR-015).
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_015_palette_duration_candidates() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "[awake]\npresets = [\"10m\", \"90m\"]").await;
+    let list = || te.env.bus.get(x_mod_power::ARGS_SIGNAL).unwrap();
+    assert_eq!(list()[0]["value"], json!("600s"));
+    assert_eq!(list()[1]["value"], json!("5400s"));
+    assert_eq!(list()[1]["label"], json!("1시간 30분"));
+    let kind = x_core::ArgKind::Duration;
+    assert_eq!(x_core::args::parse_value(&kind, "5400s"), Some(ArgValue::Int(5400)), "그대로 인자가 된다");
+    let cfg: toml::Value = toml::from_str("[awake]\npresets = [\"2h\"]").unwrap();
+    inst.on_config_changed(&cfg).await.unwrap();
+    assert_eq!(list().as_array().unwrap().len(), 1);
+    inst.stop().await;
+    assert_eq!(list(), json!([]));
+}

@@ -111,6 +111,11 @@ impl Inner {
         let presets = self.cfg.read().awake.presets_s.clone();
         // 다른 표면(팔레트의 기간 인자 후보)도 같은 목록을 쓴다.
         self.ctx.env.bus.set("power.awake.presets", json!(presets));
+        let candidates: Vec<_> = presets
+            .iter()
+            .map(|s| json!({ "value": format!("{s}s"), "label": self.render(&duration_text(*s)), "detail": "" }))
+            .collect();
+        self.ctx.env.bus.set(crate::ARGS_SIGNAL, json!(candidates));
         let mut items: Vec<ActionVm> = presets
             .iter()
             .map(|s| ActionVm {

@@ -27,7 +27,7 @@ use x_core::{
 use x_i18n::LocalizedText;
 
 pub use config::{Metric, MonitorConfig};
-pub use instance::{BUS_STATUS, BUS_TILES, SIGNAL_ALERTS, metric_json};
+pub use instance::{ARGS_PROCESS, BUS_STATUS, BUS_TILES, SIGNAL_ALERTS, metric_json};
 
 pub const MODULE_ID: &str = "monitor";
 pub const STATE_OVERLAY: &str = "overlay";

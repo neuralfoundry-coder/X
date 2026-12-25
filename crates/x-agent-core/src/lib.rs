@@ -912,6 +912,14 @@ impl Agent {
                         a.apply_keymap();
                         a.settings.refresh(&a);
                     }
+                    // 후보를 내는 모듈이 아직 안 떴으면 올린다. 목록은 그 모듈이 곧 낸다 (FR-MON-074, FR-PWR-015).
+                    CoreEvent::Signal { id, value } if id == x_core::module::SIGNAL_ARGS_WANTED => {
+                        let module = value.as_str().and_then(|v| v.split('.').next()).map(String::from);
+                        if let Some(m) = module.filter(|m| a.manager.is_available(m)) {
+                            let _ = a.manager.ensure_loaded(&m).await;
+                        }
+                    }
+                    CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") => {}
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }

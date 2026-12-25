@@ -526,6 +526,48 @@ async fn fr_mon_070_search_and_choose() {
     assert!(!h.fake.calls().iter().any(|c| matches!(c, Call::Terminate(..))));
 }
 
+/// FR-MON-074: 팔레트가 프로세스를 묻는 동안에만 후보를 내고, 고른 값은 시작 시각까지 맞아야 끝낸다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_074_palette_candidates_only_while_asking() {
+    const LIST: &str = x_mod_monitor::ARGS_PROCESS;
+    let h = Harness::new();
+    h.fake.with(|w| w.processes = vec![proc_(100, "node", 1), proc_(101, "node", 2), proc_(1, "launchd", 1)]);
+    let m = start(&h, QUIET).await;
+    advance_ms(10_000).await;
+    assert!(h.env.bus.get(LIST).is_none(), "묻지 않으면 프로세스를 읽지 않는다");
+    h.env.bus.set("ui.args.wanted", json!("power.duration"));
+    advance_ms(3_000).await;
+    assert!(h.env.bus.get(LIST).is_none(), "다른 모듈의 인자다");
+
+    h.env.bus.set("ui.args.wanted", json!("monitor.process"));
+    advance_ms(50).await;
+    let values = |h: &Harness| -> Vec<String> {
+        let v = h.env.bus.get(LIST).unwrap();
+        v.as_array().unwrap().iter().map(|c| c["value"].as_str().unwrap().to_string()).collect()
+    };
+    let first = values(&h);
+    assert!(first.contains(&"100@1".to_string()) && first.contains(&"101@2".to_string()), "{first:?}");
+    assert!(!first.iter().any(|v| v.starts_with("1@")), "끝낼 수 없는 프로세스는 후보가 아니다");
+    h.fake.with(|w| w.processes.push(proc_(200, "late", 9)));
+    advance_ms(5_000).await;
+    assert!(values(&h).contains(&"200@9".to_string()), "묻는 동안 새로 뜬 것도 보인다");
+
+    // 고르는 사이 PID 101이 다른 프로세스가 됐다.
+    h.fake.with(|w| w.processes[1].started_us = 77);
+    let e = run(&m, "monitor.process.quit", &[("process", "101@2")], Origin::Palette).await;
+    assert!(e.is_err());
+    assert!(!h.fake.calls().iter().any(|c| matches!(c, Call::Terminate(..))));
+    run(&m, "monitor.process.quit", &[("process", "100@1")], Origin::Palette).await.unwrap();
+    assert!(h.fake.calls().iter().any(|c| matches!(c, Call::Terminate(100, false))));
+
+    h.env.bus.set("ui.args.wanted", Value::Null);
+    advance_ms(50).await;
+    assert_eq!(h.env.bus.get(LIST), Some(json!([])));
+    h.fake.with(|w| w.processes.push(proc_(300, "later", 9)));
+    advance_ms(10_000).await;
+    assert_eq!(h.env.bus.get(LIST), Some(json!([])), "닫으면 갱신을 멈춘다");
+}
+
 /// FR-MON-072: 확인을 거치고, 그 사이 PID가 재사용되면 그만둔다.
 #[tokio::test(start_paused = true)]
 async fn fr_mon_072_confirm_and_pid_reuse() {
