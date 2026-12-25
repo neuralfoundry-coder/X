@@ -82,6 +82,17 @@ async fn settle() {
     tokio::time::sleep(Duration::from_millis(150)).await;
 }
 
+/// 모듈을 끈다. 멈추는 것이 있으면 먼저 묻는 시트에서 끈다 (FR-SET-058).
+async fn turn_off(a: &Arc<Agent>, module: &str) {
+    let args = serde_json::json!({ "module": module });
+    a.invoke_async("settings.module.disable", args, Origin::Settings, true).await.unwrap();
+    if a.manager().is_enabled(module) {
+        a.on_shell_intent(serde_json::json!({ "view": "sheet_button", "id": "module-disable", "button": "disable" }))
+            .await;
+    }
+    assert!(!a.manager().is_enabled(module), "{module}");
+}
+
 /// 18 §6 확인 항목: 단축키, 팔레트, 제어 API가 같은 결과를 낸다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn left_half_via_three_surfaces() {
@@ -277,9 +288,7 @@ async fn fr_inp_063_resume_survives_restart_and_disabled_module() {
     let fake = Fake::new(Profile::Macos);
     let (a, _) = start_with(&fake, dirs).await;
     assert_eq!(a.status_json()["input"]["bypassed"], false);
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "input"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "input").await;
     bypass(&fake);
     settle().await;
     assert_eq!(a.status_json()["input"]["bypassed"], true);
@@ -340,9 +349,7 @@ async fn fr_lau_012_generation_never_goes_back() {
         settle().await;
         a.palette_intent(serde_json::json!({"intent": "close"}));
     }
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "launcher"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "launcher").await;
     a.invoke_async("command.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
     settle().await;
     let gens: Vec<u64> = rec.palettes.lock().iter().map(|p| p.generation).collect();
@@ -404,9 +411,7 @@ async fn fr_mon_041_panel_tiles_follow_module() {
     let tile = panel.tiles.iter().find(|t| t.id == "monitor.cpu").expect("CPU 타일");
     let args = serde_json::from_str(&tile.args_json).unwrap();
     a.invoke_async(&tile.command, args, Origin::Panel, false).await.unwrap();
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "monitor"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "monitor").await;
     settle().await;
     assert!(rec.panels.lock().last().unwrap().tiles.iter().all(|t| !t.id.starts_with("monitor.")));
     a.shutdown();

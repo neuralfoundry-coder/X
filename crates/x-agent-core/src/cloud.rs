@@ -334,7 +334,7 @@ pub fn stopped(a: &Agent) -> Vec<String> {
     // 여기부터는 쓰고 있어서 실제로 멈춘 것만 적는다 (FR-SET-095).
     let rules = a.context.engine().map(|e| e.rules()).unwrap_or_default();
     let over = rules.into_iter().filter(|r| r.enabled).skip(x_context::engine::FREE_RULES);
-    out.extend(over.map(|r| named("license.stopped.rule", r.name)));
+    out.extend(over.map(|r| named("license.stopped.rule", r.name.clone())));
     let profiles = a.context.engine().map(|e| e.profiles()).unwrap_or_default();
     out.extend(
         profiles

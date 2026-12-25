@@ -10,7 +10,7 @@ use support::*;
 use x_cloud::mock::{GOOD_KEY, MockServer};
 use x_control::ControlClient;
 use x_core::signal::{MODULE_SIGNALS, SignalType};
-use x_core::store::{Ledger, StateStore};
+use x_core::store::Ledger;
 use x_core::{CommandError, Origin};
 use x_pal::{Capability, ProcessIdentity, Remedy};
 use x_pal_fake::{Fake, Profile};
@@ -175,7 +175,9 @@ async fn fr_ctx_003_signals_carry_the_declared_type() {
                 SignalType::Enum(list) => v.as_str().is_some_and(|v| list.is_empty() || list.contains(&v)),
                 SignalType::Set => v.as_array().is_some_and(|a| a.iter().all(Value::is_string)),
             };
-            assert!(ok || v.is_null() && s.id.starts_with("monitor."), "{at}: {} = {v} ({:?})", s.id, s.ty);
+            // 표본이 없는 지표와 관리하지 않는 충전 상한은 "값 없음"이다 (specs/06 §신호).
+            let none = ["monitor.", "power.charge.", "power.battery."].iter().any(|p| s.id.starts_with(p));
+            assert!(ok || v.is_null() && none, "{at}: {} = {v} ({:?})", s.id, s.ty);
         }
     }
     let m = MockServer::start(now());
@@ -298,7 +300,7 @@ async fn fr_ctx_071_run_now_respects_pause_and_tier() {
     let d = dirs("a-run");
     std::fs::write(d.config.join("config.toml"), FAST).unwrap();
     std::fs::write(d.config.join("commands.toml"), MACRO).unwrap();
-    let plain = "[[rule]]\nid = \"plain\"\nname = \"보통\"\non = \"env.power.source == 'ac'\"\ndo = [{ run = \"power.awake.start\" }]\n";
+    let plain = "[[rule]]\nid = \"plain\"\nname = \"보통\"\nkind = \"event\"\non = \"env.power.source == 'ac'\"\ndo = [{ run = \"power.awake.start\" }]\n";
     std::fs::write(d.config.join("rules.toml"), format!("{MACRO_RULE}{plain}")).unwrap();
     let r = start(Fake::new(Profile::Macos), d.clone()).await;
     let run = |id: &str| r.run("context.rule.run", json!({ "id": id }), Origin::Palette);
@@ -654,14 +656,20 @@ async fn fr_cmd_031_palette_shows_the_error_inside() {
     for launcher in [false, true] {
         let r = rig(&format!("a-pal{launcher}"), &format!("[launcher]\nenabled = {launcher}\n")).await;
         settle().await;
-        r.run("command.palette.toggle", json!({}), Origin::Hotkey).await.unwrap();
+        let open = if launcher { "launcher.palette.toggle" } else { "command.palette.toggle" };
+        r.run(open, json!({}), Origin::Hotkey).await.unwrap();
         settle().await;
         let last = || r.rec.palettes.lock().last().cloned().unwrap();
         assert!(last().visible);
         r.a.palette_intent(json!({ "intent": "query_changed", "text": "되돌리기", "composing": false }));
         settle().await;
         let id = "command.history.undo";
-        assert!(last().sections.iter().flat_map(|s| &s.rows).any(|x| x.id.contains(id)), "{:?}", last().sections);
+        assert!(
+            last().sections.iter().flat_map(|s| &s.rows).any(|x| x.id.contains(id)),
+            "launcher={launcher} q={:?} {:?}",
+            last().query,
+            last().sections
+        );
         let row = last().sections.iter().flat_map(|s| s.rows.clone()).find(|x| x.id.contains(id)).unwrap();
         r.a.palette_intent(json!({ "intent": "activate_row", "id": row.id }));
         settle().await;
@@ -713,7 +721,7 @@ async fn fr_cmd_031_undo_hint_shows_the_shortcut() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_037_activity_can_be_seen() {
     let r = rig("a-hist", "[window]\ngap = 2\n").await;
-    r.run("settings.permissions.check", json!({}), Origin::Cli).await.unwrap();
+    r.run("command.hotkeys.pause", json!({}), Origin::Cli).await.unwrap();
     let _ = r.run("command.history.undo", json!({}), Origin::Hotkey).await;
     r.run("command.history.show", json!({}), Origin::Palette).await.unwrap();
     let s = r.rec.sheet();

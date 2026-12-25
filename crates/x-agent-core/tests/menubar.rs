@@ -89,6 +89,15 @@ async fn run(a: &Arc<Agent>, id: &str, args: Value) -> Result<x_core::Outcome, C
     a.invoke_async(id, args, Origin::Panel, false).await
 }
 
+/// 모듈을 끈다. 멈추는 것이 있으면 먼저 묻는 시트에서 끈다 (FR-SET-058).
+async fn turn_off(a: &Arc<Agent>, module: &str) {
+    run(a, "settings.module.disable", json!({ "module": module })).await.unwrap();
+    if a.manager().is_enabled(module) {
+        a.on_shell_intent(json!({ "view": "sheet_button", "id": "module-disable", "button": "disable" })).await;
+    }
+    assert!(!a.manager().is_enabled(module), "{module}");
+}
+
 async fn set(a: &Arc<Agent>, key: &str, v: &str) {
     a.settings_intent(json!({"intent": "set_value", "key": key, "toml_value": v}));
     let want: toml::Table = toml::from_str(&format!("v = {v}")).unwrap();
@@ -128,7 +137,7 @@ async fn fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled(
     for m in ["cpu", "memory", "network"] {
         set(&a, &format!("monitor.widgets.{m}.enabled"), "false").await;
     }
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     until("위젯 없음", || ids(&r).is_empty()).await;
     assert!(r.status.lock().last().unwrap().main_visible);
     a.shutdown();
@@ -146,7 +155,7 @@ async fn fr_mnb_003_collapse_works_with_module_off() {
         r.panels.lock().last().is_some_and(|p| p.tiles.iter().any(|t| t.id == "monitor.cpu"))
     })
     .await;
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     run(&a, "menubar.widgets.toggle", json!({})).await.unwrap();
     until("펼침", || !ids(&r).is_empty()).await;
     a.shutdown();
@@ -191,7 +200,7 @@ async fn fr_mnb_006_hidden_icon_is_explained_once() {
 async fn fr_mnb_010_os_settings_open_with_module_off() {
     let f = fake();
     let (a, _) = start(&f, &dirs("os")).await;
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     run(&a, "menubar.system.open-settings", json!({})).await.unwrap();
     assert_eq!(f.bar(|b| b.os_settings_opened), 1);
     a.shutdown();
@@ -229,7 +238,7 @@ async fn fr_mnb_050_minimal_palette_finds_items() {
     let f = fake();
     let d = dirs("palette");
     let (a, r) = managing(&f, &d).await;
-    run(&a, "settings.module.disable", json!({"module": "launcher"})).await.unwrap();
+    turn_off(&a, "launcher").await;
     run(&a, "command.palette.toggle", json!({})).await.unwrap();
     a.palette_intent(json!({"intent": "query_changed", "text": "사내", "composing": false}));
     let row = || r.palettes.lock().last().and_then(|p| p.rows().find(|x| x.title == "사내 VPN").cloned());
@@ -252,7 +261,7 @@ async fn launcher_root_finds_menubar_items_fr_lau_046() {
     assert_eq!(row().unwrap().source, "메뉴바");
     a.palette_intent(json!({"intent": "activate_row", "id": row().unwrap().id}));
     until("클릭", || f.bar(|b| b.activated.len() == 1)).await;
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     run(&a, "launcher.palette.open", json!({})).await.unwrap();
     a.palette_intent(json!({"intent": "query_changed", "text": "사내", "composing": false}));
     tokio::time::sleep(std::time::Duration::from_millis(300)).await;
@@ -307,7 +316,7 @@ async fn fr_mnb_082_show_all_with_module_disabled() {
     run(&a, "menubar.items.show-all", json!({})).await.unwrap();
     assert_eq!(f.bar_visible().len(), 2);
     assert!(r.huds.lock().iter().any(|h| h.text.contains("모든 항목을 표시")));
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     // 꺼진 뒤 무언가 남아 있어도 코어가 직접 치운다.
     f.bar(|b| b.divider = true);
     run(&a, "menubar.items.show-all", json!({})).await.unwrap();
@@ -319,7 +328,7 @@ async fn fr_mnb_082_show_all_with_module_disabled() {
 async fn fr_mnb_081_disabling_module_restores() {
     let f = fake();
     let (a, _) = managing(&f, &dirs("disable")).await;
-    run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
+    turn_off(&a, "menubar").await;
     assert!(f.bar_visible().len() == 2 && !f.bar(|b| b.divider));
     a.shutdown();
 }

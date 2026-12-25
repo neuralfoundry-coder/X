@@ -958,6 +958,8 @@ impl Agent {
                         }
                     }
                     CoreEvent::Signal { id, .. } if id.starts_with("env.") => a.context.ui.refresh(&a),
+                    // 패널이 열린 동안 규칙이 한 일을 아래쪽 줄에 바로 보인다 (FR-CMD-065).
+                    CoreEvent::CommandRun { origin, .. } if origin == "rule" => a.status.refresh_panel(&a),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);

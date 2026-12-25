@@ -421,6 +421,21 @@ const WORD_LISTS: [&str; 10] = [
     "tiles",
 ];
 
+/// 모듈 상태에서 이름과 목록(앱, 창 배치, 기기)을 가린다. 바로 아래의 상태 낱말과 숫자, 스위치만 남긴다.
+fn redact_detail(v: &mut serde_json::Value, top: bool) {
+    use serde_json::Value;
+    match v {
+        Value::Object(m) => {
+            for v in m.values_mut() {
+                redact_detail(v, top && !v.is_object());
+            }
+        }
+        Value::Array(l) => l.iter_mut().for_each(|v| redact_detail(v, false)),
+        Value::String(s) if !top || !is_word(s) => *s = REDACTED.into(),
+        _ => {}
+    }
+}
+
 /// 정해진 값(선택지, 길이, 조합, 커맨드)처럼 보이는가. 빈칸, 경로, 주소가 있으면 사용자가 적은 글이다.
 fn is_word(s: &str) -> bool {
     s.len() <= 64 && s.chars().all(|c| c.is_ascii_alphanumeric() || "-_.+:#%".contains(c))
@@ -520,6 +535,10 @@ pub fn redact_home(s: &str, home: &str) -> String {
 
 /// 진단 번들에 들어갈 파일들. 클립보드와 캡처는 모으지 않는다.
 pub fn collect(a: &Agent) -> Vec<(String, String)> {
+    let mut status = crate::control::app_status(a);
+    for m in status["modules"].as_array_mut().into_iter().flatten() {
+        redact_detail(&mut m["detail"], true);
+    }
     let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_default();
     let pretty = |v: serde_json::Value| serde_json::to_string_pretty(&v).unwrap_or_default();
     let p = &a.manager.env().platform;
@@ -536,7 +555,7 @@ pub fn collect(a: &Agent) -> Vec<(String, String)> {
         })
         .collect();
     let mut out = vec![
-        ("status.json".to_string(), pretty(crate::control::app_status(a))),
+        ("status.json".to_string(), pretty(status)),
         (
             "system.json".into(),
             pretty(json!({

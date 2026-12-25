@@ -615,7 +615,8 @@ impl SettingsUi {
             let to = serde_json::json!({ "path": "receipt" });
             let desc = t("settings.receipt.about");
             let more = run("settings.window.open", to, t("module.receipt.title"), desc, t("settings.receipt.more"));
-            sections.insert(0, section("", vec![more]));
+            // 요약 바로 아래에 둔다. 메뉴바 화면의 첫 구획은 위젯 순서다 (FR-MNB-002).
+            sections.insert(usize::from(id == "menubar").min(sections.len()), section("", vec![more]));
         }
         let mut availability = Vec::new();
         if let Some(reason) = fault_of(a, id) {

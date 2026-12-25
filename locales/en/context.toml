@@ -191,6 +191,7 @@ tripped = "Tripped"
 blocked = "Blocked"
 idle = "Idle"
 syncing = "Syncing"
+pending = "Changes waiting"
 conflict = "Conflict"
 error = "Error"
 
