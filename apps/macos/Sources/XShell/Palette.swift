@@ -436,12 +436,24 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         }
     }
 
+    /// 한글 자판에서는 글자가 한글로 오므로 자리(가상 키 코드)로 본다.
+    private static let latin: [UInt16: String] = [40: "k", 8: "c", 35: "p", 3: "f"]
+
     private func keyEquivalent(_ e: NSEvent) -> Bool {
-        guard e.modifierFlags.contains(.command), let ch = e.charactersIgnoringModifiers else { return false }
+        guard e.modifierFlags.contains(.command), let typed = e.charactersIgnoringModifiers?.lowercased() else { return false }
+        let ch = typed.first?.isASCII == true ? typed : Self.latin[e.keyCode] ?? typed
+        if e.modifierFlags.contains(.shift), ["c", "p", "f"].contains(ch) {
+            bridge.palette(["intent": "shortcut", "key": "⇧" + ch.uppercased()]); return true
+        }
+        // 입력란에 글이 있으면 ⌘⌫는 글을 지우는 키다.
+        if e.keyCode == 51, (field.currentEditor()?.string ?? field.stringValue).isEmpty {
+            bridge.palette(["intent": "shortcut", "key": "⌫"]); return true
+        }
         if ch == "k" { bridge.palette(["intent": "toggle_actions"]); return true }
         if ch == "," { bridge.invoke("settings.window.open"); bridge.palette(["intent": "close"]); return true }
-        if let n = Int(ch), (1...9).contains(n), let vm, n <= vm.rows.count {
-            bridge.palette(["intent": "activate_row", "id": vm.rows[n - 1].id]); return true
+        if let n = Int(ch), (1...9).contains(n), let vm {
+            let rows = vm.actions ?? vm.rows
+            if n <= rows.count { bridge.palette(["intent": "activate_row", "id": rows[n - 1].id]); return true }
         }
         if e.keyCode == 36 { bridge.palette(["intent": "activate", "secondary": true]); return true }
         return false

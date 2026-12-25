@@ -464,6 +464,8 @@ final class RadialController {
         p.makeKeyAndOrderFront(nil)
         p.makeFirstResponder(view)
         panel = p
+        // 메뉴가 뜨기 전에 이미 뗐다. 고른 방향이 없으므로 취소다.
+        if vm.hold, held.isEmpty { return finish(nil) }
         ticker.start()
     }
 

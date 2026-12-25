@@ -242,6 +242,8 @@ reveal = "위치 보기"
 copy_path = "경로 복사"
 quit = "종료"
 force_quit = "강제 종료"
+close = "닫기"
+minimize = "최소화"
 focus = "활성화"
 paste = "붙여넣기"
 paste_plain = "서식 없이 붙여넣기"
@@ -283,6 +285,7 @@ folder = "폴더"
 [launcher.error]
 launch = "앱을 실행하지 못했습니다"
 open = "파일을 열지 못했습니다"
+window = "창을 바꾸지 못했습니다"
 focus = "창을 활성화하지 못했습니다"
 clipboard = "클립보드를 쓰지 못했습니다"
 
@@ -406,6 +409,21 @@ currency = "환율 변환"
 rates_url = "환율표 주소"
 decimal_places = "계산 결과 소수 자릿수"
 
+[settings.key.launcher.sources.commands]
+enabled = "커맨드 검색"
+in_root = "기본 검색에 커맨드 포함"
+max_in_root = "기본 검색의 커맨드 최대 개수"
+
+[settings.key.launcher.sources.system]
+enabled = "시스템 동작 검색"
+in_root = "기본 검색에 시스템 동작 포함"
+max_in_root = "기본 검색의 시스템 동작 최대 개수"
+
+[settings.key.launcher.sources.calculator]
+enabled = "계산기"
+in_root = "기본 검색에 계산 결과 포함"
+max_in_root = "기본 검색의 계산 결과 최대 개수"
+
 [settings.key.launcher.sources.apps]
 enabled = "앱 검색"
 in_root = "기본 검색에 앱 포함"
@@ -450,6 +468,9 @@ snippets = "스니펫"
 calculator = "계산기"
 
 [settings.section.launcher.sources]
+commands = "검색 소스 · 커맨드"
+system = "검색 소스 · 시스템 동작"
+calculator = "검색 소스 · 계산기"
 apps = "검색 소스 · 앱"
 files = "검색 소스 · 파일"
 clipboard = "검색 소스 · 클립보드"

@@ -35,6 +35,12 @@ struct Open {
     at: Instant,
 }
 
+/// 뗀 것을 수식키로 알 수 있는 단축키인가. 모르면 그렇다고 본다. 연속 단축키는 마지막 조합을 본다.
+fn holdable(shortcut: Option<&str>) -> bool {
+    let last = shortcut.and_then(|s| s.split_whitespace().last());
+    last.is_none_or(|c| c.contains(['⌃', '⌥', '⇧', '⌘']) || c.contains('+'))
+}
+
 /// 순환 크기를 반영한 위치.
 fn sized(kind: SnapKind, size: usize, work: Rect, cfg: &WindowConfig) -> Option<Position> {
     match kind {
@@ -112,8 +118,12 @@ impl Inner {
         let work = best_display(&displays, win.frame)
             .map(|d| d.work_area)
             .ok_or_else(|| CommandError::failed("window.display.none"))?;
-        // 단축키로 열었을 때만 "떼면 적용"이 있다. 다른 표면은 클릭으로 고른다 (FR-WIN-049).
-        let open = Open { win, work, hold: inv.origin == Origin::Hotkey, size: 0, at: Instant::now() };
+        // 수식키가 있는 단축키로 열었을 때만 "떼면 적용"이 있다. 나머지는 클릭으로 고른다 (FR-WIN-049).
+        let hold = inv.origin == Origin::Hotkey && {
+            let all = self.ctx.env.commands.entries();
+            holdable(all.iter().find(|e| e.spec.id == inv.command).and_then(|e| e.shortcut.as_deref()))
+        };
+        let open = Open { win, work, hold, size: 0, at: Instant::now() };
         let generation = {
             let mut r = self.radial.lock();
             r.generation += 1;
@@ -184,6 +194,21 @@ impl Inner {
                 let out = self.ctx.env.invoker.invoke(call).await?;
                 Ok(Done { result: out.result, ..Done::ok() })
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::holdable;
+
+    #[test]
+    fn fr_win_049_shortcut_without_modifiers_is_click_to_choose() {
+        for s in [None, Some("⌃⌥Space"), Some("⌃K ⌥W"), Some("Ctrl+Alt+W")] {
+            assert!(holdable(s), "{s:?}");
+        }
+        for s in [Some("F13"), Some("⌃K W")] {
+            assert!(!holdable(s), "{s:?}");
         }
     }
 }

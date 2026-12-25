@@ -15,6 +15,7 @@ mod pointer;
 pub mod scheme;
 pub mod smooth;
 pub mod synth;
+mod write;
 
 use std::sync::Arc;
 
@@ -34,7 +35,7 @@ pub const SIGNAL_STATE: &str = "input.transform.state";
 pub const SIGNAL_MOUSE: &str = "input.mouse.connected";
 /// 상태 저장소 키: 비상 해제·자동 차단 상태 (재시작을 넘어 유지, FR-INP-063).
 pub const STATE_SAFETY: &str = "safety";
-/// 상태 저장소 키: 커맨드로 바꾼 설정.
+/// 상태 저장소 키: 예전 판이 커맨드로 바꾼 설정을 두던 곳. 시작할 때 설정 파일로 옮긴다.
 pub const STATE_OVERLAY: &str = "overlay";
 /// 복구 장부 종류: OS 포인터 설정의 원래 값 (FR-INP-045).
 pub const LEDGER_POINTER: &str = "pointer";
