@@ -1,2 +1,6 @@
 [pal.macos]
 paste_accessibility = "붙여넣기를 하려면 접근성 권한이 필요합니다"
+screen_recording = "화면을 캡처하려면 화면 기록 권한이 필요합니다"
+microphone = "마이크를 녹음하려면 마이크 권한이 필요합니다"
+camera = "웹캠을 쓰려면 카메라 권한이 필요합니다"
+no_media_device = "연결된 장치가 없습니다"

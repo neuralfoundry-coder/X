@@ -1,2 +1,6 @@
 [pal.macos]
 paste_accessibility = "Accessibility permission is required to paste"
+screen_recording = "Capturing the screen needs the Screen Recording permission"
+microphone = "Recording the microphone needs the Microphone permission"
+camera = "The webcam needs the Camera permission"
+no_media_device = "No device is connected"

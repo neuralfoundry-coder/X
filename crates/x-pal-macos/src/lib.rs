@@ -7,6 +7,8 @@
 #[cfg(target_os = "macos")]
 mod apps;
 #[cfg(target_os = "macos")]
+mod capture;
+#[cfg(target_os = "macos")]
 mod cf;
 #[cfg(target_os = "macos")]
 mod clipboard;
@@ -62,7 +64,7 @@ pub fn platform() -> x_pal::Platform {
         system_actions: Arc::new(clipboard::MacSystemActions),
         system_state: Arc::new(power::MacSystemState::new()),
         secrets: Arc::new(clipboard::MacSecrets),
-        capture: Arc::new(x_pal::unsupported::Unsupported),
+        capture: Arc::new(capture::MacCapture::default()),
         menubar: Arc::new(x_pal::unsupported::Unsupported),
         notifications: Arc::new(x_pal::unsupported::Unsupported),
         charge: Arc::new(x_pal::unsupported::Unsupported),
@@ -88,7 +90,9 @@ mod tests {
     fn locale_keys_exist() {
         let c = x_i18n::Catalog::builtin();
         for lang in [x_i18n::Lang::Ko, x_i18n::Lang::En] {
-            assert!(c.has(lang, "pal.macos.paste_accessibility"));
+            for k in ["paste_accessibility", "screen_recording", "microphone", "camera", "no_media_device"] {
+                assert!(c.has(lang, &format!("pal.macos.{k}")), "{k}");
+            }
         }
     }
 }

@@ -368,6 +368,35 @@ impl Windows for MacWindows {
     }
 }
 
+/// 창 안 UI 요소의 사각형 (FR-CAP-012). 응답이 늦은 앱에서는 읽은 데까지만 돌려준다.
+pub fn ax_element_frames(pid: i32, window: Rect) -> PalResult<Vec<Rect>> {
+    const MAX: usize = 400;
+    const BUDGET: std::time::Duration = std::time::Duration::from_millis(400);
+    require_trusted()?;
+    let frame = |e: &AxElem| -> Option<Rect> {
+        let p: CGPoint = e.value("AXPosition", kAXValueCGPointType).ok()?;
+        let s: CGSize = e.value("AXSize", kAXValueCGSizeType).ok()?;
+        Some(Rect::new(p.x.round() as i32, p.y.round() as i32, s.width.round() as i32, s.height.round() as i32))
+    };
+    let app = AxElem::app(pid).ok_or(PalError::NotFound)?;
+    let win = app.elements("AXWindows").into_iter().find(|w| frame(w) == Some(window)).ok_or(PalError::NotFound)?;
+    let start = std::time::Instant::now();
+    let mut queue = std::collections::VecDeque::from([win]);
+    let mut out: Vec<Rect> = Vec::new();
+    while let Some(e) = queue.pop_front() {
+        if out.len() >= MAX || start.elapsed() > BUDGET {
+            break;
+        }
+        for c in e.elements("AXChildren") {
+            if let Some(r) = frame(&c).filter(|r| r.w >= 8 && r.h >= 8 && *r != window && !out.contains(r)) {
+                out.push(r);
+            }
+            queue.push_back(c);
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
