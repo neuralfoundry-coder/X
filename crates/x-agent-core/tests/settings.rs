@@ -166,6 +166,7 @@ async fn fr_set_016_import_preview_apply_undo() {
         rows(&s.sections).into_iter().find(|r| r.label.contains(l)).cloned().unwrap_or_else(|| panic!("{l}"))
     };
     let gap = find(&s, "window.gap");
+    assert_eq!(gap.label, "창 사이 간격 (window.gap)");
     assert!(gap.description.contains('8') && gap.description.contains("덮어씀"), "{}", gap.description);
     assert!(find(&s, "왼쪽 절반").description.contains("⌥⌘←"), "{:?}", find(&s, "왼쪽 절반"));
     assert!(s.sections.iter().any(|x| x.rows.iter().any(|r| r.label == "Todo mode")), "못 가져오는 것도 보인다");

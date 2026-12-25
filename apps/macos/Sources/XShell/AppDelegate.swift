@@ -160,6 +160,11 @@ extension AppDelegate: ViewRouter {
             default: NSApp.appearance = nil
             }
         case "quit": NSApp.terminate(nil)
+        case "quit_for_good":
+            // 등록을 지우면 launchd가 이 프로세스를 끝내므로 정리를 먼저 마친다.
+            bridge.shutdown()
+            unregisterAgent()
+            exit(0)
         case "restart":
             bridge.shutdown()
             if launchedByLaunchd {

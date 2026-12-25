@@ -20,7 +20,22 @@ final class PaletteRowView: NSView {
     let title = NSTextField(labelWithString: "")
     let subtitle = NSTextField(labelWithString: "")
     let accessory = NSTextField(labelWithString: "")
-    var selected = false { didSet { needsDisplay = true } }
+    private var enabled = true
+    /// 선택한 줄은 강조색 배경 위에 있으므로 글자와 아이콘을 그에 맞는 색으로 바꾼다.
+    var selected = false {
+        didSet {
+            needsDisplay = true
+            let on = NSColor.alternateSelectedControlTextColor
+            let body: NSColor = enabled ? .labelColor : .disabledControlTextColor
+            let text = NSMutableAttributedString(attributedString: title.attributedStringValue)
+            text.addAttribute(.foregroundColor, value: selected ? on.withAlphaComponent(enabled ? 1 : 0.6) : body,
+                              range: NSRange(location: 0, length: text.length))
+            title.attributedStringValue = text
+            subtitle.textColor = selected ? on.withAlphaComponent(0.85) : .secondaryLabelColor
+            accessory.textColor = selected ? on.withAlphaComponent(0.85) : .tertiaryLabelColor
+            icon.contentTintColor = selected ? on : nil
+        }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -40,6 +55,8 @@ final class PaletteRowView: NSView {
         texts.setContentHuggingPriority(.defaultLow - 1, for: .horizontal)
         let row = NSStackView(views: [icon, texts, accessory])
         row.spacing = Tokens.space3
+        // 기본 배치(gravity areas)는 남는 폭을 뒤에 비워 두어 단축키 표시가 제목 옆에 붙는다.
+        row.distribution = .fill
         row.edgeInsets = NSEdgeInsets(top: 0, left: Tokens.space3, bottom: 0, right: Tokens.space3)
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
@@ -60,7 +77,8 @@ final class PaletteRowView: NSView {
 
     func apply(_ r: RowVm) {
         icon.image = Icons.image(r.icon, size: Tokens.paletteIconSize)
-        let attr = NSMutableAttributedString(string: r.title, attributes: [.font: Tokens.typeBody, .foregroundColor: r.disabledReason == nil ? NSColor.labelColor : NSColor.disabledControlTextColor])
+        enabled = r.disabledReason == nil
+        let attr = NSMutableAttributedString(string: r.title, attributes: [.font: Tokens.typeBody])
         let chars = Array(r.title.unicodeScalars)
         for h in r.highlight where h.count == 2 {
             let start = Int(h[0]), end = Int(h[1])
@@ -257,6 +275,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
             v.topAnchor.constraint(equalTo: fx.topAnchor),
             fx.widthAnchor.constraint(equalToConstant: Tokens.paletteWidth),
             preview.widthAnchor.constraint(equalToConstant: Tokens.paletteWidth * 0.42),
+            // 폭 정렬만으로는 글자 폭에 머물러 오른쪽에 붙는다. 가운데 정렬이 듣게 폭을 준다.
+            message.widthAnchor.constraint(equalTo: v.widthAnchor),
+            footer.widthAnchor.constraint(equalTo: v.widthAnchor),
         ])
         footer.alignment = .center
         NotificationCenter.default.addObserver(self, selector: #selector(resigned), name: NSWindow.didResignKeyNotification, object: panel)
@@ -311,6 +332,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
                 nextHeading += 1
                 h.stringValue = "   " + t
                 list.addArrangedSubview(h)
+                h.leadingAnchor.constraint(equalTo: list.leadingAnchor).isActive = true
             }
             let view = rowViews[i]
             view.apply(r)

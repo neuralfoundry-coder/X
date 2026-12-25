@@ -239,6 +239,12 @@ func copyText(_ s: String) {
     NSPasteboard.general.setString(s, forType: .string)
 }
 
+private func navGroups(_ nav: [NavItemVm]) -> [[NavItemVm]] {
+    nav.reduce(into: []) { out, n in
+        if out.isEmpty || n.groupStart { out.append([n]) } else { out[out.count - 1].append(n) }
+    }
+}
+
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     let bridge: CoreBridge
@@ -249,9 +255,13 @@ struct SettingsView: View {
             let labels = vm.labels ?? [:]
             NavigationSplitView {
                 List(selection: Binding(get: { vm.page.id }, set: { if let p = $0 { Drafts.shared.flush(); bridge.settings(["intent": "navigate", "page": p]) } })) {
-                    ForEach(vm.nav) { n in
-                        if n.groupStart { Divider() }
-                        Label(n.title, systemImage: Icons.map[n.icon] ?? "circle").badge(n.badge.isEmpty ? nil : Text(n.badge)).tag(n.id)
+                    // 구분선을 줄과 한 칸에 두면 선택 배경이 구분선까지 덮는다. 묶음마다 구획으로 나눈다.
+                    ForEach(navGroups(vm.nav), id: \.first?.id) { g in
+                        Section {
+                            ForEach(g) { n in
+                                Label(n.title, systemImage: Icons.map[n.icon] ?? "circle").badge(n.badge.isEmpty ? nil : Text(n.badge)).tag(n.id)
+                            }
+                        }
                     }
                 }
                 .navigationSplitViewColumnWidth(Tokens.settingsSidebarWidth)
@@ -294,10 +304,10 @@ struct SettingsView: View {
                             }
                         }
                     }
-                    ForEach(vm.page.sections, id: \.self) { s in
+                    ForEach(Array(vm.page.sections.enumerated()), id: \.offset) { _, s in
                         Section(s.title) {
-                            ForEach(s.rows) { r in
-                                SettingRow(row: r, labels: labels, actions: actions, highlighted: r.key == vm.page.highlight).id(r.key)
+                            ForEach(keyed(s.rows, \.key)) { k in
+                                SettingRow(row: k.row, labels: labels, actions: actions, highlighted: k.row.key == vm.page.highlight).id(k.id)
                             }
                         }
                     }

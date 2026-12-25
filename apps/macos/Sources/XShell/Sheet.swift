@@ -282,7 +282,7 @@ struct SheetView: View {
             ForEach(Array(vm.sections.filter { !$0.rows.isEmpty }.enumerated()), id: \.offset) { _, s in
                 VStack(alignment: .leading, spacing: Tokens.space2) {
                     if !s.title.isEmpty { Text(s.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader) }
-                    ForEach(s.rows) { r in SheetRowView(row: r, send: act) }
+                    ForEach(keyed(s.rows, \.id)) { SheetRowView(row: $0.row, send: act) }
                 }
             }
         }

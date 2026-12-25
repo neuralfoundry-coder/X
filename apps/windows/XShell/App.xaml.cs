@@ -244,7 +244,7 @@ public sealed class Router : IDisposable
             case "set_theme":
                 Ui.SetTheme(r.Theme switch { "light" => ElementTheme.Light, "dark" => ElementTheme.Dark, _ => ElementTheme.Default });
                 break;
-            case "quit": app.Quit(); break;
+            case "quit" or "quit_for_good": app.Quit(); break;
             case "restart": app.Restart(); break;
         }
     }

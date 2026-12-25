@@ -48,6 +48,13 @@ private func kickstart() -> Bool {
     return p.terminationStatus == 0
 }
 
+/// 크래시 재시작을 맡는 LaunchAgent. 로그인 시 실행은 이것이 아니라 `SMAppService.mainApp`이 맡는다.
+private let agentService = SMAppService.agent(plistName: "\(bundleID).plist")
+
+func unregisterAgent() {
+    do { try agentService.unregister() } catch { NSLog("X: 에이전트 등록을 지우지 못함 \(error)") }
+}
+
 /// 사용자가 직접 연 사본이면 launchd 사본에 URL을 넘기고 true. 이 사본이 계속 돌아야 하면 false.
 func handOffToLaunchd(urls: [IncomingURL]) -> Bool {
     guard Bundle.main.bundleURL.pathExtension == "app", !launchedByLaunchd else { return false }
@@ -55,7 +62,7 @@ func handOffToLaunchd(urls: [IncomingURL]) -> Bool {
         forward(urls, to: other.processIdentifier)
         return true
     }
-    let agent = SMAppService.agent(plistName: "\(bundleID).plist")
+    let agent = agentService
     if agent.status != .enabled { try? agent.register() }
     var started = agent.status == .enabled && kickstart()
     if agent.status == .enabled && !started {

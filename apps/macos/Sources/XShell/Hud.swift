@@ -40,10 +40,12 @@ final class HudController {
         bar.minValue = 0
         bar.maxValue = 1
         bar.widthAnchor.constraint(equalToConstant: Tokens.hudMinWidth / 2).isActive = true
-        button.bezelStyle = .inline
+        button.bezelStyle = .push
+        button.controlSize = .small
         button.target = self
         button.action = #selector(tap)
-        secondButton.bezelStyle = .inline
+        secondButton.bezelStyle = .push
+        secondButton.controlSize = .small
         secondButton.target = self
         secondButton.action = #selector(tapSecond)
         let row = NSStackView(views: [icon, label, bar, button, secondButton])

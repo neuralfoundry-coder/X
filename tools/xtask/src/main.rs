@@ -563,6 +563,7 @@ fn bundle() -> Result<()> {
   <key>CFBundleName</key><string>{APP_NAME}</string>
   <key>CFBundleDisplayName</key><string>{APP_NAME}</string>
   <key>CFBundleExecutable</key><string>{APP_NAME}</string>
+  <key>CFBundleIconFile</key><string>X</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>{version}</string>
   <key>CFBundleVersion</key><string>{version}</string>
@@ -596,8 +597,19 @@ fn bundle() -> Result<()> {
             SERVICES.iter().map(|(_, titles, _)| format!("\"{}\" = \"{}\";\n", titles[1], titles[column])).collect();
         fs::write(dir.join("ServicesMenu.strings"), lines)?;
     }
-    // 크래시 재시작용 LaunchAgent (07 §3.3: launchd KeepAlive). SMAppService.agent로 등록한다.
-    let agent = format!(
+    fs::copy(root().join("design/icons/X.icns"), res.join("X.icns"))?;
+    let agent = agent_plist();
+    fs::write(agents.join(format!("{BUNDLE_ID}.plist")), agent)?;
+    fs::write(app.join("Contents/PkgInfo"), "APPL????")?;
+    eprintln!("번들: {}", app.display());
+    Ok(())
+}
+
+/// 크래시 재시작용 LaunchAgent (07 §3.3: launchd KeepAlive). SMAppService.agent로 등록한다.
+/// `KeepAlive`는 `RunAtLoad`를 암시하므로 `AfterInitialDemand`가 있어야 로그인할 때 저절로 켜지지 않는다.
+/// 로그인 시 실행은 사용자가 끌 수 있는 `SMAppService.mainApp`이 맡는다 (FR-SET-007).
+fn agent_plist() -> String {
+    format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -605,18 +617,14 @@ fn bundle() -> Result<()> {
   <key>Label</key><string>{BUNDLE_ID}</string>
   <key>BundleProgram</key><string>Contents/MacOS/{APP_NAME}</string>
   <key>AssociatedBundleIdentifiers</key><array><string>{BUNDLE_ID}</string></array>
-  <key>RunAtLoad</key><true/>
-  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>RunAtLoad</key><false/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/><key>AfterInitialDemand</key><true/></dict>
   <key>ProcessType</key><string>Interactive</string>
   <key>ThrottleInterval</key><integer>1</integer>
 </dict>
 </plist>
 "#
-    );
-    fs::write(agents.join(format!("{BUNDLE_ID}.plist")), agent)?;
-    fs::write(app.join("Contents/PkgInfo"), "APPL????")?;
-    eprintln!("번들: {}", app.display());
-    Ok(())
+    )
 }
 
 fn identity() -> String {
@@ -700,6 +708,14 @@ mod tests {
     use super::*;
 
     /// 선언한 문서 형식과 서비스가 모듈·셸과 맞고, plist로 읽힌다.
+    /// 로그인할 때 켜는 것은 사용자가 끌 수 있는 로그인 항목뿐이고, LaunchAgent는 크래시만 되살린다.
+    #[test]
+    fn fr_set_007_launch_agent_does_not_start_at_login() {
+        let p = agent_plist();
+        assert!(p.contains("<key>RunAtLoad</key><false/>"));
+        assert!(p.contains("<key>SuccessfulExit</key><false/><key>AfterInitialDemand</key><true/>"));
+    }
+
     #[test]
     fn fr_arc_080_081_document_types_and_services() {
         let module = fs::read_to_string(root().join("crates/x-mod-archive/src/commands.rs")).unwrap();

@@ -152,7 +152,7 @@ enum AnyCodableValue: Codable, Hashable {
     var string: String { switch self { case .number(let d): return d == d.rounded() ? String(Int(d)) : String(d); case .string(let s): return s } }
 }
 
-struct SettingRowVm: Codable, Hashable, Identifiable {
+struct SettingRowVm: Codable, Hashable {
     var key: String
     var label: String
     var description: String
@@ -165,7 +165,23 @@ struct SettingRowVm: Codable, Hashable, Identifiable {
     var local: Bool?
     var base: String?
     var error: String?
-    var id: String { key }
+}
+
+/// 목록의 한 줄과 그 식별자. 정보 줄은 키가 비어 있어 키를 그대로 쓰면 SwiftUI가 모두 같은 줄로 보고
+/// 첫 줄을 되풀이해 그린다. 빈 키와 겹치는 키에는 순번을 붙인다.
+struct Keyed<T>: Identifiable {
+    var id: String
+    var row: T
+}
+
+func keyed<T>(_ rows: [T], _ key: (T) -> String) -> [Keyed<T>] {
+    var seen: [String: Int] = [:]
+    return rows.map { r in
+        let k = key(r)
+        let n = seen[k, default: 0]
+        seen[k] = n + 1
+        return Keyed(id: k.isEmpty || n > 0 ? "\(k)#\(n)" : k, row: r)
+    }
 }
 
 struct SettingSectionVm: Codable, Hashable { var title: String; var rows: [SettingRowVm] }

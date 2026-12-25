@@ -409,6 +409,13 @@ fn title_of(a: &Agent, command: &str) -> String {
     reg.get(&CommandId::new(command)).map_or(command.into(), |e| a.localizer.render(&e.spec.title))
 }
 
+/// 설정 창에서 쓰는 이름. 이름이 없는 항목(스니펫, 규칙 따위)은 주소를 그대로 보인다.
+fn setting_name(a: &Agent, key: &str) -> String {
+    let k = format!("settings.key.{key}");
+    let t = a.localizer.text(&k);
+    if t == k { key.into() } else { format!("{t} ({key})") }
+}
+
 fn item_row(a: &Agent, n: usize, i: &Item) -> SettingRowVm {
     let t = |k: &str| a.localizer.text(&format!("import.{k}"));
     let os = a.manager.env().platform.os;
@@ -419,7 +426,7 @@ fn item_row(a: &Agent, n: usize, i: &Item) -> SettingRowVm {
         // 스니펫 본문처럼 긴 값은 한 줄로 줄인다.
         _ => v.to_string().replace('\n', " ").chars().take(120).collect(),
     };
-    let label = i.command().map_or_else(|| i.plan.label(), |c| title_of(a, c));
+    let label = i.command().map_or_else(|| setting_name(a, &i.plan.label()), |c| title_of(a, c));
     let mut desc = vec![show(&i.plan.value), t(if i.approx { "approx" } else { "exact" })];
     if let Some(old) = &i.plan.current {
         desc.push(a.localizer.render(&LocalizedText::new("import.overwrites").arg("old", show(old))));

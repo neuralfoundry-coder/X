@@ -297,7 +297,7 @@ impl Shell {
                 style::force(&theme);
                 self.status.redraw();
             }
-            ShellRequest::Quit => self.app.quit(),
+            ShellRequest::Quit | ShellRequest::QuitForGood => self.app.quit(),
             ShellRequest::Restart => {
                 self.restart.set(true);
                 self.app.quit();

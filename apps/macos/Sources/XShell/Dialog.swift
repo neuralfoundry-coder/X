@@ -53,10 +53,10 @@ struct DialogView: View {
                 }
                 if !vm.sections.isEmpty {
                     Form {
-                        ForEach(vm.sections, id: \.self) { s in
+                        ForEach(Array(vm.sections.enumerated()), id: \.offset) { _, s in
                             Section(s.title) {
-                                ForEach(s.rows) { r in
-                                    SettingRow(row: r, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run, record: record))
+                                ForEach(keyed(s.rows, \.key)) { k in
+                                    SettingRow(row: k.row, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run, record: record))
                                 }
                             }
                         }

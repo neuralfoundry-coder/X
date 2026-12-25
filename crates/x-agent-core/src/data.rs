@@ -967,7 +967,7 @@ pub async fn sheet_button(a: &Arc<Agent>, id: &str, b: &str) {
         }
         (UNINSTALL, "quit") => {
             a.views.close_sheet(a, id);
-            a.shell.request(ShellRequest::Quit);
+            a.shell.request(ShellRequest::QuitForGood);
         }
         _ => {
             let mut s = a.data.st.lock();

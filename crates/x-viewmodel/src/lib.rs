@@ -622,6 +622,8 @@ pub enum ShellRequest {
         theme: String,
     },
     Quit,
+    /// 제거를 마쳤다. 자동으로 되살리는 등록까지 지우고 끝낸다 (FR-SET-112).
+    QuitForGood,
     Restart,
 }
 
