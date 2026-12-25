@@ -125,6 +125,10 @@ pub struct SourceRule {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct SourcesCfg {
+    pub commands: SourceCfg,
+    pub calculator: SourceCfg,
+    /// 잠금·재시동 같은 시스템 동작 커맨드.
+    pub system: SourceCfg,
     pub apps: SourceCfg,
     pub files: SourceCfg,
     pub clipboard: SourceCfg,
@@ -143,8 +147,17 @@ impl SourcesCfg {
             max_in_root: c.max_in_root.unwrap_or(max),
         }
     }
+    pub fn commands(&self) -> SourceRule {
+        Self::rule(&self.commands, true, 100)
+    }
+    pub fn calculator(&self) -> SourceRule {
+        Self::rule(&self.calculator, true, 1)
+    }
+    pub fn system(&self) -> SourceRule {
+        Self::rule(&self.system, true, 100)
+    }
     pub fn apps(&self) -> SourceRule {
-        Self::rule(&self.apps, true, usize::MAX)
+        Self::rule(&self.apps, true, 100)
     }
     pub fn files(&self) -> SourceRule {
         Self::rule(&self.files, true, 5)

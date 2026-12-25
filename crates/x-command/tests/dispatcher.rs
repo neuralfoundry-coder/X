@@ -346,3 +346,26 @@ async fn fr_cmd_035_ignore_policy() {
     job.await.unwrap().unwrap();
     r.d.run(inv("t.job.polite", Origin::Cli)).await.expect("끝나면 다시 실행된다");
 }
+
+/// 목록을 훑으며(읽기 잠금) 커맨드마다 쓸 수 있는지 묻는 동안 다른 스레드가 목록을 고치려 해도 멈추지 않는다.
+#[tokio::test]
+async fn registry_reads_do_not_deadlock_with_a_waiting_writer() {
+    let r = rig();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let d = r.d.clone();
+    std::thread::spawn(move || {
+        let reg = d.registry();
+        let writer = {
+            let d = d.clone();
+            std::thread::spawn(move || d.set_absent("t", Vec::new()))
+        };
+        // 쓰기가 줄을 설 때까지 기다린다. 줄을 서면 보통 읽기는 더 들어오지 못한다.
+        std::thread::sleep(Duration::from_millis(200));
+        assert!(!writer.is_finished());
+        let ok = d.availability(&CommandId::new("t.level.set")).is_ok();
+        drop(reg);
+        writer.join().unwrap();
+        tx.send(ok).unwrap();
+    });
+    assert!(rx.recv_timeout(Duration::from_secs(5)).expect("교착"));
+}

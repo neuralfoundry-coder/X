@@ -87,9 +87,11 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(arg("sort", enum_kind(&["cpu", "memory"]))),
         CommandSpec::new("monitor.process.quit", "icon.monitor.process")
             .arg(arg("process", ArgKind::String).required())
+            .arg(arg("started", ArgKind::Int { min: None, max: None }))
             .risk(Risk::Confirm),
         CommandSpec::new("monitor.process.force-quit", "icon.monitor.process")
             .arg(arg("process", ArgKind::String).required())
+            .arg(arg("started", ArgKind::Int { min: None, max: None }))
             .risk(Risk::Confirm),
         CommandSpec::new("monitor.history.show", "icon.monitor.history")
             .arg(arg("metric", metric_kind()))

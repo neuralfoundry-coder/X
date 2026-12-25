@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Deserialize;
-use x_pal::FrameOrder;
 use x_pal::input::Mods;
+use x_pal::{DisplayId, FrameOrder};
 
 use crate::geom::{Gaps, GridSpan, parse_fraction};
 
@@ -406,6 +406,17 @@ impl WindowConfig {
 
     pub fn zone_set(&self, name: &str) -> Option<&ZoneSet> {
         self.zone_sets.iter().find(|s| s.name == name)
+    }
+
+    /// 디스플레이의 활성 세트. 고른 적이 없고 세트가 하나뿐이면 그것이고, 빈 이름은 꺼 둔 것이다.
+    /// 커맨드와 드래그 표가 함께 쓴다 (FR-WIN-040, 063).
+    pub fn active_zone_set(&self, active: &HashMap<DisplayId, String>, id: &DisplayId) -> Option<&ZoneSet> {
+        let only = self.zone_sets.first().filter(|_| self.zone_sets.len() == 1);
+        match active.get(id) {
+            Some(n) if n.is_empty() => None,
+            Some(n) => self.zone_set(n).or(only),
+            None => only,
+        }
     }
 
     /// 창 이벤트나 훅을 계속 구독해야 하는가 (§8.1 "로드").

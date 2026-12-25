@@ -93,6 +93,13 @@ pub trait Windows: Send + Sync {
     /// 위치와 크기를 요청한다. 실제 결과는 [`Windows::get`]으로 다시 읽어 검증한다.
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
+    /// 닫기 단추를 누른 것과 같다. 저장할지 묻는 것은 앱의 몫이다.
+    fn close(&self, _id: WindowId) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn minimize(&self, _id: WindowId) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     fn watch(&self, listener: Listener<WindowEvent>);
     /// 활성 앱 식별자. 창을 다루는 권한이 없어도 알 수 있는 OS는 따로 구현한다.
     fn frontmost_app(&self) -> PalResult<Option<String>> {
@@ -317,9 +324,9 @@ pub struct ProcessSample {
     pub name: String,
     /// 앱으로 묶을 때 쓰는 식별자.
     pub app_id: Option<String>,
-    /// 누적 CPU 시간 (나노초).
-    pub cpu_time_ns: u64,
-    pub resident_bytes: u64,
+    /// 누적 CPU 시간 (나노초). OS가 알려 주지 않으면(다른 사용자의 프로세스) 없다.
+    pub cpu_time_ns: Option<u64>,
+    pub resident_bytes: Option<u64>,
     /// 시작 시각 (유닉스 µs). PID 재사용을 가려낸다 (FR-MON-072).
     #[serde(default)]
     pub started_us: u64,
@@ -510,6 +517,8 @@ fn text_head(buf: &[u8]) -> Option<String> {
 pub trait FileSearch: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
+    /// 진행 중인 질의를 멈춘다 (FR-LAU-021). 답은 버려도 되는 것이다.
+    fn cancel(&self) {}
     fn open(&self, path: &str) -> PalResult<()>;
     fn reveal(&self, path: &str) -> PalResult<()>;
     /// 기본 편집기에서 그 줄을 연다 (FR-SET-066). 방법을 모르는 편집기면 아무것도 열지 않고 `Unsupported`.

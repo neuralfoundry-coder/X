@@ -20,7 +20,7 @@ const QUIET: &str =
 type Module = Arc<dyn ModuleInstance>;
 
 async fn start(h: &Harness, cfg: &str) -> Module {
-    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    let m = MonitorModule.start(h.ctx("monitor", &common::with_widgets(cfg))).await.expect("start");
     *h.core.instance.lock() = Some(m.clone());
     m
 }
@@ -37,7 +37,14 @@ async fn intent(m: &Module, id: &str, value: &str) -> CmdResult {
 }
 
 fn proc_(pid: i32, name: &str, started_us: u64) -> ProcessSample {
-    ProcessSample { pid, name: name.into(), started_us, resident_bytes: 1 << 20, ..Default::default() }
+    ProcessSample {
+        pid,
+        name: name.into(),
+        started_us,
+        cpu_time_ns: Some(0),
+        resident_bytes: Some(1 << 20),
+        ..Default::default()
+    }
 }
 
 /// 매초 `busy`% 바쁜 CPU.
@@ -74,7 +81,7 @@ async fn fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top() {
                 CpuTicks { user: w.cpu.per_core[0].user + 90, idle: w.cpu.per_core[0].idle + 10, ..Default::default() };
             w.cpu.per_core[1] =
                 CpuTicks { user: w.cpu.per_core[1].user + 30, idle: w.cpu.per_core[1].idle + 70, ..Default::default() };
-            w.processes[3].cpu_time_ns += 500_000_000;
+            *w.processes[3].cpu_time_ns.as_mut().unwrap() += 500_000_000;
         });
         burn(&h, 60);
         advance_ms(1_000).await;
@@ -442,6 +449,34 @@ async fn fr_mon_062_alert_posts_with_top_processes() {
     assert_eq!(log, ["cleared", "fired"]);
 }
 
+/// FR-MON-064: 판정을 그만둔 알림은 신호와 OS 알림에서 바로 빠진다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_064_dropped_alerts_leave_the_signal() {
+    for way in ["disable", "remove", "rename", "config", "pro", "pause", "sampling"] {
+        let h = Harness::new();
+        h.pro();
+        let cfg = format!("{QUIET}{HOT}").replace("for = \"30s\"\n", "");
+        let m = start(&h, &cfg).await;
+        run(&m, "monitor.alert.edit", &[], Origin::Palette).await.unwrap();
+        for _ in 0..3 {
+            burn(&h, 95);
+            advance_ms(5_000).await;
+        }
+        assert_eq!(h.env.bus.get("monitor.alert.active"), Some(json!(["busy"])), "{way}");
+        match way {
+            "disable" => drop(intent(&m, "alert:busy", "false").await.unwrap()),
+            "remove" => drop(intent(&m, "alert-remove:busy", "").await.unwrap()),
+            "rename" => drop(intent(&m, "alert-set:busy:name", "busier").await.unwrap()),
+            "config" => m.on_config_changed(&toml::from_str(QUIET).unwrap()).await.unwrap(),
+            "pro" => h.env.bus.set(x_core::module::SIGNAL_PRO, json!(false)),
+            "pause" => drop(run(&m, "monitor.alert.pause", &[], Origin::Palette).await.unwrap()),
+            _ => drop(run(&m, "monitor.sampling.pause", &[], Origin::Palette).await.unwrap()),
+        }
+        settle().await;
+        assert_eq!(h.env.bus.get("monitor.alert.active"), Some(json!([])), "{way}");
+    }
+}
+
 /// 알림을 보낼 수 없으면 HUD로 알린다. Free에서는 판정하지 않는다.
 #[tokio::test(start_paused = true)]
 async fn fr_mon_060_blocked_notifications_fall_back_to_hud() {
@@ -598,6 +633,66 @@ async fn fr_mon_072_confirm_and_pid_reuse() {
     assert!(h.fake.calls().contains(&Call::Terminate(100, true)));
 }
 
+/// FR-MON-072: 확인을 묻기 전에 대상을 시작 시각으로 고정한다. 그 사이 PID가 재사용되면 종료하지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_072_confirmed_target_is_pinned() {
+    let h = Harness::new();
+    h.fake.with(|w| w.processes = vec![proc_(100, "target", 5), proc_(101, "other", 6)]);
+    let m = start(&h, QUIET).await;
+    let ask = |pid: &str| {
+        Invocation::new("monitor.process.force-quit", Origin::Palette).with_arg("process", ArgValue::Str(pid.into()))
+    };
+    let killed = |h: &Harness| h.fake.calls().iter().filter(|c| matches!(c, Call::Terminate(..))).count();
+    let (mut reused, mut same, mut absent) = (ask("100"), ask("101"), ask("102"));
+    for i in [&mut reused, &mut same, &mut absent] {
+        m.pin(i).await;
+    }
+    assert_eq!(reused.str_arg("process"), Some("target"), "확인 문구에 이름이 보인다");
+    // 확인 창이 떠 있는 동안 100번이 다른 프로세스로 넘어가고 102번이 생겼다. 이름이 같아도 다른 것이다.
+    h.fake.with(|w| {
+        w.processes[0] = proc_(100, "target", 9);
+        w.processes.push(proc_(102, "newcomer", 9));
+    });
+    assert!(m.handle(reused).await.is_err());
+    assert!(m.handle(absent).await.is_err());
+    assert_eq!(killed(&h), 0);
+    m.handle(same).await.unwrap();
+    assert!(h.fake.calls().contains(&Call::Terminate(101, true)));
+}
+
+/// 확인을 띄우려고 연 프로세스 목록도 갱신된다.
+#[tokio::test(start_paused = true)]
+async fn confirm_sheet_keeps_the_list_live() {
+    let h = Harness::new();
+    h.fake.with(|w| w.processes = vec![proc_(100, "a", 5)]);
+    let m = start(&h, QUIET).await;
+    intent(&m, "quit:100:5", "").await.unwrap();
+    assert_eq!(m.status()["groups"], json!(["processes"]));
+}
+
+/// FR-MON-018: 읽지 못한 프로세스 값은 0이 아니라 값 없음으로 보인다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_018_unreadable_process_is_not_zero() {
+    let h = Harness::new();
+    let hidden = ProcessSample {
+        cpu_time_ns: None,
+        resident_bytes: None,
+        owner: ProcessOwner::Other,
+        ..proc_(100, "root-daemon", 1)
+    };
+    h.fake.with(|w| w.processes = vec![hidden, proc_(101, "mine", 1)]);
+    let m = start(&h, QUIET).await;
+    run(&m, "monitor.process.show", &[], Origin::Palette).await.unwrap();
+    advance_ms(3_000).await;
+    let vm = h.view("sheet").unwrap();
+    let texts = |id: &str| {
+        let r = section(&vm, id).unwrap();
+        format!("{} {}", r["value"].as_str().unwrap(), r["subtitle"].as_str().unwrap())
+    };
+    assert!(texts("proc:101").contains("0.0%"));
+    assert!(!texts("proc:100").contains('0'), "{}", texts("proc:100"));
+}
+
 /// FR-MON-073: 필수 프로세스와 다른 사용자의 프로세스에는 종료를 주지 않고, 권한 오류는 이유를 보인다.
 #[tokio::test(start_paused = true)]
 async fn fr_mon_073_protected_processes() {
@@ -695,7 +790,7 @@ async fn fr_mon_085_runner_source_memory() {
 async fn fr_mon_090_receipt_lists_modules_and_processes() {
     let h = Harness::new();
     let me = std::process::id() as i32;
-    h.fake.with(|w| w.processes = vec![ProcessSample { cpu_time_ns: 3_000_000_000, ..proc_(me, "x-agent", 1) }]);
+    h.fake.with(|w| w.processes = vec![ProcessSample { cpu_time_ns: Some(3_000_000_000), ..proc_(me, "x-agent", 1) }]);
     let m = start(&h, QUIET).await;
     h.accounting.account("settings").wakeup();
     run(&m, "monitor.receipt.show", &[], Origin::Palette).await.unwrap();

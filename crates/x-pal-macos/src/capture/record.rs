@@ -24,9 +24,9 @@ use parking_lot::Mutex;
 use x_pal::*;
 
 use super::image::{rasterize, rect, srgb, to_cg};
-use super::mix::{Mixer, Timeline, to_stereo};
 use super::sck::{Moved, Picks, sck_error, source, window_frame};
 use super::video::{Encoder, EncoderSpec, fit_size, ns_error, wait, with_bgra};
+use x_pal::capture_mix::{Mixer, Timeline, to_stereo};
 
 /// 물결이 퍼지는 시간과 키 표기가 남는 시간.
 const RIPPLE_S: f64 = 0.5;
@@ -82,7 +82,6 @@ struct Session {
     fps: f64,
     system_audio: bool,
     window: Option<u32>,
-    checked: f64,
     /// 스트림이 끝난 이유. 한 번만 알린다.
     ended: bool,
     ticking: bool,
@@ -310,22 +309,11 @@ impl Shared {
                 });
             }
         }
-        self.check_window();
     }
 
-    /// 창이 닫히면 스트림은 조용히 멈춘다. 표본이 오는 김에 1초에 한 번 확인한다.
+    /// 창이 닫히면 스트림은 조용히 멈추고 표본도 오지 않는다. 그래서 표본과 상관없이 확인한다.
     fn check_window(&self) {
-        let t = now();
-        let id = {
-            let mut st = self.st.lock();
-            match st.window {
-                Some(id) if t - st.checked >= 1.0 => {
-                    st.checked = t;
-                    id
-                }
-                _ => return,
-            }
-        };
+        let Some(id) = self.st.lock().window else { return };
         if window_frame(id).is_none() {
             self.end(RecordEvent::TargetGone);
         }
@@ -514,7 +502,6 @@ pub fn start(picks: &Picks, spec: RecordSpec, events: Listener<RecordEvent>) -> 
             fps: f64::from(spec.fps),
             system_audio: spec.system_audio,
             window,
-            checked: now(),
             ended: false,
             ticking: false,
         }),
@@ -602,6 +589,10 @@ impl MacRecording {
 }
 
 impl Recording for MacRecording {
+    fn check(&self) {
+        self.shared.check_window();
+    }
+
     fn pause(&self) -> PalResult<()> {
         self.shared.st.lock().line.pause(now());
         Ok(())
@@ -692,7 +683,6 @@ mod tests {
             fps: 30.0,
             system_audio: sources > 0,
             window: None,
-            checked: 0.0,
             ended: false,
             ticking: false,
         }

@@ -292,7 +292,7 @@ fn low_power() -> bool {
     objc2_foundation::NSProcessInfo::processInfo().isLowPowerModeEnabled()
 }
 
-fn move_pointer(p: CGPoint) {
+pub(crate) fn move_pointer(p: CGPoint) {
     // SAFETY: 이벤트를 만들고 표식을 달아 게시한 뒤 해제한다. 표식 덕분에 우리 훅은 이 이벤트를 무시한다.
     unsafe {
         let e = CGEventCreateMouseEvent(std::ptr::null_mut(), kCGEventMouseMoved, p, 0);

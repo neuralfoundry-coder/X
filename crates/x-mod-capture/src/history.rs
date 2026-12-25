@@ -232,14 +232,13 @@ impl History {
         decode_png(&self.read_blob(r.thumb.as_ref().ok_or("no image")?)?)
     }
 
-    pub fn doc(&self, id: i64) -> Doc {
-        self.db
-            .get(id)
-            .ok()
-            .flatten()
-            .and_then(|r| self.unseal("doc", r.doc_enc.as_deref()?).ok())
-            .and_then(|b| serde_json::from_slice(&b).ok())
-            .unwrap_or_default()
+    /// 주석. 있는데 읽지 못하면 오류다: 가림이 빠진 채로 내보내면 안 된다.
+    pub fn doc(&self, id: i64) -> Result<Doc, String> {
+        let r = self.db.get(id).map_err(err)?.ok_or("not found")?;
+        match r.doc_enc {
+            Some(d) => serde_json::from_slice(&self.unseal("doc", &d)?).map_err(err),
+            None => Ok(Doc::default()),
+        }
     }
 
     fn set(&self, id: i64, col: CaptureColumn, purpose: &str, v: &[u8]) -> Result<(), String> {
@@ -406,7 +405,7 @@ mod tests {
         assert_eq!((e.title.as_str(), e.file.as_deref()), ("SECRET-TITLE", Some(Path::new("/SECRET-PATH/x.png"))));
         assert_eq!(h.image(id).unwrap(), img(7));
         assert_eq!(h.thumb(id).unwrap().w, 480);
-        assert_eq!(h.doc(id), doc, "FR-CAP-033: 주석을 다시 고칠 수 있다");
+        assert_eq!(h.doc(id).unwrap(), doc, "FR-CAP-033: 주석을 다시 고칠 수 있다");
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -461,7 +460,7 @@ mod tests {
         h.set_text(id, "a@b.com").unwrap();
         h.replace_original(id, &img(9)).unwrap();
         assert_eq!(h.image(id).unwrap(), img(9));
-        assert_eq!(h.doc(id), Doc::default());
+        assert_eq!(h.doc(id).unwrap(), Doc::default());
         assert!(h.list(&CaptureFilter::default(), "a@b.com", 0, 9).0.is_empty(), "옛 글자도 남지 않는다");
         assert_eq!(files(&d), 2);
         std::fs::write(d.join("blobs/capture/dead.tmp"), b"x").unwrap();

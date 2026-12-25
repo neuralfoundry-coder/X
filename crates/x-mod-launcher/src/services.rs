@@ -354,19 +354,22 @@ impl Shared {
     }
 
     /// 팔레트에서 고른 스니펫 (FR-LAU-090).
-    pub(crate) fn use_snippet(self: &Arc<Self>, name: &str, paste: bool) {
+    pub(crate) fn use_snippet(self: &Arc<Self>, name: &str, paste: bool, back: Option<String>) {
         let Some(sn) = self.snippets.read().items.iter().find(|s| s.name == name).cloned() else { return };
         let s = self.clone();
         self.ctx.tasks.spawn(async move {
             let Some(r) = s.render_snippet(&sn.body).await else { return };
             if !paste {
-                s.write_clipboard(text_clip(&r.text), false);
+                s.write_clipboard(text_clip(&r.text), false, None);
                 return;
             }
             // 팔레트가 숨고 이전 앱이 앞으로 올 때까지.
+            let returned = s.focus_returned(back).await;
             tokio::time::sleep(PASTE_DELAY).await;
             let text = r.text.clone();
-            if s.inject(Inject { text: r.text, cursor_back: r.cursor_back, ..Default::default() }).await.is_err() {
+            if !returned
+                || s.inject(Inject { text: r.text, cursor_back: r.cursor_back, ..Default::default() }).await.is_err()
+            {
                 s.write_clipboard_quiet(text_clip(&text)).await;
                 s.hud(HudKind::Warning, &LocalizedText::new("launcher.clipboard.paste_manually"));
             }
@@ -585,7 +588,7 @@ impl Shared {
         let s = self.clone();
         self.ctx.tasks.spawn(async move {
             match s.resolve_link(&l, &query).await {
-                Ok(url) => s.write_clipboard(text_clip(&url), false),
+                Ok(url) => s.write_clipboard(text_clip(&url), false, None),
                 Err(e) => s.hud(HudKind::Warning, &e),
             }
         });
@@ -599,6 +602,7 @@ impl Shared {
         // 팔레트를 막 닫았으면 이전 앱이 앞으로 올 때까지 기다린다.
         let recent = self.palette.lock().closed_at.is_some_and(|t| t.elapsed() < Duration::from_millis(300));
         if recent {
+            self.focus_returned(self.take_return_to()).await;
             tokio::time::sleep(PASTE_DELAY).await;
         }
         let state = self.ctx.blocking(|p| p.text.input_state()).await.unwrap_or_default();

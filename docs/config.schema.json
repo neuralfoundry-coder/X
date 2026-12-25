@@ -1013,6 +1013,28 @@
                 "in_root": {
                   "default": true,
                   "type": "boolean"
+                },
+                "max_in_root": {
+                  "default": 100,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "calculator": {
+              "additionalProperties": true,
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "in_root": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "max_in_root": {
+                  "default": 1,
+                  "type": "integer"
                 }
               },
               "type": "object"
@@ -1027,6 +1049,28 @@
                 "in_root": {
                   "default": false,
                   "type": "boolean"
+                },
+                "max_in_root": {
+                  "default": 3,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "commands": {
+              "additionalProperties": true,
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "in_root": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "max_in_root": {
+                  "default": 100,
+                  "type": "integer"
                 }
               },
               "type": "object"
@@ -1098,6 +1142,24 @@
                 },
                 "max_in_root": {
                   "default": 5,
+                  "type": "integer"
+                }
+              },
+              "type": "object"
+            },
+            "system": {
+              "additionalProperties": true,
+              "properties": {
+                "enabled": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "in_root": {
+                  "default": true,
+                  "type": "boolean"
+                },
+                "max_in_root": {
+                  "default": 100,
                   "type": "integer"
                 }
               },
@@ -1518,7 +1580,7 @@
                   "type": "integer"
                 },
                 "enabled": {
-                  "default": true,
+                  "default": false,
                   "type": "boolean"
                 },
                 "style": {
@@ -1634,7 +1696,7 @@
                   "type": "integer"
                 },
                 "enabled": {
-                  "default": true,
+                  "default": false,
                   "type": "boolean"
                 },
                 "style": {
@@ -1661,7 +1723,7 @@
                   "type": "integer"
                 },
                 "enabled": {
-                  "default": true,
+                  "default": false,
                   "type": "boolean"
                 },
                 "style": {

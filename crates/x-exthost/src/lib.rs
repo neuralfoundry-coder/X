@@ -12,7 +12,6 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Read;
-use std::os::fd::OwnedFd;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, mpsc};
 use std::time::Duration;
@@ -20,7 +19,7 @@ use std::time::Duration;
 use wasmtime::component::{Component, HasSelf, Linker};
 use wasmtime::{Config, Engine, ResourceLimiter, Store, Trap, UpdateDeadline};
 use x_ipc::ext::{Answer, Ask, Call, Event, Fault, FromHost, Item, Limits, MAX_COMPONENT, ToHost, View};
-use x_ipc::{FrameError, PROTOCOL_VERSION, Receiver, Sender};
+use x_ipc::{FrameError, Handle, PROTOCOL_VERSION, Receiver, Sender};
 
 mod bindings {
     wasmtime::component::bindgen!({ world: "extension", path: "wit" });
@@ -191,7 +190,7 @@ struct Running {
 }
 
 impl Running {
-    fn open(shared: Arc<Shared>, ext: u32, limits: Limits, file: OwnedFd) -> Result<Self, Fault> {
+    fn open(shared: Arc<Shared>, ext: u32, limits: Limits, file: Handle) -> Result<Self, Fault> {
         let mut bytes = Vec::new();
         File::from(file).take(MAX_COMPONENT + 1).read_to_end(&mut bytes).map_err(|_| Fault::BadComponent)?;
         if bytes.len() as u64 > MAX_COMPONENT {
@@ -263,7 +262,7 @@ impl Running {
 fn run_extension(
     shared: Arc<Shared>,
     (id, ext, limits): (u32, u32, Limits),
-    file: OwnedFd,
+    file: Handle,
     jobs: mpsc::Receiver<(u32, Call)>,
 ) {
     let tx = shared.tx.clone();

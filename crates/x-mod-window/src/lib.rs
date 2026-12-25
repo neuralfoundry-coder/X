@@ -64,8 +64,10 @@ fn app_blocked(e: &CommandError) -> bool {
 }
 
 /// 창 관리 모듈 팩토리.
-#[derive(Debug, Default, Clone, Copy)]
-pub struct WindowModule;
+#[derive(Debug, Default, Clone)]
+pub struct WindowModule {
+    relay: drag::Relay,
+}
 
 #[async_trait]
 impl ModuleFactory for WindowModule {
@@ -106,7 +108,7 @@ impl ModuleFactory for WindowModule {
         });
         inner.publish_ignore();
         inner.publish_layouts();
-        inner.start_events();
+        inner.start_events(&self.relay);
         inner.refresh_drag(true).await;
         Ok(Arc::new(WindowInstance(inner)))
     }
@@ -125,6 +127,8 @@ struct WinMem {
     /// 자유 프레임: X가 처음 배치하기 직전의 프레임.
     free: Option<Rect>,
     last: Option<Placement>,
+    /// 스냅이 아닌 창을 X가 마지막으로 옮겨 놓은 자리. 그대로 있으면 자유 프레임을 바꾸지 않는다.
+    moved: Option<Rect>,
 }
 
 #[derive(Debug, Default)]
@@ -139,6 +143,8 @@ struct State {
     active_sets: HashMap<DisplayId, String>,
 }
 
+/// 잠금 규칙: `state`, `cfg`, `drag`, `radial`, `auto`는 하나씩 짧게 잡는다. 겹쳐 잡는 경우는
+/// `state` → `cfg` 하나뿐이다. `drag`를 쥔 채 다른 것을 잡거나 `cfg`를 쥔 채 `state`를 잡으면 교착한다.
 struct Inner {
     ctx: ModuleContext,
     cfg: RwLock<WindowConfig>,
@@ -209,6 +215,9 @@ impl Inner {
         F: FnOnce(&Platform) -> PalResult<T> + Send + 'static,
         T: Send + 'static,
     {
+        // 기다리는 쪽이 포기한 뒤에 시작하는 일은 하지 않는다. 실패로 알린 창이 뒤늦게 움직이면 안 된다.
+        let deadline = std::time::Instant::now() + PAL_TIMEOUT;
+        let f = move |p: &Platform| if std::time::Instant::now() < deadline { f(p) } else { Err(PalError::Timeout) };
         match tokio::time::timeout(PAL_TIMEOUT, self.ctx.blocking(f)).await {
             Ok(r) => r.map_err(CommandError::from),
             Err(_) => Err(CommandError::failed("error.pal.timeout")),
@@ -459,6 +468,7 @@ impl Inner {
         let mem = WinMem {
             free: if snapped && prev.free.is_some() { prev.free } else { Some(before) },
             last: Some(Placement { command: command.into(), position, result: applied.actual, cycle }),
+            moved: None,
         };
         self.state.lock().mem.insert(win.id, mem);
         Ok(applied)
@@ -481,7 +491,7 @@ impl Inner {
             let area = best_display(&displays, free).map(|d| d.work_area).unwrap_or(work);
             let target = push_inside(free, area);
             let applied = self.execute(&win, target, (Edge::Start, Edge::Start), area, quirk).await?;
-            self.state.lock().mem.insert(win.id, WinMem { free: prev.free, last: None });
+            self.state.lock().mem.insert(win.id, WinMem { free: prev.free, last: None, moved: None });
             return Ok(self.done(&win, prev, applied));
         }
 
@@ -573,8 +583,11 @@ impl Inner {
             None => (transfer(win.frame, from.work_area, to.work_area), (Edge::Start, Edge::Start), to.work_area),
         };
         let applied = self.execute(&win, target, anc, area, quirk).await?;
+        // X가 놓은 자리에 그대로 있을 때만 옛 자유 프레임을 잇는다. 사용자가 옮겼으면 지금 프레임이다.
+        let kept = snapped.is_some() || prev.moved.is_some_and(|r| r.approx_eq(&win.frame, CYCLE_TOL));
         let mem = WinMem {
-            free: prev.free.or(Some(win.frame)),
+            free: prev.free.filter(|_| kept).or(Some(win.frame)),
+            moved: snapped.is_none().then_some(applied.actual),
             last: snapped.map(|p| Placement { result: applied.actual, ..p }),
         };
         self.state.lock().mem.insert(win.id, mem);
@@ -700,12 +713,13 @@ impl ModuleInstance for WindowInstance {
     }
 
     fn status(&self) -> serde_json::Value {
+        let drag = self.0.drag.lock().status();
         let st = self.0.state.lock();
         json!({
             "remembered_windows": st.mem.len(),
             "ignore": self.0.effective_ignore_locked(&st),
             "active_zone_sets": st.active_sets,
-            "drag_snap": self.0.drag.lock().status(),
+            "drag_snap": drag,
         })
     }
 }

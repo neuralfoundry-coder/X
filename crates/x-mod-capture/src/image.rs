@@ -11,6 +11,16 @@ pub enum Format {
 }
 
 impl Format {
+    /// 형식이 담지 못하는 크기면 PNG로 바꾼다. 스크롤 캡처는 32,000 px까지 길어진다 (FR-CAP-007).
+    pub fn for_size(self, img: &PixelImage) -> Self {
+        let max = match self {
+            Self::Png => u32::MAX,
+            Self::Jpeg => 65_535,
+            Self::Webp => 16_383,
+        };
+        if img.w.max(img.h) > max { Self::Png } else { self }
+    }
+
     pub fn parse(s: &str) -> Option<Self> {
         Some(match s {
             "png" => Self::Png,

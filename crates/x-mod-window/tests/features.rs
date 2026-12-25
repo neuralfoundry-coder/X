@@ -109,7 +109,7 @@ async fn start_on(fake: Fake, config: &str) -> H {
     te.env.bus.set("config.dir", json!(dir));
     let cfg: toml::Table = config.parse().unwrap();
     *router.config.lock() = cfg.clone();
-    let inst = WindowModule.start(common::ctx("window", &te.env, toml::Value::Table(cfg))).await.unwrap();
+    let inst = WindowModule::default().start(common::ctx("window", &te.env, toml::Value::Table(cfg))).await.unwrap();
     let _ = router.inst.set(inst.clone());
     H { fake, inst, te, router, dir }
 }
@@ -484,7 +484,10 @@ async fn fr_win_063_zone_snap_uses_active_set() {
 #[tokio::test]
 async fn fr_win_040_modifier_layer_drops_into_zone() {
     let h = start(ZONES).await;
-    assert!(h.zone_at(1000, 200, "modifier").1.is_none(), "켜기 전에는 없다");
+    assert!(h.zone_at(1000, 200, "modifier").1.is_some(), "하나뿐인 세트는 고르지 않아도 쓴다 (커맨드와 같다)");
+    h.run("window.zone.activate", json!({ "set": "" })).await.unwrap();
+    assert!(h.zone_at(1000, 200, "modifier").1.is_none(), "끄면 없다");
+    assert!(h.run("window.zone.snap", json!({ "index": 1 })).await.is_err(), "커맨드도 같다");
     h.run("window.zone.activate", json!({ "set": "집" })).await.unwrap();
     assert_eq!(h.last_view("overlay.zones").unwrap()["modifiers"], json!(["shift"]));
     h.begin_drag(W1).await;
@@ -856,4 +859,119 @@ async fn focus_moves_to_nearest_window() {
     assert_eq!(d.result.unwrap()["window"], 2);
     let e = h.run("window.focus.up", json!({})).await;
     assert!(matches!(&e, Err(CommandError::Failed { reason }) if reason.key == "window.focus.none"), "{e:?}");
+}
+
+/// 상태 조회와 설정 변경이 겹쳐도 멈추지 않는다 (잠금 순서).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_win_024_status_and_table_rebuild_do_not_deadlock() {
+    let h = start("").await;
+    let (a, b, c) = (h.inst.clone(), h.inst.clone(), h.inst.clone());
+    let rebuild = |i: Arc<dyn ModuleInstance>| async move {
+        for _ in 0..300 {
+            i.on_config_changed(&toml::Value::Table(Default::default())).await.unwrap();
+        }
+    };
+    let status = tokio::task::spawn_blocking(move || (0..200_000).for_each(|_| drop(c.status())));
+    let all = async { tokio::join!(tokio::spawn(rebuild(a)), tokio::spawn(rebuild(b)), status) };
+    let (a, b, c) = tokio::time::timeout(Duration::from_secs(60), all).await.expect("교착");
+    a.and(b).and(c).unwrap();
+}
+
+/// FR-WIN-007: 누르기만 한 수식키 드래그는 기억을 지우지 않고, 사용자가 옮긴 뒤의 디스플레이 이동은 새로 기억한다.
+#[tokio::test]
+async fn fr_win_007_free_frame_survives_click_and_follows_user() {
+    let h = start("[modifier_drag]\nenabled = true\nmodifier = \"Ctrl+Alt\"").await;
+    h.run("window.snap.left-half", json!({})).await.unwrap();
+    h.pointer(PointerPhase::Down, 0, 500, 500, MOD);
+    h.pointer(PointerPhase::Up, 0, 500, 500, MOD);
+    settle().await;
+    h.run("window.snap.restore", json!({})).await.unwrap();
+    assert_eq!(h.fake.frame(W1), START, "누르기만 했다");
+
+    let fake = Fake::new(Profile::Macos);
+    fake.set_displays(two());
+    let h = start_on(fake, "").await;
+    h.run("window.snap.left-half", json!({})).await.unwrap();
+    let mine = Rect::new(300, 300, 700, 500);
+    h.fake.user_move(W1, mine);
+    h.run("window.display.next", json!({})).await.unwrap();
+    h.run("window.display.next", json!({})).await.unwrap();
+    h.run("window.snap.restore", json!({})).await.unwrap();
+    assert_eq!(h.fake.frame(W1), mine, "X가 옮기기 직전의 자리");
+}
+
+/// FR-WIN-038, 039: 쓰던 중에 OS 타일링이 켜지면 바로 멈추고 다시 묻는다. 앱 전환을 기다리지 않는다.
+#[tokio::test]
+async fn fr_win_039_os_tiling_turned_on_later_asks_again() {
+    let h = start("[drag]\nnative = \"x\"").await;
+    assert!(h.zone_at(0, 540, "base").1.is_some());
+    assert!(h.last_view("overlay.prompt").is_none());
+    h.fake.window_extra(|x| x.tiling.enabled = Some(true));
+    h.pointer(PointerPhase::Down, 0, 400, 210, Mods::NONE);
+    h.pointer(PointerPhase::Drag, 0, 420, 210, Mods::NONE);
+    until("질문", || h.last_view("overlay.prompt").is_some()).await;
+    h.fake.user_move(W1, Rect::new(220, 200, 800, 600));
+    settle().await;
+    assert_eq!(h.phase(), None, "OS 미리보기와 겹치지 않는다");
+    assert!(h.zone_at(0, 540, "base").1.is_none());
+    h.fake.activate("com.b");
+    settle().await;
+    let n = h.te.sink.views.lock().iter().filter(|(k, _)| k == "overlay.prompt").count();
+    assert_eq!(n, 1, "한 번만 묻는다");
+}
+
+/// FR-WIN-024: 작업 영역만 바뀐 것(Dock 크기)은 알림이 없으므로 끌기 시작할 때 표를 고친다.
+#[tokio::test]
+async fn fr_win_024_dock_resize_is_seen_when_drag_starts() {
+    let h = start("").await;
+    let (old, _) = h.zone_at(0, 540, "base");
+    h.fake.with(|w| w.displays[0].work_area.h -= 100);
+    h.begin_drag(W1).await;
+    assert_ne!(h.zone_at(0, 540, "base").0, old);
+    h.drop_at(0, 540, "base").await.unwrap();
+    assert_eq!(h.fake.frame(W1).h, 955);
+}
+
+/// FR-WIN-071, 072: 식별자가 앞선 창이 최소화돼 있어도 저장할 때 보이던 창에 맞춘다.
+#[tokio::test]
+async fn fr_win_072_minimized_window_does_not_take_the_place() {
+    let h = start("").await;
+    let r = Rect::new(400, 300, 500, 400);
+    h.fake.put_window(window(2, "com.b", Rect::new(9, 30, 300, 300)));
+    h.fake.put_window(window(3, "com.b", r));
+    h.fake.window_extra(|x| x.hidden.insert(WindowId(2)));
+    h.run("window.layout.save", json!({ "name": "m" })).await.unwrap();
+    h.fake.user_move(WindowId(3), Rect::new(10, 40, 600, 600));
+    let d = h.run("window.layout.apply", json!({ "name": "m" })).await.unwrap();
+    assert_eq!(d.result.unwrap()["skipped"], json!([]));
+    assert!(h.fake.frame(WindowId(3)).approx_eq(&r, 1));
+}
+
+/// FR-WIN-075: 도중에 취소하면 오류로 버리지 않고 옮긴 만큼으로 끝낸다. 그래야 되돌릴 수 있다.
+#[tokio::test]
+async fn fr_win_075_cancelled_apply_finishes_with_what_it_moved() {
+    let h = start("").await;
+    h.run("window.layout.save", json!({ "name": "c" })).await.unwrap();
+    let mut i = inv("window.layout.apply", json!({ "name": "c" }));
+    i.context.progress = x_core::Progress::new(Box::new(|_| {}));
+    i.context.progress.cancel();
+    let d = h.inst.handle(i).await.unwrap();
+    assert_eq!(d.result.unwrap()["moved"], 0, "취소한 뒤에는 옮기지 않는다");
+}
+
+/// 모듈을 껐다 켜도 구독이 쌓이지 않고, 새 인스턴스가 이벤트를 받는다.
+#[tokio::test]
+async fn fr_win_030_restart_does_not_pile_up_subscriptions() {
+    let fake = Fake::new(Profile::Macos);
+    let te = common::env(fake.platform(), None);
+    let module = WindowModule::default();
+    for _ in 0..3 {
+        let ctx = common::ctx("window", &te.env, toml::Value::Table(Default::default()));
+        let inst = module.start(ctx).await.unwrap();
+        assert_eq!(fake.with(|w| w.window_listeners.len()), 1);
+        te.sink.views.lock().clear();
+        fake.set_displays(two());
+        until("새 표", || te.sink.views.lock().iter().any(|(k, _)| k == "overlay.zones")).await;
+        inst.stop().await;
+    }
 }

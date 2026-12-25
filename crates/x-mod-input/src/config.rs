@@ -434,7 +434,7 @@ impl InputConfig {
     }
 }
 
-/// 커맨드로 바꾼 값. 설정 파일 쓰기 경로가 코어에 생기기 전까지 상태 저장소에 둔다.
+/// 예전 판이 커맨드로 바꾼 값을 상태 저장소에 두던 모양. 읽어서 설정 파일로 옮긴다.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Overlay {

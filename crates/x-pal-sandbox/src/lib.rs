@@ -13,8 +13,20 @@
 //! - macOS는 프로세스 메모리 상한(`RLIMIT_AS`)을 강제하지 않는다. 메모리는 형식별 해석기의 한도로 묶는다.
 //! - 커널과 `libSystem`의 취약점은 막지 못한다.
 //!
+//! Windows: 스스로 들어갈 수 없으므로 에이전트가 격리된 채로 띄운다([`win::spawn`]). [`enter`]는 그 안에 있는지 확인만
+//! 하고, 아니면 오류를 돌려줘 워커가 일을 시작하지 않게 한다.
+//! - 푸는 작업과 이미지: 권한이 하나도 없는 AppContainer. 네트워크와 사용자 파일을 열 수 없다.
+//! - 압축하는 작업: 원본 폴더를 읽어야 해서 쓰기만 막은 제한 토큰. 스테이징과 Everyone이 쓸 수 있는 곳에만 쓸 수 있다.
+//!   네트워크와 읽기는 막지 못한다. 이 작업은 사용자가 고른 파일을 압축할 뿐 형식을 해석하지 않는다.
+//! - 둘 다 Job 객체(프로세스 하나, 메모리 상한, 에이전트가 끝나면 함께 종료)와 완화 정책을 받는다.
+//!
 //! `unsafe`는 이 크레이트에서만 쓴다. 워커 본체와 압축 엔진은 `forbid(unsafe_code)`다.
 #![allow(unsafe_code)]
+
+#[cfg(any(windows, test))]
+mod parse;
+#[cfg(windows)]
+pub mod win;
 
 use std::path::PathBuf;
 
@@ -28,6 +40,8 @@ pub struct Access {
     /// 이미지를 해독한다. HEIC의 HEVC 해독을 맡는 시스템 서비스 하나에만 연결할 수 있다.
     /// 그 서비스는 따로 격리된 시스템 프로세스다.
     pub images: bool,
+    /// 원본 폴더를 훑어야 하는 작업(압축)이다. Windows는 이때만 읽기를 막지 않은 격리를 받아들인다.
+    pub walks: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -99,7 +113,12 @@ pub fn enter(access: &Access) -> Result<Isolation, String> {
     Err(msg)
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(windows)]
+pub fn enter(access: &Access) -> Result<Isolation, String> {
+    win::check(access.walks).map(Isolation::Isolated)
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 pub fn enter(_access: &Access) -> Result<Isolation, String> {
     #[cfg(unix)]
     limit_resources();
@@ -122,7 +141,7 @@ mod tests {
 
     #[test]
     fn fr_arc_071_profile_denies_by_default_and_escapes_paths() {
-        let a = Access { write: vec![PathBuf::from("/tmp/a\")(allow default)(\"")], read: vec![], images: false };
+        let a = Access { write: vec![PathBuf::from("/tmp/a\")(allow default)(\"")], ..Access::default() };
         let p = profile(&a).unwrap();
         assert!(p.starts_with("(version 1)\n(deny default)"));
         assert!(p.contains("\"/tmp/a\\\")(allow default)(\\\"\""));

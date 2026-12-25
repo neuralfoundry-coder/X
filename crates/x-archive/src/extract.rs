@@ -5,14 +5,10 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::io::{ErrorKind, Write};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-use rustix::fs::{
-    AtFlags, Mode, OFlags, Timespec, Timestamps, fchmod, futimens, linkat, mkdirat, openat, symlinkat, unlinkat,
-};
 use x_ipc::archive::{Limits, NameRules, Normalize, Problem, Question, Reason, Report};
 
 use crate::entry::{Error, Kind, RawEntry, Result};
@@ -20,6 +16,7 @@ use crate::formats::{Backend, Sink};
 use crate::input::Control;
 use crate::names::Codec;
 use crate::policy::{self, Item};
+use crate::sys::{self, Handle};
 
 /// 심볼릭 링크 대상의 최대 길이.
 const MAX_LINK: usize = 4096;
@@ -38,7 +35,7 @@ pub type Ask<'a> = &'a mut dyn FnMut(Question) -> Result<bool>;
 
 struct Extractor<'a> {
     /// 없으면 검사만 한다 (FR-ARC-018).
-    root: Option<&'a OwnedFd>,
+    root: Option<&'a Handle>,
     entries: &'a [RawEntry],
     items: &'a [Item],
     opts: &'a Options,
@@ -47,7 +44,7 @@ struct Extractor<'a> {
     accepted: bool,
     written: u64,
     /// 마지막으로 연 상위 폴더. 같은 폴더의 파일이 이어질 때 다시 열지 않는다.
-    parent: Option<(Vec<String>, OwnedFd)>,
+    parent: Option<(Vec<String>, Handle)>,
     file: Option<File>,
     link: Option<Vec<u8>>,
     /// 심볼릭 링크 대상. 형식이 내용으로 저장하면 읽을 때 채운다.
@@ -66,23 +63,14 @@ pub fn reason(e: &Error) -> Reason {
 }
 
 /// 권한: 소유자는 언제나 읽고 쓸 수 있고, 그룹·기타의 쓰기와 setuid·setgid·sticky는 뺀다 (FR-ARC-017, 076).
-fn file_mode(mode: Option<u32>) -> Mode {
+fn file_mode(mode: Option<u32>) -> u32 {
     let m = mode.filter(|m| m & 0o777 != 0).unwrap_or(0o644);
-    Mode::from_raw_mode((m & 0o755 | 0o600) as _)
-}
-
-fn times(t: i64) -> Timestamps {
-    let ts = Timespec { tv_sec: t, tv_nsec: 0 };
-    Timestamps { last_access: ts, last_modification: ts }
-}
-
-fn open_dir(at: BorrowedFd<'_>, name: &str) -> rustix::io::Result<OwnedFd> {
-    openat(at, name, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::empty())
+    m & 0o755 | 0o600
 }
 
 impl Extractor<'_> {
     /// 폴더를 만들며 내려가 핸들을 돌려준다.
-    fn dir(&mut self, root: &OwnedFd, parts: &[String]) -> Result<OwnedFd> {
+    fn dir(&mut self, root: &Handle, parts: &[String]) -> Result<Handle> {
         if let Some((p, fd)) = &self.parent
             && p == parts
         {
@@ -90,17 +78,13 @@ impl Extractor<'_> {
         }
         let mut at = root.try_clone()?;
         for p in parts {
-            match mkdirat(&at, p.as_str(), Mode::from_raw_mode(0o755)) {
-                Ok(()) | Err(rustix::io::Errno::EXIST) => {}
-                Err(e) => return Err(e.into()),
-            }
-            at = open_dir(at.as_fd(), p)?;
+            at = sys::make_dir(&at, p)?;
         }
         self.parent = Some((parts.to_vec(), at.try_clone()?));
         Ok(at)
     }
 
-    fn split<'p>(&mut self, root: &OwnedFd, parts: &'p [String]) -> Result<(OwnedFd, &'p str)> {
+    fn split<'p>(&mut self, root: &Handle, parts: &'p [String]) -> Result<(Handle, &'p str)> {
         let (last, dir) = parts.split_last().ok_or_else(|| Error::corrupt("empty path"))?;
         Ok((self.dir(root, dir)?, last))
     }
@@ -168,9 +152,9 @@ impl Extractor<'_> {
             let items = self.items;
             let (from_dir, from_name) = self.split(root, &from)?;
             let (dir, name) = self.split(root, &items[i].parts)?;
-            match linkat(&from_dir, from_name, &dir, name, AtFlags::empty()) {
+            match sys::hard_link(&from_dir, from_name, &dir, name) {
                 Ok(()) => self.created(i),
-                Err(rustix::io::Errno::NOSPC) => return Err(Error::NoSpace),
+                Err(e) if e.kind() == ErrorKind::StorageFull => return Err(Error::NoSpace),
                 Err(_) => self.reject(i, Reason::Unreadable),
             }
         }
@@ -203,9 +187,10 @@ impl Extractor<'_> {
                 continue;
             };
             let (dir, name) = self.split(root, &items[i].parts)?;
-            match symlinkat(target.replace('\\', "/").as_str(), &dir, name) {
+            match sys::symlink(&target.replace('\\', "/"), &dir, name) {
                 Ok(()) => self.created(i),
-                Err(rustix::io::Errno::NOSPC) => return Err(Error::NoSpace),
+                Err(e) if e.kind() == ErrorKind::StorageFull => return Err(Error::NoSpace),
+                Err(e) if e.kind() == ErrorKind::Unsupported => self.reject(i, Reason::SpecialFile),
                 Err(_) => self.reject(i, Reason::Unreadable),
             }
         }
@@ -234,10 +219,10 @@ impl Extractor<'_> {
                 continue;
             }
             if let Some(m) = self.entries[i].mode {
-                let _ = fchmod(&d, Mode::from_raw_mode((m & 0o755 | 0o700) as _));
+                let _ = sys::set_mode(&d, m & 0o755 | 0o700);
             }
             if let Some(t) = self.entries[i].mtime {
-                let _ = futimens(&d, &times(t));
+                let _ = sys::set_time(&d, t);
             }
         }
         Ok(())
@@ -257,8 +242,7 @@ impl Sink for Extractor<'_> {
         let Some(root) = self.root else { return Ok(()) };
         let items = self.items;
         let (dir, name) = self.split(root, &items[i].parts)?;
-        let flags = OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        self.file = Some(openat(&dir, name, flags, Mode::from_raw_mode(0o600))?.into());
+        self.file = Some(sys::create_new(&dir, name, 0o600)?);
         Ok(())
     }
 
@@ -292,7 +276,7 @@ impl Sink for Extractor<'_> {
             {
                 let items = self.items;
                 let (dir, name) = self.split(root, &items[i].parts)?;
-                unlinkat(&dir, name, AtFlags::empty())?;
+                sys::remove_file(&dir, name)?;
             }
             self.link = None;
             self.reject(i, reason(&e));
@@ -303,9 +287,9 @@ impl Sink for Extractor<'_> {
             return Ok(());
         }
         if let Some(f) = file {
-            fchmod(&f, file_mode(self.entries[i].mode))?;
+            sys::set_mode(&f, file_mode(self.entries[i].mode))?;
             if let Some(t) = self.entries[i].mtime {
-                let _ = futimens(&f, &times(t));
+                let _ = sys::set_time(&f, t);
             }
         }
         let items = self.items;
@@ -322,7 +306,7 @@ pub fn extract(
     backend: &mut dyn Backend,
     entries: &[RawEntry],
     items: &[Item],
-    root: Option<&OwnedFd>,
+    root: Option<&Handle>,
     opts: &Options,
     ctl: &Arc<Control>,
     ask: Ask<'_>,

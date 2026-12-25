@@ -428,6 +428,34 @@ async fn fr_inp_040_pointer_speed_from_config() {
     a.shutdown();
 }
 
+/// 입력 커맨드가 바꾼 값은 실제 설정 파일에 남고, 뒤에 설정에서 바꾼 값이 이긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_010_commands_write_the_config_file() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("input-write");
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    let file = dirs.config.join("config.toml");
+    let src = "# 메모\n[window]\ngap = 4\n\n[[input.scheme]]\nname = \"mouse\"\nif = { device-class = \"mouse\" }\n\
+               [input.scheme.scroll]\nspeed = 2.0\n";
+    std::fs::write(&file, src).unwrap();
+    let (a, _) = start_with(&fake, dirs).await;
+    let run = async |id: &str, args| a.invoke_async(id, args, Origin::Panel, false).await.unwrap();
+    run("input.scheme.toggle", serde_json::json!({"name": "mouse"})).await;
+    run("input.exception.toggle", serde_json::json!({"app": "com.example.a"})).await;
+    run("input.pointer.set", serde_json::json!({"speed": 0.3})).await;
+    let doc: toml::Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
+    let scheme = &doc["input"]["scheme"][0];
+    assert_eq!(scheme["enabled"].as_bool(), Some(false));
+    assert_eq!(scheme["scroll"]["speed"].as_float(), Some(2.0));
+    assert_eq!(doc["input"]["exceptions"][0].as_str(), Some("com.example.a"));
+    assert_eq!(doc["window"]["gap"].as_integer(), Some(4));
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.3));
+    run("input.pointer.set", serde_json::json!({"speed": 0.7})).await;
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.7));
+    assert!(a.config().issues().iter().all(|i| !i.is_error()));
+    a.shutdown();
+}
+
 /// FR-SET-053: 구획 초기화는 확인을 받고, "일반"과 단축키 화면에서도 실제로 되돌린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_053_section_reset() {
@@ -635,6 +663,34 @@ async fn fr_cmd_042_trust_by_source_and_revoke() {
     );
     settle().await;
     assert!(matches!(cli(NONE()).await, Err(x_core::CommandError::Denied { .. })), "철회하면 다시 거부한다");
+    a.shutdown();
+}
+
+/// FR-MON-072: 확인 창은 대상 프로세스를 고정해 묻고, 그 사이 PID가 재사용되면 종료하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_carries_the_pinned_process() {
+    let fake = Fake::new(Profile::Macos);
+    let proc_ =
+        |name: &str, at| x_pal::ProcessSample { pid: 4242, name: name.into(), started_us: at, ..Default::default() };
+    fake.with(|w| w.processes = vec![proc_("victim", 5)]);
+    let (a, rec) = start(&fake, "pinned").await;
+    let ask =
+        || a.invoke_async("monitor.process.force-quit", serde_json::json!({"process": "4242"}), Origin::Palette, false);
+    let ok = || {
+        let act = rec.huds.lock().last().cloned().unwrap().action.unwrap();
+        let args = serde_json::from_str(&act.args_json).unwrap();
+        let a = a.clone();
+        async move { a.invoke_async(&act.command, args, Origin::Hud, false).await }
+    };
+    let killed = || fake.calls().iter().any(|c| matches!(c, x_pal_fake::Call::Terminate(..)));
+    assert!(matches!(ask().await, Err(x_core::CommandError::NeedsConfirmation)));
+    assert!(rec.huds.lock().last().unwrap().text.contains("victim"));
+    fake.with(|w| w.processes = vec![proc_("bystander", 9)]);
+    assert!(ok().await.is_err());
+    assert!(!killed());
+    assert!(ask().await.is_err());
+    ok().await.unwrap();
+    assert!(killed());
     a.shutdown();
 }
 
@@ -961,10 +1017,21 @@ async fn fr_win_045_radial_hotkey_opens_menu() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     let fake = Fake::new(Profile::Macos);
+    // 배터리에서는 주기가 두 배라 아래에서 기다리는 시간보다 길다.
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.on_ac = Some(true);
+    });
     let (a, _) = start(&fake, "collapse").await;
     settle().await;
     let timed = || a.manager().env().accounting.get("monitor").wakeups;
     let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    let cpu = || a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool());
+    run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
+    assert_eq!(cpu(), Some(true));
+    let idle = timed();
+    tokio::time::sleep(std::time::Duration::from_millis(2_600)).await;
+    assert!(timed() > idle, "켠 위젯은 읽는다");
     run("menubar.widgets.toggle", NONE()).await.unwrap();
     settle().await;
     let before = timed();
@@ -974,7 +1041,7 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     run("monitor.runner.toggle", NONE()).await.unwrap();
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
-    assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(cpu(), Some(false));
     a.shutdown();
 }
 

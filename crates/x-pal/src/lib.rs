@@ -9,6 +9,7 @@
 pub mod app_control;
 pub mod capability;
 pub mod capture;
+pub mod capture_mix;
 pub mod charge;
 pub mod compat;
 pub mod drag;

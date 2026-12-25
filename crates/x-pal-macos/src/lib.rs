@@ -26,6 +26,7 @@ mod displays;
 mod ffi;
 #[cfg(target_os = "macos")]
 mod file_ops;
+#[cfg(target_os = "macos")]
 mod hid_source;
 #[cfg(target_os = "macos")]
 mod host;
@@ -37,6 +38,8 @@ mod keymap;
 mod launcher;
 #[cfg(target_os = "macos")]
 mod menubar;
+#[cfg(target_os = "macos")]
+mod menubar_divider;
 #[cfg(target_os = "macos")]
 mod notifications;
 #[cfg(target_os = "macos")]
@@ -81,7 +84,7 @@ pub fn platform() -> x_pal::Platform {
         pointer: Arc::new(pointer::MacPointer),
         devices: Arc::new(pointer::MacDevices::new()),
         apps: Arc::new(apps::MacApps::new()),
-        files: Arc::new(apps::MacFiles),
+        files: Arc::new(apps::MacFiles::default()),
         clipboard: Arc::new(clipboard::MacClipboard),
         text: Arc::new(clipboard::MacText),
         system_actions: Arc::new(clipboard::MacSystemActions),

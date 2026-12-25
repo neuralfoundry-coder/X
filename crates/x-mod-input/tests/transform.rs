@@ -11,8 +11,8 @@ use parking_lot::Mutex;
 use serde_json::json;
 use x_core::bus::CoreEvent;
 use x_core::store::Ledger;
-use x_core::{ArgValue, CommandError, Invocation, ModuleFactory, ModuleInstance, Origin};
-use x_mod_input::{InputModule, SIGNAL_STATE};
+use x_core::{ArgValue, CommandError, Invocation, ModuleInstance, Origin};
+use x_mod_input::SIGNAL_STATE;
 use x_pal::input::{Chord, Decision, EventMeta, EventOrigin, HookMsg, Key, Mods, MouseChord, RawEvent, device_key};
 use x_pal::{Capability, DeviceClass, Display, DisplayId, InputDevice, PointerValues, Rect, SystemEvent, WindowId};
 use x_pal_fake::{Call, Fake, Profile, input::Synth};
@@ -42,7 +42,7 @@ fn device(id: &str, vp: (u16, u16), serial: Option<&str>) -> InputDevice {
 }
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    InputModule.start(h.ctx("input", cfg)).await.expect("start")
+    h.start(cfg).await
 }
 
 fn cmd(id: &str, args: &[(&str, &str)]) -> Invocation {

@@ -1,5 +1,7 @@
 //! 호스트를 스레드로 돌려 약속대로 답하는지 본다. 프로세스 격리는 `bins/x-exthost`의 시험이 본다.
 
+#![cfg(unix)]
+
 mod example;
 
 use std::fs::File;

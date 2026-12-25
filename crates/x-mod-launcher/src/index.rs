@@ -297,6 +297,10 @@ pub struct SearchOpts {
     pub half_life: f64,
     pub now: i64,
     pub commands: bool,
+    pub commands_max: usize,
+    /// 시스템 동작 커맨드.
+    pub system: bool,
+    pub system_max: usize,
     pub apps: bool,
     pub apps_max: usize,
     pub windows: bool,
@@ -315,6 +319,9 @@ impl Default for SearchOpts {
             half_life: 14.0,
             now: 0,
             commands: true,
+            commands_max: usize::MAX,
+            system: true,
+            system_max: usize::MAX,
             apps: true,
             apps_max: usize::MAX,
             windows: false,
@@ -325,6 +332,17 @@ impl Default for SearchOpts {
             links_max: usize::MAX,
         }
     }
+}
+
+impl SearchOpts {
+    /// 커맨드와 시스템 동작은 색인을 함께 쓰고 설정만 따로다 (FR-LAU-028).
+    fn allows(&self, d: &RowData) -> bool {
+        d.source != Source::Command || if is_system(d) { self.system } else { self.commands }
+    }
+}
+
+fn is_system(d: &RowData) -> bool {
+    d.id.starts_with("cmd:launcher.system.")
 }
 
 /// (점수, 키 번호, 강조 위치)
@@ -701,7 +719,7 @@ impl Engine {
     fn sources(&self, o: &SearchOpts) -> [(&[Entry], usize); 5] {
         let on = |b: bool, v: &'_ [Entry]| -> usize { if b { v.len() } else { 0 } };
         [
-            (&self.commands[..on(o.commands, &self.commands)], usize::MAX),
+            (&self.commands[..on(o.commands || o.system, &self.commands)], usize::MAX),
             (&self.apps[..on(o.apps, &self.apps)], o.apps_max),
             (&self.snippets[..on(o.snippets, &self.snippets)], o.snippets_max),
             (&self.links[..on(o.links, &self.links)], o.links_max),
@@ -739,6 +757,9 @@ impl Engine {
                 scan.pos = i;
                 return;
             }
+            if !opts.allows(&e.data) {
+                continue;
+            }
             scan.hits.extend(self.score_one((&scan.pq, &scan.qkey), e, usage, opts));
         }
         scan.done = true;
@@ -749,12 +770,14 @@ impl Engine {
         let mut hits = scan.hits.clone();
         sort_hits(&mut hits);
         let mut left = HashMap::from([
-            (Source::App, opts.apps_max),
-            (Source::Snippet, opts.snippets_max),
-            (Source::Quicklink, opts.links_max),
-            (Source::Window, opts.windows_max),
+            ((Source::Command, false), opts.commands_max),
+            ((Source::Command, true), opts.system_max),
+            ((Source::App, false), opts.apps_max),
+            ((Source::Snippet, false), opts.snippets_max),
+            ((Source::Quicklink, false), opts.links_max),
+            ((Source::Window, false), opts.windows_max),
         ]);
-        hits.retain(|h| match left.get_mut(&h.data.source) {
+        hits.retain(|h| match left.get_mut(&(h.data.source, is_system(&h.data))) {
             Some(0) => false,
             Some(n) => {
                 *n -= 1;
@@ -782,8 +805,12 @@ impl Engine {
             let head = tokens[..k].join(" ");
             let pq = self.matcher.prepare_query(&head, opts.layout_correction, opts.choseong);
             let key = learn_key(&head);
-            let mut hits: Vec<Hit> =
-                self.commands.iter().filter_map(|e| self.score_one((&pq, &key), e, usage, opts)).collect();
+            let mut hits: Vec<Hit> = self
+                .commands
+                .iter()
+                .filter(|e| opts.allows(&e.data))
+                .filter_map(|e| self.score_one((&pq, &key), e, usage, opts))
+                .collect();
             sort_hits(&mut hits);
             for h in hits.into_iter().take(3) {
                 let Target::Command { spec, .. } = &h.data.target else { continue };
@@ -811,7 +838,7 @@ impl Engine {
             if usage.hidden.contains(&id) {
                 continue;
             }
-            if let Some(e) = self.find(&id) {
+            if let Some(e) = self.find(&id).filter(|e| opts.allows(&e.data)) {
                 out.push(Hit::plain(e.data.clone(), usage.frecency(&id, opts.now, opts.half_life), Section::Recent));
             }
             if out.len() >= n {

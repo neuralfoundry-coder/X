@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io;
-use std::os::fd::AsFd;
 use std::path::Path;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -59,7 +58,7 @@ pub struct Host {
 
 fn spawn_process() -> io::Result<(Option<WorkerProcess>, Sender, Receiver)> {
     let name = if cfg!(windows) { "x-exthost.exe" } else { "x-exthost" };
-    let (p, tx, rx) = WorkerProcess::spawn(&std::env::current_exe()?.with_file_name(name), false)?;
+    let (p, tx, rx) = WorkerProcess::spawn(&std::env::current_exe()?.with_file_name(name), false, false)?;
     Ok((Some(p), tx, rx))
 }
 
@@ -203,7 +202,7 @@ impl Host {
             let id = l.next;
             let (tx, rx) = oneshot::channel();
             l.pending.insert(id, tx);
-            let fds: Vec<_> = file.iter().map(|f| f.as_fd()).collect();
+            let fds: Vec<_> = file.iter().map(x_ipc::borrow).collect();
             l.tx.send_with(&m(id), &fds).map_err(|_| Failure::Host)?;
             rx
         };

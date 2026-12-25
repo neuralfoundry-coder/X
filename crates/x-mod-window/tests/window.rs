@@ -16,7 +16,7 @@ const START: Rect = Rect::new(200, 200, 800, 600);
 async fn start(fake: &Fake, config: &str) -> (Arc<dyn ModuleInstance>, common::TestEnv) {
     let te = common::env(fake.platform(), None);
     let cfg: toml::Value = toml::from_str(config).unwrap();
-    let inst = WindowModule.start(common::ctx("window", &te.env, cfg)).await.unwrap();
+    let inst = WindowModule::default().start(common::ctx("window", &te.env, cfg)).await.unwrap();
     (inst, te)
 }
 
@@ -425,7 +425,7 @@ async fn fr_win_025_desktop_move_is_unsupported() {
 /// 매니페스트: §5 커맨드 전체, 문구 키(ko·en), 권한, macOS 가상 데스크톱 X 등급.
 #[test]
 fn manifest_is_complete_and_localized() {
-    let m = WindowModule.manifest();
+    let m = WindowModule::default().manifest();
     assert_eq!(m.commands.len(), 49);
     assert!(m.commands.iter().all(|c| !c.planned));
     let cat = Catalog::builtin();

@@ -45,6 +45,7 @@ pub(crate) const COLORS: &str = "colors";
 /// 묻는 창을 이만큼 내버려 두면 거절로 본다.
 const ASK_TIMEOUT: Duration = Duration::from_secs(120);
 const INDEX_DELAY: Duration = Duration::from_secs(5);
+const MAINTAIN_EVERY: Duration = Duration::from_secs(24 * 3600);
 const SCROLL_TICK: Duration = Duration::from_millis(250);
 
 // ───────────────────────────── 상태 ─────────────────────────────
@@ -114,9 +115,20 @@ pub(crate) struct Thumb {
     pub image: FrameHandle,
     pub label: String,
     pub file: Option<PathBuf>,
-    /// 끌어내기용으로 X가 만든 임시 파일인가.
-    pub temp: bool,
+    /// 내용이 바뀔 때마다 는다. 끌어낼 파일을 만드는 사이에 고쳤는지 본다.
+    pub rev: u64,
+    pub dragging: bool,
     pub video: bool,
+    pub timer: Option<TimerId>,
+}
+
+/// 끌어내기용으로 X가 만든 평문 사본.
+pub(crate) struct DragFile {
+    pub capture: i64,
+    pub path: PathBuf,
+    /// 끌고 있는 동안에는 지우지 않는다.
+    pub dragging: bool,
+    /// 받은 앱이 다 읽었을 만큼 지나면 지운다.
     pub timer: Option<TimerId>,
 }
 
@@ -162,6 +174,9 @@ pub(crate) struct State {
     /// 마지막으로 저장한 파일. 기록이 꺼져 있어도 "파일 위치 열기"가 된다.
     pub files: HashMap<i64, PathBuf>,
     pub thumbs: VecDeque<Thumb>,
+    pub drags: Vec<DragFile>,
+    /// 기록에 적지 못한 주석. 잃으면 가리지 않은 원본이 나간다.
+    pub unsaved: HashMap<i64, Doc>,
     pub pins: Vec<Pin>,
     pub editor: Option<Editor>,
     pub history: HistoryView,
@@ -169,6 +184,10 @@ pub(crate) struct State {
     pub job: Option<UploadJob>,
     pub code: Option<String>,
     indexing: bool,
+    /// 하루에 한 번 하는 기록 정리.
+    daily: Option<TimerId>,
+    /// 화면이 잠겨 있다.
+    pub locked: bool,
 }
 
 /// OS 글꼴로 그린 글자. 같은 글자를 다시 그리지 않는다.
@@ -244,6 +263,8 @@ pub(crate) async fn start(ctx: ModuleContext, worker: SharedLauncher) -> Arc<dyn
     }
     inner.clean_drag_dir().await;
     inner.maintain().await;
+    let daily = inner.timer(MAINTAIN_EVERY, true, |i| Box::pin(async move { i.maintain().await }));
+    inner.st.lock().daily = Some(daily);
     Arc::new(Capture(inner))
 }
 
@@ -808,7 +829,7 @@ impl Inner {
                 self.setup_recording(target, area, gif).await?;
                 return Ok(json!({}));
             }
-            Purpose::Scroll { manual } => return self.scroll(target, area, window, manual).await,
+            Purpose::Scroll { manual } => return self.scroll(target, area, window, manual, s.external).await,
             _ => {}
         }
         if let Purpose::Shot { delay, .. } = &purpose
@@ -819,11 +840,18 @@ impl Inner {
         // 멈춘 화면에서 골랐으면 그 이미지에서 자른다. 지연을 두었으면 센 뒤에 다시 찍는다.
         let delayed = matches!(purpose, Purpose::Shot { delay: 1.., .. });
         let frozen = match &target {
-            CaptureTarget::Display { id, .. } if !delayed => {
-                s.frozen.get(&id.0).cloned().zip(s.displays.iter().find(|d| d.id == *id))
+            _ if delayed || s.frozen.is_empty() => None,
+            CaptureTarget::Display { id, .. } => s.displays.iter().find(|d| d.id == *id),
+            // 창도 멈춘 화면에서 자른다. 두 화면에 걸쳤으면 많이 걸친 쪽이다.
+            _ => {
+                let shared = |d: &Display| {
+                    let r = rv(d.frame).intersect(&area);
+                    r.w.max(0.0) * r.h.max(0.0)
+                };
+                s.displays.iter().filter(|d| shared(d) > 0.0).max_by(|a, b| shared(a).total_cmp(&shared(b)))
             }
-            _ => None,
-        };
+        }
+        .and_then(|d| Some((s.frozen.get(&d.id.0)?.clone(), d)));
         let img = match frozen {
             Some((img, d)) => {
                 let k = f64::from(d.scale);
@@ -923,7 +951,7 @@ impl Inner {
         let img = self.output(&img);
         let (format, quality) = {
             let c = self.cfg.read();
-            (c.format, c.quality)
+            (c.format.for_size(&img), c.quality)
         };
         let (dir, stem) = self.file_name(shot, img.w, img.h);
         self.ctx
@@ -1202,6 +1230,7 @@ impl Inner {
             if let Some(Err(e)) = r {
                 tracing::warn!(error = %e, "캡처 기록 정리 실패");
             }
+            self.forget_missing().await;
         }
     }
 
@@ -1213,6 +1242,7 @@ impl Inner {
         area: RectVm,
         window: Option<CaptureWindow>,
         manual: bool,
+        external: bool,
     ) -> Result<Value, CommandError> {
         let cancel_text = self.t("capture.scroll.stop");
         let show = |text: String| {
@@ -1232,7 +1262,7 @@ impl Inner {
         let (img, end) = r?;
         let h = img.h;
         let after = self.cfg.read().after.clone();
-        let v = self.deliver(img, Shot::of("scroll", window.as_ref(), Some(area)), &after, false).await?;
+        let v = self.deliver(img, Shot::of("scroll", window.as_ref(), Some(area)), &after, external).await?;
         match end {
             Step::Lost => {
                 let t = LocalizedText::new("capture.scroll.lost").arg("h", h);
@@ -1261,11 +1291,27 @@ impl Inner {
         let (mut still, mut lost) = (0, 0);
         // 한 번에 화면의 절반을 넘긴다: 겹치는 부분이 넉넉해야 이음매를 찾는다.
         let step = (area.h * 0.5).clamp(40.0, 600.0);
+        // 스크롤은 포인터 아래 창으로 간다. 고르고 나면 포인터가 영역의 모서리나 밖에 있다.
+        let inside = |p: Point| {
+            let (x, y) = (f64::from(p.x), f64::from(p.y));
+            x > area.x && x < area.x + area.w - 1.0 && y > area.y && y < area.y + area.h - 1.0
+        };
+        let pointer = || self.ctx.blocking(|p| p.capture.pointer());
+        if !manual && !pointer().await.is_ok_and(inside) {
+            let to = Point { x: (area.x + area.w / 2.0) as i32, y: (area.y + area.h / 2.0) as i32 };
+            self.ctx.blocking(move |p| p.capture.move_pointer(to)).await?;
+        }
         let end = loop {
             if self.st.lock().scroll_stop {
                 break Step::Still;
             }
             if !manual {
+                // 사용자가 포인터를 밖으로 옮겼으면 다른 창을 스크롤하지 않고 돌아오기를 기다린다.
+                if !pointer().await.is_ok_and(inside) {
+                    show(self.t("capture.scroll.outside"));
+                    self.wait(SCROLL_TICK).await;
+                    continue;
+                }
                 self.ctx.blocking(move |p| p.input.synthesize_scroll(0.0, -step)).await?;
             }
             self.wait(SCROLL_TICK).await;
@@ -1310,6 +1356,12 @@ impl Inner {
 
     /// 원본, 주석, 출처.
     pub async fn load(&self, id: i64) -> Result<(Arc<PixelImage>, Doc, Shot), CommandError> {
+        let (img, doc, shot) = self.load_saved(id).await?;
+        let doc = self.st.lock().unsaved.get(&id).cloned().unwrap_or(doc);
+        Ok((img, doc, shot))
+    }
+
+    async fn load_saved(&self, id: i64) -> Result<(Arc<PixelImage>, Doc, Shot), CommandError> {
         if let Some(m) = self.st.lock().mem.get(&id) {
             return Ok((m.image.clone(), m.doc.clone(), m.shot.clone()));
         }
@@ -1320,7 +1372,10 @@ impl Inner {
                 .find(|m| *m == e.mode)
                 .unwrap_or("area");
             let shot = Shot { mode, app_name: e.app_name, title: e.title, video: e.video, ..Default::default() };
-            Ok::<_, String>((Arc::new(h.image(id)?), h.doc(id), shot))
+            // 주석이 먼저다: 그 사이 원본을 가린 이미지로 바꾸면 가림이 두 번 그려질 뿐 빠지지 않는다.
+            // 주석을 읽지 못하면 가림이 있었는지 알 수 없으므로 원본을 내주지 않는다.
+            let doc = h.doc(id)?;
+            Ok::<_, String>((Arc::new(h.image(id)?), doc, shot))
         })
         .await
         .and_then(Result::ok)
@@ -1340,6 +1395,14 @@ impl Inner {
         let r = self.renderer.clone();
         let out = self.ctx.blocking(move |_| draw::render(&img, &doc, &*r)).await;
         Ok((Arc::new(out), shot, redacted))
+    }
+
+    /// 글자를 읽을 이미지. 가림이 있으면 가린 것을 읽는다: 가린 글자가 클립보드로 나가면 안 된다.
+    pub async fn readable(&self, id: i64) -> Result<Arc<PixelImage>, CommandError> {
+        match self.flat(id).await? {
+            (img, _, true) => Ok(img),
+            _ => Ok(self.load(id).await?.0),
+        }
     }
 
     pub async fn last_id(&self) -> Result<i64, CommandError> {
@@ -1554,7 +1617,7 @@ impl ModuleInstance for Capture {
             "capture.ruler.show" => i.select(&inv, Mode::Ruler, Purpose::Ruler).await,
             "capture.text.recognize" => match inv.str_arg("source") {
                 Some("last") => {
-                    let (img, ..) = i.load(i.last_id().await?).await?;
+                    let img = i.readable(i.last_id().await?).await?;
                     Ok(Done::ok().result(i.recognize((*img).clone()).await?))
                 }
                 Some("clipboard") => Ok(Done::ok().result(i.recognize(i.clipboard_image().await?).await?)),
@@ -1636,6 +1699,7 @@ impl ModuleInstance for Capture {
                     .and_then(Result::ok)
                     .ok_or_else(|| failed("capture.error.history"))?;
                 i.st.lock().last = None;
+                i.forget_missing().await;
                 i.refresh_history().await;
                 Ok(Done::ok()
                     .feedback(Feedback::success(
@@ -1688,11 +1752,13 @@ impl ModuleInstance for Capture {
         i.view("capture.pins", PinsVm::default());
         let timers: Vec<TimerId> = {
             let mut st = i.st.lock();
-            let t = st.thumbs.iter().filter_map(|t| t.timer).collect();
+            let daily = st.daily.take();
+            let t = st.thumbs.iter().filter_map(|t| t.timer).chain(daily).collect();
             st.thumbs.clear();
             t
         };
         timers.into_iter().for_each(|t| i.ctx.env.scheduler.cancel(t));
+        i.purge_drags(|_| true).await;
         i.publish_thumbs();
         i.hide_all();
         let bus = &i.ctx.env.bus;
@@ -1709,6 +1775,7 @@ impl ModuleInstance for Capture {
             || st.scrolling
             || !st.thumbs.is_empty()
             || !st.pins.is_empty()
+            || !st.drags.is_empty()
             || st.editor.is_some()
             || st.history.open
             || st.rec.busy()

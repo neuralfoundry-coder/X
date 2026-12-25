@@ -178,19 +178,25 @@ impl ModuleManager {
         *self.load_hook.lock() = Some(hook);
     }
 
+    /// 모듈의 `status()`는 자기 잠금을 잡으므로 `slots`를 놓은 뒤에 부른다. 한 모듈이 멈춰도 관리자는 돈다.
     pub fn statuses(&self) -> Vec<ModuleStatus> {
-        self.slots
+        let all: Vec<_> = self
+            .slots
             .lock()
             .values()
-            .map(|s| ModuleStatus {
-                id: s.manifest.id.to_string(),
-                state: s.state,
-                system: s.manifest.system,
-                failures: s.failures,
-                last_error: s.last_error.clone(),
-                detail: s.instance.as_ref().map(|i| i.status()).unwrap_or(serde_json::Value::Null),
+            .map(|s| {
+                let status = ModuleStatus {
+                    id: s.manifest.id.to_string(),
+                    state: s.state,
+                    system: s.manifest.system,
+                    failures: s.failures,
+                    last_error: s.last_error.clone(),
+                    detail: serde_json::Value::Null,
+                };
+                (status, s.instance.clone())
             })
-            .collect()
+            .collect();
+        all.into_iter().map(|(s, i)| ModuleStatus { detail: i.map(|i| i.status()).unwrap_or_default(), ..s }).collect()
     }
 
     /// 안전 모드: 시스템 모듈만 켠다 (07 §10).
@@ -449,6 +455,15 @@ impl ModuleManager {
         }
     }
 
+    /// 확인을 묻기 전에 대상을 인자에 고정한다. 모듈을 올릴 수 없으면 그대로 둔다.
+    pub async fn pin(&self, inv: &mut Invocation) {
+        let module = inv.command.module().to_string();
+        let Ok(instance) = self.ensure_loaded(&module).await else { return };
+        if let Err(p) = AssertUnwindSafe(instance.pin(inv)).catch_unwind().await {
+            self.fault(&module, panic_message(p.as_ref())).await;
+        }
+    }
+
     /// 화면 의도를 모듈에 넘긴다.
     pub async fn intent(&self, module: &str, surface: &str, intent: serde_json::Value) -> Result<(), CommandError> {
         let _busy = self.hold(module);
@@ -662,6 +677,9 @@ pub struct InputService {
     shared: Arc<HookShared>,
     combo: Mutex<EmergencyCombo>,
     contrib: Mutex<Contrib>,
+    /// 표 만들기·교체와 훅 설치·제거를 한 번에 하나만 한다. 겹치면 옛 표가 나중에 끼워진다 (FR-INP-061).
+    /// 순서는 `gate` → `contrib` → `slots`. 훅 콜백은 이 잠금을 모르고 표만 읽는다.
+    gate: Mutex<()>,
     subscribers: Arc<Mutex<Vec<HookSubscriber>>>,
     /// 키 사본을 받는 곳은 하나뿐이다. 다른 구독자에게는 넘기지 않는다.
     key_listener: Arc<Mutex<Option<HookSubscriber>>>,
@@ -684,6 +702,7 @@ impl InputService {
             shared: HookShared::new(HookTable::default()),
             combo: Mutex::new(EmergencyCombo::default()),
             contrib: Mutex::default(),
+            gate: Mutex::default(),
             subscribers: Arc::default(),
             key_listener: Arc::default(),
             slots: Mutex::default(),
@@ -707,6 +726,7 @@ impl InputService {
             *c = combo;
             changed
         };
+        let _gate = self.gate.lock();
         if changed && self.hub.installed() {
             // 조합은 설치 시점에 굽는다. 다시 설치한다.
             self.reinstall()?;
@@ -812,6 +832,7 @@ impl InputService {
     /// 디스플레이가 바뀔 때 [`HookMsg::DisplayChanged`]를 보낸다. `None`이면 변환이 없다.
     pub fn set_transform(&self, table: Option<InputTable>, apps: Vec<String>, track_display: bool) -> PalResult<()> {
         let track_device = table.as_ref().is_some_and(|t| t.device_slots as usize > CLASS_SLOTS);
+        let _gate = self.gate.lock();
         let release = {
             let mut c = self.contrib.lock();
             let release = c.input.is_some() && table.is_none();
@@ -822,7 +843,7 @@ impl InputService {
         let display_changed = self.shared.track_display.swap(track_display, Ordering::AcqRel) != track_display;
         let device_changed = self.shared.track_device.swap(track_device, Ordering::AcqRel) != track_device;
         let reinstall = (display_changed || device_changed) && self.hub.installed();
-        self.apply()?;
+        self.apply_locked()?;
         if release {
             self.hub.release_synthesized();
         }
@@ -836,10 +857,11 @@ impl InputService {
     /// 창 드래그 구독 (창 모듈). 드래그 이벤트는 구독이 있을 때만 OS에서 받으므로,
     /// 구독이 생기거나 없어지면 훅을 다시 설치한다.
     pub fn set_drag(&self, drag: DragSpec) -> PalResult<()> {
+        let _gate = self.gate.lock();
         let was = self.shared.table.load().drag.active();
         self.contrib.lock().drag = drag;
         let installed = self.hub.installed();
-        self.apply()?;
+        self.apply_locked()?;
         if installed && self.hub.installed() && was != self.shared.table.load().drag.active() {
             self.reinstall()?;
         }
@@ -862,9 +884,12 @@ impl InputService {
 
     /// 잠자기에서 깨어난 뒤 훅이 살아 있는지 한 번 확인하고, 끊겼으면 다시 설치한다 (specs/07 §11).
     pub fn check_alive(&self) -> PalResult<()> {
+        let gate = self.gate.lock();
         if self.hub.installed() && !self.hub.alive() {
             self.shared.reinstall_count.fetch_add(1, Ordering::Relaxed);
             self.reinstall()?;
+            // 구독자는 이 서비스를 다시 부를 수 있다.
+            drop(gate);
             let list = self.subscribers.lock().clone();
             for s in &list {
                 s(HookMsg::HookReinstalled);
@@ -949,6 +974,12 @@ impl InputService {
 
     /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
     fn apply(&self) -> PalResult<()> {
+        let _gate = self.gate.lock();
+        self.apply_locked()
+    }
+
+    /// `gate`를 잡고 부른다.
+    fn apply_locked(&self) -> PalResult<()> {
         let table = self.build_table();
         let needs = table.needs_hook() || self.shared.observe.load(Ordering::Relaxed);
         {
@@ -1043,6 +1074,7 @@ impl InputService {
     }
 
     /// 감시 스레드가 메인 루프 무응답을 감지했을 때. 훅을 제거한다 (07 §10).
+    /// 멈춘 쪽이 `gate`를 쥐고 있을 수 있으므로 기다리지 않는다.
     pub fn emergency_uninstall(&self) {
         self.uninstall();
     }

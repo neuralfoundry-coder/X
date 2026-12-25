@@ -1,7 +1,7 @@
 //! 유닉스 소켓 위의 프레임과 핸들 전달, 작업 프로세스 띄우기.
 
 use std::collections::VecDeque;
-use std::io::{IoSlice, IoSliceMut, Write};
+use std::io::{IoSlice, IoSliceMut, Read, Write};
 use std::mem::MaybeUninit;
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::os::unix::net::UnixStream;
@@ -35,7 +35,7 @@ pub struct Receiver {
 
 /// 상대가 죽은 소켓에 쓸 때 신호(SIGPIPE)로 앱이 끝나지 않고 오류를 받게 한다. 앱의 본체는 Swift라서
 /// Rust 실행 파일처럼 이 신호를 미리 무시해 두지 않는다. 다른 OS는 표준 라이브러리가 호출마다 막는다.
-pub(crate) fn quiet(s: &UnixStream) -> std::io::Result<()> {
+fn quiet(s: &UnixStream) -> std::io::Result<()> {
     #[cfg(target_vendor = "apple")]
     rustix::net::sockopt::set_socket_nosigpipe(s, true)?;
     let _ = s;
@@ -46,6 +46,41 @@ pub fn channel(stream: UnixStream) -> std::io::Result<(Sender, Receiver)> {
     quiet(&stream)?;
     let tx = stream.try_clone()?;
     Ok((Sender(Arc::new(Mutex::new(tx))), Receiver { stream, fds: VecDeque::new() }))
+}
+
+/// 픽셀이 흐르는 통로. 우리 쪽 끝이다.
+pub(crate) struct Data(UnixStream);
+
+impl Data {
+    /// 둘째는 워커에 넘길 끝이다. 어느 쪽이든 `stall`만큼 진전이 없으면 오류로 끝난다.
+    pub fn pair(stall: Option<std::time::Duration>) -> std::io::Result<(Self, OwnedFd)> {
+        let (ours, theirs) = UnixStream::pair()?;
+        quiet(&ours)?;
+        ours.set_read_timeout(stall)?;
+        ours.set_write_timeout(stall)?;
+        Ok((Self(ours), theirs.into()))
+    }
+
+    /// 다 보냈다고 알리고, 워커가 통로를 놓을 때까지 기다린다. 멈춘 워커에 매달리지 않게 시간 제한이 있는 쪽에서
+    /// 기다린다. 무언가를 보내왔으면 거짓이다.
+    pub fn finish(&mut self, _: &Receiver) -> bool {
+        self.0.shutdown(std::net::Shutdown::Write).is_ok() && matches!(self.read(&mut [0; 1]), Ok(0))
+    }
+}
+
+impl Read for Data {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        self.0.read(buf)
+    }
+}
+
+impl Write for Data {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.write(buf)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 /// 작업 프로세스 쪽: 표준 입력으로 받은 소켓.
@@ -164,8 +199,8 @@ pub struct WorkerProcess {
 
 impl WorkerProcess {
     /// 표준 입력에 소켓을 물려 띄운다. 인자와 환경 변수는 넘기지 않는다: 프로세스 목록에 아무것도 보이지 않는다.
-    /// `background`면 낮은 우선순위로 돌린다.
-    pub fn spawn(exe: &Path, background: bool) -> std::io::Result<(Self, Sender, Receiver)> {
+    /// `background`면 낮은 우선순위로 돌린다. 유닉스에서는 워커가 스스로 격리에 들어가므로 `_walks`를 쓰지 않는다.
+    pub fn spawn(exe: &Path, background: bool, _walks: bool) -> std::io::Result<(Self, Sender, Receiver)> {
         let (ours, theirs) = UnixStream::pair()?;
         let mut cmd = Command::new(exe);
         cmd.env_clear()

@@ -59,26 +59,26 @@ impl Inner {
         if !self.pro() {
             return Err(CommandError::ProRequired);
         }
+        let t = self.target(target)?;
+        // 승인을 기다리는 동안 가렸을 수 있으므로 이미지는 승인받은 뒤에 만든다.
+        self.approve(&t).await?;
         let (img, shot, redacted) = self.flat(id).await?;
         // 녹화는 저장된 파일을 올린다.
         if shot.video {
             let f = self.file_of(id).await.ok_or_else(|| failed("capture.error.gone"))?;
             return self.upload_file(f, target, Some(id)).await;
         }
-        let t = self.target(target)?;
         let (format, quality, native) = {
             let c = self.cfg.read();
             (c.format, c.quality, c.native_scale)
         };
         let (_, stem) = self.file_name(&shot, img.w, img.h);
-        let bytes = self
+        let (format, bytes) = self
             .ctx
             .blocking(move |_| {
-                if native {
-                    image::encode(&img, format, quality)
-                } else {
-                    image::encode(&image::to_logical(&img), format, quality)
-                }
+                let img = if native { img } else { Arc::new(image::to_logical(&img)) };
+                let format = format.for_size(&img);
+                image::encode(&img, format, quality).map(|b| (format, b))
             })
             .await
             .map_err(|_| failed("capture.error.save"))?;
@@ -268,6 +268,8 @@ impl Inner {
     pub async fn retry_upload(self: &Arc<Self>) -> CmdResult {
         let job = self.st.lock().job.clone().filter(|j| !j.running);
         match job {
+            // 실패한 뒤에 가렸을 수 있으므로 옛 바이트를 다시 보내지 않고 지금 모습으로 만든다.
+            Some(UploadJob { capture: Some(id), target, .. }) => self.upload_capture(id, Some(&target.id)).await,
             Some(mut j) => {
                 // 그 사이 설정을 고쳤으면 고친 대상으로 보낸다.
                 j.target = self.target(Some(&j.target.id))?;

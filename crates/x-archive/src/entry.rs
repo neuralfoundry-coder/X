@@ -110,12 +110,6 @@ impl From<io::Error> for Error {
     }
 }
 
-impl From<rustix::io::Errno> for Error {
-    fn from(e: rustix::io::Errno) -> Self {
-        io::Error::from(e).into()
-    }
-}
-
 impl From<Error> for Failure {
     fn from(e: Error) -> Self {
         match e {

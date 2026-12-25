@@ -1,5 +1,7 @@
 //! 진짜 프로세스로 돌리는 시험: 샌드박스 안에서도 확장이 돌고, 문제가 그 확장에서 그친다 (ADR-005, FR-CMD-044).
 
+#![cfg(unix)]
+
 #[path = "../../../crates/x-exthost/tests/example/mod.rs"]
 mod example;
 
@@ -17,7 +19,7 @@ fn start() -> (WorkerProcess, Sender, Receiver) {
     let mine = concat!("x-exthost built from ", env!("CARGO_MANIFEST_DIR"), ";").as_bytes();
     let exe = std::fs::read(EXE).unwrap();
     assert!(exe.windows(mine.len()).any(|w| w == mine), "다른 작업 사본이 만든 x-exthost다. 다시 빌드해야 한다");
-    let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false).unwrap();
+    let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false, false).unwrap();
     tx.send(&ToHost::Hello { version: PROTOCOL_VERSION }).unwrap();
     let FromHost::Hello { version: PROTOCOL_VERSION, sandbox } = rx.recv().unwrap() else { panic!() };
     // macOS에서는 격리되지 않은 채로 확장을 받지 않는다.

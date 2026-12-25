@@ -3,7 +3,6 @@
 //! 메시지는 따로 도는 스레드가 받는다. 정지와 취소는 거기서 바로 처리하고 나머지는 작업 스레드로 넘긴다.
 
 use std::fs::File;
-use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::mpsc;
@@ -22,6 +21,7 @@ use crate::names::{self, Codec, Guess};
 use crate::output::SplitOut;
 use crate::policy::{self, Item};
 use crate::preview::preview;
+use crate::sys::{Handle, path_of};
 
 /// 목록 한 묶음의 항목 수 (§7).
 const BATCH: usize = 2000;
@@ -34,6 +34,8 @@ pub struct Reach {
     pub read: Vec<PathBuf>,
     /// OS의 이미지 해독기를 쓴다. HEIC는 시스템의 비디오 해독 서비스가 있어야 한다.
     pub images: bool,
+    /// 원본 폴더를 훑는다(압축할 때).
+    pub walks: bool,
 }
 
 /// 격리에 들어가는 함수. 성공하면 수단의 이름을, 이 OS에 구현이 없으면 `None`을 돌려준다.
@@ -43,21 +45,6 @@ struct Worker {
     tx: Sender,
     rx: mpsc::Receiver<ToWorker>,
     ctl: Arc<Control>,
-}
-
-/// 핸들이 가리키는 경로. 샌드박스 허용 목록을 만드는 데만 쓴다.
-fn path_of(fd: &OwnedFd) -> Option<PathBuf> {
-    #[cfg(target_vendor = "apple")]
-    {
-        use std::os::unix::ffi::OsStringExt;
-        let p = rustix::fs::getpath(fd).ok()?;
-        Some(std::ffi::OsString::from_vec(p.into_bytes()).into())
-    }
-    #[cfg(not(target_vendor = "apple"))]
-    {
-        use std::os::fd::AsRawFd;
-        std::fs::read_link(format!("/proc/self/fd/{}", fd.as_raw_fd())).ok()
-    }
 }
 
 /// 작업 하나를 끝까지 한다. 연결이 끊기면 조용히 끝난다.
@@ -86,6 +73,7 @@ pub fn run(
         write: staging.iter().filter_map(path_of).collect(),
         read: if creating { sources.iter().filter_map(path_of).collect() } else { Vec::new() },
         images: matches!(job.kind, JobKind::Image),
+        walks: creating,
     };
     match isolate(reach) {
         Ok(sandbox) => tx.send(&FromWorker::Ready { sandbox })?,
@@ -231,7 +219,7 @@ impl Worker {
         }
     }
 
-    fn job(&self, job: Job, sources: Vec<OwnedFd>, staging: Option<OwnedFd>) -> std::result::Result<Report, Stop> {
+    fn job(&self, job: Job, sources: Vec<Handle>, staging: Option<Handle>) -> std::result::Result<Report, Stop> {
         let need = || Stop::Failure(Failure::Io);
         match job.kind {
             JobKind::Create(o) => {
@@ -296,7 +284,7 @@ impl Worker {
         }
     }
 
-    fn input(&self, sources: Vec<OwnedFd>) -> std::result::Result<Input, Stop> {
+    fn input(&self, sources: Vec<Handle>) -> std::result::Result<Input, Stop> {
         if sources.is_empty() {
             return Err(Stop::Failure(Failure::Empty));
         }
@@ -440,7 +428,7 @@ impl Worker {
         a: &mut Opened_,
         o: &ReadOpts,
         keys: &mut Keys<'_>,
-        root: Option<&OwnedFd>,
+        root: Option<&Handle>,
     ) -> std::result::Result<Report, Stop> {
         for i in 0..a.entries.len() {
             if a.entries[i].encrypted && a.items[i].wanted() && a.entries[i].kind != Kind::Dir {
@@ -472,7 +460,7 @@ impl Worker {
         Ok(r)
     }
 
-    fn browse(&self, sources: Vec<OwnedFd>, names: &[String], o: &ReadOpts) -> std::result::Result<Report, Stop> {
+    fn browse(&self, sources: Vec<Handle>, names: &[String], o: &ReadOpts) -> std::result::Result<Report, Stop> {
         let input = self.input(sources)?;
         let mut keys = Keys::new(self, o);
         let mut a = self.open(&input, &names[0], o, &mut keys, Collision::Rename)?;
@@ -511,7 +499,7 @@ impl Worker {
     }
 
     /// 중앙 디렉터리를 다시 만들고 체크섬이 맞는 항목만 새 ZIP으로 옮긴다 (FR-ARC-086).
-    fn repair(&self, input: &Input, o: &ReadOpts, name: &str, dir: Arc<OwnedFd>) -> std::result::Result<Report, Stop> {
+    fn repair(&self, input: &Input, o: &ReadOpts, name: &str, dir: Arc<Handle>) -> std::result::Result<Report, Stop> {
         if input.peek(0, 2).map_err(Error::from)? != b"PK" && crate::formats::zip::find_end(input)?.is_none() {
             return Err(Stop::Failure(Failure::Unsupported("repair".into())));
         }

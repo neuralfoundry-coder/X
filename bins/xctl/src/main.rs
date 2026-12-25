@@ -162,8 +162,20 @@ fn detect_lang() -> Lang {
         .iter()
         .filter_map(|k| std::env::var(k).ok())
         .find(|v| !v.is_empty())
+        .or_else(os_lang)
         .and_then(|v| Lang::from_code(&v))
         .unwrap_or(Lang::En)
+}
+
+/// Windows의 셸은 언어를 환경 변수로 주지 않는다.
+#[cfg(windows)]
+fn os_lang() -> Option<String> {
+    x_pal_windows::ui_language()
+}
+
+#[cfg(not(windows))]
+fn os_lang() -> Option<String> {
+    None
 }
 
 fn main() -> ExitCode {
@@ -203,16 +215,32 @@ fn connect(ui: &Ui, dirs: &Dirs, start: bool) -> Result<ControlClient, u8> {
 }
 
 /// macOS: `open -b <번들 ID>`.
+#[cfg(not(windows))]
 fn launch_agent() -> bool {
-    if cfg!(target_os = "macos") {
-        std::process::Command::new("open")
+    cfg!(target_os = "macos")
+        && std::process::Command::new("open")
             .args(["-b", x_i18n::BUNDLE_ID])
             .status()
             .map(|s| s.success())
             .unwrap_or(false)
-    } else {
-        false
-    }
+}
+
+/// Windows: 같은 폴더의 `X.exe`. 설치 프로그램이 둘을 나란히 둔다. 이 콘솔을 닫아도 끝나지 않게 떼어 놓는다.
+#[cfg(windows)]
+fn launch_agent() -> bool {
+    use std::os::windows::process::CommandExt;
+    use std::process::Stdio;
+    const DETACHED_PROCESS: u32 = 0x8;
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x200;
+    let Ok(app) = std::env::current_exe().map(|p| p.with_file_name("X.exe")) else { return false };
+    app.is_file()
+        && std::process::Command::new(app)
+            .creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .is_ok()
 }
 
 /// 오류를 알리고 종료 코드를 돌려준다.

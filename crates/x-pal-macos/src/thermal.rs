@@ -1,7 +1,8 @@
 //! GPU, 온도, 팬, 전력 센서 (SP-04, FR-MON-011·013–015).
 //!
-//! 공개 경로를 먼저 찾았다. GPU 통계는 공개 함수(IORegistry)로 읽지만 키 이름이 문서화되지 않았고, 온도·팬·
-//! 시스템 전력은 공개 API가 없다. 그래서 전부 ADR-011의 조건으로 쓴다:
+//! GPU 통계는 공개 함수(IORegistry)로 읽는다. 키 이름은 문서화되지 않았으므로 없으면 `Unsupported`가 될 뿐이고,
+//! 호환 표로 막지 않는다 (§11: 표 밖에서는 온도·팬·전력만 꺼진다). 온도·팬·시스템 전력은 공개 API가 없어
+//! ADR-011의 조건으로 쓴다:
 //! - 이 파일 안에만 있고, 심볼이나 서비스가 없으면 그 값만 `Unsupported`가 된다.
 //! - 호환 표([`crate::compat`]) 밖의 OS에서는 읽지 않고 이유를 돌려준다.
 //! - **읽기 전용**이다. SMC에 쓰는 명령은 이 코드에 없다 (ADR-012). 시스템 상태를 바꾸지 않으므로 복원할 것도 없다.
@@ -46,7 +47,6 @@ pub fn os_version() -> (u32, u32) {
 // ───────────────────────────── GPU ─────────────────────────────
 
 pub fn gpu() -> PalResult<Vec<GpuSample>> {
-    require_verified()?;
     let name = CString::new("IOAccelerator").unwrap_or_default();
     let mut iter = 0u32;
     // SAFETY: IOServiceMatching의 +1 사전은 IOServiceGetMatchingServices가 소비한다.
@@ -165,9 +165,20 @@ impl Hid {
             CFRelease(list as *const c_void);
         }
         // 범위를 벗어난 값은 버린다 (specs/05 §11).
-        out.retain(|r| r.value > 0.0 && r.value < 130.0);
+        out.retain(|r| plausible(&r.id, r.value, 0.0, 130.0));
         out
     }
+}
+
+/// 그럴듯한 값인가. 아니면 센서마다 한 번 진단 기록에 남긴다 (specs/05 §11).
+fn plausible(id: &str, v: f32, over: f32, under: f32) -> bool {
+    static SEEN: parking_lot::Mutex<std::collections::BTreeSet<String>> =
+        parking_lot::Mutex::new(std::collections::BTreeSet::new());
+    let ok = v > over && v < under;
+    if !ok && SEEN.lock().insert(id.to_string()) {
+        tracing::info!(sensor = id, value = v, "센서 값이 범위를 벗어나 버린다");
+    }
+    ok
 }
 
 static HID: OnceLock<Option<parking_lot::Mutex<Hid>>> = OnceLock::new();
@@ -314,11 +325,11 @@ fn fans_and_power() -> Vec<SensorReading> {
     let mut out = Vec::new();
     let n = s.read(SmcKey::FanCount).unwrap_or(0.0).clamp(0.0, 10.0) as u8;
     for i in 0..n {
-        if let Some(v) = s.read(SmcKey::FanSpeed(i)).filter(|v| (0.0..20_000.0).contains(v)) {
+        if let Some(v) = s.read(SmcKey::FanSpeed(i)).filter(|v| plausible("fan", *v, -1.0, 20_000.0)) {
             out.push(SensorReading { id: format!("fan.{}", i + 1), kind: SensorKind::Fan, value: v });
         }
     }
-    if let Some(v) = s.read(SmcKey::SystemPower).filter(|v| *v > 0.0 && *v < 1_000.0) {
+    if let Some(v) = s.read(SmcKey::SystemPower).filter(|v| plausible("system power", *v, 0.0, 1_000.0)) {
         out.push(SensorReading { id: "system".into(), kind: SensorKind::Power, value: v });
     }
     out
@@ -353,22 +364,30 @@ fn require_verified() -> PalResult<()> {
     if crate::compat::allowed(crate::compat::THERMAL) { Ok(()) } else { unverified().require() }
 }
 
+/// 비공개 방법으로 읽어 호환 표가 있어야 하는 묶음.
+fn needs_table(group: SensorGroup) -> bool {
+    matches!(group, SensorGroup::Temperature | SensorGroup::Fan | SensorGroup::Power)
+}
+
 /// 이 기기가 무엇을 가졌는지는 처음 한 번만 확인한다.
 pub fn capability(group: SensorGroup) -> Capability {
-    if !crate::compat::allowed(crate::compat::THERMAL) {
+    if needs_table(group) && !crate::compat::allowed(crate::compat::THERMAL) {
         return unverified();
     }
-    static HAS: OnceLock<[bool; 4]> = OnceLock::new();
-    let has = HAS.get_or_init(|| {
-        let t = thermal().unwrap_or_default();
-        let any = |k| t.iter().any(|r| r.kind == k);
-        [gpu().is_ok(), any(SensorKind::Temperature), any(SensorKind::Fan), any(SensorKind::Power)]
-    });
+    static GPU: OnceLock<bool> = OnceLock::new();
+    static HAS: OnceLock<[bool; 3]> = OnceLock::new();
+    let has = || {
+        HAS.get_or_init(|| {
+            let t = thermal().unwrap_or_default();
+            let any = |k| t.iter().any(|r| r.kind == k);
+            [any(SensorKind::Temperature), any(SensorKind::Fan), any(SensorKind::Power)]
+        })
+    };
     let ok = match group {
-        SensorGroup::Gpu => has[0],
-        SensorGroup::Temperature => has[1],
-        SensorGroup::Fan => has[2],
-        SensorGroup::Power => has[3],
+        SensorGroup::Gpu => *GPU.get_or_init(|| gpu().is_ok()),
+        SensorGroup::Temperature => has()[0],
+        SensorGroup::Fan => has()[1],
+        SensorGroup::Power => has()[2],
         _ => true,
     };
     if ok { Capability::available() } else { Capability::unsupported("pal.sensors.no_hardware") }
@@ -449,6 +468,20 @@ mod tests {
         assert_eq!(decode(u32::from_be_bytes(*b"ch8*"), 4, &b), None);
         b[..4].copy_from_slice(&f32::NAN.to_le_bytes());
         assert_eq!(decode(u32::from_be_bytes(*b"flt "), 4, &b), None);
+    }
+
+    /// §11: 호환 표 밖에서는 온도·팬·전력만 꺼진다. GPU는 공개 함수로 읽으므로 최소 OS(26)에서도 시도한다.
+    #[test]
+    fn fr_mon_011_gpu_does_not_depend_on_the_compat_table() {
+        assert!(!needs_table(SensorGroup::Gpu));
+        assert!([SensorGroup::Temperature, SensorGroup::Fan, SensorGroup::Power].into_iter().all(needs_table));
+        assert_eq!(capability(SensorGroup::Gpu).is_available(), gpu().is_ok());
+    }
+
+    #[test]
+    fn implausible_values_are_dropped() {
+        assert!(plausible("t", 40.0, 0.0, 130.0));
+        assert!(!plausible("t", 0.0, 0.0, 130.0) && !plausible("t", f32::NAN, 0.0, 130.0));
     }
 
     /// 읽기만 한다. 값이 있으면 그럴듯한 범위여야 한다.

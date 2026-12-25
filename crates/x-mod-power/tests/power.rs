@@ -239,8 +239,54 @@ async fn min_battery_argument() {
     run(&inst, inv("power.awake.start").with_arg("min-battery", ArgValue::Int(0))).await.unwrap();
     advance(120).await;
     assert_eq!(fake.active_assertions().len(), 1);
-    run(&inst, inv("power.awake.start")).await.unwrap();
+    // 시작하자마자 끝날 세션은 켜졌다고 하지 않고 이유를 준다. 돌던 세션은 그대로다.
+    let e = run(&inst, inv("power.awake.start")).await.unwrap_err();
+    assert_eq!(e.message().key, "power.awake.battery_low");
+    assert_eq!(fake.active_assertions().len(), 1);
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    assert!(run(&inst, inv("power.awake.toggle")).await.is_err());
     assert!(fake.active_assertions().is_empty());
+}
+
+/// FR-PWR-006, 013: 하한은 요청마다 따로 본다. 규칙 하나가 하한 미만이어도 하한을 끈 규칙은 계속 돈다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_006_threshold_is_per_request() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "").await;
+    let rule = |id: &str, min, display| {
+        Invocation::new("power.awake.start", Origin::Rule(id.into()))
+            .with_arg("min-battery", ArgValue::Int(min))
+            .with_arg("display", ArgValue::Bool(display))
+    };
+    run(&inst, rule("low", 50, true)).await.unwrap();
+    run(&inst, rule("always", 0, false)).await.unwrap();
+    fake.with(|w| w.battery.percent = Some(30.0));
+    advance(61).await;
+    let a = fake.active_assertions();
+    assert_eq!(a.len(), 1);
+    assert!(!a[0].0.display, "보류된 요청의 옵션은 빠진다");
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    assert!(tiles[0].subtitle.starts_with("규칙 always"), "{}", tiles[0].subtitle);
+    fake.with(|w| w.battery.percent = Some(60.0));
+    advance(61).await;
+    assert!(fake.active_assertions()[0].0.display);
+}
+
+/// FR-PWR-013: 규칙 소유 요청은 액션마다 하나다. 같은 액션을 다시 실행하면 쌓이지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_013_one_request_per_rule_action() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.on_ac = Some(true));
+    let (inst, _te) = start(&fake, "").await;
+    let act = |display| {
+        Invocation::new("power.awake.start", Origin::Rule("r".into())).with_arg("display", ArgValue::Bool(display))
+    };
+    run(&inst, act(false)).await.unwrap();
+    run(&inst, act(true)).await.unwrap();
+    let last = run(&inst, act(true)).await.unwrap();
+    assert!(fake.active_assertions()[0].0.display);
+    (last.undo.unwrap().run)().await.unwrap();
+    assert!(!fake.active_assertions()[0].0.display, "다른 액션의 요청은 남고, 같은 액션은 하나뿐이다");
 }
 
 /// FR-PWR-005, 007, 008: 충전 세션은 전원 분리 시, end_on_battery는 배터리 전환 시, 덮개가 닫히면 끝난다.
@@ -498,6 +544,24 @@ async fn fr_pwr_019_keep_active_nudges_only_when_idle() {
     assert_eq!(nudges(), 1, "입력 중이면 건너뛴다");
     run(&inst, inv("power.awake.toggle")).await.unwrap();
     assert_eq!(te.env.scheduler.active(), 0);
+}
+
+/// FR-PWR-019: 권한이 없어 움직이지 못하면 세션마다 한 번 알리고 권한 화면으로 안내한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_019_missing_permission_is_told_once() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.idle_seconds = 500.0;
+        let need = x_pal::Remedy::GrantPermission(x_pal::Permission::Accessibility);
+        w.caps.insert("nudge", x_pal::Capability::blocked("pal.power.nudge_accessibility", need));
+    });
+    let (inst, te) = start(&fake, "[awake]\nkeep_active = true\nkeep_active_interval = \"60s\"").await;
+    run(&inst, inv("power.awake.toggle")).await.unwrap();
+    advance(300).await;
+    let huds = te.sink.huds.lock().clone();
+    assert_eq!(huds.len(), 1);
+    assert_eq!(huds[0].action.as_ref().unwrap().command, "settings.permissions.show");
 }
 
 /// FR-PWR-033, 034: 배터리는 공유 샘플러로만 읽는다. 볼 이유가 없으면 읽지 않고, 화면이 열리면 5초다.

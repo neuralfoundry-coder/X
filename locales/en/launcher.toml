@@ -242,6 +242,8 @@ reveal = "Show in Folder"
 copy_path = "Copy Path"
 quit = "Quit"
 force_quit = "Force Quit"
+close = "Close"
+minimize = "Minimize"
 focus = "Activate"
 paste = "Paste"
 paste_plain = "Paste as Plain Text"
@@ -283,6 +285,7 @@ folder = "Folder"
 [launcher.error]
 launch = "Couldn't launch the app"
 open = "Couldn't open the file"
+window = "Couldn't change the window"
 focus = "Couldn't activate the window"
 clipboard = "Couldn't write to the clipboard"
 
@@ -406,6 +409,21 @@ currency = "Currency Conversion"
 rates_url = "Exchange Rate Source"
 decimal_places = "Decimal Places"
 
+[settings.key.launcher.sources.commands]
+enabled = "Search Commands"
+in_root = "Include Commands in Main Search"
+max_in_root = "Max Commands in Main Search"
+
+[settings.key.launcher.sources.system]
+enabled = "Search System Actions"
+in_root = "Include System Actions in Main Search"
+max_in_root = "Max System Actions in Main Search"
+
+[settings.key.launcher.sources.calculator]
+enabled = "Calculator"
+in_root = "Include Calculations in Main Search"
+max_in_root = "Max Calculations in Main Search"
+
 [settings.key.launcher.sources.apps]
 enabled = "Search Apps"
 in_root = "Include Apps in Main Search"
@@ -450,6 +468,9 @@ snippets = "Snippets"
 calculator = "Calculator"
 
 [settings.section.launcher.sources]
+commands = "Search Sources · Commands"
+system = "Search Sources · System Actions"
+calculator = "Search Sources · Calculator"
 apps = "Search Sources · Apps"
 files = "Search Sources · Files"
 clipboard = "Search Sources · Clipboard"
