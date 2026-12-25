@@ -726,12 +726,12 @@ device = false
 ["FR-MNB-001"]
 status = "tested"
 device = false
-tests = ["fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled"]
+tests = ["fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on"]
 
 ["FR-MNB-002"]
 status = "tested"
 device = false
-tests = ["fr_mnb_002_order_and_unknown_items"]
+tests = ["fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on", "fr_mnb_002_order_and_unknown_items"]
 note = "순서는 설정의 목록 글자로 바꾼다. 실제 메뉴바에 놓이는 순서는 실기 확인 필요"
 
 ["FR-MNB-003"]
@@ -746,10 +746,10 @@ tests = ["fr_mnb_004_icon_can_be_hidden_but_not_during_emergency", "fr_mon_080_r
 note = "부하 애니메이션은 기본 아이콘 자리에 셸(Runner.swift)이 그린다. 메뉴바에서 재생해 보지 않았다"
 
 ["FR-MNB-005"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_005_divider_exists_only_while_managing"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다). 27에서는 보조 항목을 만들지 않는다"
 
 ["FR-MNB-006"]
 status = "partial"
@@ -779,40 +779,40 @@ device = false
 tests = ["fr_mnb_013_asks_before_first_use"]
 
 ["FR-MNB-020"]
-status = "external"
+status = "partial"
 device = false
-tests = ["fr_mnb_020_plan_is_consistent", "fr_mnb_020_sections_hide_assigned_items"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+tests = ["fr_mnb_020_030_036_which_divider_widens", "fr_mnb_020_plan_is_consistent", "fr_mnb_020_sections_hide_assigned_items"]
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. 구역은 ⌘-드래그로만 바꾼다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-021"]
-status = "external"
+status = "partial"
 device = false
-tests = ["fr_mnb_021_simple_mode_uses_divider_position"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+tests = ["fr_mnb_021_022_zones_follow_the_dividers", "fr_mnb_021_simple_mode_uses_divider_position"]
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-022"]
-status = "external"
+status = "partial"
 device = false
-tests = ["fr_mnb_022_always_hidden_needs_its_own_reveal"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+tests = ["fr_mnb_021_022_zones_follow_the_dividers", "fr_mnb_022_always_hidden_needs_its_own_reveal"]
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-023"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_023_editor_drag_moves_item_and_saves"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다. 편집기는 읽기 전용으로 열려 이유를 보여준다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다). 편집기는 읽기 전용으로 열려 이유를 보여준다"
 
 ["FR-MNB-024"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_024_new_item_stays_shown_unless_configured"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. 새 항목이 구분선 왼쪽에 생기면 숨는다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-025"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_025_assignments_round_trip", "fr_mnb_025_key_round_trips", "fr_mnb_025_names_prefer_unique_identifier"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다. 식별자는 실측 13개 중 1개만 접근성 식별자가 있어 나머지는 앱 안의 순번을 쓴다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다). 식별자는 실측 13개 중 1개만 접근성 식별자가 있어 나머지는 앱 안의 순번을 쓴다"
 
 ["FR-MNB-026"]
 status = "tested"
@@ -821,64 +821,64 @@ tests = ["fr_mnb_026_locked_items_cannot_move"]
 note = "시계·제어 센터 묶음은 실제 백엔드에서도 잠금으로 나온다"
 
 ["FR-MNB-027"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_027_relaunched_item_is_hidden_again_within_500ms"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. 이미 떠 있는 앱이 항목을 더하는 것은 알려 주는 알림이 없어 다음 조회 때 반영한다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-030"]
-status = "external"
+status = "partial"
 device = false
-tests = ["fr_mnb_030_toggle_reveals_and_hides"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+tests = ["fr_mnb_020_030_036_which_divider_widens", "fr_mnb_030_toggle_reveals_and_hides"]
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-031"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_031_divider_click_toggles"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-032"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_032_empty_click_respects_setting"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 숨기기는 되지만 메뉴바 위 포인터를 보는 부분은 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-033"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_033_hover_waits_for_delay"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 숨기기는 되지만 메뉴바 위 포인터를 보는 부분은 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-034"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_034_scroll_reveals_and_reverse_hides"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 숨기기는 되지만 메뉴바 위 포인터를 보는 부분은 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-035"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_035_rehide_pauses_while_pointer_or_menu_is_active", "fr_mnb_035_zero_never_rehides_and_bad_duration_fails"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-036"]
-status = "external"
+status = "partial"
 device = false
-tests = ["fr_mnb_036_modifier_or_command_reveals_always_hidden"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+tests = ["fr_mnb_020_030_036_which_divider_widens", "fr_mnb_036_modifier_or_command_reveals_always_hidden"]
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-037"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_037_app_switch_hides_again"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-038"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_038_uses_bar_when_there_is_no_room"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-040"]
 status = "partial"
@@ -893,10 +893,10 @@ tests = ["fr_mnb_040_bar_lists_hidden_items_and_041_clicks_them"]
 note = "가짜 PAL로 시험했다. macOS 백엔드는 가려진 항목의 일반 클릭만 되고 우클릭·⌥클릭은 화면에 보이는 항목만 된다"
 
 ["FR-MNB-042"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_042_bar_use_setting"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-043"]
 status = "tested"
@@ -944,16 +944,16 @@ device = false
 tests = ["fr_mnb_054_shortcut_becomes_a_preset", "fr_mnb_054_shortcut_runs_the_item"]
 
 ["FR-MNB-056"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_056_editor_order_reaches_the_menu_bar", "fr_mnb_056_place_keeps_every_item"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 옮기는 공개 API가 없어 백엔드가 reorder를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-057"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_057_pinned_order_is_restored_after_relaunch"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 옮기는 공개 API가 없어 백엔드가 reorder를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-060"]
 status = "implemented"
@@ -980,22 +980,22 @@ tests = ["fr_mnb_063_hidden_menu_bar_has_no_layer", "fr_mnb_063_layer_follows_th
 note = "숨김·화면 변경을 따라가는 것은 시험했다. 클릭 통과와 전체 화면 제외는 창 속성으로 넣었고 실기 확인 필요"
 
 ["FR-MNB-064"]
-status = "external"
+status = "missing"
 device = false
 tests = ["fr_mnb_064_spacing_is_recorded_and_restored"]
-note = "코어는 가짜 PAL로 시험했다. macOS는 항목 간격을 바꾸는 공개 API가 없다. 문서화되지 않은 전역 기본값을 쓰는 방법은 넣지 않았다"
+note = "장부에 적고 되돌리는 코어만 가짜 PAL로 시험했고 쓰는 백엔드가 없다. 공개 API가 없으며, 문서화되지 않은 전역 기본값은 재부팅 뒤에도 남아 앱만 지우면 되돌릴 수단이 없다. ADR-011 조건 4를 채우지 못해 넣지 않았다"
 
 ["FR-MNB-070"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_070_override_does_not_touch_config"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-071"]
-status = "external"
+status = "partial"
 device = false
 tests = ["fr_mnb_071_override_ends_by_time_reset_or_restart", "fr_mnb_071_simple_mode_reset_returns_to_original_place"]
-note = "코어는 가짜 PAL로 시험했다. macOS 27은 다른 앱의 메뉴바 항목을 숨기는 공개 API가 없고, ADR-011을 채우는 비공개 방법도 확인하지 못해 백엔드가 hide를 미지원으로 보고한다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 구분선 방식은 항목을 옮기지 못해 구현하지 않았다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-072"]
 status = "partial"
@@ -1010,28 +1010,28 @@ tests = ["fr_mnb_073_menu_bar_templates_are_in_the_gallery", "fr_mnb_073_templat
 note = "템플릿 셋이 갤러리에 보이고 규칙이 된다. 항목 하나를 보이고 숨기는 두 템플릿은 macOS 27에서 적용할 수 없다"
 
 ["FR-MNB-080"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_080_no_ledger_no_change"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-081"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_081_crash_during_apply_restores_and_holds", "fr_mnb_081_disabling_module_restores", "fr_mnb_081_every_exit_restores", "fr_mnb_081_items_hidden_before_x_stay_as_they_were"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-082"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_082_show_all_with_module_disabled", "fr_mnb_082_show_all_works_everywhere_and_holds"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-083"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_083_bad_result_reverts_and_pauses", "fr_mnb_083_restore_retries_then_reports"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-084"]
 status = "tested"
@@ -1046,10 +1046,10 @@ tests = ["fr_mnb_085_table_update_stops_a_running_backend"]
 note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
 
 ["FR-MNB-086"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_mnb_086_crash_restart_restores_even_when_disabled", "fr_mnb_086_leftover_journal_is_restored_before_anything"]
-note = "실제 macOS 백엔드는 메뉴바를 바꾸지 않아 이 경로는 가짜 PAL에서만 돈다"
+note = "코어는 가짜 PAL로 시험했다. macOS 26: 공개 NSStatusItem 구분선 백엔드(menubar_divider.rs)를 넣었고 26 기기에서는 실행해 보지 못했다. 호환 표에 없어 사용자가 검증되지 않은 OS 사용을 허용해야 돈다. macOS 27: 공개 방법이 없어 동작하지 않는다(비공개 방법 조사 SP-02는 끝나지 않았다)"
 
 ["FR-MNB-087"]
 status = "tested"
@@ -1493,7 +1493,8 @@ tests = ["fr_mon_010_interface_rows", "network_exclude_glob"]
 ["FR-MON-011"]
 status = "tested"
 device = false
-tests = ["fr_mon_013_sensors_and_signals"]
+tests = ["fr_mon_011_gpu_does_not_depend_on_the_compat_table", "fr_mon_013_sensors_and_signals"]
+note = "공개 IORegistry 함수로 IOAccelerator 통계를 읽는다. 키 이름은 문서화되지 않아 없으면 미지원이 된다. macOS 26과 27.3에서는 확인하지 못했다"
 
 ["FR-MON-012"]
 status = "tested"
@@ -1521,7 +1522,8 @@ note = "읽기 전용 비공개 경로(ADR-011). 호환 표 밖에서는 스스�
 ["FR-MON-016"]
 status = "tested"
 device = false
-tests = ["process_cpu_and_grouping", "processes_include_self", "processes_show_and_quit"]
+tests = ["fr_mon_018_unreadable_process_values_stay_unknown", "process_cpu_and_grouping", "processes_include_self", "processes_show_and_quit"]
+note = "다른 사용자의 프로세스는 권한 없이 CPU와 메모리를 읽을 공개 방법이 없어 값 없음으로 보인다"
 
 ["FR-MON-017"]
 status = "tested"
@@ -1531,7 +1533,7 @@ tests = ["fr_mon_017_known_names_are_readable_and_unknown_stay_raw"]
 ["FR-MON-018"]
 status = "tested"
 device = false
-tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
+tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_018_other_users_processes_are_unknown_not_zero", "fr_mon_018_unreadable_process_is_not_zero", "fr_mon_018_unreadable_process_values_stay_unknown", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
 
 ["FR-MON-020"]
 status = "tested"
@@ -1633,7 +1635,7 @@ tests = ["fr_mon_042_tile_order_and_visibility", "unsupported_metrics_explain_wh
 status = "tested"
 device = false
 tests = ["fr_mon_043_long_ranges_are_pro"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-044"]
 status = "tested"
@@ -1659,7 +1661,7 @@ tests = ["fr_mon_052_free_keeps_raw_only"]
 status = "tested"
 device = false
 tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_053_always_record_intervals"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-054"]
 status = "tested"
@@ -1670,7 +1672,7 @@ tests = ["fr_mon_053_always_record_intervals", "fr_mon_056_history_is_written_ex
 status = "tested"
 device = false
 tests = ["export_does_not_overwrite_unless_asked", "fr_mon_055_export_formats", "fr_mon_056_history_is_written_exported_and_cleared"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-056"]
 status = "tested"
@@ -1690,20 +1692,20 @@ tests = ["fr_mon_056_history_is_written_exported_and_cleared"]
 ["FR-MON-060"]
 status = "tested"
 device = false
-tests = ["fr_mon_060_blocked_notifications_fall_back_to_hud", "fr_mon_060_fires_only_after_holding", "fr_mon_062_alert_posts_with_top_processes"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+tests = ["fr_mon_060_blocked_notifications_fall_back_to_hud", "fr_mon_060_fires_only_after_holding", "fr_mon_060_unanswered_or_denied_is_an_error", "fr_mon_062_alert_posts_with_top_processes"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. macOS의 권한 거부 응답은 실기 미확인"
 
 ["FR-MON-061"]
 status = "tested"
 device = false
-tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown", "fr_mon_061_wake_gap_does_not_clear_an_active_alert"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-062"]
 status = "tested"
 device = false
 tests = ["fr_mon_062_alert_posts_with_top_processes", "fr_mon_062_notification_click_runs_its_command"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-063"]
 status = "tested"
@@ -1713,20 +1715,20 @@ tests = ["fr_mon_013_sensors_and_signals", "fr_mon_062_alert_posts_with_top_proc
 ["FR-MON-064"]
 status = "tested"
 device = false
-tests = ["fr_mon_062_alert_posts_with_top_processes"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+tests = ["fr_mon_062_alert_posts_with_top_processes", "fr_mon_064_dropped_alerts_leave_the_signal"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-065"]
 status = "tested"
 device = false
 tests = ["fr_mon_065_pause_for_a_while"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-066"]
 status = "tested"
 device = false
 tests = ["fr_mon_066_edit_alerts_in_the_sheet", "fr_mon_066_templates_are_off_and_valid"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-MON-070"]
 status = "tested"
@@ -1741,7 +1743,8 @@ tests = ["fr_mon_071_offers_force_quit_when_ignored", "fr_mon_071_terminates_own
 ["FR-MON-072"]
 status = "tested"
 device = false
-tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_names_the_process"]
+tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_carries_the_pinned_process", "fr_mon_072_confirmation_names_the_process", "fr_mon_072_confirmed_target_is_pinned"]
+note = "확인을 묻기 전에 대상의 시작 시각을 인자에 고정한다. 프리셋·매크로·마지막 실행 반복으로 부르면 고정하지 않고 이름이나 PID로 찾는다"
 
 ["FR-MON-073"]
 status = "tested"
@@ -1835,7 +1838,7 @@ tests = ["power_source_and_lid_end_sessions"]
 ["FR-PWR-006"]
 status = "tested"
 device = false
-tests = ["battery_threshold_ends_user_and_holds_rule", "min_battery_argument"]
+tests = ["battery_threshold_ends_user_and_holds_rule", "fr_pwr_006_threshold_is_per_request", "min_battery_argument"]
 
 ["FR-PWR-007"]
 status = "tested"
@@ -1853,10 +1856,10 @@ device = false
 tests = ["allow_display_sleep_and_default_duration"]
 
 ["FR-PWR-010"]
-status = "tested"
+status = "partial"
 device = false
 tests = ["fr_pwr_010_screensaver_follows_display_and_setting"]
-note = "macOS의 디스플레이 단언은 화면 보호기도 막는다. 디스플레이를 켜 둔 채 보호기만 허용할 수는 없다."
+note = "macOS의 디스플레이 단언은 화면 보호기도 막는다. 디스플레이를 켜 둔 채 보호기만 허용할 수는 없다. 그래서 macOS에서는 끄는 설정이 듣지 않는다"
 
 ["FR-PWR-011"]
 status = "partial"
@@ -1872,7 +1875,7 @@ tests = ["toggle_acquires_and_releases"]
 ["FR-PWR-013"]
 status = "tested"
 device = false
-tests = ["rule_and_user_union"]
+tests = ["fr_pwr_006_threshold_is_per_request", "fr_pwr_013_one_request_per_rule_action", "rule_and_user_union"]
 
 ["FR-PWR-014"]
 status = "tested"
@@ -1903,7 +1906,7 @@ tests = ["session_restored_after_restart"]
 ["FR-PWR-019"]
 status = "tested"
 device = false
-tests = ["fr_pwr_019_keep_active_nudges_only_when_idle"]
+tests = ["fr_pwr_019_keep_active_nudges_only_when_idle", "fr_pwr_019_missing_permission_is_told_once"]
 
 ["FR-PWR-030"]
 status = "tested"
@@ -1934,7 +1937,7 @@ tests = ["fr_pwr_034_battery_demand_follows_need", "fr_pwr_034_charge_watch_peri
 status = "tested"
 device = false
 tests = ["fr_pwr_035_health_is_daily_and_kept_two_years", "fr_pwr_035_health_is_recorded_daily"]
-note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-PWR-036"]
 status = "tested"
@@ -1968,7 +1971,7 @@ note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단
 status = "tested"
 device = false
 tests = ["fr_pwr_044_schedule_raises_before_target", "fr_pwr_044_schedule_rows_are_parsed_one_by_one", "fr_pwr_044_window_starts_before_target_and_survives_hold"]
-note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-PWR-045"]
 status = "tested"
@@ -1979,14 +1982,14 @@ note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단
 ["FR-PWR-046"]
 status = "tested"
 device = false
-tests = ["fr_pwr_046_priority_order", "fr_pwr_048_status_signal_and_tile"]
+tests = ["fr_pwr_046_higher_priority_rule_wins", "fr_pwr_046_priority_order", "fr_pwr_048_status_signal_and_tile"]
 note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-047"]
 status = "tested"
 device = false
 tests = ["fr_pwr_047_external_change_is_adopted"]
-note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. 상한을 읽지 못하는 환경에서는 밖에서 바뀐 것을 알아채지 못한다"
 
 ["FR-PWR-048"]
 status = "tested"
@@ -2013,8 +2016,8 @@ note = "임대는 헬퍼 충전 API가 필요하다(ADR 필요)."
 ["FR-PWR-053"]
 status = "partial"
 device = false
-tests = ["fr_pwr_053_recover_restores_original_limit", "restore_default_stays_released"]
-note = "앱이 살아 있을 때의 복원만 있다. 앱만 삭제된 경우는 헬퍼가 필요하다."
+tests = ["fr_pwr_053_recover_restores_original_limit", "fr_pwr_053_unknown_original_is_never_guessed", "restore_default_stays_released"]
+note = "앱이 살아 있을 때의 복원만 있다. 앱만 삭제된 경우는 헬퍼가 필요하다. 원래 상한을 읽지 못한 채 바꿨으면 짐작해 되돌리지 않고 알린다"
 
 ["FR-PWR-054"]
 status = "external"
@@ -2025,6 +2028,7 @@ note = "헬퍼 충전 API를 두지 않았다. 추가하려면 ADR이 필요하�
 status = "tested"
 device = false
 tests = ["fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
+note = "상한을 읽지 못하는 환경에서는 밖에서 바뀐 것을 알아채지 못한다"
 
 ["FR-PWR-056"]
 status = "partial"
@@ -2044,7 +2048,7 @@ device = false
 status = "tested"
 device = false
 tests = ["fr_pwr_062_heat_has_hysteresis_and_backend_floor", "fr_pwr_062_heat_protection"]
-note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다."
 
 ["FR-PWR-063"]
 status = "n/a"
@@ -2402,13 +2406,13 @@ note = "macOS 실기 미확인: 세는 동안의 전역 Esc"
 ["FR-CAP-007"]
 status = "tested"
 device = false
-tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
+tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_scroll_goes_to_the_selected_area", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
 note = "macOS 실기 미확인: 실제 앱의 자동 스크롤. 이어 붙이기는 x-worker가 아닌 에이전트에서 한다"
 
 ["FR-CAP-008"]
 status = "tested"
 device = false
-tests = ["fr_cap_008_freeze_crops_the_first_image"]
+tests = ["fr_cap_008_freeze_crops_the_first_image", "fr_cap_008_frozen_window_is_cut_from_the_first_image"]
 note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
 
 ["FR-CAP-010"]
@@ -2466,7 +2470,7 @@ note = "macOS 실기 미확인: 썸네일 표시와 파일 끌어내기"
 ["FR-CAP-022"]
 status = "tested"
 device = false
-tests = ["fr_cap_022_thumbnail_actions"]
+tests = ["fr_cap_022_036_edit_invalidates_the_drag_file", "fr_cap_022_actions_work_with_history_off", "fr_cap_022_thumbnail_actions", "fr_cap_022_thumbnail_stays_while_dragging"]
 note = "macOS 실기 미확인: 썸네일 표시와 파일 끌어내기"
 
 ["FR-CAP-023"]
@@ -2482,7 +2486,8 @@ tests = ["fr_cap_024_save_dir_failure_keeps_the_rest"]
 ["FR-CAP-025"]
 status = "tested"
 device = false
-tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip"]
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip", "fr_cap_025_tall_images_fall_back_to_png"]
+note = "WebP(16,383 px)·JPEG(65,535 px)가 담지 못하는 크기는 PNG로 저장한다"
 
 ["FR-CAP-026"]
 status = "tested"
@@ -2497,7 +2502,7 @@ tests = ["fr_cap_027_clipboard_has_image_and_file_reference"]
 ["FR-CAP-030"]
 status = "tested"
 device = false
-tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark", "fr_cap_030_text_is_drawn_upright_with_korean"]
+tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark", "fr_cap_030_long_captures_reopen_at_full_size", "fr_cap_030_text_is_drawn_upright_with_korean"]
 
 ["FR-CAP-031"]
 status = "tested"
@@ -2527,7 +2532,7 @@ tests = ["fr_cap_035_steps_count_up_and_format", "fr_cap_035_steps_renumber_afte
 ["FR-CAP-036"]
 status = "tested"
 device = false
-tests = ["fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released"]
+tests = ["fr_cap_022_036_edit_invalidates_the_drag_file", "fr_cap_036_edit_while_the_drag_file_is_being_made", "fr_cap_036_every_way_out_uses_the_redacted_image", "fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released", "fr_cap_036_retry_uploads_what_is_redacted_now", "fr_cap_036_unreadable_annotations_block_the_export"]
 
 ["FR-CAP-037"]
 status = "tested"
@@ -2598,12 +2603,12 @@ note = "macOS 실기 미확인: SCStream 녹화와 창 따라가기"
 ["FR-CAP-055"]
 status = "tested"
 device = false
-tests = ["fr_cap_055_stops_when_disk_is_low"]
+tests = ["fr_cap_055_stops_when_disk_is_low", "fr_cap_055_watches_the_save_volume_too"]
 
 ["FR-CAP-056"]
 status = "tested"
 device = false
-tests = ["fr_cap_056_countdown_pause_and_elapsed_time", "fr_cap_056_pause_leaves_no_gap_in_the_file", "fr_cap_056_paused_time_is_cut_out"]
+tests = ["fr_cap_056_asks_to_resume_after_unlock_not_while_locked", "fr_cap_056_countdown_pause_and_elapsed_time", "fr_cap_056_pause_leaves_no_gap_in_the_file", "fr_cap_056_paused_time_is_cut_out", "fr_cap_056_stop_and_discard_while_starting"]
 note = "macOS 실기 미확인: 상태 항목 표시와 일시 정지"
 
 ["FR-CAP-057"]
@@ -2625,8 +2630,8 @@ note = "macOS 실기 미확인: 웹캠 입력"
 ["FR-CAP-060"]
 status = "tested"
 device = false
-tests = ["fr_cap_059_060_webcam_and_effects_are_drawn_into_the_frame", "fr_cap_060_clicks_and_keys_only_while_recording", "fr_cap_060_observes_clicks_taken_by_window_drag", "fr_cap_060_observes_only_while_recording"]
-note = "macOS 실기 미확인: 실제 입력 관찰"
+tests = ["fr_cap_059_060_webcam_and_effects_are_drawn_into_the_frame", "fr_cap_060_clicks_and_keys_only_while_recording", "fr_cap_060_keys_are_not_drawn_under_secure_input", "fr_cap_060_observes_clicks_taken_by_window_drag", "fr_cap_060_observes_only_while_recording"]
+note = "macOS 실기 미확인: 실제 입력 관찰. 보안 입력을 켜지 않는 터미널 암호나 일부 웹 입력은 키 표시에 드러날 수 있어 기본으로 꺼 두고 켤 때 경고한다"
 
 ["FR-CAP-065"]
 status = "tested"
@@ -2676,12 +2681,12 @@ tests = ["fr_cap_076_077_history_grid_filters_and_actions", "fr_cap_077_search_r
 ["FR-CAP-078"]
 status = "tested"
 device = false
-tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay"]
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay", "fr_cap_078_retention_runs_every_day"]
 
 ["FR-CAP-079"]
 status = "tested"
 device = false
-tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files"]
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_079_drag_copies_do_not_outlive_the_capture"]
 
 ["FR-CAP-080"]
 status = "tested"
@@ -2711,7 +2716,7 @@ tests = ["fr_cap_084_finds_each_kind", "fr_cap_084_suggestion_covers_only_matchi
 ["FR-CAP-085"]
 status = "tested"
 device = false
-tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
+tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_discard_original_covers_drag_and_pins", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
 
 ["FR-CAP-086"]
 status = "tested"
@@ -2751,7 +2756,7 @@ note = "macOS 실기 미확인: SCContentSharingPicker"
 ["FR-CAP-095"]
 status = "tested"
 device = false
-tests = ["fr_cap_095_cli_area_waits_for_the_result", "fr_cap_095_external_calls_ask_once_and_always_show"]
+tests = ["fr_cap_095_cli_area_waits_for_the_result", "fr_cap_095_external_calls_ask_once_and_always_show", "fr_cap_095_external_scroll_capture_is_always_shown"]
 
 ["FR-CTX-001"]
 status = "tested"
