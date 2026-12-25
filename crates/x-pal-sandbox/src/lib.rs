@@ -1,0 +1,125 @@
+//! 작업 프로세스(`x-worker`)의 격리 (07 §3.3, 11 §5).
+//!
+//! macOS: `sandbox_init`에 프로파일 문자열을 넘긴다. 모두 막고 다음만 연다.
+//! - 넘겨받은 스테이징 폴더 아래의 읽기·쓰기
+//! - 넘겨받은 원본 아래의 읽기 (압축할 폴더를 훑을 때만)
+//!
+//! 이미 열린 핸들의 읽기·쓰기는 샌드박스가 다시 검사하지 않는다. 그래서 압축 파일은 경로 허용 없이 읽는다.
+//!
+//! 한계:
+//! - `sandbox_init`은 문서에서 폐기 예정으로 표시된 API다. 프로파일 언어도 공개 문서가 없다.
+//!   동작이 바뀌면 초기화가 실패하고, 워커는 일을 시작하지 않는다(열린 채로 돌지 않는다).
+//! - macOS는 프로세스 메모리 상한(`RLIMIT_AS`)을 강제하지 않는다. 메모리는 형식별 해석기의 한도로 묶는다.
+//! - 커널과 `libSystem`의 취약점은 막지 못한다.
+//!
+//! `unsafe`는 이 크레이트에서만 쓴다. 워커 본체와 압축 엔진은 `forbid(unsafe_code)`다.
+#![allow(unsafe_code)]
+
+use std::path::PathBuf;
+
+/// 워커에 남길 파일 접근.
+#[derive(Clone, Debug, Default)]
+pub struct Access {
+    /// 이 폴더 아래는 읽고 쓸 수 있다.
+    pub write: Vec<PathBuf>,
+    /// 이 경로와 그 아래는 읽을 수 있다.
+    pub read: Vec<PathBuf>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Isolation {
+    /// 격리됐다. 값은 수단의 이름.
+    Isolated(&'static str),
+    /// 이 OS에는 아직 구현이 없다.
+    Unavailable,
+}
+
+/// 프로파일 문자열 안에 넣을 경로. 넣을 수 없는 글자가 있으면 `None`.
+#[cfg(any(target_os = "macos", test))]
+fn quote(p: &std::path::Path) -> Option<String> {
+    let s = p.to_str()?;
+    if s.is_empty() || s.contains('\0') {
+        return None;
+    }
+    Some(format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"")))
+}
+
+#[cfg(any(target_os = "macos", test))]
+fn profile(a: &Access) -> Option<String> {
+    // 메타데이터는 이름만으로 존재를 알 수 있으므로 허용한 경로 밖에서는 막힌다.
+    // `sysctl-read`는 코어 수 조회(스레드 수 결정)에 필요하다.
+    let mut s = String::from("(version 1)\n(deny default)\n(allow sysctl-read)\n");
+    for p in &a.write {
+        s.push_str(&format!("(allow file-read* file-write* (subpath {}))\n", quote(p)?));
+    }
+    // 실행 권한은 허용할 수 있지만 setuid·setgid는 어떤 경로에서도 만들 수 없다.
+    s.push_str("(deny file-write-setugid)\n");
+    for p in &a.read {
+        s.push_str(&format!("(allow file-read* (subpath {}))\n", quote(p)?));
+    }
+    Some(s)
+}
+
+/// 이 프로세스를 격리한다. 되돌릴 수 없다. 실패하면 호출한 쪽은 일을 시작하지 말아야 한다.
+#[cfg(target_os = "macos")]
+pub fn enter(access: &Access) -> Result<Isolation, String> {
+    use std::ffi::{CStr, CString, c_char, c_int};
+
+    unsafe extern "C" {
+        fn sandbox_init(profile: *const c_char, flags: u64, errorbuf: *mut *mut c_char) -> c_int;
+        fn sandbox_free_error(errorbuf: *mut c_char);
+    }
+
+    limit_resources();
+    let text = profile(access).ok_or("path")?;
+    let text = CString::new(text).map_err(|_| "path")?;
+    let mut err: *mut c_char = std::ptr::null_mut();
+    // SAFETY: `text`는 널로 끝나고 호출 동안 살아 있다. `err`는 이 함수가 채우는 출력 포인터다.
+    let r = unsafe { sandbox_init(text.as_ptr(), 0, &mut err) };
+    if r == 0 {
+        return Ok(Isolation::Isolated("sandbox_init"));
+    }
+    let msg = if err.is_null() {
+        "sandbox_init".to_string()
+    } else {
+        // SAFETY: 실패하면 `err`는 널로 끝나는 문자열을 가리킨다. 복사한 뒤 짝이 되는 함수로 놓는다.
+        unsafe {
+            let m = CStr::from_ptr(err).to_string_lossy().into_owned();
+            sandbox_free_error(err);
+            m
+        }
+    };
+    Err(msg)
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn enter(_access: &Access) -> Result<Isolation, String> {
+    #[cfg(unix)]
+    limit_resources();
+    Ok(Isolation::Unavailable)
+}
+
+/// 코어 덤프(암호가 남을 수 있다)를 막고 파일 핸들 수를 묶는다.
+#[cfg(unix)]
+fn limit_resources() {
+    for (what, value) in [(libc::RLIMIT_CORE, 0), (libc::RLIMIT_NOFILE, 8192)] {
+        let lim = libc::rlimit { rlim_cur: value, rlim_max: value };
+        // SAFETY: `lim`은 초기화된 구조체고 호출 동안 살아 있다. 실패해도 상태는 그대로다.
+        unsafe { libc::setrlimit(what, &lim) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fr_arc_071_profile_denies_by_default_and_escapes_paths() {
+        let a = Access { write: vec![PathBuf::from("/tmp/a\")(allow default)(\"")], read: vec![] };
+        let p = profile(&a).unwrap();
+        assert!(p.starts_with("(version 1)\n(deny default)"));
+        assert!(p.contains("\"/tmp/a\\\")(allow default)(\\\"\""));
+        assert!(!p.contains("network") && !p.contains("process"));
+        assert!(profile(&Access { write: vec![PathBuf::from("a\0b")], read: vec![] }).is_none());
+    }
+}

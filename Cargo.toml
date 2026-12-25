@@ -47,6 +47,8 @@ x-mod-archive = { path = "crates/x-mod-archive" }
 x-mod-capture = { path = "crates/x-mod-capture" }
 x-mod-menubar = { path = "crates/x-mod-menubar" }
 x-context = { path = "crates/x-context" }
+x-archive = { path = "crates/x-archive" }
+x-pal-sandbox = { path = "crates/x-pal-sandbox" }
 
 # 외부
 anyhow = "1"
@@ -75,6 +77,9 @@ dirs = "6"
 libc = "0.2"
 aes-gcm = "0.10"
 rand = "0.9"
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
+zeroize = { version = "1.9", features = ["derive"] }
+postcard = { version = "1", features = ["use-std"] }
 
 [profile.release]
 panic = "unwind"
