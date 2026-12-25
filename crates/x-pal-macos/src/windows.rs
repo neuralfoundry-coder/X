@@ -50,12 +50,25 @@ impl AxElem {
         Some(Self(r))
     }
 
-    fn app(pid: i32) -> Option<Self> {
+    pub(crate) fn app(pid: i32) -> Option<Self> {
         // SAFETY: Create 규칙이라 +1을 받는다.
         let el = unsafe { Self::from_owned(AXUIElementCreateApplication(pid))? };
         // SAFETY: 응답 없는 앱 때문에 오래 막히지 않도록 짧은 제한을 둔다.
         unsafe { AXUIElementSetMessagingTimeout(el.0, 0.5) };
         Some(el)
+    }
+
+    /// 이 요소에 묻는 시간 제한(초).
+    pub(crate) fn set_timeout(&self, seconds: f32) {
+        // SAFETY: 유효한 요소.
+        unsafe { AXUIElementSetMessagingTimeout(self.0, seconds) };
+    }
+
+    /// 요소 하나를 담은 속성. 다른 타입이면 `None`.
+    pub(crate) fn element(&self, name: &str) -> Option<AxElem> {
+        let v = self.attr(name).ok()?;
+        // SAFETY: 인자 없는 타입 조회.
+        (v.type_of() == unsafe { AXUIElementGetTypeID() }).then(|| AxElem::from_borrowed(v.as_CFTypeRef()))?
     }
 
     fn attr(&self, name: &str) -> Result<CFType, i32> {
@@ -69,7 +82,7 @@ impl AxElem {
         cf::owned(out).ok_or(AX_ERR_CANNOT_COMPLETE)
     }
 
-    fn string(&self, name: &str) -> Option<String> {
+    pub(crate) fn string(&self, name: &str) -> Option<String> {
         self.attr(name).ok().as_ref().and_then(cf::as_string)
     }
 
@@ -77,7 +90,7 @@ impl AxElem {
         self.attr(name).ok().as_ref().and_then(cf::as_bool)
     }
 
-    fn value<T: Default>(&self, name: &str, ty: u32) -> Result<T, i32> {
+    pub(crate) fn value<T: Default>(&self, name: &str, ty: u32) -> Result<T, i32> {
         let v = self.attr(name)?;
         let mut out = T::default();
         // SAFETY: v는 AXValue여야 하며, 타입이 맞지 않으면 AXValueGetValue가 false를 돌려준다.
@@ -114,7 +127,7 @@ impl AxElem {
         if err == kAXErrorSuccess { Ok(()) } else { Err(err) }
     }
 
-    fn perform(&self, action: &str) -> Result<(), i32> {
+    pub(crate) fn perform(&self, action: &str) -> Result<(), i32> {
         let key = CFString::new(action);
         // SAFETY: 유효한 요소와 동작 이름.
         let err = unsafe { AXUIElementPerformAction(self.0, key.as_concrete_TypeRef()) };
@@ -134,7 +147,7 @@ impl AxElem {
     }
 
     /// 창 배열 속성(AXWindows 등)을 요소 목록으로.
-    fn elements(&self, name: &str) -> Vec<AxElem> {
+    pub(crate) fn elements(&self, name: &str) -> Vec<AxElem> {
         let Ok(v) = self.attr(name) else { return Vec::new() };
         let Some(arr) = v.downcast::<CFArray>() else { return Vec::new() };
         arr.iter().filter_map(|p| AxElem::from_borrowed(*p as AXUIElementRef)).collect()
