@@ -44,6 +44,7 @@
 [menubar.action]
 "bar" = "Open Secondary Bar"
 "resume" = "Apply Again"
+"edit" = "Edit Sections"
 "os_settings" = "Open OS Settings"
 
 [menubar.zone]
@@ -102,7 +103,100 @@
 "app-running" = "Show only while an app is running"
 "external-display" = "Show everything with an external display"
 
+[menubar.own]
+"icon_hidden" = "The X icon is hidden in the menu bar. Allow it in OS settings. You can still open the X panel from the palette"
+
+[menubar.os]
+"title" = "What the OS already does"
+"macos" = "System Settings > Menu Bar can turn off items per app, and macOS 27 gathers items that don't fit under the « button. X adds choosing what to hide, a secondary bar, and search"
+"windows" = "Windows gathers tray icons in the overflow window. X adds choosing what to hide"
+"linux" = "Your desktop environment manages the tray. Change it in desktop settings"
+
+[menubar.pointer]
+"title" = "Clicking for you"
+"body" = "On this OS the pointer moves briefly (right-click and ⌥-click)"
+
+[menubar.data]
+"heading" = "Data this module reads (never leaves your device)"
+
+[menubar.data.identity]
+"what" = "Item's app, position, and size"
+"why" = "Assigning sections and checking results. Accessibility permission"
+"kept" = "Only the app identifier, in the config file"
+
+[menubar.data.title]
+"what" = "Item titles"
+"why" = "Search and editor display. Accessibility permission"
+"kept" = "Memory"
+
+[menubar.data.image]
+"what" = "Item images"
+"why" = "Pictures in the secondary bar and editor. Screen Recording permission"
+"kept" = "Memory"
+
+[menubar.data.pointer]
+"what" = "Pointer movement and clicks on the menu bar"
+"why" = "Revealing hidden items"
+"kept" = "Not stored"
+
+[settings.preset]
+"failed" = "Could not save the preset"
+"bad_chord" = "That shortcut cannot be used"
+
+[settings.section.menubar]
+"own" = "X Items"
+"reveal" = "Items from Other Apps · Reveal"
+"bar" = "Items from Other Apps · Secondary Bar"
+"appearance" = "Appearance"
+"appearance.border" = "Appearance · Border"
+"others" = "Items from Other Apps"
+
+[settings.key.menubar]
+"manage_others" = "Manage items from other apps"
+"mode" = "Mode"
+"new_item_section" = "New items"
+"allow_unverified_os" = "Use on unverified OS versions"
+"pin_order" = "Keep saved order"
+
+[settings.key.menubar.own]
+"collapsed" = "Collapse widgets"
+"icon" = "X icon"
+"order" = "Widget order"
+
+[settings.key.menubar.reveal]
+"on_click" = "Reveal when clicking an empty area"
+"on_hover" = "Reveal on hover"
+"hover_delay_ms" = "Hover delay (ms)"
+"on_scroll" = "Reveal on scroll"
+"rehide_after" = "Hide again after"
+"rehide_on_app_switch" = "Hide again when switching apps"
+"always_hidden_modifier" = "Key to reveal Always Hidden"
+
+[settings.key.menubar.bar]
+"use" = "Use secondary bar"
+"show_images" = "Show item images"
+
+[settings.desc.menubar.bar]
+"show_images" = "Asks for Screen Recording permission when turned on"
+
+[settings.key.menubar.appearance]
+"enabled" = "Style the menu bar"
+"tint" = "Color"
+"opacity" = "Opacity"
+"shape" = "Shape"
+"shadow" = "Shadow"
+"item_spacing" = "Item spacing"
+
+[settings.key.menubar.appearance.border]
+"color" = "Border color"
+"width" = "Border width"
+
 [arg]
+"value" = "Value"
+"name" = "Name"
+"title" = "Title"
+"args" = "Arguments"
+"chord" = "Shortcut"
 "item" = "Item"
 "button" = "Click"
 "query" = "Query"
@@ -174,3 +268,14 @@ desc = "Collapses extra widgets to just the X icon, or expands them"
 [cmd."menubar.system.open-settings"]
 title = "Open OS Menu Bar Settings"
 desc = "Opens the OS settings for the menu bar or tray"
+
+[cmd."settings.value.set"]
+title = "Write Setting"
+desc = "Used by modules to save settings"
+
+[cmd."settings.preset.bind"]
+title = "Bind Preset Shortcut"
+desc = "Used by modules to create presets"
+
+[error.command]
+internal_only = "This command is for internal use only"

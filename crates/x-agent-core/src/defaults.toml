@@ -164,3 +164,38 @@ critical = 0
 
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]
+
+[menubar]
+enabled = true
+manage_others = false         # 다른 앱 항목 관리. 켜면 먼저 설명을 보여주고 묻는다
+mode = "simple"               # "simple"(구분선 하나) | "sections"(항상 숨김 포함)
+new_item_section = "shown"    # "shown" | "hidden"
+allow_unverified_os = false   # 호환 표 범위 밖에서 강제 사용
+pin_order = false             # 저장한 순서를 고정한다 (FR-MNB-057)
+
+[menubar.own]                 # 모듈이 꺼져 있어도 적용된다
+collapsed = false
+icon = "default"              # "default" | "none"
+order = ["monitor.cpu", "monitor.network", "power.battery"]
+
+[menubar.reveal]
+on_click = true
+on_hover = false
+hover_delay_ms = 200          # 0–2000
+on_scroll = false
+rehide_after = "10s"          # "0s"는 자동으로 숨기지 않음. 최대 "10m"
+rehide_on_app_switch = true
+always_hidden_modifier = "alt" # "alt" | "shift" | "none"
+
+[menubar.bar]
+use = "notch"                 # "always" | "notch" | "never"
+show_images = false
+
+[menubar.appearance]
+enabled = false
+tint = "#1E1E2E"              # 단색. 그라디언트는 ["#색", "#색"]
+opacity = 0.6                 # 0.0–1.0
+shape = "full"                # "full" | "split" | "rounded"
+border = { color = "#FFFFFF", width = 0 }   # width 0–3
+shadow = false
+item_spacing = "system"       # "system" | 0–24

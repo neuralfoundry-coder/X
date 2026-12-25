@@ -13,6 +13,7 @@ mod core_cmds;
 mod hud;
 pub mod launch;
 pub mod manifests;
+mod menubar_host;
 mod palette;
 mod settings_ui;
 mod status;
@@ -100,6 +101,7 @@ pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
+        Arc::new(x_mod_menubar::MenubarModule),
     ]
 }
 
@@ -131,6 +133,9 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("menubar.reveal.hover_delay_ms", (0.0, 2000.0)),
+        ("menubar.appearance.opacity", (0.0, 1.0)),
+        ("menubar.appearance.border.width", (0.0, 3.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
@@ -188,6 +193,9 @@ impl Agent {
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
+                    "menubar.items",
+                    "menubar.appearance.tint",
+                    "menubar.appearance.item_spacing",
                 ]),
         );
         config.reload();
@@ -301,7 +309,7 @@ impl Agent {
         agent.handle.spawn(async move {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
-                a.settings.intent(&a, json).await;
+                a.on_shell_intent(json).await;
             }
         });
         let data = agent.dirs.data.clone();
@@ -311,6 +319,9 @@ impl Agent {
         let commands = Arc::new(core_cmds::CommandHandler::new(Arc::downgrade(&a)));
         d.register_core("command", commands.clone());
         d.register_fallback("input.transform.resume", commands);
+        for c in menubar_host::FALLBACKS {
+            d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
+        }
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         if opts.control_api {
@@ -465,7 +476,9 @@ impl Agent {
         let reg = self.dispatcher.registry();
         map.retain(|_, slot| {
             let id = &slots[*slot as usize];
-            reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
+            reg.get(id).is_some()
+                && self.dispatcher.availability(id).is_ok()
+                && menubar_host::hotkey_usable(self, id.as_str())
         });
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
@@ -584,6 +597,10 @@ impl Agent {
                 };
                 let Some(a) = me.upgrade() else { break };
                 match ev {
+                    CoreEvent::Signal { id, .. } if id == x_mod_menubar::STATE_SIGNAL => {
+                        a.apply_keymap();
+                        a.settings.refresh(&a);
+                    }
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
@@ -653,6 +670,11 @@ impl Agent {
                         },
                     );
                     toggled |= self.manager.config_changed(s).await;
+                }
+                "menubar" => {
+                    toggled |= self.manager.config_changed(s).await;
+                    // `[menubar.own]`은 상태 항목 호스트의 것이라 모듈이 꺼져 있어도 반영한다.
+                    self.status.publish(self);
                 }
                 other => toggled |= self.manager.config_changed(other).await,
             }
@@ -739,6 +761,21 @@ impl Agent {
             return;
         }
         self.palette.intent(self, json).await;
+    }
+
+    /// 설정 창 의도와, 모듈 화면(`{"intent":"module","module","surface","payload"}`)의 의도.
+    async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+        let text = |k: &str| json[k].as_str().unwrap_or_default();
+        match text("intent") {
+            "module" => {
+                let r = self.manager.intent(text("module"), text("surface"), json["payload"].clone()).await;
+                if let Err(e) = r {
+                    self.hud.show(&Feedback::warning("icon.warning", e.message()));
+                }
+            }
+            "status_icon" => menubar_host::on_icon_visibility(self, json["visible"].as_bool().unwrap_or(true)),
+            _ => self.settings.intent(self, json).await,
+        }
     }
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {

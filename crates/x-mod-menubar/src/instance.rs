@@ -1080,7 +1080,9 @@ impl Inner {
         bus.set("menubar.items.clipped", json!(!clipped.is_empty()));
         let label = self.text(&format!("menubar.state.{}", st.state.id()));
         let detail = self.render(&st.state.detail());
-        bus.set(STATE_SIGNAL, json!({ "label": label, "detail": detail }));
+        // 드러낼 것이 있을 때만 단축키를 가로채게 한다.
+        let reveals = running && (st.backend.caps.hide.is_available() || !clipped.is_empty() || st.bar_visible);
+        bus.set(STATE_SIGNAL, json!({ "label": label, "detail": detail, "reveals": reveals }));
         let candidates: Vec<Value> = if running && st.backend.caps.activate.is_available() {
             st.snap
                 .items
@@ -1526,12 +1528,15 @@ impl Inner {
             (i.key.clone(), if i.app_name.is_empty() { i.key.app.clone() } else { i.app_name.clone() })
         };
         let title = self.render(&LocalizedText::new("menubar.preset.title").arg("app", title));
-        let inv = Invocation::new("settings.preset.bind", Origin::Internal)
+        let mut inv = Invocation::new("settings.preset.bind", Origin::Internal)
             .with_arg("name", x_core::ArgValue::Str(preset_name(&key)))
             .with_arg("title", x_core::ArgValue::Str(title))
             .with_arg("command", x_core::ArgValue::Str("menubar.item.activate".into()))
-            .with_arg("args", x_core::ArgValue::Str(json!({ "item": key.to_string() }).to_string()))
-            .with_arg("chord", x_core::ArgValue::Str(chord.into()));
+            .with_arg("args", x_core::ArgValue::Str(json!({ "item": key.to_string() }).to_string()));
+        // 비어 있으면 넘기지 않는다: 프리셋과 단축키를 지우라는 뜻이다.
+        if !chord.trim().is_empty() {
+            inv = inv.with_arg("chord", x_core::ArgValue::Str(chord.trim().into()));
+        }
         self.ctx.env.invoker.invoke(inv).await.map(|_| ())
     }
 }

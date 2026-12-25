@@ -2368,6 +2368,7 @@ dependencies = [
  "x-i18n",
  "x-mod-input",
  "x-mod-launcher",
+ "x-mod-menubar",
  "x-mod-monitor",
  "x-mod-power",
  "x-mod-window",

@@ -93,6 +93,7 @@ impl CoreHandler for SettingsHandler {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         let a = agent(&self.0)?;
         match inv.command.as_str() {
+            "settings.value.set" | "settings.preset.bind" => crate::menubar_host::internal(&a, &inv).await,
             "settings.window.open" => {
                 a.settings.open(&a, inv.str_arg("path"));
                 Ok(Done::ok())
