@@ -229,6 +229,17 @@ fn check_deps() -> Result<()> {
             }
         }
     }
+    // 시험용 서명 키와 모의 서버는 제품 바이너리에 들어가면 안 된다 (ADR-009, NFR-SEC-005).
+    for product in ["x-ffi", "xctl"] {
+        let tree = output(
+            Command::new(cargo()).args(["tree", "-p", product, "-e", "normal,build,features"]).current_dir(root()),
+        )?;
+        for f in ["test-key", "mock-server"] {
+            if tree.contains(&format!("feature \"{f}\"")) {
+                errors.push(format!("{product}: 시험용 기능 `{f}`가 켜져 있다"));
+            }
+        }
+    }
     if errors.is_empty() {
         eprintln!("의존 규칙: 통과");
         Ok(())
