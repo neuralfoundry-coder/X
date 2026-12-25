@@ -282,6 +282,11 @@ impl Session {
 
 impl Drop for Session {
     fn drop(&mut self) {
+        // 감시 스레드가 끝냈거나 죽었으면 화면만 봐서는 알 수 없다.
+        let ended = self.agent.as_mut().and_then(|a| a.0.try_wait().unwrap());
+        if let Some(st) = ended {
+            eprintln!("에이전트가 먼저 끝났다: {st}");
+        }
         if std::thread::panicking() {
             self.shot("panic");
         }

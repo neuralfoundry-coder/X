@@ -179,6 +179,13 @@ impl Floats {
                     act("dragged");
                 }
             });
+            // GTK는 누른 뒤 잠깐(100 ms) 도는 타이머가 `DragSource`를 참조 없이 가리킨다. 그 사이에 카드가
+            // 사라지면 해제된 메모리에 쓰므로 타이머가 끝날 때까지 쥐고 있는다 (GTK 4.18에서 valgrind로 확인).
+            let keep = d.clone();
+            all.connect_unrealize(move |_| {
+                let d = keep.clone();
+                glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || drop(d));
+            });
             all.add_controller(d);
         }
         all.upcast()
