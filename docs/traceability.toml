@@ -1097,12 +1097,12 @@ tests = ["fr_arc_006_single_streams_use_the_original_name"]
 ["FR-ARC-007"]
 status = "tested"
 device = false
-tests = ["fr_arc_007_any_part_finds_the_whole_set", "fr_arc_007_missing_part_is_named", "fr_arc_007_missing_part_is_named_before_starting", "fr_arc_007_parts_read_as_one_file", "fr_arc_007_standard_zip_split_is_read"]
+tests = ["fr_arc_007_any_part_finds_the_whole_set", "fr_arc_007_missing_part_is_named", "fr_arc_007_missing_part_is_named_before_starting", "fr_arc_007_parts_read_as_one_file", "fr_arc_007_standard_zip_split_is_read", "fr_arc_007_numbers_that_are_not_parts", "fr_arc_007_part_names_match_in_either_normal_form", "fr_arc_007_parts_in_an_unlistable_folder_fail_with_a_reason"]
 
 ["FR-ARC-010"]
 status = "tested"
 device = false
-tests = ["fr_arc_010_smart_extract_makes_a_folder_only_when_needed", "fr_arc_010_folder_names", "fr_arc_010_top_level_ignores_macos_metadata"]
+tests = ["fr_arc_010_smart_extract_makes_a_folder_only_when_needed", "fr_arc_010_folder_names", "fr_arc_010_top_level_ignores_macos_metadata", "fr_arc_010_ds_store_never_reaches_the_users_folder"]
 
 ["FR-ARC-011"]
 status = "tested"
@@ -1122,12 +1122,12 @@ tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files"]
 ["FR-ARC-014"]
 status = "tested"
 device = false
-tests = ["fr_arc_014_delete_source_only_after_a_clean_run"]
+tests = ["fr_arc_014_delete_source_only_after_a_clean_run", "fr_arc_014_the_source_is_never_overwritten", "fr_arc_014_links_to_the_source_and_its_parts_are_kept", "fr_arc_014_a_replaced_source_is_not_deleted", "fr_arc_014_an_unterminated_tar_is_reported_and_kept"]
 
 ["FR-ARC-015"]
 status = "tested"
 device = false
-tests = ["fr_arc_015_asks_once_when_applied_to_all", "fr_arc_015_policies_when_names_collide", "fr_arc_015_conflict_policy_per_surface", "fr_arc_015_collisions_inside_the_archive", "fr_arc_015_numbering"]
+tests = ["fr_arc_015_asks_once_when_applied_to_all", "fr_arc_015_policies_when_names_collide", "fr_arc_015_conflict_policy_per_surface", "fr_arc_015_collisions_inside_the_archive", "fr_arc_015_numbering", "fr_arc_015_075_selected_entries_ask_and_check_space", "fr_arc_015_names_only_the_file_system_considers_equal"]
 
 ["FR-ARC-016"]
 status = "tested"
@@ -1155,10 +1155,10 @@ device = false
 tests = ["fr_arc_020_022_declared_names_are_kept"]
 
 ["FR-ARC-021"]
-status = "tested"
+status = "partial"
 device = false
-tests = ["fr_arc_021_accuracy_on_generated_corpus", "fr_arc_021_locale_is_a_prior_not_a_rule", "fr_arc_021_ascii_utf8_and_cp437"]
-note = "정확도는 만든 말뭉치로 쟀다. 실제 압축 파일 표본으로 확인하지 않았다"
+tests = ["fr_arc_021_accuracy_on_generated_corpus", "fr_arc_021_locale_is_a_prior_not_a_rule", "fr_arc_021_ascii_utf8_and_cp437", "fr_arc_021_the_prior_is_the_system_language"]
+note = "사전 확률은 시스템의 첫 언어를 쓴다. 정확도(§13의 99%)는 만든 말뭉치로만 쟀다. 실제 압축 파일 표본으로 확인하지 않았다"
 
 ["FR-ARC-022"]
 status = "tested"
@@ -1214,7 +1214,7 @@ tests = ["fr_arc_031_search_is_a_flat_list", "fr_arc_030_033_browser_lists_searc
 ["FR-ARC-032"]
 status = "tested"
 device = false
-tests = ["fr_arc_032_078_previews", "fr_arc_030_033_browser_lists_searches_and_extracts"]
+tests = ["fr_arc_032_078_previews", "fr_arc_030_033_browser_lists_searches_and_extracts", "fr_arc_032_078_scripts_without_a_shebang_are_not_previewed"]
 
 ["FR-ARC-033"]
 status = "tested"
@@ -1241,7 +1241,7 @@ tests = ["fr_arc_036_nested_archives_open_in_a_new_window"]
 ["FR-ARC-040"]
 status = "tested"
 device = false
-tests = ["fr_arc_040_048_quick_and_each_names"]
+tests = ["fr_arc_040_048_quick_and_each_names", "fr_arc_040_thousands_of_sources_need_few_handles", "fr_arc_040_071_many_folders_inside_the_sandbox"]
 
 ["FR-ARC-041"]
 status = "tested"
@@ -1287,40 +1287,40 @@ tests = ["fr_arc_040_048_quick_and_each_names"]
 ["FR-ARC-049"]
 status = "tested"
 device = false
-tests = ["fr_arc_049_symlinks_are_kept_or_followed"]
+tests = ["fr_arc_049_symlinks_are_kept_or_followed", "fr_arc_049_050_chosen_links_and_missing_sources", "fr_arc_049_followed_links_stop_at_loops", "fr_arc_049_links_out_of_the_folder_inside_the_sandbox"]
 
 ["FR-ARC-050"]
 status = "tested"
 device = false
-tests = ["fr_arc_050_unreadable_sources_are_skipped"]
+tests = ["fr_arc_050_unreadable_sources_are_skipped", "fr_arc_049_050_chosen_links_and_missing_sources", "fr_arc_050_sources_that_change_midway_leave_no_partial_entry"]
 
 ["FR-ARC-055"]
 status = "tested"
 device = false
-tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved", "fr_arc_055_a_proven_7z_password_is_not_derived_again"]
 
 ["FR-ARC-056"]
 status = "tested"
 device = false
-tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved", "fr_arc_056_057_verify_saves_and_reorders_passwords", "fr_arc_056_browser_saves_only_working_passwords"]
 
 ["FR-ARC-057"]
 status = "tested"
 device = false
-tests = ["fr_arc_057_saved_passwords_are_tried_most_recent_first", "fr_arc_057_password_manager_adds_and_deletes", "fr_arc_057_saved_passwords_are_tried_in_order"]
+tests = ["fr_arc_057_saved_passwords_are_tried_most_recent_first", "fr_arc_057_password_manager_adds_and_deletes", "fr_arc_057_saved_passwords_are_tried_in_order", "fr_arc_056_057_verify_saves_and_reorders_passwords", "fr_arc_057_auto_try_is_limited_and_asks_after"]
 note = "라이선스 기능이 없어 관리 창 커맨드는 지금 ProRequired로 막혀 있다"
 
 ["FR-ARC-058"]
-status = "tested"
+status = "partial"
 device = false
-tests = ["fr_arc_058_results_and_errors_never_carry_the_password", "fr_arc_058_nothing_shows_in_the_process_list", "fr_arc_058_secret_is_not_printed", "fr_arc_058_sensitive_args_are_not_kept"]
-note = "커맨드 인자와 JSON으로 지나가는 동안의 사본은 지우지 못한다"
+tests = ["fr_arc_058_results_and_errors_never_carry_the_password", "fr_arc_058_nothing_shows_in_the_process_list", "fr_arc_058_secret_is_not_printed", "fr_arc_058_sensitive_args_are_not_kept", "fr_arc_058_passwords_never_reach_logs_views_or_results"]
+note = "로그·화면·결과·프로세스 목록에 없는 것은 모아서 확인했다. 메모리에서는 IPC 버퍼, 암호 창의 값, 비밀 저장소 버퍼를 지우지만 커맨드 인자와 셸이 보낸 JSON을 해석하는 동안의 사본은 지우지 못한다"
 
 ["FR-ARC-060"]
 status = "tested"
 device = false
-tests = ["fr_arc_060_061_062_progress_pause_and_cancel"]
-note = "보고 주기(초당 4–10회)는 시험하지 않았다"
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_060_reports_a_few_times_a_second"]
+note = "타일의 막대와 버튼은 뷰 모델까지 시험했다. 그려진 모습은 실기에서 확인해야 한다"
 
 ["FR-ARC-061"]
 status = "tested"
@@ -1330,12 +1330,13 @@ tests = ["fr_arc_061_pause_stops_writes_and_cancel_ends_the_job", "fr_arc_061_pa
 ["FR-ARC-062"]
 status = "tested"
 device = false
-tests = ["fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_061_pause_stops_writes_and_cancel_ends_the_job"]
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_061_pause_stops_writes_and_cancel_ends_the_job", "fr_arc_062_cancelling_at_any_point_restores_everything", "fr_arc_062_063_a_failed_overwrite_keeps_the_old_files", "fr_arc_062_063_075_a_full_disk_leaves_nothing_behind"]
 
 ["FR-ARC-063"]
 status = "tested"
 device = false
-tests = ["fr_arc_063_a_failed_publish_leaves_nothing", "fr_arc_063_rename_never_replaces", "fr_arc_060_061_062_progress_pause_and_cancel"]
+tests = ["fr_arc_063_rename_never_replaces", "fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_063_a_failure_at_any_point_restores_everything", "fr_arc_063_065_a_killed_publish_is_undone_at_the_next_start", "fr_arc_063_065_a_killed_overwrite_is_undone_at_start", "fr_arc_063_recovery_never_loses_a_file", "fr_arc_062_063_a_failed_overwrite_keeps_the_old_files", "fr_arc_062_063_075_a_full_disk_leaves_nothing_behind"]
+note = "강제 종료는 중단 지점의 파일 상태를 만들어 시험했다. 전원 차단은 시험하지 않았다"
 
 ["FR-ARC-064"]
 status = "tested"
@@ -1345,7 +1346,7 @@ tests = ["fr_arc_064_only_two_jobs_run_at_once"]
 ["FR-ARC-065"]
 status = "tested"
 device = false
-tests = ["fr_arc_065_orphans_are_removed_and_reported_at_start", "fr_arc_065_journal"]
+tests = ["fr_arc_065_orphans_are_removed_and_reported_at_start", "fr_arc_065_journal", "fr_arc_063_065_a_killed_overwrite_is_undone_at_start", "fr_arc_065_unmounted_volumes_do_not_repeat_the_notice"]
 
 ["FR-ARC-066"]
 status = "tested"
@@ -1360,7 +1361,7 @@ tests = ["fr_arc_070_jobs_run_inside_the_sandbox", "fr_arc_070_malformed_frames_
 ["FR-ARC-071"]
 status = "tested"
 device = false
-tests = ["fr_arc_071_sandbox_denies_everything_else", "fr_arc_071_handles_are_passed_open", "fr_arc_071_no_sandbox_no_work", "fr_arc_071_profile_denies_by_default_and_escapes_paths"]
+tests = ["fr_arc_071_sandbox_denies_everything_else", "fr_arc_071_handles_are_passed_open", "fr_arc_071_no_sandbox_no_work", "fr_arc_071_profile_denies_by_default_and_escapes_paths", "fr_arc_040_071_many_folders_inside_the_sandbox"]
 note = "macOS 27.2에서 진짜 프로세스로 시험했다. 한계는 specs/04 §14"
 
 ["FR-ARC-072"]
@@ -1371,18 +1372,18 @@ tests = ["fr_arc_072_hostile_names_never_escape", "fr_arc_072_output_is_always_i
 ["FR-ARC-073"]
 status = "tested"
 device = false
-tests = ["fr_arc_073_links_cannot_escape", "fr_arc_073_link_targets", "fr_arc_073_zip_symlink_targets_are_checked", "fr_arc_073_escaping_links_fail_the_inspection"]
+tests = ["fr_arc_073_links_cannot_escape", "fr_arc_073_link_targets", "fr_arc_073_zip_symlink_targets_are_checked", "fr_arc_073_escaping_links_fail_the_inspection", "fr_arc_073_links_through_links_are_refused"]
 
 ["FR-ARC-074"]
 status = "tested"
 device = false
-tests = ["fr_arc_074_bombs_stop_at_the_limit", "fr_arc_074_lying_sizes_are_caught", "fr_arc_074_entry_count_limit", "fr_arc_074_listing_a_compressed_tar_is_limited_too", "fr_arc_074_limits_ask_people_and_fail_elsewhere"]
+tests = ["fr_arc_074_bombs_stop_at_the_limit", "fr_arc_074_lying_sizes_are_caught", "fr_arc_074_entry_count_limit", "fr_arc_074_listing_a_compressed_tar_is_limited_too", "fr_arc_074_limits_ask_people_and_fail_elsewhere", "fr_arc_074_086_repair_has_the_same_limits"]
 
 ["FR-ARC-075"]
 status = "tested"
 device = false
-tests = ["fr_arc_075_not_enough_space_is_reported_before_starting"]
-note = "풀던 중 공간이 떨어지는 경우는 같은 실패 경로를 타지만 따로 시험하지 않았다"
+tests = ["fr_arc_075_not_enough_space_is_reported_before_starting", "fr_arc_015_075_selected_entries_ask_and_check_space", "fr_arc_062_063_075_a_full_disk_leaves_nothing_behind"]
+note = "디스크 가득 참 시험은 디스크 이미지를 붙이므로 평소에는 건너뛴다(--ignored). 2026-12-26에 통과했다"
 
 ["FR-ARC-076"]
 status = "tested"
@@ -1392,17 +1393,17 @@ tests = ["fr_arc_076_special_files_and_mode_bits"]
 ["FR-ARC-077"]
 status = "tested"
 device = false
-tests = ["fr_arc_077_download_mark_reaches_the_output_or_nothing_is_published", "fr_arc_077_quarantine_is_copied_to_every_file"]
+tests = ["fr_arc_077_download_mark_reaches_the_output_or_nothing_is_published", "fr_arc_077_quarantine_is_copied_to_every_file", "fr_arc_077_086_a_repaired_file_keeps_the_download_mark"]
 
 ["FR-ARC-078"]
 status = "tested"
 device = false
-tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files", "fr_arc_032_078_previews"]
+tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files", "fr_arc_032_078_previews", "fr_arc_032_078_scripts_without_a_shebang_are_not_previewed"]
 
 ["FR-ARC-079"]
 status = "tested"
 device = false
-tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection"]
+tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection", "fr_arc_079_strict_failure_names_the_items", "fr_arc_079_huge_reports_and_listings_arrive_in_pieces", "fr_arc_079_long_reports_split_and_join"]
 
 ["FR-ARC-080"]
 status = "external"
@@ -1442,7 +1443,7 @@ note = "커맨드 동작은 가짜 PAL로 시험했다. macOS는 손쉬운 사�
 ["FR-ARC-086"]
 status = "tested"
 device = false
-tests = ["fr_arc_086_repair_rebuilds_the_directory"]
+tests = ["fr_arc_086_repair_rebuilds_the_directory", "fr_arc_074_086_repair_has_the_same_limits", "fr_arc_077_086_a_repaired_file_keeps_the_download_mark"]
 note = "라이선스 기능이 없어 커맨드는 지금 ProRequired로 막혀 있다"
 
 ["FR-MON-001"]
