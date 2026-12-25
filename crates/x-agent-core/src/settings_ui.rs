@@ -87,6 +87,80 @@ pub fn resolve(path: &str, known: impl Fn(&str) -> bool) -> (String, Option<Stri
     (if page { first.into() } else { "general".into() }, None, last)
 }
 
+/// 값을 바꿔도 Pro가 아니면 쓰이지 않는 설정 (각 명세의 티어 표).
+const PRO_KEYS: &[&str] = &[
+    "capture.record.show_clicks",
+    "capture.record.show_keys",
+    "capture.record.webcam",
+    "capture.record.webcam_corner",
+    "capture.record.webcam_mirror",
+    "capture.record.webcam_shape",
+    "capture.record.webcam_size",
+    "capture.redact",
+    "capture.upload",
+    "monitor.history.always_record",
+    "power.charge.heat",
+];
+
+fn is_pro_key(key: &str) -> bool {
+    PRO_KEYS.iter().any(|p| under(key, p))
+}
+
+/// 값을 바꿔 둔 Pro 설정의 이름. Pro가 아니면 멈춘다 (FR-SET-095).
+pub(crate) fn pro_settings_in_use(a: &Agent) -> Vec<String> {
+    let mut leaves = Vec::new();
+    flatten("", &toml::Value::Table(a.config.effective_all()), &mut leaves);
+    let changed = |k: &str| a.config.get_explain(k).is_some_and(|e| e.source != Source::Default);
+    leaves.iter().filter(|(k, _)| is_pro_key(k) && changed(k)).map(|(k, _)| SettingsUi::label(a, k)).collect()
+}
+
+/// 설정 화면에 보이는 PAL 능력: 이름, 이것이 없으면 쓸모없는 설정, 상태.
+fn caps_of(a: &Agent, page: &str) -> Vec<(&'static str, &'static [&'static str], x_pal::Capability)> {
+    let p = &a.manager.env().platform;
+    match page {
+        "window" => vec![("windows", &["window"], p.windows.capabilities())],
+        "input" => vec![
+            ("input", &["input.default.scroll", "input.fullscreen", "input.safety"], a.input.capabilities()),
+            ("pointer", &["input.default.pointer"], p.pointer.capabilities()),
+        ],
+        "launcher" => vec![
+            ("apps", &["launcher.sources.apps"], p.apps.capabilities()),
+            ("files", &["launcher.files", "launcher.sources.files"], p.files.capabilities()),
+            ("clipboard", &["launcher.clipboard", "launcher.sources.clipboard"], p.clipboard.capabilities()),
+        ],
+        "power" => vec![("power", &["power.awake"], p.power.capabilities())],
+        "monitor" => {
+            vec![("processes", &["monitor.top_processes", "monitor.group_by_app"], p.processes.capabilities())]
+        }
+        "capture" => vec![("capture", &["capture"], p.capture.capabilities())],
+        _ => vec![],
+    }
+}
+
+/// 해결 버튼: 막힌 능력이 알려 준 시스템 설정을 연다 (FR-SET-055).
+pub(crate) fn fix_capability(a: &Agent, name: &str) -> x_core::CmdResult {
+    use x_pal::{Capability, Remedy};
+    let all = NAV.iter().flat_map(|(page, ..)| caps_of(a, page));
+    match all.into_iter().find(|c| c.0 == name).map(|c| c.2) {
+        Some(Capability::Blocked { remedy: Remedy::ChangeSystemSetting(url), .. }) => {
+            a.shell.request(ShellRequest::OpenUrl { url });
+            Ok(x_core::Done::ok())
+        }
+        _ => Err(x_core::CommandError::failed("settings.status.nothing_to_fix")),
+    }
+}
+
+/// 이 모듈이 오류로 내려간 이유. 재시도 한도를 넘겨 꺼진 것도 알린다 (FR-SET-105).
+pub(crate) fn fault_of(a: &Agent, id: &str) -> Option<String> {
+    let s = a.manager.statuses().into_iter().find(|m| m.id == id)?;
+    let gave_up = s.state == ModuleState::Disabled && s.failures > x_core::manager::MAX_RETRIES;
+    if s.state != ModuleState::Faulted && !gave_up {
+        return None;
+    }
+    let key = if gave_up { "settings.fault.gave_up" } else { "settings.fault.reason" };
+    Some(a.localizer.render(&LocalizedText::new(key).arg("error", s.last_error.unwrap_or_default())))
+}
+
 /// M1에 없는 모듈.
 const LATER: &[&str] = &[];
 
@@ -321,7 +395,9 @@ impl SettingsUi {
                     path: a.config.file_path(x_config::ConfigFile::Config).display().to_string(),
                 });
             }
+            SettingsIntent::RecordShortcut { on } => return a.set_recording(on),
             SettingsIntent::Close => {
+                a.set_recording(false);
                 self.st.lock().visible = false;
                 return;
             }
@@ -423,6 +499,7 @@ impl SettingsUi {
             let v = layers.rfind(|l| l.source == Source::File).map(|l| &l.value).or(default.as_ref());
             v.map(|v| v.to_string()).unwrap_or_default()
         });
+        let pro = is_pro_key(key);
         SettingRowVm {
             key: key.to_string(),
             label: Self::label(a, key),
@@ -431,8 +508,8 @@ impl SettingsUi {
             modified: source != Source::Default && default.as_ref() != Some(value),
             source: Self::source_text(a, explain.as_ref()),
             show_key: a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(true),
-            disabled_reason: None,
-            pro: false,
+            disabled_reason: (pro && !a.is_pro()).then(|| a.localizer.text("sync.needs_pro")),
+            pro,
             local: Some(source == Source::Local),
             base,
             error: error.map(|i| a.localizer.render(&i.message)),
@@ -450,13 +527,22 @@ impl SettingsUi {
         let mut leaves = Vec::new();
         flatten("", &toml::Value::Table(a.config.effective_all()), &mut leaves);
         let mut groups: Vec<(String, Vec<SettingRowVm>)> = Vec::new();
+        // 이 기기가 지원하지 않는 것의 설정은 이유와 함께 막는다 (FR-SET-055).
+        let caps = caps_of(a, page);
+        let missing = |k: &str| {
+            caps.iter().filter(|c| c.1.iter().any(|p| under(k, p))).find_map(|c| match &c.2 {
+                x_pal::Capability::Unsupported { reason } => Some(a.localizer.render(reason)),
+                _ => None,
+            })
+        };
         for (k, v) in leaves {
             // 켜기는 화면 위의 스위치다.
             if page_of(&k) != page || !k.contains('.') || k.matches('.').count() == 1 && k.ends_with(".enabled") {
                 continue;
             }
             let group = k.rsplit_once('.').map(|(g, _)| g.to_string()).unwrap_or_default();
-            let row = Self::row(a, &k, &v);
+            let mut row = Self::row(a, &k, &v);
+            row.disabled_reason = missing(&k).or(row.disabled_reason);
             match groups.iter_mut().find(|(g, _)| *g == group) {
                 Some((_, rows)) => rows.push(row),
                 None => groups.push((group, vec![row])),
@@ -551,7 +637,13 @@ impl SettingsUi {
         }
         sections.extend(crate::compat::sections(a, id));
         let state = a.manager.state(id);
-        let usage = a.manager.env().accounting.get(id);
+        let usage = a.manager.env().accounting.snapshot().get(id).copied().unwrap_or_default();
+        let up = (x_core::unix_now() - a.started_at).max(60) as f64 / 60.0;
+        let memory = if x_core::accounting::memory_tracking() {
+            crate::rows::bytes(usage.memory_bytes)
+        } else {
+            a.localizer.text("settings.usage_unknown")
+        };
         let usage_line = state
             .map(|s| {
                 a.localizer.render(
@@ -559,37 +651,32 @@ impl SettingsUi {
                         .arg("state", a.localizer.text(&format!("settings.state.{}", s.as_str())))
                         .arg("cpu", usage.handler_ns / 1_000_000)
                         .arg("calls", usage.invocations)
-                        .arg("wakeups", usage.wakeups),
+                        .arg("memory", memory)
+                        .arg("wakeups", format!("{:.1}", usage.wakeups as f64 / up)),
                 )
             })
             .unwrap_or_default();
+        if id != "automation" {
+            let t = |k: &str| a.localizer.text(k);
+            let to = serde_json::json!({ "path": "receipt" });
+            let desc = t("settings.receipt.about");
+            let more = run("settings.window.open", to, t("module.receipt.title"), desc, t("settings.receipt.more"));
+            // 요약 바로 아래에 둔다. 메뉴바 화면의 첫 구획은 위젯 순서다 (FR-MNB-002).
+            sections.insert(usize::from(id == "menubar").min(sections.len()), section("", vec![more]));
+        }
         let mut availability = Vec::new();
-        if let Some(why) = a.manager.statuses().into_iter().find(|m| m.id == id && m.state == ModuleState::Faulted) {
-            let limit = if why.failures >= 3 { "settings.fault.gave_up" } else { "settings.fault.reason" };
+        if let Some(reason) = fault_of(a, id) {
             availability.push(AvailabilityVm {
                 status: a.localizer.text("settings.state.faulted"),
-                reason: a.localizer.render(&LocalizedText::new(limit).arg("error", why.last_error.unwrap_or_default())),
+                reason,
                 remedy_label: Some(a.localizer.text("settings.fault.retry")),
                 remedy_command: Some("settings.module.enable".into()),
                 remedy_args: serde_json::json!({ "module": id }).to_string(),
             });
         }
-        let p = &a.manager.env().platform;
-        let caps: Vec<(&str, x_pal::Capability)> = match id {
-            "window" => vec![("windows", p.windows.capabilities())],
-            "input" => vec![("input", a.input.capabilities()), ("pointer", p.pointer.capabilities())],
-            "launcher" => vec![
-                ("apps", p.apps.capabilities()),
-                ("files", p.files.capabilities()),
-                ("clipboard", p.clipboard.capabilities()),
-            ],
-            "power" => vec![("power", p.power.capabilities())],
-            "monitor" => vec![("processes", p.processes.capabilities())],
-            "capture" => vec![("capture", p.capture.capabilities())],
-            _ => vec![],
-        };
-        let summary = summary(a, &caps.iter().map(|c| &c.1).collect::<Vec<_>>());
-        for (name, c) in caps {
+        let caps = caps_of(a, id);
+        let summary = summary(a, &caps.iter().map(|c| &c.2).collect::<Vec<_>>());
+        for (name, _, c) in caps {
             availability.push(cap_vm(a, name, c));
         }
         if id == "menubar" {
@@ -656,7 +743,7 @@ impl SettingsUi {
     /// 모든 권한의 상태, 쓰는 기능, 시스템 설정 바로가기 (FR-SET-030, 033).
     fn permissions_page(a: &Arc<Agent>) -> SettingsPageVm {
         let needed = crate::perms::needed(a);
-        let rows = needed.iter().map(|(p, m)| crate::perms::card(a, *p, m)).collect();
+        let rows = needed.iter().map(|(p, m)| crate::perms::settings_card(a, *p, m)).collect();
         let mut sections = vec![SettingSectionVm { title: String::new(), rows }];
         sections.extend(crate::app_control::sections(a));
         let others = [
@@ -671,11 +758,7 @@ impl SettingsUi {
         let rows: Vec<_> = others
             .into_iter()
             .filter(|p| !needed.iter().any(|(n, _)| n == p))
-            .map(|p| {
-                let name = a.localizer.text(&format!("settings.permission.{}", p.id()));
-                let v = crate::perms::state_text(a, p);
-                SettingRowVm { description: a.localizer.text("settings.permissions.unused"), ..info(name, v) }
-            })
+            .map(|p| crate::perms::settings_card(a, p, &[]))
             .collect();
         sections.push(SettingSectionVm { title: a.localizer.text("settings.permissions.others"), rows });
         sections.extend(Self::config_sections(a, "permissions"));
@@ -866,6 +949,7 @@ impl SettingsUi {
                     "base",
                     "reset_section",
                     "shortcut_hint",
+                    "recording",
                 ],
             ),
         });
@@ -1015,10 +1099,16 @@ fn cap_vm(a: &Agent, name: &str, cap: x_pal::Capability) -> AvailabilityVm {
             vm.remedy_command = Some("settings.permissions.show".into());
             vm.remedy_args = serde_json::json!({ "permission": p.id() }).to_string();
         }
-        Remedy::ChangeSystemSetting(_) | Remedy::InstallCompanion(_) => {
+        Remedy::ChangeSystemSetting(_) => {
             vm.status = of("settings.status.blocked");
-            vm.remedy_label = Some(t("settings.open"));
-            vm.remedy_command = Some("settings.permissions.show".into());
+            vm.remedy_label = Some(t("settings.permissions.open"));
+            vm.remedy_command = Some("settings.capability.fix".into());
+            vm.remedy_args = serde_json::json!({ "name": name }).to_string();
+        }
+        // 설치할 것이 아직 앱에 들어 있지 않다. 눌러도 되지 않는 버튼 대신 사실을 적는다.
+        Remedy::InstallCompanion(_) => {
+            vm.status = of("settings.status.blocked");
+            vm.reason = format!("{} {}", vm.reason, t("settings.status.no_companion"));
         }
         Remedy::UpgradeOs { min } => {
             vm.status = of("settings.status.blocked");
@@ -1221,13 +1311,18 @@ pub async fn safe_mode_button(a: &Arc<Agent>, b: &str) {
         "start" => run("settings.safe-mode.exit").await,
         "all" => {
             // 설정에서 켜 둔 것만 올린다. 하나씩 올려야 문제를 일으킨 모듈을 가려낼 수 있다.
-            for m in a.manager.manifests().iter().filter(|m| !m.system) {
-                let on = a.config.get(&format!("{}.enabled", m.id)).and_then(|v| v.as_bool()).unwrap_or(false);
-                if on && !a.manager.is_available(m.id) {
-                    set_module_enabled(a, m.id, true).await;
-                }
+            let all = a.manager.manifests();
+            let wanted = all.iter().filter(|m| !m.system).map(|m| m.id).filter(|m| {
+                let on = a.config.get(&format!("{m}.enabled")).and_then(|v| v.as_bool()).unwrap_or(false);
+                on && !a.manager.is_available(m)
+            });
+            // 다툴 앱이 실행 중인 모듈은 나머지를 켠 뒤 한 번에 묻는다 (FR-SET-047).
+            let (ask, go): (Vec<_>, Vec<_>) = wanted.partition(|m| !crate::conflicts::rivals(a, m).is_empty());
+            for m in go {
+                set_module_enabled(a, m, true).await;
             }
             show_safe_mode(a);
+            crate::conflicts::ask_switch(a, &ask, true);
         }
         _ => {}
     }

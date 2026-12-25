@@ -2774,7 +2774,7 @@ note = "집중 모드(env.focus.active)는 지원하지 않음으로 돌려준�
 ["FR-CTX-003"]
 status = "tested"
 device = false
-tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries"]
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries", "fr_ctx_003_signals_carry_the_declared_type"]
 
 ["FR-CTX-004"]
 status = "tested"
@@ -2845,7 +2845,7 @@ note = '덮인 요청은 기다렸다가 위 규칙이 끝나면 다시 적용�
 ["FR-CTX-027"]
 status = "tested"
 device = false
-tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration"]
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration", "fr_ctx_027_turning_off_runs_the_exit_actions"]
 
 ["FR-CTX-028"]
 status = "tested"
@@ -2895,7 +2895,7 @@ tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_036_free_limit_
 ["FR-CTX-037"]
 status = "tested"
 device = false
-tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro"]
+tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro", "fr_ctx_037_license_change_rechecks_rules"]
 
 ["FR-CTX-038"]
 status = "tested"
@@ -3015,12 +3015,12 @@ tests = ["fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules", "fr_c
 ["FR-CTX-066"]
 status = "tested"
 device = false
-tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules"]
+tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules", "fr_ctx_066_unavailable_signal_during_sleep_keeps_the_rule"]
 
 ["FR-CTX-067"]
 status = "tested"
 device = false
-tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted"]
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted", "fr_ctx_067_skipped_revert_is_not_recorded_as_done"]
 note = '"이 규칙의 요청"을 만드는 커맨드는 양보한 뒤에도 규칙이 끝날 때 그 요청만 없앤다'
 
 ["FR-CTX-068"]
@@ -3041,7 +3041,7 @@ tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals", "fr_ctx_0
 ["FR-CTX-071"]
 status = "tested"
 device = false
-tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode"]
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode", "fr_ctx_071_run_now_respects_pause_and_tier"]
 
 ["FR-CTX-072"]
 status = "tested"
@@ -3168,7 +3168,8 @@ note = "트랙패드는 쓸기를 듣기만 한다. OS가 같은 제스처를 �
 ["FR-CMD-020"]
 status = "tested"
 device = false
-tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key"]
+tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key", "fr_cmd_020_recording_holds_global_shortcuts"]
+note = "누른 조합을 받는 칸은 셸에 있어 자동 시험이 없다. 받는 동안의 멈춤만 시험한다"
 
 ["FR-CMD-021"]
 status = "tested"
@@ -3215,7 +3216,7 @@ tests = ["fr_cmd_030_reports_which_argument"]
 ["FR-CMD-031"]
 status = "tested"
 device = false
-tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button"]
+tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button", "failure_is_shown_in_the_palette_fr_cmd_031", "fr_cmd_031_palette_shows_the_error_inside", "fr_cmd_031_panel_tile_shows_the_error", "fr_cmd_031_undo_hint_shows_the_shortcut"]
 
 ["FR-CMD-032"]
 status = "tested"
@@ -3245,7 +3246,7 @@ tests = ["fr_cmd_034_progress_and_cancel", "fr_cmd_034_unresponsive_handler_is_d
 ["FR-CMD-035"]
 status = "tested"
 device = false
-tests = ["fr_cmd_035_ignore_policy"]
+tests = ["fr_cmd_035_ignore_policy", "fr_cmd_035_queue_and_cancel_previous"]
 
 ["FR-CMD-036"]
 status = "tested"
@@ -3255,7 +3256,7 @@ tests = ["fr_cmd_036_repeat_last", "fr_cmd_041_repeat_asks_again"]
 ["FR-CMD-037"]
 status = "tested"
 device = false
-tests = ["fr_cmd_037_activity_has_no_argument_values"]
+tests = ["fr_cmd_037_activity_has_no_argument_values", "fr_cmd_037_activity_can_be_seen"]
 
 ["FR-CMD-040"]
 status = "tested"
@@ -3270,7 +3271,7 @@ tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks
 ["FR-CMD-042"]
 status = "tested"
 device = false
-tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation"]
+tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_outside_path_is_shown_and_always_asked", "fr_cmd_042_every_path_command_asks_outside_callers", "fr_cmd_042_outside_paths_always_ask", "fr_cmd_042_undo_asks_untrusted_callers"]
 
 ["FR-CMD-043"]
 status = "tested"
@@ -3281,7 +3282,7 @@ note = "다른 사용자의 연결을 거부하는 경로는 계정이 둘이어
 ["FR-CMD-045"]
 status = "tested"
 device = false
-tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_045_identifies_this_process", "fr_cmd_034_045_control_api"]
+tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_045_identifies_this_process", "fr_cmd_034_045_control_api", "fr_cmd_045_other_clients_ask_before_writing_settings", "fr_cmd_045_other_clients_need_approval_for_private_signals", "fr_cmd_045_repeat_uses_the_callers_context"]
 
 ["FR-CMD-044"]
 status = "tested"
@@ -3450,7 +3451,7 @@ tests = ["fr_set_032_permission_revoked_once"]
 ["FR-SET-033"]
 status = "tested"
 device = false
-tests = ["fr_set_032_permission_revoked_once"]
+tests = ["fr_set_032_permission_revoked_once", "fr_set_033_every_permission_links_to_os_settings"]
 
 ["FR-SET-034"]
 status = "tested"
@@ -3491,7 +3492,7 @@ tests = ["fr_set_045_conflicts_with_running_apps"]
 ["FR-SET-047"]
 status = "tested"
 device = false
-tests = ["fr_set_045_conflicts_with_running_apps"]
+tests = ["fr_set_045_conflicts_with_running_apps", "fr_set_047_every_switch_warns_before_enabling", "fr_set_047_onboarding_warns_before_enabling"]
 
 ["FR-SET-050"]
 status = "tested"
@@ -3506,7 +3507,7 @@ tests = ["fr_set_051_search_and_links"]
 ["FR-SET-052"]
 status = "tested"
 device = false
-tests = ["fr_set_051_search_and_links"]
+tests = ["fr_set_051_search_and_links", "fr_set_052_every_key_opens_by_link"]
 
 ["FR-SET-053"]
 status = "tested"
@@ -3519,9 +3520,10 @@ device = false
 tests = ["fr_set_120_every_setting_has_a_name", "fr_set_051_search_and_links"]
 
 ["FR-SET-055"]
-status = "tested"
+status = "partial"
 device = false
-tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once"]
+tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once", "fr_set_055_remedies_and_unsupported_rows"]
+note = "보조 앱 설치기가 없어, 보조 앱이 필요한 줄은 설치 버튼 대신 이유만 보인다"
 
 ["FR-SET-056"]
 status = "tested"
@@ -3531,12 +3533,12 @@ tests = ["fr_set_056_builtin_ranges", "fr_set_056_force_unverified_backend"]
 ["FR-SET-057"]
 status = "tested"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_057_summary_links_to_the_receipt"]
 
 ["FR-SET-058"]
 status = "tested"
 device = false
-tests = ["fr_set_058_disable_shows_impact"]
+tests = ["fr_set_058_disable_shows_impact", "fr_set_058_disable_command_shows_impact"]
 
 ["FR-SET-059"]
 status = "tested"
@@ -3551,7 +3553,7 @@ tests = ["fr_set_077_local_layer_and_errors", "precedence_and_explain", "fr_ctx_
 ["FR-SET-061"]
 status = "tested"
 device = false
-tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro"]
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro", "fr_set_061_license_is_released_only_by_hand", "fr_set_061_pro_settings_are_marked"]
 
 ["FR-SET-062"]
 status = "implemented"
@@ -3582,12 +3584,12 @@ tests = ["fr_set_068_backup_compare_and_restore", "fr_set_021_068_restore_is_byt
 ["FR-SET-069"]
 status = "tested"
 device = false
-tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local"]
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local", "fr_set_069_export_never_overwrites", "fr_set_069_new_files_never_overwrite"]
 
 ["FR-SET-070"]
 status = "tested"
 device = false
-tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles"]
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles", "fr_set_070_links_do_not_reach_loopback", "fr_set_070_imported_rules_arrive_switched_off"]
 
 ["FR-SET-071"]
 status = "tested"
@@ -3602,7 +3604,7 @@ tests = ["fr_set_095_storage_is_cleared_after_confirm"]
 ["FR-SET-075"]
 status = "tested"
 device = false
-tests = ["fr_set_075_move_config_folder"]
+tests = ["fr_set_075_move_config_folder", "fr_set_075_writing_keeps_symbolic_links"]
 
 ["FR-SET-076"]
 status = "tested"
@@ -3622,7 +3624,7 @@ tests = ["fr_set_078_conflict_copies", "fr_set_078_conflict_copy_is_resolved", "
 ["FR-SET-079"]
 status = "external"
 device = false
-tests = ["fr_set_081_sync_between_two_devices", "fr_set_079_082_two_devices_end_to_end", "fr_set_079_approve_by_code_and_reject_rollback"]
+tests = ["fr_set_081_sync_between_two_devices", "fr_set_079_082_two_devices_end_to_end", "fr_set_079_approve_by_code_and_reject_rollback", "fr_set_079_a_server_cannot_swap_the_approved_key", "fr_set_079_removing_a_device_replaces_the_master_key"]
 note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-081"]
@@ -3658,7 +3660,7 @@ note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 �
 ["FR-SET-091"]
 status = "external"
 device = false
-tests = ["fr_set_091_update_shows_notes_and_waits", "fr_set_091_whats_new_is_shown_once", "fr_set_091_unsigned_update_is_rejected"]
+tests = ["fr_set_091_update_shows_notes_and_waits", "fr_set_091_whats_new_is_shown_once", "fr_set_091_unsigned_update_is_rejected", "fr_set_091_package_is_checked_again_at_quit"]
 note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 서버, 서명 키, 공증이 필요하다"
 
 ["FR-SET-093"]
@@ -3676,7 +3678,7 @@ note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실�
 ["FR-SET-095"]
 status = "tested"
 device = false
-tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078"]
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078", "fr_set_095_stopped_list_is_complete"]
 
 ["FR-SET-100"]
 status = "tested"
@@ -3686,7 +3688,7 @@ tests = ["fr_set_101_diagnostics_preview_and_redaction"]
 ["FR-SET-101"]
 status = "tested"
 device = false
-tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden"]
+tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden", "fr_set_101_conditions_and_names_are_hidden"]
 
 ["FR-SET-103"]
 status = "tested"
@@ -3701,7 +3703,7 @@ tests = ["safe_mode_writes_marker_and_recover_without_agent", "fr_set_092_update
 ["FR-SET-105"]
 status = "tested"
 device = false
-tests = ["fr_set_105_faulted_module_offers_retry"]
+tests = ["fr_set_105_faulted_module_offers_retry", "fr_set_105_fault_tile_tells_why"]
 
 ["FR-SET-110"]
 status = "tested"
@@ -3711,7 +3713,7 @@ tests = ["fr_set_111_uninstall_reports_each_item"]
 ["FR-SET-111"]
 status = "tested"
 device = false
-tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported", "fr_set_111_uninstall_restores_the_pointer", "fr_set_111_failed_restore_asks_before_going_on"]
 note = "장부에 적힌 것을 모두 되돌린다. 파일 형식의 기본 앱 연결은 압축 모듈이 장부에 적어야 한다"
 
 ["FR-SET-112"]

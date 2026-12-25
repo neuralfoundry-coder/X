@@ -121,7 +121,17 @@ pub fn manifest() -> ModuleManifest {
             .arg(text("id").required())
             .arg(duration())
             .undoable(),
-        CommandSpec::new("context.rule.run", "icon.context.rule").arg(text("id").required()).undoable(),
+        // 규칙의 액션을 대신 부르므로 바깥에서는 허용을 받아야 한다.
+        CommandSpec {
+            uses_os_grants: true,
+            ..CommandSpec::new("context.rule.run", "icon.context.rule").arg(text("id").required()).undoable()
+        },
+        // 다른 프로그램이 읽어도 되는지 묻는 자리. 허용은 프로그램마다 따로 남는다 (specs/10 §8.8).
+        CommandSpec {
+            hidden: true,
+            uses_os_grants: true,
+            ..CommandSpec::new(crate::hud::READ_PRIVATE, "icon.context.log")
+        },
         CommandSpec::new("context.rule.edit", "icon.context.rule").arg(text("id")).keywords(&[
             "rules",
             "automation",
@@ -167,7 +177,13 @@ impl Host for AgentHost {
         // 되돌리기는 디스패처가 맡아 둔다. 사용자가 그 뒤에 손으로 바꾼 값은 덮어쓰지 않는다 (FR-CMD-039).
         Ok(out.undo_token.map(|token| {
             let held = Arc::new(HeldUndo { dispatcher: d, token });
-            Undo::new(label, move || async move { held.dispatcher.undo_rule(held.token).await.map(|_| ()) })
+            Undo::new(label, move || async move {
+                // 그 사이 사용자가 바꾼 값이라 건드리지 않았다. 되돌렸다고 기록하지 않게 알린다.
+                match held.dispatcher.undo_rule(held.token).await? {
+                    true => Ok(()),
+                    false => Err(CommandError::Ignored),
+                }
+            })
         }))
     }
 
@@ -175,7 +191,9 @@ impl Host for AgentHost {
         let a = self.agent.upgrade()?;
         let id = CommandId::new(id);
         let spec = a.dispatcher.registry().get(&id)?.spec.clone();
-        Some(CommandInfo { spec, error: a.dispatcher.availability(&id).err() })
+        let by_hand = crate::manifests::BY_HAND.contains(&id.as_str());
+        let error = by_hand.then(|| CommandError::Denied { reason: "error.command.by_hand".into() });
+        Some(CommandInfo { spec, error: error.or_else(|| a.dispatcher.availability(&id).err()) })
     }
 
     fn unapproved(&self, rule: &str, run: &str, args: &ArgValues) -> Vec<String> {
@@ -406,6 +424,7 @@ pub fn approve(a: &Agent, r: &Rule) {
     for act in r.actions.iter().chain(&r.exits) {
         for (id, args, risk) in a.dispatcher.targets_with_args(&CommandId::new(&act.run), &act.args) {
             if risk != Risk::Safe
+                && !crate::manifests::BY_HAND.contains(&id.as_str())
                 && let Err(e) = a.db.trust_add("rule", &rule_trust_source(&r.id, &args), id.as_str())
             {
                 tracing::warn!(error = %e, "승인 기록 실패");
@@ -541,6 +560,9 @@ pub async fn run_rule(e: &Arc<Engine>, id: &str) -> CmdResult {
     if let Some(reason) = status.reason.filter(|_| !r.issues.is_empty()) {
         return Err(CommandError::Failed { reason });
     }
+    if let Some(reason) = e.run_blocked(id) {
+        return Err(CommandError::Failed { reason });
+    }
     let (record, undos) = e.run_now(id).await.ok_or(CommandError::Cancelled)?;
     let bad = record.actions.iter().find(|x| x.result == x_context::host::ActionResult::Failed);
     let feedback = match bad {
@@ -561,7 +583,8 @@ pub async fn run_rule(e: &Arc<Engine>, id: &str) -> CmdResult {
         let mut first = Ok(());
         while let Some(u) = left.pop() {
             let run = (u.run)();
-            let res = run.await;
+            // 사용자가 그 사이 바꾼 값은 그대로 두는 것이 맞다. 다시 시도할 것도 없다.
+            let res = run.await.or_else(|e| if e == CommandError::Ignored { Ok(()) } else { Err(e) });
             if res.is_err() {
                 failed.push(u);
             }
@@ -611,6 +634,7 @@ impl CoreHandler for ContextHandler {
                 }
                 run_rule(&e, &id).await
             }
+            crate::hud::READ_PRIVATE => Ok(Done::ok()),
             "context.rule.edit" => {
                 if !id.is_empty() && e.rule(&id).is_none() {
                     return Err(failed("context.rule.not_found", &id));

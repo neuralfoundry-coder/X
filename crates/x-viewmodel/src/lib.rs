@@ -526,6 +526,10 @@ pub enum SettingsIntent {
         enabled: bool,
     },
     RevealConfig,
+    /// 단축키 칸이 누른 조합을 받기 시작했거나 마쳤다 (FR-CMD-020).
+    RecordShortcut {
+        on: bool,
+    },
     Close,
 }
 

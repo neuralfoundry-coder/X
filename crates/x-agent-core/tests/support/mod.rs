@@ -85,6 +85,15 @@ pub async fn start(fake: Fake, dirs: Dirs) -> Rig {
 }
 
 pub async fn start_with(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions)) -> Rig {
+    boot(fake, dirs, f, |_| {}).await
+}
+
+/// 부팅하기 전에 `before`를 부른다. 시험용 공개 키를 미리 심을 때 쓴다.
+pub async fn start_trusting(fake: Fake, dirs: Dirs, before: impl FnOnce(&Agent)) -> Rig {
+    boot(fake, dirs, |_| {}, before).await
+}
+
+async fn boot(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions), before: impl FnOnce(&Agent)) -> Rig {
     let rec = Arc::new(Recorder::default());
     let mut o = AgentOptions {
         platform: fake.platform(),
@@ -97,7 +106,7 @@ pub async fn start_with(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions
         log_level: None,
     };
     f(&mut o);
-    let a = Agent::start_in(o).await.unwrap();
+    let a = Agent::start_in_with(o, before).await.unwrap();
     Rig { a, rec, fake, dirs }
 }
 

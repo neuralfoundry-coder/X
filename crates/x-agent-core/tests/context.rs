@@ -393,6 +393,9 @@ async fn fr_ctx_009_070_076_control_api_lists_rules_log_and_signals() {
     std::fs::write(root.join("config/config.toml"), FAST).unwrap();
     std::fs::write(root.join("config/rules.toml"), AWAKE).unwrap();
     let r = boot(root.clone(), true).await;
+    // `xctl`로 부른 것이다. 다른 프로그램은 fr_cmd_045_other_clients_need_approval_for_private_signals가 본다.
+    let me = x_pal::ProcessIdentity { path: "/usr/local/bin/xctl".into(), own_cli: true };
+    r.fake.with(|w| w.host.processes.insert(std::process::id() as i32, me));
     r.fake.set_power(true);
     r.until("진입", Rig::awake).await;
     r.wait().await;

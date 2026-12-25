@@ -242,7 +242,7 @@ crashes = "X 在五分钟内意外退出三次，因此以安全模式启动，�
 requested = "已按要求以安全模式启动，仅系统模块已打开。"
 
 [settings]
-usage = "{state} · CPU {cpu} 毫秒 · 运行 {calls} 次 · 唤醒 {wakeups} 次"
+usage = "{state} · CPU {cpu} ms · 内存 {memory} · 运行 {calls} 次 · 每分钟唤醒 {wakeups} 次"
 
 [settings.state]
 disabled = "关"

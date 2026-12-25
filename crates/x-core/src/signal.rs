@@ -114,7 +114,7 @@ pub const MODULE_SIGNALS: &[SignalSpec] = &[
     s("settings.safe-mode.active", Bool),
     s("settings.update.available", Bool),
     s("settings.permissions.blocked", Int),
-    s("settings.sync.state", Enum(&["off", "idle", "syncing", "conflict", "error"])),
+    s("settings.sync.state", Enum(&["off", "paused", "idle", "pending", "syncing", "conflict", "error"])),
     s("context.profile.active", Set),
     s("context.engine.paused", Bool),
 ];

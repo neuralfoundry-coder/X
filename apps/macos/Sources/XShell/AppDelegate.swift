@@ -93,7 +93,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let link = url.queryItems?.first(where: { $0.name == "url" })?.value else { return }
             bridge.invoke("settings.bundle.import", args: ["url": link], origin: "url:" + incoming.source)
         case "settings":
-            bridge.invoke("settings.window.open", args: ["path": url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))], origin: "settings")
+            var path = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+            // `x://settings/search?q=말`은 찾는 말을 함께 넘긴다.
+            if path == "search", let q = url.queryItems?.first(where: { $0.name == "q" })?.value { path += "?q=" + q }
+            bridge.invoke("settings.window.open", args: ["path": path], origin: "settings")
         default: break
         }
     }

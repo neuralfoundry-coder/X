@@ -118,7 +118,7 @@ pub struct Agent {
     had_config: bool,
     pub(crate) started_at: i64,
     /// 단축키 일시 정지: 사용자가 멈춤, 전체 화면 앱이라 멈춤.
-    pause: Mutex<(bool, bool)>,
+    pause: Mutex<(bool, bool, bool)>,
     /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
     palette_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     settings_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
@@ -302,8 +302,15 @@ impl Agent {
 
     /// 이미 있는 런타임 위에서 띄운다 (테스트).
     pub async fn start_in(opts: AgentOptions) -> Result<Arc<Agent>> {
+        Self::start_in_with(opts, |_| {}).await
+    }
+
+    /// 조립한 뒤, 부팅하기 전에 `before`를 부른다 (테스트).
+    #[doc(hidden)]
+    pub async fn start_in_with(opts: AgentOptions, before: impl FnOnce(&Agent)) -> Result<Arc<Agent>> {
         let handle = tokio::runtime::Handle::current();
         let agent = Self::build(opts, None, handle)?;
+        before(&agent);
         agent.clone().boot().await;
         Ok(agent)
     }
@@ -375,6 +382,7 @@ impl Agent {
             shell: opts.shell.clone(),
             localizer: localizer.clone(),
             dispatcher: Arc::downgrade(&dispatcher),
+            undo_key: Default::default(),
         });
         dispatcher.set_feedback(hud.clone());
         let dbt = db.clone();
@@ -573,6 +581,8 @@ impl Agent {
                 }
             }),
         );
+        // 모듈과 규칙이 처음부터 맞는 티어로 시작하게 한다. 네트워크를 쓰지 않는다.
+        self.apply_license();
         // 안전 모드에서 다시 켰다가 또 멈춘 모듈만 끈다 (FR-SET-103).
         let blamed = self.launch.lock().blamed.clone();
         if let Some(m) = blamed {
@@ -647,9 +657,24 @@ impl Agent {
         let v = {
             let mut p = self.pause.lock();
             p.0 = paused;
-            p.0 || p.1
+            p.0 || p.1 || p.2
         };
         self.input.set_hotkeys_paused(v)
+    }
+
+    /// 설정 화면에서 단축키를 받는 동안 멈춘다. 이미 쓰는 조합을 눌러도 실행되지 않고 화면으로 간다 (FR-CMD-020).
+    pub(crate) fn set_recording(&self, on: bool) {
+        let v = {
+            let mut p = self.pause.lock();
+            if p.2 == on {
+                return;
+            }
+            p.2 = on;
+            p.0 || p.1 || p.2
+        };
+        if let Err(e) = self.input.set_hotkeys_paused(v) {
+            tracing::warn!(error = %e, "단축키를 받는 동안의 멈춤을 적용하지 못함");
+        }
     }
 
     pub(crate) fn hotkeys_paused_by_user(&self) -> bool {
@@ -680,7 +705,7 @@ impl Agent {
                 return;
             }
             p.1 = full;
-            p.0 || p.1
+            p.0 || p.1 || p.2
         };
         if let Err(e) = self.input.set_hotkeys_paused(v) {
             tracing::warn!(error = %e, "전체 화면 일시 정지를 적용하지 못함");
@@ -829,6 +854,7 @@ impl Agent {
             }
         }
         *self.hotkey_slots.write() = slots;
+        *self.hud.undo_key.write() = km.display_for(&"command.history.undo".into(), platform.os);
         *self.keymap.write() = km;
         if let Err(e) = self.input.set_swipe_hotkeys(swipes) {
             tracing::warn!(error = %e, "트랙패드 쓸기 단축키 등록 실패");
@@ -990,6 +1016,8 @@ impl Agent {
                         }
                     }
                     CoreEvent::Signal { id, .. } if id.starts_with("env.") => a.context.ui.refresh(&a),
+                    // 패널이 열린 동안 규칙이 한 일을 아래쪽 줄에 바로 보인다 (FR-CMD-065).
+                    CoreEvent::CommandRun { origin, .. } if origin == "rule" => a.status.refresh_panel(&a),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
@@ -1113,6 +1141,22 @@ impl Agent {
         self.invoke_from(command, args, origin, confirmed, None, None).await
     }
 
+    /// JSON 객체를 커맨드의 인자 종류에 맞춰 읽는다.
+    pub(crate) fn args_from(&self, command: &str, args: serde_json::Value) -> x_core::ArgValues {
+        let reg = self.dispatcher.registry();
+        let specs = reg.get(&CommandId::new(command)).map(|e| e.spec.args.as_slice()).unwrap_or_default();
+        let serde_json::Value::Object(m) = args else { return Default::default() };
+        m.into_iter()
+            .filter_map(|(k, v)| {
+                let spec = specs.iter().find(|s| s.name == k);
+                let val = spec
+                    .and_then(|s| x_core::args::from_json(&s.kind, &v))
+                    .or_else(|| serde_json::from_value::<ArgValue>(v).ok())?;
+                Some((k, val))
+            })
+            .collect()
+    }
+
     /// `client`는 `xctl`이 아닌 제어 API 클라이언트의 실행 파일, `watch`는 진행률을 받을 곳.
     pub(crate) async fn invoke_from(
         self: &Arc<Self>,
@@ -1123,9 +1167,7 @@ impl Agent {
         client: Option<String>,
         watch: Option<x_command::RunProgressFn>,
     ) -> Result<Outcome, CommandError> {
-        let id = CommandId::new(command);
-        let specs = self.dispatcher.registry().get(&id).map(|e| e.spec.args.clone()).unwrap_or_default();
-        let mut inv = Invocation::new(id, origin);
+        let mut inv = Invocation::new(command, origin);
         let mut trust = None;
         if let serde_json::Value::Object(m) = args {
             for (k, v) in m {
@@ -1138,14 +1180,7 @@ impl Agent {
                     trust = v.as_str().filter(|_| inv.origin == Origin::Hud).map(String::from);
                     continue;
                 }
-                let val = specs
-                    .iter()
-                    .find(|s| s.name == k)
-                    .and_then(|s| x_core::args::from_json(&s.kind, &v))
-                    .or_else(|| serde_json::from_value::<ArgValue>(v).ok());
-                if let Some(val) = val {
-                    inv.args.insert(k, val);
-                }
+                inv.args.extend(self.args_from(command, serde_json::json!({ k: v })));
             }
         }
         if let Some(t) = trust {
@@ -1164,7 +1199,14 @@ impl Agent {
         }
         inv.context.confirmed = confirmed;
         inv.context.client = client;
-        self.dispatcher.run_with(inv, watch).await
+        // 패널의 타일을 눌러 실패하면 그 타일에 이유를 적는다 (specs/10 §7.2).
+        let tile = (inv.origin == Origin::Panel).then(|| self.status.tile_of(command, &inv.args)).flatten();
+        inv.context.shows_errors = tile.is_some();
+        let out = self.dispatcher.run_with(inv, watch).await;
+        if let Some(t) = tile {
+            self.status.note_result(self, t, out.as_ref().err());
+        }
+        out
     }
 
     /// 팔레트 의도. 런처가 켜져 있으면 런처로, 아니면 최소 팔레트로.

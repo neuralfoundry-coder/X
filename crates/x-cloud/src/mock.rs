@@ -203,7 +203,7 @@ fn route(s: &mut State, path: &str, bearer: &str, b: &Value) -> (u16, Vec<u8>) {
             if !s.sync.is_null() {
                 return err(409, "exists");
             }
-            s.sync = json!({ "rev": 1, "files": {}, "devices": [b["device"]], "recovery": b["recovery"] });
+            s.sync = json!({ "rev": 1, "epoch": 0, "files": {}, "devices": [b["device"]], "recovery": b["recovery"] });
             ok()
         }
         _ if s.sync.is_null() => err(404, "no_sync"),
@@ -216,18 +216,24 @@ fn route(s: &mut State, path: &str, bearer: &str, b: &Value) -> (u16, Vec<u8>) {
             set_device(s, &b["device"]);
             ok()
         }
-        "/v1/sync/remove" => {
-            if let Some(a) = s.sync["devices"].as_array_mut() {
-                a.retain(|x| x["id"] != b["device_id"]);
+        // 마스터 키 교체: 기기 목록, 파일, 복구 키를 한 번에 바꾼다.
+        "/v1/sync/rotate" => {
+            let next = s.sync["epoch"].as_u64().unwrap_or(0) + 1;
+            if b["base_rev"] != s.sync["rev"] || b["epoch"] != json!(next) {
+                return err(409, "stale");
             }
-            ok()
+            for k in ["epoch", "devices", "files", "recovery"] {
+                s.sync[k] = b[k].clone();
+            }
+            s.sync["rev"] = json!(s.sync["rev"].as_u64().unwrap_or(0) + 1);
+            (200, json!({ "rev": s.sync["rev"] }).to_string().into_bytes())
         }
         "/v1/sync/delete" => {
             s.sync = Value::Null;
             ok()
         }
         "/v1/sync/put" => {
-            if b["base_rev"] != s.sync["rev"] {
+            if b["base_rev"] != s.sync["rev"] || b["epoch"] != s.sync["epoch"] {
                 return err(409, "stale");
             }
             for (k, v) in b["files"].as_object().into_iter().flatten() {

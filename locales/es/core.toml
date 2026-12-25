@@ -242,7 +242,7 @@ crashes = "X se cerró inesperadamente tres veces en cinco minutos, así que se 
 requested = "Iniciado en modo seguro como pediste. Solo están activos los módulos del sistema."
 
 [settings]
-usage = "{state} · CPU {cpu} ms · {calls} ejecuciones · {wakeups} activaciones"
+usage = "{state} · CPU {cpu} ms · memoria {memory} · {calls} ejecuciones · {wakeups} activaciones/min"
 
 [settings.state]
 disabled = "Desactivado"

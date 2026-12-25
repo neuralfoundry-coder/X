@@ -242,7 +242,7 @@ crashes = "X s’est arrêté trois fois en cinq minutes et a démarré en mode 
 requested = "Démarré en mode sans échec à votre demande. Seuls les modules système sont activés."
 
 [settings]
-usage = "{state} · CPU {cpu} ms · {calls} exécutions · {wakeups} réveils"
+usage = "{state} · CPU {cpu} ms · mémoire {memory} · {calls} exécutions · {wakeups} réveils/min"
 
 [settings.state]
 disabled = "Désactivé"

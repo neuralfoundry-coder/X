@@ -242,7 +242,7 @@ crashes = "X wurde in fünf Minuten dreimal unerwartet beendet und startete dahe
 requested = "Wie gewünscht im sicheren Modus gestartet. Nur Systemmodule sind an."
 
 [settings]
-usage = "{state} · CPU {cpu} ms · {calls} Ausführungen · {wakeups} Aufwachvorgänge"
+usage = "{state} · CPU {cpu} ms · Speicher {memory} · {calls} Ausführungen · {wakeups} Aufwachvorgänge/min"
 
 [settings.state]
 disabled = "Aus"

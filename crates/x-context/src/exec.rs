@@ -15,7 +15,7 @@ const OWNER_SCOPED: &[&str] = &["power.awake.start", "power.charge.set-limit", "
 
 pub(crate) enum JobKind {
     Enter,
-    Exit { exits: bool },
+    Exit,
     Fire,
     Manual,
 }
@@ -98,12 +98,17 @@ fn outcome(a: &Action, r: &Result<Option<Undo>, CommandError>) -> ActionLog {
     }
 }
 
+/// 마지막 것부터 되돌린다. 사용자가 그 사이 바꾼 값은 건드리지 않고, 하나라도 그랬으면 `Ignored`를 준다.
 async fn revert(mut undos: Vec<Undo>) -> Result<(), CommandError> {
+    let mut left = Ok(());
     while let Some(u) = undos.pop() {
         let run = (u.run)();
-        run.await?;
+        match run.await {
+            Err(CommandError::Ignored) => left = Err(CommandError::Ignored),
+            r => r?,
+        }
     }
-    Ok(())
+    left
 }
 
 impl Engine {
@@ -154,7 +159,7 @@ impl Engine {
     async fn execute(self: &Arc<Self>, mut job: Job) {
         let mut undos = Vec::new();
         match job.kind {
-            JobKind::Exit { exits } => self.exit(&mut job, exits).await,
+            JobKind::Exit => self.exit(&mut job).await,
             _ => {
                 let enter = matches!(job.kind, JobKind::Enter);
                 let mut failed = false;
@@ -296,7 +301,7 @@ impl Engine {
         entry
     }
 
-    async fn exit(&self, job: &mut Job, exits: bool) {
+    async fn exit(&self, job: &mut Job) {
         let rule = job.rule.clone();
         loop {
             let hold = {
@@ -307,9 +312,6 @@ impl Engine {
             let Some(h) = hold else { break };
             let entry = self.release(h, &job.chain).await;
             job.record.actions.push(entry);
-        }
-        if !exits {
-            return;
         }
         let mut failed = false;
         for a in &rule.exits {
@@ -331,6 +333,7 @@ impl Engine {
     async fn release(&self, mut h: Hold, chain: &[String]) -> ActionLog {
         let undone = |r: Result<(), CommandError>, a: &Action| match r {
             Ok(()) => log(a, ActionResult::Reverted, None),
+            Err(CommandError::Ignored) => log(a, ActionResult::Changed, None),
             Err(e) => log(a, ActionResult::RevertFailed, Some(e.message())),
         };
         let revertible = h.revert && !h.undos.is_empty();

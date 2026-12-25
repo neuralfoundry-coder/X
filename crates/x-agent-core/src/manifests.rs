@@ -2,14 +2,27 @@
 
 use x_core::*;
 
+/// 규칙과 매크로가 부를 수 없는 커맨드. 사람이 화면에서만 한다 (specs/11 §5).
+pub const BY_HAND: [&str; 2] = ["settings.license.deactivate", "settings.app.uninstall"];
+
+/// 다른 커맨드를 대신 부르는 것. 바깥에서는 허용을 받아야 한다.
+fn relays(mut c: CommandSpec) -> CommandSpec {
+    c.uses_os_grants = true;
+    c
+}
+
 pub fn command_manifest() -> ModuleManifest {
     let mut m = ModuleManifest::new("command", "icon.command");
     m.system = true;
     m.load = LoadPolicy::Eager;
     m.signals = vec!["command.last.id", "command.secure-input.active"];
     m.commands = vec![
-        CommandSpec::new("command.history.undo", "icon.command.undo").keywords(&["undo", "되돌리기", "실행 취소"]),
-        CommandSpec::new("command.history.repeat", "icon.command").keywords(&["repeat", "반복"]),
+        relays(CommandSpec::new("command.history.undo", "icon.command.undo").keywords(&[
+            "undo",
+            "되돌리기",
+            "실행 취소",
+        ])),
+        relays(CommandSpec::new("command.history.repeat", "icon.command").keywords(&["repeat", "반복"])),
         CommandSpec::new("command.history.show", "icon.command").keywords(&["activity", "기록"]),
         CommandSpec::new("command.keymap.show", "icon.command").keywords(&["shortcuts", "cheatsheet", "단축키"]),
         CommandSpec::new("command.keymap.edit", "icon.command")
@@ -130,11 +143,16 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.config.reload", "icon.settings"),
         CommandSpec::new("settings.extensions.reload", "icon.app").keywords(&["extension", "확장"]),
         CommandSpec::new("settings.extensions.reveal", "icon.app").keywords(&["extension", "확장"]),
-        // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
+        // 막힌 능력을 푸는 곳을 연다. 화면의 해결 버튼이 부른다 (FR-SET-055).
+        CommandSpec::new("settings.capability.fix", "icon.settings")
+            .hidden()
+            .arg(ArgSpec::new("name", ArgKind::String).required()),
+        // 모듈이 화면에서 만든 값(구역 세트 등)과, 다른 프로그램이 청해 사용자가 확인한 값을 쓴다.
         CommandSpec::new("settings.config.set", "icon.settings")
             .hidden()
             .arg(ArgSpec::new("key", ArgKind::String).required())
-            .arg(ArgSpec::new("value", ArgKind::String).required()),
+            .arg(ArgSpec::new("value", ArgKind::String).required())
+            .arg(ArgSpec::new("target", ArgKind::String)),
         CommandSpec::new("settings.config.reset", "icon.settings")
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm)

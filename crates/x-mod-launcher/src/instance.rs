@@ -46,6 +46,8 @@ use crate::snippets::{SnippetFile, escape_body};
 use crate::usage::Usage;
 
 pub(crate) const MODULE: &str = crate::MODULE_ID;
+/// 이보다 늦게 실패하면 팔레트를 다시 열지 않는다.
+const REOPEN_WITHIN: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(500);
 pub(crate) const PASTE_DELAY: Duration = Duration::from_millis(80);
 /// 메모리 검색 한 조각 (FR-LAU-021).
@@ -1524,7 +1526,7 @@ impl Shared {
             total: st.hits.len() as u32,
             preview,
             footer,
-            message: st.message.as_ref().map(|m| self.render(m)),
+            message: st.failure.as_ref().or(st.message.as_ref()).map(|m| self.render(m)),
             actions: actions_vm,
             keep_on_blur: !cfg.palette.close_on_blur,
             on_pointer_display: cfg.palette.display == "pointer",
@@ -1713,6 +1715,7 @@ impl Shared {
         st.subject_note = None;
         st.pending_link = None;
         st.file_info = None;
+        st.failure = None;
         setup(&mut st);
         st.visible = true;
         self.visible.store(true, Ordering::SeqCst);
@@ -1754,6 +1757,24 @@ impl Shared {
         self.hide(st);
     }
 
+    /// 실행하려고 닫은 팔레트를 입력하던 그대로 다시 열어 이유를 보인다 (FR-CMD-031).
+    /// 한참 지났거나 사용자가 이미 다시 열었으면 하던 일을 막지 않고 HUD로 알린다.
+    fn show_failure(self: &Arc<Self>, began: Instant, why: LocalizedText) {
+        let query = {
+            let st = self.palette.lock();
+            let busy = st.visible || began.elapsed() > REOPEN_WITHIN;
+            (!busy).then(|| match &st.mode {
+                Mode::Args(a) => a.learn_query.clone(),
+                Mode::Root => st.query.clone(),
+                _ => String::new(),
+            })
+        };
+        match query {
+            Some(q) => self.open_palette_with(Some(q), Mode::Root, |st| st.failure = Some(why)),
+            None => self.hud(HudKind::Error, &why),
+        }
+    }
+
     pub(crate) fn toggle(self: &Arc<Self>) {
         let visible = self.palette.lock().visible;
         if visible {
@@ -1778,6 +1799,7 @@ impl Shared {
                         a.selected = 0;
                     } else {
                         st.query = text;
+                        st.failure = None;
                         self.refresh(&mut st);
                     }
                 }
@@ -2395,10 +2417,16 @@ impl Shared {
             match e {
                 Effect::Hud(kind, text) => self.hud(kind, &text),
                 Effect::OpenUrl(url) => self.ctx.env.shell.request(ShellRequest::OpenUrl { url }),
-                Effect::Invoke(inv) => self.ctx.tasks.spawn(async move {
+                Effect::Invoke(mut inv) => self.ctx.tasks.spawn(async move {
                     s.focus_returned(back).await;
-                    // 실패 안내는 디스패처가 띄운다. 여기서 또 띄우면 확인·권한 버튼이 있는 HUD를 덮는다.
-                    let _ = s.ctx.env.invoker.invoke(inv).await;
+                    // 확인·권한처럼 버튼이 필요한 것은 디스패처가 HUD로 띄운다. 나머지 이유는 팔레트가 보인다.
+                    inv.context.shows_errors = true;
+                    let began = Instant::now();
+                    if let Err(e) = s.ctx.env.invoker.invoke(inv).await
+                        && !e.needs_hud()
+                    {
+                        s.show_failure(began, e.message());
+                    }
                 }),
                 Effect::OpenLink { name, query } => self.ctx.tasks.spawn(async move {
                     s.focus_returned(back).await;

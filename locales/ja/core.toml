@@ -242,7 +242,7 @@ crashes = "Xが5分間に3回予期せず終了したため、セーフモード
 requested = "要求に応じてセーフモードで起動しました。システムモジュールだけがオンです。"
 
 [settings]
-usage = "{state} · CPU {cpu} ms · 実行{calls}回 · ウェイクアップ{wakeups}回"
+usage = "{state} · CPU {cpu} ms · メモリ {memory} · 実行 {calls}回 · 復帰 毎分{wakeups}回"
 
 [settings.state]
 disabled = "オフ"

@@ -30,7 +30,7 @@ impl ControlHandler for Dummy {
         }
     }
 
-    fn subscribe(&self, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
+    fn subscribe(&self, _: &Peer, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
         assert_eq!(topics, vec!["power.awake.active".to_string()]);
         Ok(self.events.subscribe())
     }

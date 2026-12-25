@@ -238,17 +238,44 @@ async fn fr_set_080_084_approval_and_folder_warning() {
     activate(&b).await;
     b.page("sync").await;
     b.set("sync.request", "true").await;
-    let code = row(&b.settings_vm().page.sections, "sync.finish").description.clone();
     b.set("sync.finish", "true").await;
     assert!(b.rec.hud().text.contains("승인"), "승인 전에는 연결되지 않는다");
     a.run("settings.sync.now", json!({}), Origin::Settings).await.unwrap();
-    let page = a.page("sync").await;
-    let ask = rows(&page.sections).into_iter().find(|x| x.key.starts_with("sync.approve:")).cloned().unwrap();
-    assert!(ask.description.contains(&code), "{} / {code}", ask.description);
-    a.set(&ask.key, "true").await;
+    let ask = |vm: &x_viewmodel::SettingsVm| {
+        rows(&vm.page.sections).into_iter().find(|x| x.key.starts_with("sync.approve:")).cloned().unwrap()
+    };
+    a.page("sync").await;
+    let key = ask(&a.settings_vm()).key;
+    // 새 기기의 약속을 받아 두고, 새 기기가 난수를 밝힌 뒤에 코드가 나온다.
+    a.set(&key, "true").await;
+    b.set("sync.finish", "true").await;
+    let desc = row(&b.settings_vm().page.sections, "sync.finish").description.clone();
+    let code: String = desc.chars().filter(char::is_ascii_digit).collect();
+    assert_eq!(code.len(), 6, "{desc}");
+    a.set(&key, "true").await;
+    let shown = ask(&a.settings_vm()).description;
+    assert!(shown.contains(&code), "{shown} / {code}");
+    a.set(&key, "true").await;
     b.set("sync.finish", "true").await;
     settle().await;
     b.run("settings.sync.now", json!({}), Origin::Settings).await.unwrap();
+
+    // 기기를 빼면 키가 바뀌고 새 복구 키를 보여 준다. 빠진 기기는 더 맞출 수 없다.
+    a.page("sync").await;
+    let gone = rows(&a.settings_vm().page.sections)
+        .into_iter()
+        .find(|x| x.key.starts_with("sync.remove:"))
+        .unwrap()
+        .key
+        .clone();
+    a.set(&gone, "true").await;
+    let s = a.rec.sheet();
+    assert!(s.visible && s.id == "sync-recovery" && s.code.is_some());
+    a.sheet_set("sync-recovery", "saved", "true").await;
+    a.button("sync-recovery", "done").await;
+    a.run("settings.sync.now", json!({}), Origin::Settings).await.unwrap();
+    let e = b.run("settings.sync.now", json!({}), Origin::Settings).await.unwrap_err();
+    assert_eq!(e.message().key, "sync.error.removed");
     a.a.shutdown();
     b.a.shutdown();
 }
