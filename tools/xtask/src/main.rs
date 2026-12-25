@@ -306,7 +306,6 @@ fn app_path() -> PathBuf {
 }
 
 fn bundle() -> Result<()> {
-    let r = root();
     let app = app_path();
     let _ = fs::remove_dir_all(&app);
     let macos = app.join("Contents/MacOS");

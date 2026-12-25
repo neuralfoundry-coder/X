@@ -45,6 +45,9 @@ fn manifest_lists_spec_commands_with_strings() {
         "input.scheme.show",
         "input.exception.toggle",
         "input.device.list",
+        "input.device.alias",
+        "input.device.forget",
+        "input.button.set",
     ] {
         assert!(ids.contains(&id.to_string()), "{id}");
     }
@@ -306,6 +309,7 @@ async fn device_list_and_mouse_signal() {
             product_id: Some(0xabcd),
             name: "Mouse".into(),
             builtin: false,
+            serial: None,
         })
     });
     let m = start(&h, "").await;

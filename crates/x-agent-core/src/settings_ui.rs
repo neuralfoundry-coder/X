@@ -45,8 +45,9 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => {
             &["system", "natural", "standard"]
         }
-        "input.default.scroll.easing" => &["expo-out", "linear"],
-        "input.default.pointer.acceleration" => &["system", "on", "off"],
+        "input.default.scroll.easing" => &["expo-out", "cubic-out", "quad-out", "linear"],
+        "input.default.pointer.acceleration" => &["system", "on", "off", "curve"],
+        k if k.starts_with("input.default.scroll.modifier.") => &["none", "horizontal", "zoom"],
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
         "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
@@ -118,6 +119,8 @@ impl SettingsUi {
                     {
                         a.db.trust_remove(kind, source, command);
                     }
+                } else if crate::input_page::set_value(a, &key, &toml_value).await {
+                    // 입력 페이지의 장치·스킴 행이다.
                 } else if let Some(cmd) = key.strip_prefix("keymap.") {
                     let v = toml_value.trim().trim_matches('"').to_string();
                     if let Err(e) = write_binding(a, cmd, &v) {
@@ -291,6 +294,9 @@ impl SettingsUi {
                 };
                 sections.push(SettingSectionVm { title, rows });
             }
+        }
+        if id == "input" {
+            sections.extend(crate::input_page::sections(a));
         }
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.get(id);

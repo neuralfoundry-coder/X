@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::capability::{Capability, PalResult, Permission};
+use crate::capability::{Capability, PalError, PalResult, Permission};
 use crate::geom::{Display, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
@@ -198,6 +198,18 @@ pub struct InputDevice {
     pub product_id: Option<u16>,
     pub name: String,
     pub builtin: bool,
+    pub serial: Option<String>,
+}
+
+impl InputDevice {
+    /// 스킴 조건과 별칭에 쓰는 식별자 `제조사:제품[:일련번호]` (FR-INP-003). 꽂는 자리가 바뀌어도 같다.
+    pub fn key(&self) -> String {
+        let base = format!("{:04x}:{:04x}", self.vendor_id.unwrap_or(0), self.product_id.unwrap_or(0));
+        match self.serial.as_deref().filter(|s| !s.is_empty()) {
+            Some(s) => format!("{base}:{s}"),
+            None => base,
+        }
+    }
 }
 
 pub trait Devices: Send + Sync {
@@ -225,6 +237,32 @@ pub trait PointerSettings: Send + Sync {
     /// OS의 "자연스러운 스크롤" 설정 (FR-INP-023). 그런 설정이 없는 OS는 `None`.
     fn natural_scroll(&self) -> PalResult<Option<bool>> {
         Ok(None)
+    }
+    /// 위 설정이 바뀌면 알린다. 놓칠 수 있으므로 받는 쪽은 값을 다시 읽는다.
+    fn watch_natural_scroll(&self, _listener: Listener<()>) {}
+
+    /// 장치 하나의 포인터 설정을 바꿀 수 있는가 (FR-INP-042). `id`는 [`InputDevice::id`]다.
+    fn device_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.per_device")
+    }
+    fn get_device(&self, _id: &str) -> PalResult<PointerValues> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    fn set_device(&self, _id: &str, _values: PointerValues) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    /// `None`인 항목은 "장치에 값이 없던 상태"다. 장치가 없으면 `NotFound`.
+    fn restore_device(&self, id: &str, original: PointerValues) -> PalResult<()> {
+        self.set_device(id, original)
+    }
+
+    /// 속도 → 배율의 사용자 곡선 (FR-INP-044).
+    fn curve_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.curve")
+    }
+    /// `None`이면 곡선을 거두고 OS의 가속으로 돌아간다.
+    fn set_curve(&self, _points: Option<&[(f64, f64)]>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.curve"))
     }
 }
 

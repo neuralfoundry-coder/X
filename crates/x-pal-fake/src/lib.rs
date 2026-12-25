@@ -12,6 +12,7 @@
 mod capture;
 mod charge;
 mod file_ops;
+pub mod input;
 mod menubar;
 mod network;
 mod notifications;
@@ -21,8 +22,9 @@ mod selection;
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+pub use input::{InputWorld, Synth};
 use parking_lot::Mutex;
-use x_pal::input::{Decision, HookCore, InputHub, RawEvent};
+use x_pal::input::{Decision, HookCore, RawEvent};
 use x_pal::*;
 
 /// 세 OS의 능력 차이를 흉내 낸다. 같은 시나리오를 프로파일마다 돌린다 (15 §2.3).
@@ -105,6 +107,7 @@ pub struct World {
     pub lid_closed: Option<bool>,
     pub on_ac: Option<bool>,
     pub hook: Option<HookCore>,
+    pub input: InputWorld,
     pub display_listeners: Vec<Listener<()>>,
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
@@ -411,28 +414,6 @@ impl Windows for Fake {
     }
 }
 
-impl InputHub for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("input")
-    }
-    fn install(&self, core: HookCore) -> PalResult<()> {
-        self.check("input")?;
-        self.world.lock().hook = Some(core);
-        Ok(())
-    }
-    fn uninstall(&self) {
-        self.world.lock().hook = None;
-    }
-    fn installed(&self) -> bool {
-        self.world.lock().hook.is_some()
-    }
-    fn synthesize_scroll(&self, dx_px: f64, dy_px: f64) -> PalResult<()> {
-        self.log(Call::SynthScroll(dx_px, dy_px));
-        Ok(())
-    }
-    fn release_synthesized(&self) {}
-}
-
 impl PowerAssertions for Fake {
     fn capabilities(&self) -> Capability {
         self.cap("power")
@@ -508,47 +489,6 @@ impl Processes for Fake {
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
-}
-
-impl PointerSettings for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("pointer")
-    }
-    fn get(&self) -> PalResult<PointerValues> {
-        self.check("pointer")?;
-        Ok(self.world.lock().pointer)
-    }
-    fn set(&self, values: PointerValues) -> PalResult<()> {
-        self.check("pointer")?;
-        self.log(Call::PointerSet(values));
-        let mut w = self.world.lock();
-        if values.speed.is_some() {
-            w.pointer.speed = values.speed;
-        }
-        if values.acceleration.is_some() {
-            w.pointer.acceleration = values.acceleration;
-        }
-        Ok(())
-    }
-    fn restore(&self, original: PointerValues) -> PalResult<()> {
-        self.check("pointer")?;
-        self.log(Call::PointerSet(original));
-        self.world.lock().pointer = original;
-        Ok(())
-    }
-    fn natural_scroll(&self) -> PalResult<Option<bool>> {
-        Ok(self.world.lock().natural_scroll)
-    }
-}
-
-impl Devices for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("devices")
-    }
-    fn list(&self) -> PalResult<Vec<InputDevice>> {
-        Ok(self.world.lock().devices.clone())
-    }
-    fn watch(&self, _listener: Listener<()>) {}
 }
 
 impl Apps for Fake {
