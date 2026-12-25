@@ -38,7 +38,7 @@ use x_core::{
 };
 use x_i18n::LocalizedText;
 use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Notification, SystemEvent};
-use x_viewmodel::{HudKind, HudVm, Level, StatusItemVm, TileState, TileVm, WidgetStyle};
+use x_viewmodel::{ActionVm, HudKind, HudVm, Level, StatusItemVm, TileState, TileVm, WidgetStyle};
 
 pub use crate::charge::{CHARGE_KEY, CONSENT_KEY, LEDGER_LIMIT};
 use crate::charge::{Charge, ChargeView};
@@ -341,8 +341,25 @@ struct Awake {
     /// 남은 시간 글자를 갱신하는 타이머. 보이는 동안만 돈다 (§10).
     refresh: Option<TimerId>,
     on_ac: Option<bool>,
-    /// 배터리 하한 미만이라 규칙 소유 요청을 보류 중 (FR-PWR-006).
-    battery_low: bool,
+    /// 배터리로 도는 중이면 잔량. 하한은 요청마다 따로 본다 (FR-PWR-006).
+    level: Option<f32>,
+    /// 포인터를 움직이지 못한다고 알렸다. 세션마다 한 번만 알린다.
+    nudge_warned: bool,
+}
+
+impl Awake {
+    fn below(&self, r: &Request) -> bool {
+        r.min_battery > 0 && self.level.is_some_and(|p| p < f32::from(r.min_battery))
+    }
+
+    /// 하한 미만이라 보류 중인 규칙 소유 요청인가.
+    fn held(&self, r: &Request) -> bool {
+        !r.is_user() && self.below(r)
+    }
+
+    fn held_ids(&self) -> Vec<u64> {
+        self.requests.values().filter(|r| self.held(r)).map(|r| r.id).collect()
+    }
 }
 
 /// 화면과 수요 계산이 보는 최신 값. 짧게만 잡는다.
@@ -433,7 +450,7 @@ impl Inner {
 
     async fn reconcile_inner(self: &Arc<Self>, st: &mut Awake) {
         let now = self.clock.now();
-        let effective: Vec<&Request> = st.requests.values().filter(|r| r.is_user() || !st.battery_low).collect();
+        let effective: Vec<&Request> = st.requests.values().filter(|r| !st.held(r)).collect();
         let desired = if effective.is_empty() {
             None
         } else {
@@ -472,7 +489,7 @@ impl Inner {
         let cfg = self.cfg.read().awake.clone();
         let want_lid = cfg.closed_lid_allowed
             && (st.on_ac != Some(false) || cfg.closed_lid_on_battery)
-            && st.requests.values().any(|r| r.closed_lid && (r.is_user() || !st.battery_low));
+            && st.requests.values().any(|r| r.closed_lid && !st.held(r));
         if want_lid != st.lid {
             self.set_lid(st, want_lid).await;
         }
@@ -512,6 +529,7 @@ impl Inner {
             if let Some((t, _)) = st.nudge.take() {
                 self.ctx.env.scheduler.cancel(t);
             }
+            st.nudge_warned = false;
             if let Some(p) = nudge {
                 let f = self.timer_fn(|i| Box::pin(async move { i.keep_active().await }));
                 let period = Duration::from_secs(p);
@@ -579,8 +597,29 @@ impl Inner {
                 p.system_state.nudge_pointer()
             })
             .await;
-        if let Err(e) = r {
-            tracing::debug!(error = %e, "포인터를 움직이지 못했다");
+        let Err(e) = r else { return };
+        tracing::debug!(error = %e, "포인터를 움직이지 못했다");
+        // 켜 둔 기능이 돌지 않는 것을 숨기지 않는다. 권한이 없으면 세션마다 한 번 알린다.
+        if let x_pal::PalError::Blocked { reason, remedy } = e
+            && !std::mem::replace(&mut self.st.lock().await.nudge_warned, true)
+        {
+            let action = match remedy {
+                x_pal::Remedy::GrantPermission(p) => Some(ActionVm {
+                    label: self.render(&LocalizedText::new("settings.permissions.open")),
+                    command: "settings.permissions.show".into(),
+                    args_json: json!({ "permission": p.id() }).to_string(),
+                }),
+                _ => None,
+            };
+            self.ctx.env.shell.hud(HudVm {
+                kind: HudKind::Warning,
+                icon: "icon.warning".into(),
+                text: self.render(&reason),
+                action,
+                secondary: None,
+                duration_ms: 6000,
+                progress: None,
+            });
         }
     }
 
@@ -710,14 +749,16 @@ impl Inner {
         self.publish_charge();
 
         let user = st.requests.values().find(|r| r.is_user());
-        let main = match (user, st.requests.values().next()) {
+        // 규칙이 여럿이면 보류 중이 아닌 것을 보인다.
+        let rule = st.requests.values().find(|r| !st.held(r)).or_else(|| st.requests.values().next());
+        let main = match (user, rule) {
             (Some(u), _) => describe(u, now),
             (None, Some(r)) if active => describe(r, now),
             (None, Some(_)) => LocalizedText::new("power.awake.held"),
             (None, None) => LocalizedText::new("power.awake.off_state"),
         };
         // 종류·남은 시간 뒤에 나머지 종료 조건을 붙인다.
-        let shown = user.or_else(|| st.requests.values().next()).filter(|_| active);
+        let shown = user.or(rule).filter(|_| active);
         let mut parts = vec![self.render(&main)];
         parts.extend(shown.map(|r| conditions(r, now)).unwrap_or_default().iter().map(|t| self.render(t)));
         let subtitle = parts.join(" · ");
@@ -851,28 +892,24 @@ impl Inner {
     }
 
     async fn check_battery(self: &Arc<Self>, st: &mut Awake) {
-        let Some(b) = self.view.lock().battery.clone() else { return };
-        let on_battery = st.on_ac == Some(false) || (st.on_ac.is_none() && b.on_ac == Some(false));
-        let pct = match b.percent {
-            Some(p) if b.present && on_battery => p,
-            _ => {
-                if st.battery_low {
-                    st.battery_low = false;
-                    self.reconcile(st).await;
-                }
-                return;
-            }
-        };
-        let below = |r: &Request| r.min_battery > 0 && pct < r.min_battery as f32;
-        let users: Vec<u64> = st.requests.values().filter(|r| r.is_user() && below(r)).map(|r| r.id).collect();
-        let low = st.requests.values().any(|r| !r.is_user() && below(r));
-        let changed = low != st.battery_low;
-        st.battery_low = low;
+        let Some(level) = self.battery_level(st) else { return };
+        let was = st.held_ids();
+        st.level = level;
+        let users: Vec<u64> = st.requests.values().filter(|r| r.is_user() && st.below(r)).map(|r| r.id).collect();
         if !users.is_empty() {
-            self.end(st, &users, Some(EndReason::BatteryLow(pct.round() as u8))).await;
-        } else if changed {
+            let pct = level.unwrap_or_default().round() as u8;
+            self.end(st, &users, Some(EndReason::BatteryLow(pct))).await;
+        } else if st.held_ids() != was {
             self.reconcile(st).await;
         }
+    }
+
+    /// 배터리로 도는 중이면 잔량, 아니면 안쪽이 `None`. 배터리를 아직 읽지 못했으면 바깥이 `None`이다.
+    fn battery_level(&self, st: &Awake) -> Option<Option<f32>> {
+        let v = self.view.lock();
+        let b = v.battery.as_ref()?;
+        let on_battery = st.on_ac == Some(false) || (st.on_ac.is_none() && b.on_ac == Some(false));
+        Some(b.percent.filter(|_| b.present && on_battery))
     }
 
     async fn on_system(self: &Arc<Self>, ev: SystemEvent) {
@@ -1018,12 +1055,12 @@ impl Inner {
         })
     }
 
-    /// 요청을 넣는다. 같은 소유자의 이전 요청을 대체한다 (FR-PWR-013).
+    /// 요청을 넣는다. 사용자 세션은 하나뿐이고, 규칙은 액션마다 하나다: 같은 조건의 이전 요청만 대체한다 (FR-PWR-013).
     async fn insert(self: &Arc<Self>, st: &mut Awake, mut req: Request) -> u64 {
         let id = st.next_id;
         st.next_id += 1;
         req.id = id;
-        st.requests.retain(|_, r| r.owner != req.owner);
+        st.requests.retain(|_, r| r.owner != req.owner || (!r.is_user() && !r.same_terms(&req)));
         st.requests.insert(id, req);
         self.reconcile(st).await;
         // 시작 직후 배터리 하한을 한 번 판정한다.
@@ -1034,8 +1071,19 @@ impl Inner {
     /// 요청을 넣고 OS가 받아들였는지 확인한다. 거절하면 요청을 거두고 실패를 돌려준다:
     /// 켜지지 않은 것을 켜졌다고 알리지 않는다 (FR-PWR-012).
     async fn insert_checked(self: &Arc<Self>, st: &mut Awake, req: Request) -> Result<u64, CommandError> {
+        // 시작하자마자 끝날 세션을 켜졌다고 알리지 않는다.
+        if let Some(level) = self.battery_level(st) {
+            st.level = level;
+        }
+        if req.is_user() && st.below(&req) {
+            return Err(CommandError::Failed {
+                reason: LocalizedText::new("power.awake.battery_low")
+                    .arg("percent", st.level.unwrap_or_default().round() as i64)
+                    .arg("min", i64::from(req.min_battery)),
+            });
+        }
         let id = self.insert(st, req).await;
-        let held = st.battery_low && st.requests.get(&id).is_some_and(|r| !r.is_user());
+        let held = st.requests.get(&id).is_some_and(|r| st.held(r));
         if st.assertion.is_none() && !held && st.requests.contains_key(&id) {
             self.end(st, &[id], None).await;
             return Err(CommandError::failed("power.awake.refused"));

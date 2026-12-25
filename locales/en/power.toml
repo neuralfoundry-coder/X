@@ -32,6 +32,7 @@ battery_low = "Keep awake ended because the battery dropped to {percent}%"
 lid_closed = "Keep awake ended because the lid was closed"
 
 [power.awake]
+battery_low = "Not started: the battery is at {percent}%, below the {min}% minimum"
 refused = "The system did not accept the keep-awake request"
 held = "On hold: battery low"
 off_state = "Off"
@@ -127,6 +128,10 @@ consent = "Allow below 80%"
 os_settings = "OS battery settings"
 
 [power.charge]
+kept_title = "Charge limit not restored"
+kept = "The original charge limit is unknown, so the current system value was left as is. Check it in the system battery settings"
+original_unknown_title = "Original charge limit unknown"
+original_unknown = "The limit is now {limit}%. The previous value could not be read, so turning charge management off will not restore it"
 disabled = "Charge management is off, so nothing is changed"
 enable_howto = "Turn on charge management in the Power settings to set a limit"
 unavailable = "The charge limit cannot be changed"

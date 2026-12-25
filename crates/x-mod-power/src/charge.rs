@@ -8,6 +8,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use x_core::scheduler::TimerId;
+use x_core::store::Ledger;
 use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, Origin, RecoveryContext, Undo};
 use x_i18n::LocalizedText;
 use x_pal::{BatteryState, Capability, ChargeCaps, Notification, PalError, Platform, Remedy};
@@ -59,7 +60,7 @@ pub(crate) struct Charge {
     cap: Option<Capability<ChargeCaps>>,
     actual: Option<u8>,
     read_at: Option<i64>,
-    rules: Vec<(String, u8)>,
+    rules: Vec<(String, u8, i32)>,
     heat: Option<f32>,
     /// 사용자가 열 보호 중에 직접 바꿨다. 식을 때까지 다시 낮추지 않는다.
     heat_yield: bool,
@@ -157,11 +158,29 @@ fn write_verified(p: &Platform, v: u8) -> Result<Option<u8>, (Option<u8>, PalErr
     Err((seen, PalError::Rejected { reason: LocalizedText::new("power.charge.ignored") }))
 }
 
-/// 모듈 없이 원래 상한으로 되돌린다 (끄기, 제거, 안전 모드).
+/// 되돌리기의 결과.
+enum Back {
+    /// 바꾼 적이 없다.
+    Nothing,
+    To(u8),
+    /// 원래 값을 읽지 못한 채 바꿨다. 지금 값을 그대로 둔다.
+    Unknown,
+    Failed,
+}
+
+/// 장부에 적힌 원래 상한. 안쪽이 `None`이면 바꿀 때 읽지 못했다.
+fn owed(ledger: &dyn Ledger) -> Option<Option<u8>> {
+    let e = ledger.entries(MODULE_ID).into_iter().find(|e| e.kind == LEDGER_LIMIT)?;
+    Some(e.original.as_u64().and_then(|v| u8::try_from(v).ok()))
+}
+
+/// 모듈 없이 원래 상한으로 되돌린다 (끄기, 제거, 안전 모드). 원래 값을 모르면 짐작해 쓰지 않고 그대로 둔다.
 pub(crate) fn recover_limit(ctx: &RecoveryContext) -> Result<(), String> {
-    let Some(e) = ctx.ledger.entries(MODULE_ID).into_iter().find(|e| e.kind == LEDGER_LIMIT) else { return Ok(()) };
-    let v = e.original.as_u64().and_then(|v| u8::try_from(v).ok()).unwrap_or(100);
-    write_verified(&ctx.platform, v).map_err(|(_, e)| e.to_string())?;
+    match owed(&*ctx.ledger) {
+        None => return Ok(()),
+        Some(Some(v)) => drop(write_verified(&ctx.platform, v).map_err(|(_, e)| e.to_string())?),
+        Some(None) => tracing::warn!("원래 충전 상한을 몰라 지금 값을 그대로 둔다"),
+    }
     ctx.ledger.clear(MODULE_ID, LEDGER_LIMIT);
     Ok(())
 }
@@ -226,7 +245,7 @@ impl Inner {
             (v.battery.clone().filter(|b| b.present), v.on_ac(), v.sheet_battery())
         };
         let managed = cfg.enabled && battery.is_some();
-        let owes = self.ctx.env.ledger.entries(MODULE_ID).iter().any(|e| e.kind == LEDGER_LIMIT);
+        let owes = owed(&*self.ctx.env.ledger).is_some();
         // 관리하지 않으면 화면에 보일 때만 읽는다.
         if (managed || sheet || owes) && battery.is_some() {
             if reread || force || ch.read_at.is_none_or(|t| now - t >= REREAD_S) {
@@ -250,7 +269,10 @@ impl Inner {
             if !cfg.enabled {
                 // 충전 관리를 껐다. X가 바꾼 값을 남기지 않는다. 실패하면 되풀이하지 않고 화면에 보인다.
                 if owes && ch.failure.as_ref().is_none_or(|(v, _)| *v != 0) {
-                    self.give_back(ch).await;
+                    if let Back::Unknown = self.give_back(ch).await {
+                        let text = LocalizedText::new("power.charge.kept");
+                        self.notify("kept", "power.charge.kept_title", text).await;
+                    }
                 }
                 if ch.failure.as_ref().is_none_or(|(v, _)| *v != 0) {
                     ch.saved.released = false;
@@ -405,12 +427,8 @@ impl Inner {
             return;
         }
         let ledger = &self.ctx.env.ledger;
-        let original = ledger
-            .entries(MODULE_ID)
-            .iter()
-            .find(|e| e.kind == LEDGER_LIMIT)
-            .and_then(|e| e.original.as_u64())
-            .map_or(ch.actual.unwrap_or(100), |v| v as u8);
+        let before = owed(&**ledger);
+        let original = before.unwrap_or(ch.actual);
         let mut failed = |reason: LocalizedText| {
             let fresh = ch.failure.as_ref().is_none_or(|(v, _)| *v != limit);
             ch.failure = Some((limit, reason));
@@ -418,7 +436,7 @@ impl Inner {
             fresh
         };
         // 원래 값으로 돌아갈 수 없는 상태를 만들지 않는다.
-        if !allowed.contains(&original) {
+        if let Some(original) = original.filter(|v| !allowed.contains(v)) {
             failed(LocalizedText::new("power.charge.no_way_back").arg("limit", original));
             return;
         }
@@ -433,6 +451,11 @@ impl Inner {
                 ch.actual = actual;
                 ch.saved.applied = Some(limit);
                 ch.failure = None;
+                if before.is_none() && original.is_none() {
+                    // 모듈이 내려간 뒤에는 알릴 수 없으므로 바꾼 때에 미리 알린다.
+                    let text = LocalizedText::new("power.charge.original_unknown").arg("limit", limit);
+                    self.notify("original", "power.charge.original_unknown_title", text).await;
+                }
             }
             Err((actual, e)) => {
                 tracing::warn!(error = %e, "충전 상한을 적용하지 못했다");
@@ -449,27 +472,28 @@ impl Inner {
         }
     }
 
-    /// 장부의 원래 값으로 되돌린다. 되돌렸으면 그 값을 준다.
-    async fn give_back(self: &Arc<Self>, ch: &mut Charge) -> Option<u8> {
+    /// 장부의 원래 값으로 되돌린다.
+    async fn give_back(self: &Arc<Self>, ch: &mut Charge) -> Back {
         let rc = RecoveryContext {
             module: MODULE_ID,
             platform: self.ctx.env.platform.clone(),
             ledger: self.ctx.env.ledger.clone(),
             state: self.ctx.env.state.clone(),
         };
-        let original = rc.ledger.entries(MODULE_ID).into_iter().find(|e| e.kind == LEDGER_LIMIT)?.original;
+        let Some(original) = owed(&*rc.ledger) else { return Back::Nothing };
         let r = self.ctx.blocking(move |_| recover_limit(&rc)).await;
         ch.saved.applied = None;
         match r {
             Ok(()) => {
                 ch.failure = None;
-                ch.actual = original.as_u64().map(|v| v as u8);
-                ch.actual
+                let Some(v) = original else { return Back::Unknown };
+                ch.actual = Some(v);
+                Back::To(v)
             }
             Err(e) => {
                 tracing::warn!(error = %e, "충전 상한을 되돌리지 못했다");
                 ch.failure = Some((0, LocalizedText::new("power.charge.restore_failed")));
-                None
+                Back::Failed
             }
         }
     }
@@ -622,11 +646,11 @@ impl Inner {
         let me = self.clone();
         let undo = if let Origin::Rule(id) = &inv.origin {
             // 규칙 소유 상한 (FR-PWR-045). 되돌리면 그 규칙의 것만 사라진다.
-            ch.rules.retain(|(r, _)| r != id);
-            ch.rules.push((id.clone(), limit));
+            ch.rules.retain(|r| r.0 != *id);
+            ch.rules.push((id.clone(), limit, inv.context.rule_priority));
             let id = id.clone();
             Undo::new(LocalizedText::new("power.undo.limit"), move || async move {
-                me.ch.lock().await.rules.retain(|(r, _)| *r != id);
+                me.ch.lock().await.rules.retain(|r| r.0 != id);
                 me.tick_charge(false).await;
                 Ok(())
             })
@@ -738,9 +762,8 @@ impl Inner {
     /// X가 처음 쓰기 전의 값으로 되돌리고, 다시 정할 때까지 쓰지 않는다.
     pub(crate) async fn restore_cmd(self: &Arc<Self>) -> CmdResult {
         let mut ch = self.ch.lock().await;
-        let owed = self.ctx.env.ledger.entries(MODULE_ID).iter().any(|e| e.kind == LEDGER_LIMIT);
         let done = self.give_back(&mut ch).await;
-        if owed && done.is_none() {
+        if let Back::Failed = done {
             let r = Self::outcome(&ch);
             drop(ch);
             self.after_charge().await;
@@ -752,11 +775,12 @@ impl Inner {
         self.evaluate(&mut ch, false, false).await;
         drop(ch);
         self.after_charge().await;
-        let text = match done {
-            Some(v) => LocalizedText::new("power.charge.restored").arg("limit", v),
-            None => LocalizedText::new("power.charge.untouched"),
+        let (limit, text) = match done {
+            Back::To(v) => (Some(v), LocalizedText::new("power.charge.restored").arg("limit", v)),
+            Back::Unknown => (None, LocalizedText::new("power.charge.kept")),
+            _ => (None, LocalizedText::new("power.charge.untouched")),
         };
-        Ok(Done::ok().result(json!({ "limit": done })).feedback(Feedback::info("icon.power.charge-reset", text)))
+        Ok(Done::ok().result(json!({ "limit": limit })).feedback(Feedback::info("icon.power.charge-reset", text)))
     }
 
     /// 80% 미만 상한 동의 (§7.3).
