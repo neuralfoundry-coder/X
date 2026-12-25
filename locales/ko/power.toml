@@ -4,6 +4,7 @@ title = "전원"
 
 [power]
 reason = "{product} 잠자기 방지 — {detail}"
+pro_only = "Pro에서 동작합니다"
 
 [power.desc]
 app = "{apps} 실행 중"
@@ -44,6 +45,7 @@ app_not_running = "{apps}이(가) 실행 중이 아니라 시작하지 않았습
 not_charging = "전원 어댑터가 연결되어 있지 않아 충전 세션을 시작하지 않았습니다"
 closed_lid_unavailable = "덮개 닫힘 모드는 헬퍼가 필요해 적용하지 않았습니다"
 closed_lid_not_allowed = "덮개 닫힘 모드는 설정에서 허용해야 쓸 수 있어 적용하지 않았습니다"
+on_state = "켜짐"
 
 [power.tile]
 awake = "잠자기 방지"
@@ -55,9 +57,9 @@ tooltip = "잠자기 방지 · {detail}"
 [power.undo]
 start = "잠자기 방지 시작 되돌리기"
 extend = "잠자기 방지 연장 되돌리기"
+limit = "충전 상한 되돌리기"
+top_up = "지금 완충 되돌리기"
 
-[power.charge]
-pending = "충전 관리는 헬퍼 설치가 필요하며 아직 준비 중입니다. 잠자기 방지는 그대로 쓸 수 있습니다"
 
 [power.battery]
 none = "이 기기에는 배터리가 없습니다"
@@ -68,6 +70,99 @@ full = "배터리 {percent}% · 완충"
 ac = "배터리 {percent}% · 전원 연결됨"
 discharging = "배터리 {percent}% · 배터리 사용 중"
 unknown = "배터리 {percent}%"
+holding = "배터리 {percent}% · 상한 {limit}%에서 보류 중"
+
+[power.cond]
+battery = "배터리 {percent}% 미만이면 종료"
+
+[power.sheet]
+battery = "배터리"
+
+[power.section]
+now = "현재"
+health = "건강"
+charge = "충전"
+sessions = "진행 중"
+options = "이번 세션 옵션"
+
+[power.row]
+source = "전원"
+source_ac = "어댑터"
+source_battery = "배터리"
+time_left = "남은 사용 시간"
+time_to_limit = "상한까지"
+power = "충·방전 전력"
+adapter = "어댑터 정격"
+temperature = "온도"
+health = "최대 용량"
+cycles = "사이클 수"
+condition = "상태"
+limit_now = "지금 상한"
+limit = "기본 상한"
+schedule = "예약 완충"
+heat = "열 보호 온도"
+tools = "다른 충전 도구"
+
+[power.condition]
+normal = "정상"
+service = "서비스 권장"
+
+[power.health]
+pro = "건강 기록과 추이 그래프는 Pro에서 제공합니다"
+collecting = "건강 기록은 하루에 한 번 저장하며 이틀 뒤부터 그래프로 보입니다"
+
+[power.source]
+base = "기본 설정"
+heat = "열 보호"
+top_up = "지금 완충"
+schedule = "예약 완충"
+
+[power.action]
+more = "더 보기"
+start = "시작"
+resume = "상한 적용"
+restore = "OS 기본 상태로"
+consent = "80% 미만 허용"
+os_settings = "OS 배터리 설정"
+
+[power.charge]
+disabled = "충전 관리가 꺼져 있어 바꾸지 않습니다"
+enable_howto = "설정의 전원 화면에서 충전 관리를 켜면 상한을 정할 수 있습니다"
+unavailable = "충전 상한을 바꿀 수 없습니다"
+upgrade = "OS {min} 이상에서 쓸 수 있습니다"
+no_discharge = "이 OS에서는 배터리 방전과 보정을 지원하지 않습니다"
+no_full = "이 기기에서 100% 상한을 쓸 수 없어 완충을 시작하지 않았습니다"
+no_way_back = "원래 상한 {limit}%로 되돌릴 방법이 없어 바꾸지 않았습니다"
+no_ledger = "원래 값을 기록하지 못해 바꾸지 않았습니다"
+ignored = "OS가 값을 받아들이지 않았습니다"
+not_applied = "충전 상한이 적용되지 않았습니다. 현재 OS 설정: {actual}"
+failed_title = "충전 상한 적용 실패"
+restore_failed = "충전 상한을 원래 값으로 되돌리지 못했습니다"
+restored = "충전 상한을 원래 값 {limit}%로 되돌렸습니다"
+untouched = "바꾼 충전 설정이 없습니다"
+released = "OS 기본 상태로 되돌려 둠"
+set = "충전 상한 {limit}%"
+set_above = "충전 상한 {limit}% · 잔량이 더 높아 방전될 때까지 충전하지 않습니다"
+above = "상한 위 — 방전될 때까지 충전하지 않습니다"
+snapped = "충전 상한 {limit}% · 이 기기는 {list}%만 지원합니다"
+top_up_on = "100%까지 충전합니다. 끝나면 {limit}%로 돌아갑니다"
+already_full = "이미 100%입니다"
+not_plugged = "전원 어댑터가 연결되어 있지 않습니다"
+back_at = "늦어도 {time}에 {limit}%로 복귀"
+next = "{start} 시작 · {target}까지 100%"
+heat_limit = "잔량이 80% 미만일 때는 충전을 멈추지 못합니다"
+heat_no_sensor = "이 기기는 배터리 온도를 알려 주지 않습니다"
+overshoot = "상한보다 높게 충전되고 있습니다"
+overshoot_title = "상한을 넘어 충전 중"
+overshoot_body = "잔량 {percent}%, 상한 {limit}%. 다른 충전 도구, OS의 주기적 완충, 적용 실패 때문일 수 있습니다"
+adopted_title = "충전 상한이 밖에서 바뀜"
+adopted_body = "바뀐 값 {limit}%를 기본 상한으로 받아들였습니다"
+conflict_title = "충전 설정 충돌"
+conflict_body = "다른 도구나 설정이 상한을 되풀이해 바꾸고 있어 {product}가 재적용을 멈췄습니다. 현재 {limit}%"
+conflict = "충돌 — 다른 도구가 상한을 바꾸고 있어 재적용을 멈췄습니다"
+tool_body = "{tools}이(가) 실행 중입니다. 두 도구가 함께 상한을 바꾸면 서로 덮어씁니다"
+tools_hint = "한 도구만 쓰세요"
+consent_text = "80% 미만 상한은 이 기기의 제조사나 OS가 공식으로 지원하지 않는 방식일 수 있습니다. OS 업데이트로 예고 없이 동작하지 않게 될 수 있고, 그 경우 상한을 80% 이상으로 되돌립니다. OS가 주기적으로 100%까지 충전하는 동작은 그대로 적용됩니다"
 
 [arg]
 "duration" = "기간"
@@ -119,6 +214,10 @@ desc = "전원을 연결한 채 지정 잔량까지 배터리를 씁니다"
 [cmd."power.charge.calibrate"]
 title = "배터리 보정"
 desc = "배터리 보정 단계를 시작합니다"
+
+[cmd."power.view.intent"]
+title = "전원 화면 조작"
+desc = "전원 화면에서 한 일을 받습니다"
 
 [cmd."power.battery.show"]
 title = "배터리 정보 보기"

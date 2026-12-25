@@ -230,6 +230,9 @@ pub type IOHIDValueCallback =
     unsafe extern "C" fn(context: *mut c_void, result: i32, sender: *mut c_void, value: IOHIDValueRef);
 pub type IOPowerSourceCallbackType = unsafe extern "C" fn(context: *mut c_void);
 
+pub type IOServiceInterestCallback =
+    unsafe extern "C" fn(context: *mut c_void, service: IoObject, message: u32, argument: *mut c_void);
+
 pub const kIOMainPortDefault: u32 = 0;
 pub const kIOPMAssertionLevelOn: u32 = 255;
 
@@ -255,6 +258,17 @@ unsafe extern "C" {
     pub fn IOPSCopyPowerSourcesList(blob: CFTypeRef) -> CFArrayRef;
     pub fn IOPSGetPowerSourceDescription(blob: CFTypeRef, ps: CFTypeRef) -> CFDictionaryRef;
     pub fn IOPSGetProvidingPowerSourceType(snapshot: CFTypeRef) -> CFStringRef;
+    pub fn IOPSCopyExternalPowerAdapterDetails() -> CFDictionaryRef;
+    pub fn IONotificationPortCreate(main_port: u32) -> *mut c_void;
+    pub fn IONotificationPortGetRunLoopSource(port: *mut c_void) -> CFRunLoopSourceRef;
+    pub fn IOServiceAddInterestNotification(
+        port: *mut c_void,
+        service: IoObject,
+        interest: *const c_char,
+        callback: IOServiceInterestCallback,
+        context: *mut c_void,
+        notification: *mut IoObject,
+    ) -> i32;
     pub fn IOPSNotificationCreateRunLoopSource(
         callback: IOPowerSourceCallbackType,
         context: *mut c_void,

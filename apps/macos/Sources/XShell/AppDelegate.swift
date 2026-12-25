@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var hud = HudController(bridge: bridge)
     lazy var status = StatusBarController(bridge: bridge)
     lazy var panel = PanelController(bridge: bridge)
+    lazy var sheets = SheetController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
     lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
@@ -76,6 +77,13 @@ extension AppDelegate: ViewRouter {
         case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.panelAnchor) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
+        case "sheet": if let vm = VM.decode(SheetVm.self, json) { sheets.apply(vm, panel: panel, status: status) }
+        case "runner": if let vm = VM.decode(RunnerVm.self, json) { status.apply(vm) }
+        case "actions":
+            if let vm = VM.decode(MenuVm.self, json) {
+                status.apply(vm)
+                panel.apply(vm)
+            }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
         case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
         case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)

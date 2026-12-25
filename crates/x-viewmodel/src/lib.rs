@@ -8,6 +8,7 @@
 
 pub mod menubar;
 pub mod overlay;
+pub mod sheet;
 
 use serde::{Deserialize, Serialize};
 

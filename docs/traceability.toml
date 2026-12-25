@@ -691,10 +691,10 @@ device = false
 tests = ["fr_mnb_003_collapse_works_with_module_off", "fr_mnb_003_widgets_toggle_writes_setting"]
 
 ["FR-MNB-004"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_mnb_004_icon_can_be_hidden_but_not_during_emergency"]
-note = "기본·표시 안 함은 시험했다. 부하 애니메이션을 기본 아이콘 자리에 그리는 것은 모니터(specs/05 §4.8) 쪽에 달려 있다"
+tests = ["fr_mnb_004_icon_can_be_hidden_but_not_during_emergency", "fr_mon_080_runner_follows_load"]
+note = "부하 애니메이션은 기본 아이콘 자리에 셸(Runner.swift)이 그린다. 메뉴바에서 재생해 보지 않았다"
 
 ["FR-MNB-005"]
 status = "tested"
@@ -1310,100 +1310,117 @@ device = false
 tests = ["cpu_from_ticks", "cpu_percent_from_two_samples"]
 
 ["FR-MON-002"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
 
 ["FR-MON-003"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_003_core_clusters", "fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
 
 ["FR-MON-004"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["cpu_and_memory_non_empty", "fr_mon_004_009_memory_volumes_and_rates"]
 
 ["FR-MON-005"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "memory_pressure_derived_when_missing"]
 
 ["FR-MON-007"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "snapshot_one_shot", "volumes_network_disk"]
 
 ["FR-MON-008"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "volumes_network_disk"]
 
 ["FR-MON-009"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "network_exclude_glob"]
 
 ["FR-MON-010"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["network_exclude_glob"]
+tests = ["fr_mon_010_interface_rows", "network_exclude_glob"]
 
 ["FR-MON-011"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_013_sensors_and_signals"]
 
 ["FR-MON-012"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_012_battery_detail", "fr_pwr_034_battery_demand_follows_need"]
 
 ["FR-MON-013"]
-status = "external"
+status = "tested"
 device = false
-note = "SP-04 센서 경로"
+tests = ["fr_mon_013_sensors_and_signals", "live_sensors_are_plausible"]
+note = "읽기 전용 비공개 경로(ADR-011). 호환 표 밖에서는 스스로 꺼진다."
 
 ["FR-MON-014"]
-status = "external"
+status = "tested"
 device = false
-note = "SP-04 센서 경로"
+tests = ["fr_mon_013_sensors_and_signals", "live_sensors_are_plausible"]
+note = "읽기 전용 비공개 경로(ADR-011). 호환 표 밖에서는 스스로 꺼진다."
 
 ["FR-MON-015"]
-status = "external"
+status = "tested"
 device = false
-note = "SP-04 센서 경로 (배터리 방전 전력은 가능)"
+tests = ["fr_mon_013_sensors_and_signals", "live_sensors_are_plausible"]
+note = "읽기 전용 비공개 경로(ADR-011). 호환 표 밖에서는 스스로 꺼진다."
 
 ["FR-MON-016"]
 status = "tested"
 device = false
-tests = ["processes_show_and_quit"]
+tests = ["process_cpu_and_grouping", "processes_include_self", "processes_show_and_quit"]
 
 ["FR-MON-017"]
-status = "external"
+status = "tested"
 device = false
-note = "SP-04 센서 경로"
+tests = ["fr_mon_017_known_names_are_readable_and_unknown_stay_raw"]
 
 ["FR-MON-018"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
 
 ["FR-MON-020"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_020_shared_group_is_read_once_per_period"]
 
 ["FR-MON-021"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["no_wakeups_without_demand"]
+tests = ["fr_mon_021_no_demand_no_timer", "no_wakeups_without_demand"]
 
 ["FR-MON-022"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_053_always_record_intervals", "panel_toggle_publishes_tiles", "style_interval_and_pause"]
 
 ["FR-MON-023"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["battery_factor_stretches_interval", "panel_toggle_publishes_tiles"]
+tests = ["battery_factor_stretches_interval", "fr_mon_053_always_record_intervals", "panel_toggle_publishes_tiles"]
 
 ["FR-MON-024"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["battery_factor_stretches_interval", "fr_mon_053_always_record_intervals"]
 
 ["FR-MON-025"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_025_expensive_groups_have_floors"]
 
 ["FR-MON-026"]
 status = "tested"
@@ -1411,16 +1428,20 @@ device = false
 tests = ["counter_drops_first_and_backwards", "counter_reset_is_dropped", "cpu_percent_from_two_samples", "wake_drops_next_rate_sample"]
 
 ["FR-MON-027"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["style_interval_and_pause"]
 
 ["FR-MON-030"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_034_widget_menu", "style_interval_and_pause"]
 
 ["FR-MON-031"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_031_033_combined_widget_keeps_its_width"]
+note = "두 줄 그리기(셸)는 화면에서 확인하지 않았다."
 
 ["FR-MON-032"]
 status = "tested"
@@ -1428,29 +1449,34 @@ device = false
 tests = ["widget_publishes_only_on_change"]
 
 ["FR-MON-033"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_031_033_combined_widget_keeps_its_width"]
 
 ["FR-MON-034"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_mon_041_panel_tiles_follow_module"]
+tests = ["fr_mon_034_sheet_anchor", "fr_mon_034_widget_menu"]
 
 ["FR-MON-035"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_mon_035_levels"]
 
 ["FR-MON-036"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_036_units"]
 
 ["FR-MON-037"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_037_collapsed_widgets_do_not_sample", "fr_mon_037_collapsing_widgets_stops_sampling"]
 
 ["FR-MON-040"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
 
 ["FR-MON-041"]
 status = "tested"
@@ -1458,144 +1484,187 @@ device = false
 tests = ["fr_mon_041_panel_tiles_follow_module", "panel_toggle_publishes_tiles"]
 
 ["FR-MON-042"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_042_tile_order_and_visibility", "unsupported_metrics_explain_why"]
 
 ["FR-MON-043"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_043_long_ranges_are_pro"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-044"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["panel_toggle_publishes_tiles"]
+tests = ["fr_mon_034_sheet_anchor", "panel_toggle_publishes_tiles"]
 
 ["FR-MON-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_056_history_is_written_exported_and_cleared"]
 
 ["FR-MON-051"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_051_peaks_survive_and_gaps_break_the_line"]
 
 ["FR-MON-052"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_052_free_keeps_raw_only"]
 
 ["FR-MON-053"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_053_always_record_intervals"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-054"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_053_always_record_intervals", "fr_mon_056_history_is_written_exported_and_cleared"]
 
 ["FR-MON-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["export_does_not_overwrite_unless_asked", "fr_mon_055_export_formats", "fr_mon_056_history_is_written_exported_and_cleared"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_056_batches_once_a_minute", "fr_mon_056_history_is_written_exported_and_cleared"]
 
 ["FR-MON-057"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_057_clear_and_rebuild", "fr_mon_057_history_off_and_flush_on_stop"]
 
 ["FR-MON-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_056_history_is_written_exported_and_cleared"]
 
 ["FR-MON-060"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_060_blocked_notifications_fall_back_to_hud", "fr_mon_060_fires_only_after_holding", "fr_mon_062_alert_posts_with_top_processes"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-061"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-062"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_062_alert_posts_with_top_processes", "fr_mon_062_notification_click_runs_its_command"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-063"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_013_sensors_and_signals", "fr_mon_062_alert_posts_with_top_processes"]
 
 ["FR-MON-064"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_062_alert_posts_with_top_processes"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_065_pause_for_a_while"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_066_edit_alerts_in_the_sheet", "fr_mon_066_templates_are_off_and_valid"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-MON-070"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_070_search_and_choose", "process_cpu_and_grouping"]
 
 ["FR-MON-071"]
 status = "tested"
 device = false
-tests = ["processes_show_and_quit"]
+tests = ["fr_mon_071_offers_force_quit_when_ignored", "fr_mon_071_terminates_own_child_only", "processes_show_and_quit"]
 
 ["FR-MON-072"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["processes_show_and_quit"]
+tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_names_the_process"]
 
 ["FR-MON-073"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["processes_show_and_quit"]
+tests = ["fr_mon_073_protected_processes", "fr_mon_073_what_can_be_ended"]
 
 ["FR-MON-074"]
-status = "missing"
-device = false
-
-["FR-MON-080"]
-status = "missing"
-device = false
-
-["FR-MON-081"]
-status = "missing"
-device = false
-
-["FR-MON-082"]
-status = "missing"
-device = false
-
-["FR-MON-083"]
-status = "missing"
-device = false
-
-["FR-MON-084"]
-status = "missing"
-device = false
-
-["FR-MON-085"]
-status = "missing"
-device = false
-
-["FR-MON-090"]
 status = "partial"
 device = false
+tests = ["fr_mon_070_search_and_choose"]
+note = "이름이 여럿이면 목록에서 고른다. 팔레트의 인자 후보는 런처가 `monitor.process.quit`에 프로세스 목록을 붙여야 한다."
+
+["FR-MON-080"]
+status = "tested"
+device = false
+tests = ["fr_mon_080_runner_follows_load"]
+note = "그리기는 셸(Runner.swift)이 한다. 메뉴바에서 재생해 보지 않았다."
+
+["FR-MON-081"]
+status = "tested"
+device = false
+tests = ["fr_mon_080_runner_follows_load", "fr_mon_081_five_steps_with_hysteresis"]
+
+["FR-MON-082"]
+status = "tested"
+device = false
+tests = ["fr_mon_082_three_characters"]
+note = "도안 세 종은 Runner.swift의 도형으로 그린 고유 디자인이다."
+
+["FR-MON-083"]
+status = "implemented"
+device = false
+note = "프레임을 한 번 그려 캐시하고 재생은 합성기(CAKeyframeAnimation)가 맡아 타이머가 없다. 셸 코드라 자동 테스트가 없다."
+
+["FR-MON-084"]
+status = "tested"
+device = false
+tests = ["fr_mon_080_runner_follows_load", "fr_mon_084_stops_and_slows"]
+note = "메뉴바가 가려졌을 때 멈추는 부분은 셸에 있어 자동 테스트가 없다."
+
+["FR-MON-085"]
+status = "tested"
+device = false
+tests = ["fr_mon_085_runner_source_memory"]
+
+["FR-MON-090"]
+status = "tested"
+device = false
+tests = ["fr_mon_090_meter_counts_busy_time_and_allocations", "fr_mon_090_receipt_lists_modules_and_processes"]
 
 ["FR-MON-091"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes", "fr_mon_091_last_hour_is_a_difference"]
 
 ["FR-MON-092"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes", "fr_mon_092_budget_state"]
 
 ["FR-MON-093"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes"]
 
 ["FR-PWR-001"]
 status = "tested"
@@ -1633,9 +1702,9 @@ device = false
 tests = ["end_on_battery", "power_source_and_lid_end_sessions"]
 
 ["FR-PWR-008"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["power_source_and_lid_end_sessions"]
+tests = ["fr_pwr_008_lid_close_ends_for_good", "power_source_and_lid_end_sessions"]
 
 ["FR-PWR-009"]
 status = "tested"
@@ -1643,13 +1712,16 @@ device = false
 tests = ["allow_display_sleep_and_default_duration"]
 
 ["FR-PWR-010"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_010_screensaver_follows_display_and_setting"]
+note = "macOS의 디스플레이 단언은 화면 보호기도 막는다. 디스플레이를 켜 둔 채 보호기만 허용할 수는 없다."
 
 ["FR-PWR-011"]
-status = "external"
+status = "partial"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_011_closed_lid_mode", "fr_pwr_011_recover_turns_lid_mode_off"]
+note = "정책·장부·복구는 가짜 백엔드로 시험했다. macOS 적용은 특권 헬퍼 API와 ADR이 필요해 `Unsupported`다."
 
 ["FR-PWR-012"]
 status = "tested"
@@ -1669,6 +1741,8 @@ tests = ["extend_and_shorten"]
 ["FR-PWR-015"]
 status = "partial"
 device = false
+tests = ["fr_pwr_015_presets_on_tile_and_sheet"]
+note = "패널과 화면에는 나온다. 팔레트의 기간 후보는 런처가 `power.awake.presets` 신호를 써야 한다."
 
 ["FR-PWR-016"]
 status = "tested"
@@ -1676,9 +1750,9 @@ device = false
 tests = ["fr_pwr_016_remaining_refreshes_while_panel_open", "toggle_acquires_and_releases"]
 
 ["FR-PWR-017"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["battery_threshold_ends_user_and_holds_rule", "duration_session_expires"]
+tests = ["battery_threshold_ends_user_and_holds_rule", "duration_session_expires", "fr_pwr_017_notification_when_display_was_off"]
 
 ["FR-PWR-018"]
 status = "tested"
@@ -1686,116 +1760,136 @@ device = false
 tests = ["session_restored_after_restart"]
 
 ["FR-PWR-019"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_pwr_019_keep_active_nudges_only_when_idle"]
 
 ["FR-PWR-030"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_030_time_is_to_the_effective_limit", "fr_pwr_030_time_to_limit_uses_observed_rate", "fr_pwr_032_battery_sheet_shows_missing_values_as_dash"]
 
 ["FR-PWR-031"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_032_battery_sheet_shows_missing_values_as_dash"]
 
 ["FR-PWR-032"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_032_battery_sheet_shows_missing_values_as_dash"]
 
 ["FR-PWR-033"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_pwr_034_battery_demand_follows_need"]
 
 ["FR-PWR-034"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_034_battery_demand_follows_need", "fr_pwr_034_charge_watch_period"]
 
 ["FR-PWR-035"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_pwr_035_health_is_daily_and_kept_two_years", "fr_pwr_035_health_is_recorded_daily"]
+note = "Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-PWR-036"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_pwr_036_battery_commands_are_not_listed_without_a_battery", "fr_pwr_036_no_battery_hides_battery_parts"]
 
 ["FR-PWR-040"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_040_off_means_read_only"]
 
 ["FR-PWR-041"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_041_limit_snaps_to_supported_value", "fr_pwr_041_result_is_always_supported"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-042"]
-status = "external"
+status = "partial"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_042_below_80_needs_consent_and_backend"]
+note = "동의와 정책은 동작한다. macOS에는 80% 미만을 받는 허용된 백엔드가 없다(ADR-012)."
 
 ["FR-PWR-043"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_043_top_up_ends_three_ways", "fr_pwr_043_top_up_survives_restart"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-044"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_044_schedule_raises_before_target", "fr_pwr_044_schedule_rows_are_parsed_one_by_one", "fr_pwr_044_window_starts_before_target_and_survives_hold"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-PWR-045"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_045_rule_limit_is_owned"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-046"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_046_priority_order", "fr_pwr_048_status_signal_and_tile"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-047"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_047_external_change_is_adopted"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-048"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_048_five_states", "fr_pwr_048_status_signal_and_tile"]
 
 ["FR-PWR-050"]
-status = "external"
+status = "partial"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_050_ignored_write_is_reported"]
+note = "쓰기 뒤 확인·재시도·실패 표시를 앱이 한다. 명세가 말한 헬퍼 안의 확인은 헬퍼 충전 API가 없어 아직이다."
 
 ["FR-PWR-051"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_051_margin_is_exclusive", "fr_pwr_051_overshoot"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-052"]
 status = "external"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+note = "임대는 헬퍼 충전 API가 필요하다(ADR 필요)."
 
 ["FR-PWR-053"]
-status = "external"
+status = "partial"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_053_recover_restores_original_limit", "restore_default_stays_released"]
+note = "앱이 살아 있을 때의 복원만 있다. 앱만 삭제된 경우는 헬퍼가 필요하다."
 
 ["FR-PWR-054"]
 status = "external"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+note = "헬퍼 충전 API를 두지 않았다. 추가하려면 ADR이 필요하다."
 
 ["FR-PWR-055"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
 
 ["FR-PWR-056"]
-status = "external"
+status = "partial"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_042_below_80_needs_consent_and_backend"]
+note = "macOS에 호환 표로 통제할 80% 미만 백엔드가 없다."
 
 ["FR-PWR-060"]
 status = "n/a"
@@ -1806,18 +1900,20 @@ status = "n/a"
 device = false
 
 ["FR-PWR-062"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_062_heat_has_hysteresis_and_backend_floor", "fr_pwr_062_heat_protection"]
+note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다. 라이선스 쪽이 아직 이 신호를 내지 않는다."
 
 ["FR-PWR-063"]
 status = "n/a"
 device = false
 
 ["FR-PWR-070"]
-status = "external"
+status = "tested"
 device = false
-note = "특권 헬퍼와 SP-03 (충전 상한 경로)"
+tests = ["fr_pwr_070_blocked_backend_explains_itself", "fr_pwr_070_only_our_exact_names_count"]
+note = "문서화된 단축어 경로를 쓴다. 실제 적용은 해 보지 않았다(SP-03)."
 
 ["FR-PWR-071"]
 status = "n/a"

@@ -677,6 +677,55 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     a.shutdown();
 }
 
+/// FR-PWR-036: 배터리가 없는 기기에서는 충전·배터리 커맨드가 목록에 없고 잠자기 방지는 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_pwr_036_battery_commands_are_not_listed_without_a_battery() {
+    for present in [true, false] {
+        let fake = Fake::new(Profile::Macos);
+        fake.with(|w| w.battery.present = present);
+        let (a, _) = start(&fake, &format!("nobattery-{present}")).await;
+        settle().await;
+        let listed =
+            |id: &str| a.dispatcher().registry().visible(x_pal::OsKind::Macos).any(|e| e.spec.id.as_str() == id);
+        assert_eq!(listed("power.battery.show"), present);
+        assert_eq!(listed("power.charge.set-limit"), present);
+        assert!(listed("power.awake.toggle"));
+        assert!(!listed("power.charge.discharge"), "macOS 등급 X");
+        a.shutdown();
+    }
+}
+
+/// FR-MON-062: 알림을 누르면 담긴 커맨드가 실행된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_062_notification_click_runs_its_command() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "notify").await;
+    let mut n = x_pal::Notification { id: "t".into(), command: "power.awake.toggle".into(), ..Default::default() };
+    fake.platform().notifications.post(&n).unwrap();
+    fake.click_last_notification();
+    settle().await;
+    assert_eq!(fake.active_assertions().len(), 1);
+    n.command.clear();
+    fake.platform().notifications.post(&n).unwrap();
+    fake.click_last_notification();
+    settle().await;
+    assert_eq!(fake.active_assertions().len(), 1, "커맨드가 없으면 아무 일도 없다");
+    a.shutdown();
+}
+
+/// FR-MON-072: 확인 문구가 무엇을 끝낼지 말한다. 확인 전에는 아무것도 끝내지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_names_the_process() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "confirm").await;
+    let args = serde_json::json!({ "process": "sample" });
+    assert!(a.invoke_async("monitor.process.quit", args, Origin::Palette, false).await.is_err());
+    let hud = rec.huds.lock().last().unwrap().clone();
+    assert!(hud.text.starts_with("sample"), "{}", hud.text);
+    assert!(hud.action.unwrap().args_json.contains("__confirmed"));
+    a.shutdown();
+}
+
 /// FR-WIN-060, 061: 편집기가 저장한 구역 세트가 디스패처를 거쳐 설정 파일에 남고 다시 읽힌다. Pro가 필요하다.
 /// 설정 쓰기 커맨드는 바깥에서 부를 수 없다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -774,5 +823,26 @@ async fn fr_win_045_radial_hotkey_opens_menu() {
     assert_eq!(fake.frame(WindowId(1)), left_half());
     a.invoke_async("command.history.undo", NONE(), Origin::Palette, false).await.unwrap();
     assert_ne!(fake.frame(WindowId(1)), left_half());
+    a.shutdown();
+}
+
+/// FR-MON-037, 030, 080: 위젯을 접으면 모니터가 읽기를 멈춘다. 위젯과 애니메이션을 켜고 끄는 커맨드는 설정에 남는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_037_collapsing_widgets_stops_sampling() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "collapse").await;
+    settle().await;
+    let timed = || a.manager().env().accounting.get("monitor").wakeups;
+    let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    run("menubar.widgets.toggle", NONE()).await.unwrap();
+    settle().await;
+    let before = timed();
+    tokio::time::sleep(std::time::Duration::from_millis(2_600)).await;
+    assert_eq!(timed(), before);
+
+    run("monitor.runner.toggle", NONE()).await.unwrap();
+    assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
+    run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
+    assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
     a.shutdown();
 }

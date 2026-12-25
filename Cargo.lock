@@ -2619,6 +2619,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
@@ -2628,6 +2629,7 @@ dependencies = [
  "x-i18n",
  "x-pal",
  "x-pal-fake",
+ "x-store",
  "x-viewmodel",
 ]
 
@@ -2638,6 +2640,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
@@ -2647,6 +2650,7 @@ dependencies = [
  "x-i18n",
  "x-pal",
  "x-pal-fake",
+ "x-store",
  "x-viewmodel",
 ]
 

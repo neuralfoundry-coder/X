@@ -7,7 +7,7 @@ final class WidgetView: NSView {
     override var intrinsicContentSize: NSSize {
         guard let vm else { return NSSize(width: 20, height: 22) }
         let text = vm.text as NSString
-        let tw = text.size(withAttributes: [.font: font]).width
+        let tw = max(text.size(withAttributes: [.font: font]).width, (vm.text2 as NSString).size(withAttributes: [.font: font]).width)
         switch vm.style {
         case "sparkline": return NSSize(width: Tokens.widgetSparklineWidth + 6 + tw, height: 22)
         case "bar": return NSSize(width: Tokens.widgetBarWidth + 6 + tw, height: 22)
@@ -16,7 +16,11 @@ final class WidgetView: NSView {
         }
     }
 
-    private var font: NSFont { NSFont.monospacedDigitSystemFont(ofSize: Tokens.typeWidgetSize, weight: .medium) }
+    /// 두 줄이면 메뉴바 높이에 맞게 줄인다 (FR-MON-031).
+    private var font: NSFont {
+        let two = !(vm?.text2.isEmpty ?? true)
+        return NSFont.monospacedDigitSystemFont(ofSize: two ? Tokens.typeWidgetSize - 2 : Tokens.typeWidgetSize, weight: .medium)
+    }
 
     private var color: NSColor {
         switch vm?.level { case "critical": return Tokens.colorStatusCritical; case "warning": return Tokens.colorStatusWarning; default: return .labelColor }
@@ -56,7 +60,12 @@ final class WidgetView: NSView {
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
         let s = vm.text as NSString
         let size = s.size(withAttributes: attrs)
-        s.draw(at: NSPoint(x: x, y: (h - size.height) / 2), withAttributes: attrs)
+        if vm.text2.isEmpty {
+            s.draw(at: NSPoint(x: x, y: (h - size.height) / 2), withAttributes: attrs)
+        } else {
+            s.draw(at: NSPoint(x: x, y: h / 2 - 1), withAttributes: attrs)
+            (vm.text2 as NSString).draw(at: NSPoint(x: x, y: h / 2 - size.height + 1), withAttributes: attrs)
+        }
     }
 }
 
@@ -65,6 +74,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var widgets: [String: (NSStatusItem, WidgetView)] = [:]
     private var commands: [String: (id: String, args: String)] = [:]
+    private var menus: [String: MenuVm] = [:]
+    private lazy var runner = RunnerHost(button: main.button)
+    private var mainIcon = "icon.x"
     /// 지금 놓인 위젯 순서 (왼쪽 → 오른쪽).
     private var order: [String] = []
     private var fallbackAnchor: NSWindow?
@@ -83,6 +95,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         w.orderFrontRegardless()
         return w.contentView
     }
+
+    /// 시트를 붙일 상태 항목.
+    func button(for id: String) -> NSStatusBarButton? { widgets[id]?.0.button }
 
     init(bridge: CoreBridge) {
         self.bridge = bridge
@@ -126,9 +141,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func quit() { bridge.invoke("settings.app.quit", origin: "panel", confirmed: true) }
 
     func apply(_ vm: StatusItemsVm) {
-        let symbol = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
-        main.button?.image = Icons.image(symbol, size: 18)
-        main.button?.image?.isTemplate = true
+        mainIcon = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
+        drawMain()
         main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"
         if main.isVisible != vm.mainVisible { main.isVisible = vm.mainVisible }
         // 새 항목은 언제나 왼쪽 끝에 생긴다. 그래서 오른쪽부터 만들고, 남은 것의 순서가 다르면 모두 다시 만든다.
@@ -155,6 +169,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                     ])
                     b.target = self
                     b.action = #selector(widgetClicked(_:))
+                    b.sendAction(on: [.leftMouseUp, .rightMouseUp])
                     b.identifier = NSUserInterfaceItemIdentifier(w.id)
                 }
                 widgets[w.id] = (item, view)
@@ -171,7 +186,41 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func widgetClicked(_ sender: NSStatusBarButton) {
-        guard let id = sender.identifier?.rawValue, let cmd = commands[id], !cmd.id.isEmpty else { return }
+        guard let id = sender.identifier?.rawValue else { return }
+        if NSApp.currentEvent?.type == .rightMouseUp, let vm = menus[id], let item = widgets[id]?.0 {
+            let menu = NSMenu()
+            for a in vm.items {
+                let m = menu.addItem(withTitle: a.label, action: #selector(menuPicked(_:)), keyEquivalent: "")
+                m.target = self
+                m.state = a.selected ? .on : .off
+                m.representedObject = a
+            }
+            item.menu = menu
+            sender.performClick(nil)
+            item.menu = nil
+            return
+        }
+        guard let cmd = commands[id], !cmd.id.isEmpty else { return }
         bridge.invoke(cmd.id, argsJson: cmd.args, origin: "panel")
+    }
+
+    @objc private func menuPicked(_ sender: NSMenuItem) {
+        guard let a = sender.representedObject as? MenuItemVm else { return }
+        bridge.invoke(a.command, argsJson: a.argsJson, origin: "panel")
+    }
+
+    func apply(_ vm: MenuVm) { menus[vm.target] = vm }
+
+    /// 애니메이션은 평소 아이콘 자리에만 나온다. 경고나 "깨어 있음" 표시가 먼저다.
+    func apply(_ vm: RunnerVm) {
+        runner.vm = vm
+        drawMain()
+    }
+
+    private func drawMain() {
+        let run = runner.vm.active && mainIcon == "icon.x"
+        runner.shown = run
+        main.button?.image = run ? nil : Icons.image(mainIcon, size: 18)
+        main.button?.image?.isTemplate = true
     }
 }

@@ -9,6 +9,8 @@ mod apps;
 #[cfg(target_os = "macos")]
 mod cf;
 #[cfg(target_os = "macos")]
+mod charge;
+#[cfg(target_os = "macos")]
 mod clipboard;
 #[cfg(target_os = "macos")]
 mod displays;
@@ -20,8 +22,9 @@ mod hid_source;
 mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
-#[cfg(target_os = "macos")]
 mod menubar;
+#[cfg(target_os = "macos")]
+mod notifications;
 #[cfg(target_os = "macos")]
 mod permissions;
 #[cfg(target_os = "macos")]
@@ -32,6 +35,8 @@ mod power;
 mod runloop;
 #[cfg(target_os = "macos")]
 mod sensors;
+#[cfg(target_os = "macos")]
+mod thermal;
 #[cfg(target_os = "macos")]
 mod windows;
 #[cfg(target_os = "macos")]
@@ -68,8 +73,8 @@ pub fn platform() -> x_pal::Platform {
         secrets: Arc::new(clipboard::MacSecrets),
         capture: Arc::new(x_pal::unsupported::Unsupported),
         menubar: Arc::new(menubar::MacMenuBar),
-        notifications: Arc::new(x_pal::unsupported::Unsupported),
-        charge: Arc::new(x_pal::unsupported::Unsupported),
+        notifications: Arc::new(notifications::MacNotifications::default()),
+        charge: Arc::new(charge::MacCharge::default()),
         network: Arc::new(x_pal::unsupported::Unsupported),
         peripherals: Arc::new(x_pal::unsupported::Unsupported),
         selection: Arc::new(x_pal::unsupported::Unsupported),

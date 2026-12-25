@@ -11,8 +11,8 @@ use core_foundation_sys::base::kCFAllocatorDefault;
 use core_foundation_sys::runloop::{CFRunLoopAddSource, kCFRunLoopDefaultMode};
 use parking_lot::Mutex;
 use x_pal::{
-    AssertionId, AwakeKind, Battery, BatteryState, Capability, Listener, PalError, PalResult, PowerAssertions,
-    SystemEvent, SystemState,
+    AssertionId, AwakeKind, Battery, BatteryCondition, BatteryState, Capability, Listener, PalError, PalResult,
+    PowerAssertions, SystemEvent, SystemState,
 };
 
 use crate::cf;
@@ -55,7 +55,8 @@ impl PowerAssertions for MacPower {
         if kind.system {
             kinds.push("PreventUserIdleSystemSleep");
         }
-        if kind.display {
+        // 디스플레이 단언은 화면 보호기도 막는다. macOS에는 화면 보호기만 따로 허용하는 단언이 없다 (FR-PWR-010).
+        if kind.display || kind.screensaver {
             kinds.push("PreventUserIdleDisplaySleep");
         }
         for k in kinds {
@@ -156,6 +157,12 @@ fn ps_state() -> (BatteryState, Option<bool>) {
             st.charging = cf::dict_bool(d, "Is Charging");
             st.on_ac = cf::dict_string(d, "Power Source State").map(|s| s == "AC Power");
             st.time_to_empty_min = cf::dict_i64(d, "Time to Empty").filter(|v| *v > 0).map(|v| v as u32);
+            st.condition = match (cf::dict_string(d, "BatteryHealthCondition"), cf::dict_string(d, "BatteryHealth")) {
+                (Some(c), _) if !c.is_empty() => Some(BatteryCondition::ServiceRecommended),
+                (_, Some(h)) if h == "Good" => Some(BatteryCondition::Normal),
+                (_, Some(h)) if !h.is_empty() => Some(BatteryCondition::ServiceRecommended),
+                _ => None,
+            };
             st.time_to_full_min = cf::dict_i64(d, "Time to Full Charge").filter(|v| *v > 0).map(|v| v as u32);
             break;
         }
@@ -171,24 +178,34 @@ pub fn read_battery() -> BatteryState {
     if !st.present {
         return st;
     }
-    // AppleSmartBattery (최선 노력).
+    // AppleSmartBattery (최선 노력). 기종에 따라 용량 값이 `BatteryData` 안에만 있다. 일련번호는 읽지 않는다.
+    let data = registry_property("AppleSmartBattery", "BatteryData");
+    let nested = |k: &str| data.as_ref().and_then(cf::as_dict_ref).and_then(|d| cf::dict_i64(d, k));
     let num = |k: &str| registry_property("AppleSmartBattery", k).as_ref().and_then(cf::as_i64);
-    st.cycle_count = num("CycleCount").filter(|v| *v >= 0).map(|v| v as u32);
-    let design = num("DesignCapacity");
-    let raw_max = num("AppleRawMaxCapacity").or_else(|| num("NominalChargeCapacity"));
-    if let (Some(d), Some(m)) = (design, raw_max)
-        && d > 0
+    st.cycle_count = num("CycleCount").or_else(|| nested("CycleCount")).filter(|v| *v >= 0).map(|v| v as u32);
+    let either = |k: &str| num(k).or_else(|| nested(k)).filter(|v| *v > 0);
+    if let (Some(d), Some(m)) =
+        (either("DesignCapacity"), either("AppleRawMaxCapacity").or_else(|| either("NominalChargeCapacity")))
     {
         st.health_percent = Some((m as f32 / d as f32 * 100.0).clamp(0.0, 150.0));
     }
-    // 온도는 0.01 °C 단위 (확인 필요).
-    st.temperature_c = num("Temperature").filter(|v| *v > 0).map(|v| v as f32 / 100.0);
+    st.temperature_c = crate::thermal::battery_temperature();
+    if st.on_ac == Some(true) {
+        st.adapter_watts = adapter_watts();
+    }
     if let (Some(mv), Some(ma)) = (num("Voltage"), num("InstantAmperage").or_else(|| num("Amperage"))) {
         // 전류는 부호 있는 값이 u64로 저장될 수 있다.
         let ma = ma as i32 as f32;
         st.power_watts = Some((mv as f32 * ma / 1_000_000.0).abs());
     }
     st
+}
+
+/// 어댑터 정격 (공개 API).
+fn adapter_watts() -> Option<f32> {
+    // SAFETY: Copy 규칙의 사전. 어댑터가 없으면 NULL이다.
+    let d = cf::owned(unsafe { IOPSCopyExternalPowerAdapterDetails() } as *const c_void)?;
+    cf::dict_i64(cf::as_dict_ref(&d)?, "Watts").filter(|w| *w > 0).map(|w| w as f32)
 }
 
 impl Battery for MacBattery {
@@ -232,6 +249,34 @@ unsafe extern "C" fn power_source_changed(ctx: *mut c_void) {
     }
 }
 
+const MSG_CLAMSHELL: u32 = (0x38 << 26) | (13 << 14) | 0x100;
+
+unsafe extern "C" fn root_domain_message(ctx: *mut c_void, _service: u32, msg: u32, arg: *mut c_void) {
+    if msg != MSG_CLAMSHELL || ctx.is_null() {
+        return;
+    }
+    // SAFETY: ctx는 해제하지 않는 Arc 포인터다(프로세스 수명).
+    let ls = unsafe { &*(ctx as *const Mutex<Vec<Listener<SystemEvent>>>) };
+    // 인자는 비트 필드다. 0번 비트가 덮개 닫힘 (IOPM.h kClamshellStateBit).
+    emit(ls, SystemEvent::LidChanged { closed: arg as usize & 1 != 0 });
+}
+
+fn low_power() -> bool {
+    objc2_foundation::NSProcessInfo::processInfo().isLowPowerModeEnabled()
+}
+
+fn move_pointer(p: CGPoint) {
+    // SAFETY: 이벤트를 만들고 표식을 달아 게시한 뒤 해제한다. 표식 덕분에 우리 훅은 이 이벤트를 무시한다.
+    unsafe {
+        let e = CGEventCreateMouseEvent(std::ptr::null_mut(), kCGEventMouseMoved, p, 0);
+        if !e.is_null() {
+            CGEventSetIntegerValueField(e, kCGEventSourceUserData, crate::input::SYNTH_MARKER);
+            CGEventPost(kCGHIDEventTap, e);
+            core_foundation_sys::base::CFRelease(e as *const c_void);
+        }
+    }
+}
+
 impl SystemState for MacSystemState {
     fn capabilities(&self) -> Capability {
         Capability::available()
@@ -252,6 +297,37 @@ impl SystemState for MacSystemState {
         Ok(ps_state().1)
     }
 
+    fn low_power_mode(&self) -> PalResult<Option<bool>> {
+        Ok(Some(low_power()))
+    }
+
+    fn reduce_motion(&self) -> PalResult<Option<bool>> {
+        Ok(Some(objc2_app_kit::NSWorkspace::sharedWorkspace().accessibilityDisplayShouldReduceMotion()))
+    }
+
+    fn nudge_pointer(&self) -> PalResult<()> {
+        // SAFETY: 인자 없는 조회.
+        if unsafe { AXIsProcessTrusted() } == 0 {
+            return Err(PalError::Blocked {
+                reason: x_i18n::LocalizedText::new("pal.power.nudge_accessibility"),
+                remedy: x_pal::Remedy::GrantPermission(x_pal::Permission::Accessibility),
+            });
+        }
+        // SAFETY: 빈 이벤트를 만들어 현재 위치만 읽고 해제한다.
+        let at = unsafe {
+            let e = CGEventCreate(std::ptr::null_mut());
+            if e.is_null() {
+                return Err(PalError::Os("CGEventCreate".into()));
+            }
+            let at = CGEventGetLocation(e);
+            core_foundation_sys::base::CFRelease(e as *const c_void);
+            at
+        };
+        move_pointer(CGPoint { x: if at.x >= 1.0 { at.x - 1.0 } else { at.x + 1.0 }, y: at.y });
+        move_pointer(at);
+        Ok(())
+    }
+
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.listeners.lock().push(listener);
         if self.watching.swap(true, Ordering::AcqRel) {
@@ -267,6 +343,27 @@ impl SystemState for MacSystemState {
                     return Err("IOPSNotificationCreateRunLoopSource".into());
                 }
                 CFRunLoopAddSource(rl, src, kCFRunLoopDefaultMode);
+                // 덮개 (공개 상수 kIOPMMessageClamshellStateChange). 덮개가 없는 기기에서는 오지 않는다.
+                let port = IONotificationPortCreate(kIOMainPortDefault);
+                let root =
+                    IOServiceGetMatchingService(kIOMainPortDefault, IOServiceMatching(c"IOPMrootDomain".as_ptr()));
+                if !port.is_null() && root != 0 {
+                    let mut note = 0u32;
+                    let r = IOServiceAddInterestNotification(
+                        port,
+                        root,
+                        c"IOGeneralInterest".as_ptr(),
+                        root_domain_message,
+                        ctx as *mut c_void,
+                        &mut note,
+                    );
+                    if r == 0 {
+                        CFRunLoopAddSource(rl, IONotificationPortGetRunLoopSource(port), kCFRunLoopDefaultMode);
+                    } else {
+                        tracing::warn!(code = r, "덮개 알림을 구독하지 못함");
+                    }
+                    IOObjectRelease(root);
+                }
             }
             let t: Teardown = Box::new(|| {});
             Ok(t)
@@ -280,6 +377,10 @@ impl SystemState for MacSystemState {
             ("com.apple.screenIsLocked", SystemEvent::ScreenLocked(true), true),
             ("com.apple.screenIsUnlocked", SystemEvent::ScreenLocked(false), true),
         ];
+        let ls = self.listeners.clone();
+        ws::observe_default("NSProcessInfoPowerStateDidChangeNotification", move |_| {
+            emit(&ls, SystemEvent::LowPowerMode(low_power()))
+        });
         for (name, ev, distributed) in pairs {
             let ls = self.listeners.clone();
             let f = move |_: &objc2_foundation::NSNotification| emit(&ls, ev.clone());
@@ -306,12 +407,20 @@ mod tests {
         assert!(s.idle_seconds().unwrap() >= 0.0);
         let _ = s.lid_closed().unwrap();
         let _ = s.on_ac_power().unwrap();
+        assert!(s.low_power_mode().unwrap().is_some());
+        assert!(s.reduce_motion().unwrap().is_some());
+    }
+
+    #[test]
+    fn clamshell_message_code() {
+        // iokit_family_msg(sub_iokit_powermanagement, 0x100)
+        assert_eq!(MSG_CLAMSHELL, 0xe003_4100);
     }
 
     #[test]
     fn assertion_roundtrip() {
         let p = MacPower::default();
-        let id = p.acquire(AwakeKind { system: true, display: false }, "x-pal-macos test").unwrap();
+        let id = p.acquire(AwakeKind { system: true, display: false, screensaver: false }, "x-pal-macos test").unwrap();
         p.release(id).unwrap();
         assert!(p.release(id).is_err());
     }

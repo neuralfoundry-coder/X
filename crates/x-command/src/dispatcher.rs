@@ -151,6 +151,10 @@ impl Dispatcher {
         self.registry.read()
     }
 
+    pub fn set_absent(&self, module: &str, ids: Vec<CommandId>) {
+        self.registry.write().set_absent(module, ids);
+    }
+
     pub fn manager(&self) -> &Arc<ModuleManager> {
         &self.manager
     }
@@ -239,6 +243,10 @@ impl Dispatcher {
             }
         };
         let ok = outcome.is_ok();
+        // 화면 의도용 숨은 커맨드는 활동 기록에 남기지 않는다 (검색 글자마다 한 줄씩 쌓인다).
+        if self.registry().get(&inv.command).is_some_and(|e| e.spec.hidden) {
+            return outcome;
+        }
         if let Some(a) = self.activity.read().clone() {
             a(ActivityEvent {
                 command: inv.command.to_string(),
