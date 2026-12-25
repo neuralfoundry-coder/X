@@ -153,6 +153,7 @@ impl StatusComposer {
                 args_json: serde_json::json!({ "name": p.id }).to_string(),
                 cols: 1,
                 rows: 1,
+                jobs: vec![],
             });
         }
         // 입력 변환 타일은 코어가 만든다 (비상 해제는 입력 모듈이 꺼져 있어도 표시해야 한다).
@@ -167,6 +168,7 @@ impl StatusComposer {
             args_json: String::new(),
             cols: 1,
             rows: 1,
+            jobs: vec![],
         });
         let notice = |id: &str, title: String, subtitle: String, command: &str, args: serde_json::Value| TileVm {
             id: id.into(),
@@ -178,6 +180,7 @@ impl StatusComposer {
             args_json: args.to_string(),
             cols: 1,
             rows: 1,
+            jobs: vec![],
         };
         let t = |k: &str| a.localizer.text(k);
         // 풀린 권한 (FR-SET-036), 업데이트 뒤 첫 실행 (FR-SET-091), 멈춘 모듈 (FR-SET-105).
@@ -211,6 +214,7 @@ impl StatusComposer {
             args_json: String::new(),
             cols: 1,
             rows: 1,
+            jobs: vec![],
         });
         tiles
     }

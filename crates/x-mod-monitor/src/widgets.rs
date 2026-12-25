@@ -360,6 +360,7 @@ pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) 
             args_json: serde_json::json!({ "metric": m.id() }).to_string(),
             cols: 1,
             rows: 1,
+            jobs: vec![],
         });
     }
     out

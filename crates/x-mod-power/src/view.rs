@@ -103,6 +103,7 @@ impl Inner {
             args_json: String::new(),
             cols: 1,
             rows: 1,
+            jobs: vec![],
         })
     }
 

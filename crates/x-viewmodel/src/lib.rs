@@ -280,6 +280,20 @@ pub struct TileVm {
     /// 1×1, 2×1, 2×2
     pub cols: u8,
     pub rows: u8,
+    /// 진행 중인 작업들. 패널이 타일 아래에 진행 막대와 버튼을 그린다 (FR-ARC-060).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jobs: Vec<TileJobVm>,
+}
+
+/// 타일에 딸린 작업 하나.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileJobVm {
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    /// 0–1. 없으면 끝을 알 수 없는 막대다.
+    pub fraction: Option<f32>,
+    pub buttons: Vec<ActionVm>,
 }
 
 /// X 패널 (specs/10 §4.7).

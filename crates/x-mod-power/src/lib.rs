@@ -731,6 +731,7 @@ impl Inner {
             args_json: String::new(),
             cols: 2,
             rows: 1,
+            jobs: vec![],
         }];
         tiles.extend(self.battery_tile());
         bus.set("ui.tiles.power", serde_json::to_value(&tiles).unwrap_or_default());
