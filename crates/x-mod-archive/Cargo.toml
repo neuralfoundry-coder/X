@@ -10,19 +10,30 @@ publish.workspace = true
 x-core.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
+x-ipc.workspace = true
 x-viewmodel.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
 tokio.workspace = true
 async-trait.workspace = true
+futures.workspace = true
 parking_lot.workspace = true
 tracing.workspace = true
+base64 = "0.22"
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 
 [dev-dependencies]
 x-pal-fake.workspace = true
+# 시험에서만 워커를 스레드로 돌린다.
+x-archive.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 proptest.workspace = true
+tempfile = "3"
+# x-archive의 시험 도구(tests/common)를 함께 쓴다.
+crc32fast = "1"
+unicode-normalization.workspace = true
 
 [lints]
 workspace = true
