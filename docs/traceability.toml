@@ -3720,7 +3720,7 @@ note = "장부에 적힌 것을 모두 되돌린다. 파일 형식의 기본 앱
 status = "partial"
 device = false
 tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
-note = "로그인 시 실행과 URL 등록을 지운다. 특권 헬퍼와 파일 관리자 확장은 아직 없어 지울 것이 없다"
+note = "로그인 시 실행과 URL 등록을 지운다. Finder·Quick Look 확장은 앱 번들 안에 있어 앱을 지우면 함께 사라진다. 특권 헬퍼는 아직 없어 지울 것이 없다"
 
 ["FR-SET-113"]
 status = "tested"
