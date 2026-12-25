@@ -19,6 +19,8 @@ mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
 #[cfg(target_os = "macos")]
+mod launcher;
+#[cfg(target_os = "macos")]
 mod permissions;
 #[cfg(target_os = "macos")]
 mod pointer;
@@ -68,7 +70,7 @@ pub fn platform() -> x_pal::Platform {
         charge: Arc::new(x_pal::unsupported::Unsupported),
         network: Arc::new(x_pal::unsupported::Unsupported),
         peripherals: Arc::new(x_pal::unsupported::Unsupported),
-        selection: Arc::new(x_pal::unsupported::Unsupported),
+        selection: Arc::new(launcher::MacSelection),
         file_ops: Arc::new(x_pal::unsupported::Unsupported),
     }
 }

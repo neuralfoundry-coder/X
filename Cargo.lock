@@ -2685,6 +2685,7 @@ name = "x-pal-fake"
 version = "0.1.0"
 dependencies = [
  "parking_lot",
+ "serde_json",
  "x-i18n",
  "x-pal",
 ]

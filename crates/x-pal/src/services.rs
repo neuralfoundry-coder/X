@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::capability::{Capability, PalResult, Permission};
+use crate::capability::{Capability, PalError, PalResult, Permission};
 use crate::geom::{Display, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
@@ -246,6 +246,10 @@ pub trait Apps: Send + Sync {
     fn list(&self) -> PalResult<Vec<AppEntry>>;
     /// 실행 중이면 앞으로 가져온다 (FR-LAU-041).
     fn launch(&self, id: &str) -> PalResult<()>;
+    /// 파일 경로나 URL을 지정한 앱으로 연다 (FR-LAU-063, 106).
+    fn open_with(&self, _id: &str, _target: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// 설치·삭제 감시.
     fn watch(&self, listener: Listener<()>);
 }
@@ -257,11 +261,61 @@ pub struct FileHit {
     pub is_dir: bool,
 }
 
+/// 파일 하나의 정보와 텍스트 앞부분 (FR-LAU-009, 042).
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct FileInfo {
+    pub is_dir: bool,
+    pub size: u64,
+    /// 마지막 수정 시각 (유닉스 초).
+    pub modified: Option<i64>,
+    /// 앞부분이 UTF-8 텍스트일 때만. 다른 형식은 해석하지 않는다.
+    pub head: Option<String>,
+}
+
+/// 파일 앞부분을 읽어 정보를 만든다. `head_bytes`가 0이면 내용을 읽지 않는다.
+pub fn read_file_info(path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+    use std::io::Read;
+    let os = |e: std::io::Error| match e.kind() {
+        std::io::ErrorKind::NotFound => PalError::NotFound,
+        k => PalError::Os(k.to_string()),
+    };
+    let m = std::fs::metadata(path).map_err(os)?;
+    let modified = m
+        .modified()
+        .ok()
+        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+        .map(|d| d.as_secs() as i64);
+    let mut head = None;
+    // 일반 파일만 읽는다. FIFO나 장치 파일은 여는 것만으로 막힐 수 있다.
+    if head_bytes > 0 && m.is_file() {
+        let mut buf = Vec::new();
+        std::fs::File::open(path).map_err(os)?.take(head_bytes as u64).read_to_end(&mut buf).map_err(os)?;
+        head = text_head(&buf);
+    }
+    Ok(FileInfo { is_dir: m.is_dir(), size: m.len(), modified, head })
+}
+
+/// UTF-8 텍스트면 그 앞부분. 끝에서 잘린 글자는 버린다.
+fn text_head(buf: &[u8]) -> Option<String> {
+    if buf.is_empty() || buf.contains(&0) {
+        return None;
+    }
+    match std::str::from_utf8(buf) {
+        Ok(s) => Some(s.to_string()),
+        Err(e) if e.error_len().is_none() => std::str::from_utf8(&buf[..e.valid_up_to()]).ok().map(str::to_string),
+        Err(_) => None,
+    }
+}
+
 pub trait FileSearch: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
     fn open(&self, path: &str) -> PalResult<()>;
     fn reveal(&self, path: &str) -> PalResult<()>;
+    /// 파일 정보와 텍스트 앞부분 (최대 `head_bytes`).
+    fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+        read_file_info(path, head_bytes)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -270,6 +324,11 @@ pub struct ClipContent {
     pub image_png: Option<Vec<u8>>,
     pub files: Vec<String>,
     pub color: Option<String>,
+    /// 서식 표현 (FR-LAU-070). `text`와 함께 보관한다.
+    #[serde(default)]
+    pub rtf: Option<Vec<u8>>,
+    #[serde(default)]
+    pub html: Option<String>,
     /// 암호 관리자 등이 표시한 숨김 항목 (FR-LAU-074).
     pub concealed: bool,
     /// 임시 항목.
@@ -279,18 +338,86 @@ pub struct ClipContent {
     pub source_app: Option<String>,
 }
 
+/// 형식 목록만으로 알 수 있는 것 (FR-LAU-074). 내용은 읽지 않는다.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ClipFormats {
+    pub concealed: bool,
+    pub transient: bool,
+    pub from_self: bool,
+    pub source_app: Option<String>,
+}
+
+/// 클립보드 전체의 사본. 잠깐 바꿨다가 되돌릴 때만 쓰고 저장하지 않는다 (FR-LAU-066).
+/// 항목마다 (형식, 바이트) 목록이다.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct ClipSnapshot(pub Vec<Vec<(String, Vec<u8>)>>);
+
+impl std::fmt::Debug for ClipSnapshot {
+    /// 내용을 남기지 않는다.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "ClipSnapshot({} items)", self.0.len())
+    }
+}
+
 pub trait Clipboard: Send + Sync {
     fn capabilities(&self) -> Capability;
     /// 변경 횟수. 알림이 없는 OS에서는 스케줄러 주기로 이 값만 확인한다.
     fn change_count(&self) -> PalResult<u64>;
     fn read(&self) -> PalResult<ClipContent>;
     fn write(&self, content: &ClipContent) -> PalResult<()>;
+    /// 형식 목록만 본다. 내용을 읽기 전에 기록할지 정하는 데 쓴다 (specs/01 §8.5).
+    fn formats(&self) -> PalResult<ClipFormats> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 모든 형식을 그대로 떠 둔다. [`Clipboard::restore`]와 짝이다.
+    fn snapshot(&self) -> PalResult<ClipSnapshot> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn restore(&self, _snapshot: &ClipSnapshot) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+}
+
+/// 키 위치가 어떤 글자가 되는가. 스니펫은 US 배열과 두벌식만 다룬다 (specs/01 §8.6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InputLayout {
+    /// US 배열과 글자 위치가 같은 로마자 자판.
+    Latin,
+    /// 한글 두벌식.
+    Dubeolsik,
+    /// 그 밖의 자판과 입력기. 화면에 찍힌 글자 수를 알 수 없다.
+    Other,
+    #[default]
+    Unknown,
+}
+
+/// 지금 키 입력이 어떻게 해석되는가 (specs/01 §8.6).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct InputState {
+    /// 보안 입력(비밀번호 입력란) 상태.
+    pub secure: bool,
+    pub layout: InputLayout,
 }
 
 pub trait TextInjection: Send + Sync {
     fn capabilities(&self) -> Capability;
     /// 활성 앱에 붙여넣기 단축키를 합성한다.
     fn paste(&self) -> PalResult<()>;
+    /// 활성 앱에 복사 단축키를 합성한다 (FR-LAU-066).
+    fn copy(&self) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 키를 `count`번 눌렀다 뗀다 (Backspace, 화살표).
+    fn tap(&self, _key: crate::input::Key, _count: usize) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 글자를 자판 상태와 무관하게 그대로 넣는다.
+    fn type_text(&self, _text: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn input_state(&self) -> PalResult<InputState> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

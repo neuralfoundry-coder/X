@@ -523,6 +523,8 @@ struct Contrib {
     scroll_enabled: bool,
     scroll_default: ScrollRule,
     scroll_by_app: HashMap<String, ScrollRule>,
+    /// 키 사본을 받을 때의 제외 앱. `None`이면 사본을 만들지 않는다 (FR-LAU-096).
+    key_copy: Option<Vec<String>>,
 }
 
 /// 순차 단축키 표 (FR-CMD-018).
@@ -540,6 +542,8 @@ pub struct InputService {
     combo: Mutex<EmergencyCombo>,
     contrib: Mutex<Contrib>,
     subscribers: Arc<Mutex<Vec<HookSubscriber>>>,
+    /// 키 사본을 받는 곳은 하나뿐이다. 다른 구독자에게는 넘기지 않는다.
+    key_listener: Arc<Mutex<Option<HookSubscriber>>>,
     slots: Mutex<HashMap<String, u32>>,
     drain: Mutex<Option<(std::thread::Thread, Arc<AtomicBool>)>>,
 }
@@ -558,6 +562,7 @@ impl InputService {
             combo: Mutex::new(EmergencyCombo::default()),
             contrib: Mutex::default(),
             subscribers: Arc::default(),
+            key_listener: Arc::default(),
             slots: Mutex::default(),
             drain: Mutex::new(None),
         })
@@ -624,6 +629,13 @@ impl InputService {
         self.apply()
     }
 
+    /// 키 사본 받기 (스니펫 자동 확장). `None`이면 구독을 해제하고, 다른 구독이 없으면 훅도 제거한다.
+    pub fn set_key_listener(&self, listener: Option<HookSubscriber>, excluded_apps: Vec<String>) -> PalResult<()> {
+        self.contrib.lock().key_copy = listener.is_some().then_some(excluded_apps);
+        *self.key_listener.lock() = listener;
+        self.apply()
+    }
+
     /// 활성 앱이 바뀜. 콜백은 OS에 묻지 않고 이 슬롯만 본다.
     pub fn set_active_app(&self, app_id: &str) {
         let slot = self.slot(app_id);
@@ -676,12 +688,17 @@ impl InputService {
         };
         let passthrough = c.passthrough.clone();
         let by_app = c.scroll_by_app.clone();
+        let key_copy = c.key_copy.clone();
         drop(c);
         for (app, chord) in passthrough {
             t.passthrough.insert((self.slot(&app), chord));
         }
         for (app, rule) in by_app {
             t.scroll_by_app.insert(self.slot(&app), rule);
+        }
+        if let Some(excluded) = key_copy {
+            t.key_copy = true;
+            t.key_copy_excluded = excluded.iter().map(|a| self.slot(a)).collect();
         }
         t
     }
@@ -711,6 +728,7 @@ impl InputService {
         let (producer, mut consumer) = hook_queue();
         let stop = Arc::new(AtomicBool::new(false));
         let subs = self.subscribers.clone();
+        let keys = self.key_listener.clone();
         let shared = self.shared.clone();
         let stop2 = stop.clone();
         let handle = std::thread::Builder::new()
@@ -723,6 +741,13 @@ impl InputService {
                         let mut any = false;
                         while let Ok(msg) = consumer.pop() {
                             any = true;
+                            if matches!(msg, HookMsg::Key { .. } | HookMsg::KeyReset) {
+                                let l = keys.lock().clone();
+                                if let Some(l) = l {
+                                    l(msg);
+                                }
+                                continue;
+                            }
                             let list = subs.lock().clone();
                             for s in &list {
                                 s(msg);
