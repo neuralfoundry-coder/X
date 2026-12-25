@@ -34,6 +34,7 @@ enum Icons {
         "icon.power.awake": "cup.and.saucer.fill",
         "icon.power.battery": "battery.75percent",
         "icon.power.charge": "bolt.batteryblock",
+        "icon.menubar": "menubar.rectangle",
         "icon.input": "computermouse",
         "icon.input.scroll": "scroll",
         "icon.input.pointer": "cursorarrow.motionlines",

@@ -15,7 +15,7 @@ use crate::Agent;
 const NAV: &[(&str, &str, bool)] = &[
     ("launcher", "icon.launcher", false),
     ("window", "icon.window", false),
-    ("menubar", "icon.x", false),
+    ("menubar", "icon.menubar", false),
     ("archive", "icon.launcher.folder", false),
     ("monitor", "icon.monitor", false),
     ("power", "icon.power", false),
@@ -29,7 +29,7 @@ const NAV: &[(&str, &str, bool)] = &[
 ];
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["archive", "capture", "automation", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -60,6 +60,12 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
         "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
+        "menubar.mode" => &["simple", "sections"],
+        "menubar.new_item_section" => &["shown", "hidden"],
+        "menubar.own.icon" => &["default", "none"],
+        "menubar.reveal.always_hidden_modifier" => &["alt", "shift", "none"],
+        "menubar.bar.use" => &["notch", "always", "never"],
+        "menubar.appearance.shape" => &["full", "split", "rounded"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
         _ => return None,
     })
@@ -327,6 +333,23 @@ impl SettingsUi {
         {
             sections.append(&mut own);
         }
+        if id == "menubar" {
+            // "X 항목"을 맨 앞에 둔다: 모든 모듈의 위젯을 한 목록으로 켜고 끈다 (FR-MNB-002).
+            let own_title = a.localizer.text("settings.section.menubar.own");
+            let at = sections.iter().position(|s| s.title == own_title);
+            let mut own = at.map(|i| sections.remove(i)).unwrap_or(SettingSectionVm { title: own_title, rows: vec![] });
+            for k in crate::menubar_host::widget_keys(a) {
+                if let Some(v) = a.config.get(&k) {
+                    own.rows.push(Self::row(a, &k, &v));
+                }
+            }
+            // 구획 이름이 모듈 이름과 같은 것은 `[menubar]` 바로 아래 값이다.
+            if let Some(s) = sections.iter_mut().find(|s| s.title == title) {
+                s.title = a.localizer.text("settings.section.menubar.others");
+            }
+            sections.insert(0, own);
+            sections.push(crate::menubar_host::data_section(a));
+        }
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.get(id);
         let usage_line = state
@@ -342,6 +365,9 @@ impl SettingsUi {
         let mut availability = Vec::new();
         if id == "window" {
             availability.push(cap_vm(a, a.manager.env().platform.windows.capabilities(), Permission::Accessibility));
+        }
+        if id == "menubar" {
+            availability = crate::menubar_host::availability(a);
         }
         if id == "input" {
             availability.push(cap_vm(a, a.input.capabilities(), Permission::InputMonitoring));
@@ -629,6 +655,55 @@ fn remove_binding(a: &Agent, cmd: &str) -> anyhow::Result<()> {
     }
     x_config::atomic_write(&path, doc.to_string().as_bytes())?;
     a.config.reload();
+    Ok(())
+}
+
+/// 커맨드에 인자를 채운 프리셋을 만들고 단축키를 배정한다 (FR-MNB-054). 단축키가 비면 둘 다 지운다.
+pub fn bind_preset(
+    a: &Agent,
+    name: &str,
+    title: &str,
+    command: &str,
+    args_json: &str,
+    chord: &str,
+) -> Result<(), x_core::CommandError> {
+    let id = format!("user.preset.{name}");
+    let failed = |_| x_core::CommandError::failed("settings.preset.failed");
+    if !CommandId::is_valid(&id) {
+        return Err(failed(()));
+    }
+    if chord.is_empty() {
+        remove_binding(a, &id).map_err(|_| failed(()))?;
+    } else {
+        // 단축키가 겹치거나 틀리면 프리셋도 만들지 않는다.
+        write_binding(a, &id, chord).map_err(|_| x_core::CommandError::failed("settings.preset.bad_chord"))?;
+    }
+    let path = a.config.file_path(x_config::ConfigFile::Commands);
+    let src = std::fs::read_to_string(&path).unwrap_or_else(|_| "schema = 1\n".into());
+    let mut doc: toml_edit::DocumentMut = src.parse().map_err(|_| failed(()))?;
+    let list = doc.entry("preset").or_insert(toml_edit::Item::ArrayOfTables(Default::default()));
+    let list = list.as_array_of_tables_mut().ok_or_else(|| failed(()))?;
+    list.retain(|t| t.get("name").and_then(|v| v.as_str()) != Some(name));
+    if !chord.is_empty() {
+        let mut t = toml_edit::Table::new();
+        t["name"] = toml_edit::value(name);
+        t["title"] = toml_edit::value(title);
+        t["command"] = toml_edit::value(command);
+        let args: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(args_json).map_err(|_| failed(()))?;
+        let mut inline = toml_edit::InlineTable::new();
+        for (k, v) in &args {
+            if let Some(s) = v.as_str() {
+                inline.insert(k, s.into());
+            }
+        }
+        t["args"] = toml_edit::value(inline);
+        list.push(t);
+    }
+    x_config::atomic_write(&path, doc.to_string().as_bytes()).map_err(|_| failed(()))?;
+    a.config.reload();
+    a.apply_user_commands();
+    a.apply_keymap();
     Ok(())
 }
 

@@ -42,7 +42,10 @@ impl ShellSink for Recorder {
 }
 
 fn tmp_dirs(name: &str) -> Dirs {
-    let p = std::env::temp_dir().join(format!("x-agent-test-{name}-{}", std::process::id()));
+    // 테스트는 동시에 돈다. 이름이 같아도 서로의 폴더를 지우지 않게 번호를 붙인다.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let p = std::env::temp_dir().join(format!("x-agent-test-{name}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     Dirs::with_root(p)
 }

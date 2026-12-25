@@ -39,12 +39,23 @@ pub fn settings_manifest() -> ModuleManifest {
         ArgSpec::new(
             "module",
             ArgKind::Enum {
-                values: ["launcher", "window", "power", "input", "monitor"].iter().map(|s| s.to_string()).collect(),
+                values: ["launcher", "window", "power", "input", "monitor", "menubar"]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
             },
         )
         .required()
     };
+    // 모듈이 설정 파일과 프리셋을 쓰는 통로. 코어 내부 호출만 받는다.
+    let internal = |id: &str, args: &[&str]| {
+        let mut c = CommandSpec::new(id, "icon.settings");
+        c.args = args.iter().map(|a| ArgSpec::new(a, ArgKind::String)).collect();
+        c.hidden = true;
+        c
+    };
     m.commands = vec![
+        internal("settings.preset.bind", &["name", "title", "command", "args", "chord"]),
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
