@@ -11,6 +11,8 @@ use tokio::time::Instant;
 use x_core::scheduler::TimerId;
 use x_core::{CmdResult, CommandError, Done};
 use x_i18n::LocalizedText;
+use x_ipc::launch::Launcher;
+use x_ipc::media::GifJob;
 use x_pal::input::{HookMsg, Mods};
 use x_pal::{
     Capability, CaptureTarget, MediaKind, OsKind, Permission, PixelImage, RecordEffect, RecordEvent, RecordSpec,
@@ -19,7 +21,6 @@ use x_pal::{
 use x_viewmodel::capture::{ButtonVm, RecordVm, RectVm};
 use x_viewmodel::{HudKind, Level, ShellRequest, StatusItemVm, TileState, TileUpdate, WidgetStyle};
 
-use crate::gif::GifWriter;
 use crate::instance::{Inner, Shot, failed};
 use crate::name;
 use crate::{MODULE_ID, RECORDING_KEY};
@@ -650,6 +651,7 @@ impl Inner {
             self.ctx.blocking(move |p| p.capture.video_info(&s)).await.unwrap_or_default()
         };
         let (dir, stem) = self.file_name(shot, info.w, info.h);
+        let worker = self.worker.clone();
         self.ctx
             .blocking(move |p| {
                 std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -664,7 +666,7 @@ impl Inner {
                     false
                 });
                 let frame = frame.unwrap_or_else(|| PixelImage::filled(160, 90, 1.0, [40, 40, 40, 255]));
-                let made = if gif { to_gif(p, &work, &dir, &stem, fps, width).ok() } else { None };
+                let made = if gif { to_gif(p, &*worker, &work, &dir, &stem, fps, width).ok() } else { None };
                 let as_gif = made.is_some();
                 let file = match made {
                     Some(f) => {
@@ -833,26 +835,31 @@ fn move_to(src: &Path, dst: &Path) -> Result<PathBuf, String> {
     Ok(dst.to_path_buf())
 }
 
-fn to_gif(p: &x_pal::Platform, src: &Path, dir: &Path, stem: &str, fps: u32, width: u32) -> Result<PathBuf, String> {
+/// 프레임은 이 프로세스가 직접 녹화한 파일에서 꺼내고, 색 줄이기와 GIF 쓰기는 작업 프로세스가 한다.
+fn to_gif(
+    p: &x_pal::Platform,
+    worker: &dyn Launcher,
+    src: &Path,
+    dir: &Path,
+    stem: &str,
+    fps: u32,
+    width: u32,
+) -> Result<PathBuf, String> {
     let dst = name::unique(dir, stem, "gif");
     let f = std::fs::OpenOptions::new().write(true).create_new(true).open(&dst).map_err(|e| e.to_string())?;
-    let mut g = GifWriter::new(std::io::BufWriter::new(f), fps);
-    let mut bad = None;
-    let r = p
-        .capture
-        .video_frames(src, fps, width, &mut |f| {
-            bad = g.push(f).err();
-            bad.is_none()
-        })
-        .map_err(|e| e.to_string())
-        .and_then(|()| bad.map_or(Ok(()), Err))
-        .and_then(|()| g.finish())
-        .and_then(|mut w| std::io::Write::flush(&mut w).map_err(|e| e.to_string()));
-    match r {
-        Ok(()) => Ok(dst),
-        Err(e) => {
-            let _ = std::fs::remove_file(&dst);
-            Err(e)
-        }
-    }
+    let run = || -> Result<(), String> {
+        let mut g = GifJob::start(worker, &f, fps).map_err(|e| e.to_string())?;
+        let mut bad = None;
+        p.capture
+            .video_frames(src, fps, width, &mut |f| {
+                bad = g.push(f.w, f.h, &f.rgba).err();
+                bad.is_none()
+            })
+            .map_err(|e| e.to_string())?;
+        bad.map_or_else(|| g.finish(), Err).map_err(|e| e.to_string())
+    };
+    run().map(|()| dst.clone()).inspect_err(|e| {
+        tracing::warn!(error = %e, "GIF로 바꾸지 못했다");
+        let _ = std::fs::remove_file(&dst);
+    })
 }

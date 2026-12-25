@@ -1,0 +1,4 @@
+module XPreviewFFI {
+    header "x_preview.h"
+    export *
+}

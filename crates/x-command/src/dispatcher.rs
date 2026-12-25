@@ -427,6 +427,10 @@ impl Dispatcher {
         });
         if ok && !inv.command.as_str().starts_with("command.history.") {
             self.manager.env().bus.set("command.last.id", serde_json::Value::String(inv.command.to_string()));
+            // 암호 같은 민감한 인자를 메모리에 남기지 않는다 (FR-ARC-058). 다시 실행하면 새로 묻는다.
+            if let Some(e) = self.registry.read().get(&inv.command) {
+                x_core::args::strip_sensitive(&e.spec.args, &mut inv.args);
+            }
             *self.last.lock() = Some(inv);
         }
         outcome
@@ -545,6 +549,7 @@ impl Dispatcher {
                 let _g = q.lock().await;
                 exec.await
             }
+            Concurrency::Parallel => exec.await,
             Concurrency::CancelPrevious => {
                 let handle = tokio::spawn(exec);
                 // 취소로 이 실행을 버릴 때 떼어 낸 태스크도 멈춘다.

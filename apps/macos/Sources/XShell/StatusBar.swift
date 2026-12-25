@@ -81,6 +81,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var order: [String] = []
     private var fallbackAnchor: NSWindow?
 
+    /// 압축 파일을 끌어다 놓는 곳 (FR-ARC-082).
+    var mainButton: NSStatusBarButton? { main.button }
+
     /// X 패널을 붙일 곳. X 아이콘을 감췄으면 위젯, 위젯도 없으면 메뉴바 오른쪽 끝 (FR-MNB-004).
     var panelAnchor: NSView? {
         if main.isVisible { return main.button }

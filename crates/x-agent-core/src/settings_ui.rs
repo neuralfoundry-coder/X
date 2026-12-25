@@ -87,7 +87,7 @@ pub fn resolve(path: &str, known: impl Fn(&str) -> bool) -> (String, Option<Stri
 }
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["archive", "extensions"];
+const LATER: &[&str] = &["extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -140,6 +140,12 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "menubar.bar.use" => &["notch", "always", "never"],
         "menubar.appearance.shape" => &["full", "split", "rounded"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
+        "archive.open_action" => &["smart", "browse", "here"],
+        "archive.extract.conflict" => &["ask", "overwrite", "skip", "rename"],
+        "archive.extract.normalize" => &["auto", "nfc", "nfd", "keep"],
+        "archive.create.format" => &["zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst", "tar.lz4"],
+        "archive.create.preset" => &["store", "fast", "normal", "max"],
+        "archive.create.normalize" => &["nfc", "keep"],
         _ => return None,
     })
 }
@@ -488,6 +494,31 @@ impl SettingsUi {
             && let Ok(mut own) = serde_json::from_value::<Vec<SettingSectionVm>>(v)
         {
             sections.append(&mut own);
+        }
+        if id == "archive" {
+            // 형식마다 고르는 창은 커맨드가 띄운다 (FR-ARC-081). 온보딩도 같은 커맨드를 쓴다.
+            sections.push(SettingSectionVm {
+                title: a.localizer.text("settings.section.archive.association"),
+                rows: vec![SettingRowVm {
+                    key: "archive.association".into(),
+                    label: a.localizer.text("cmd.archive.association.set.title"),
+                    description: a.localizer.text("cmd.archive.association.set.desc"),
+                    control: ControlVm::Button {
+                        label: a.localizer.text("archive.association.choose"),
+                        command: Some("archive.association.set".into()),
+                        args_json: String::new(),
+                        destructive: false,
+                    },
+                    modified: false,
+                    source: String::new(),
+                    show_key: false,
+                    disabled_reason: None,
+                    pro: false,
+                    local: None,
+                    base: None,
+                    error: None,
+                }],
+            });
         }
         if id == "menubar" {
             // "X 항목"을 맨 앞에 둔다: 모든 모듈의 위젯을 한 목록으로 켜고 끈다 (FR-MNB-002).

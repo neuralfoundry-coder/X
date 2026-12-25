@@ -11,7 +11,6 @@ pub mod annot;
 pub mod config;
 pub mod draw;
 pub mod editor;
-pub mod gif;
 pub mod history;
 pub mod image;
 mod instance;
@@ -32,6 +31,7 @@ use x_core::{
     ModuleInstance, ModuleManifest, Risk, Tier, TileSpec,
 };
 use x_i18n::LocalizedText;
+use x_ipc::launch::{ProcessLauncher, SharedLauncher};
 use x_pal::Permission;
 
 pub const MODULE_ID: &str = "capture";
@@ -39,8 +39,17 @@ pub const MODULE_ID: &str = "capture";
 pub const PINS_KEY: &str = "pins";
 pub const RECORDING_KEY: &str = "recording";
 
-#[derive(Debug, Default, Clone, Copy)]
-pub struct CaptureModule;
+#[derive(Clone)]
+pub struct CaptureModule {
+    /// 이미지 해독과 GIF 변환을 맡길 작업 프로세스 (ADR-003).
+    pub worker: SharedLauncher,
+}
+
+impl Default for CaptureModule {
+    fn default() -> Self {
+        Self { worker: Arc::new(ProcessLauncher) }
+    }
+}
 
 fn one_of(name: &str, values: &[&str]) -> ArgSpec {
     ArgSpec::new(name, ArgKind::Enum { values: values.iter().map(|s| s.to_string()).collect() })
@@ -155,6 +164,6 @@ impl ModuleFactory for CaptureModule {
     }
 
     async fn start(&self, ctx: ModuleContext) -> Result<Arc<dyn ModuleInstance>, ModuleError> {
-        Ok(instance::start(ctx).await)
+        Ok(instance::start(ctx, self.worker.clone()).await)
     }
 }

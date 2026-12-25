@@ -12,6 +12,8 @@ use tokio::sync::oneshot;
 use x_core::scheduler::TimerId;
 use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance, Origin};
 use x_i18n::LocalizedText;
+use x_ipc::launch::SharedLauncher;
+use x_ipc::media::{self, MediaError, Picture};
 use x_pal::{
     CaptureOptions, CaptureTarget, CaptureWindow, ClipContent, Display, DisplayId, PalError, Permission, PixelImage,
     Platform, Point, RectF, SystemEvent, TextSpec,
@@ -197,16 +199,19 @@ pub(crate) struct Inner {
     pub st: Mutex<State>,
     history: tokio::sync::OnceCell<Option<Arc<History>>>,
     renderer: Arc<TextCache>,
+    /// 이미지 해독과 GIF 변환을 맡는 작업 프로세스.
+    pub worker: SharedLauncher,
 }
 
 pub(crate) struct Capture(pub Arc<Inner>);
 
-pub(crate) async fn start(ctx: ModuleContext) -> Arc<dyn ModuleInstance> {
+pub(crate) async fn start(ctx: ModuleContext, worker: SharedLauncher) -> Arc<dyn ModuleInstance> {
     let inner = Arc::new(Inner {
         cfg: RwLock::new(CaptureConfig::from_toml(&ctx.config)),
         st: Mutex::default(),
         history: tokio::sync::OnceCell::new(),
         renderer: Arc::new(TextCache { platform: ctx.env.platform.clone(), cache: Mutex::default() }),
+        worker,
         ctx,
     });
     let bus = &inner.ctx.env.bus;
@@ -1345,17 +1350,34 @@ impl Inner {
     }
 
     pub async fn clipboard_image(&self) -> Result<PixelImage, CommandError> {
+        let worker = self.worker.clone();
         self.ctx
-            .blocking(|p| {
-                let c = p.clipboard.read()?;
+            .blocking(move |p| {
+                let c = p.clipboard.read().ok()?;
                 match (c.image_png, c.files.first()) {
-                    (Some(b), _) => p.capture.decode_image(&b),
-                    (None, Some(f)) => p.capture.decode_image(&std::fs::read(f).map_err(|_| PalError::NotFound)?),
-                    _ => Err(PalError::NotFound),
+                    (Some(b), _) => pixels(media::decode_bytes(&*worker, &b)),
+                    (None, Some(f)) => open_image(&*worker, Path::new(f)),
+                    _ => None,
                 }
             })
             .await
-            .map_err(|_| failed("capture.error.no_clipboard_image"))
+            .ok_or_else(|| failed("capture.error.no_clipboard_image"))
+    }
+}
+
+/// 사용자가 고른 파일은 이 프로세스에서 해석하지 않는다. 연 핸들만 작업 프로세스에 넘긴다 (ADR-003).
+fn open_image(worker: &dyn x_ipc::launch::Launcher, p: &Path) -> Option<PixelImage> {
+    let f = std::fs::File::open(p).ok()?;
+    f.metadata().ok()?.is_file().then(|| pixels(media::decode_image(worker, &f)))?
+}
+
+fn pixels(r: Result<Picture, MediaError>) -> Option<PixelImage> {
+    match r {
+        Ok(p) => Some(PixelImage { w: p.w, h: p.h, scale: if p.hidpi { 2.0 } else { 1.0 }, rgba: p.rgba }),
+        Err(e) => {
+            tracing::warn!(error = %e, "이미지를 해독하지 못했다");
+            None
+        }
     }
 }
 
@@ -1590,12 +1612,11 @@ impl ModuleInstance for Capture {
                 let img = match inv.str_arg("path").filter(|p| !p.is_empty()) {
                     Some(p) => {
                         let p = name::expand(p);
+                        let worker = i.worker.clone();
                         i.ctx
-                            .blocking(move |pal| {
-                                pal.capture.decode_image(&std::fs::read(&p).map_err(|_| PalError::NotFound)?)
-                            })
+                            .blocking(move |_| open_image(&*worker, &p))
                             .await
-                            .map_err(|_| failed("capture.error.open_image"))?
+                            .ok_or_else(|| failed("capture.error.open_image"))?
                     }
                     None => i.clipboard_image().await?,
                 };

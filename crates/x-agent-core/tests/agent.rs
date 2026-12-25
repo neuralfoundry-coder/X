@@ -707,6 +707,25 @@ async fn fr_set_103_blamed_module_is_turned_off() {
     // 모듈을 하나씩 올리는 일이라 시간이 아니라 처리가 끝나기를 기다린다.
     a.on_shell_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"})).await;
     assert!(a.manager().is_available("power") && !a.manager().is_available("window"));
+}
+
+/// FR-ARC-082: 압축 모듈이 꺼져 있으면 놓은 파일을 조용히 버리지 않고 켜는 버튼을 보인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_arc_082_drop_on_disabled_module_offers_to_enable() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "archive-off").await;
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "archive"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    rec.huds.lock().clear();
+    a.module_intent("archive", "files", serde_json::json!({"paths": ["/없는/자료.zip"], "action": "drop"}));
+    settle().await;
+    let hud = rec.huds.lock().last().cloned().expect("안내 HUD");
+    let action = hud.action.expect("켜기 버튼");
+    assert_eq!(action.command, "settings.module.enable");
+    a.invoke_async(&action.command, serde_json::from_str(&action.args_json).unwrap(), Origin::Hud, false)
+        .await
+        .unwrap();
     a.shutdown();
 }
 
@@ -956,5 +975,32 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
     assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    a.shutdown();
+}
+
+/// FR-ARC-081: 압축 설정 화면의 버튼이 형식을 고르는 창을 띄운다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_arc_081_settings_page_has_an_association_button() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "archive-settings").await;
+    a.invoke_async("settings.window.open", serde_json::json!({ "path": "archive" }), Origin::Palette, false)
+        .await
+        .unwrap();
+    settle().await;
+    let vm = rec.settings.lock().last().cloned().unwrap();
+    let buttons: Vec<_> = vm
+        .page
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .filter_map(|r| {
+            if let ControlVm::Button { label, command, .. } = &r.control { Some((label, command)) } else { None }
+        })
+        .collect();
+    assert_eq!(buttons.len(), 1);
+    assert_eq!(
+        (buttons[0].0.as_str(), buttons[0].1.as_deref().unwrap_or_default()),
+        ("형식 고르기…", "archive.association.set")
+    );
     a.shutdown();
 }

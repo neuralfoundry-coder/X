@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod app_control;
+mod archive;
 mod cloud;
 mod compat;
 mod conflicts;
@@ -129,14 +130,18 @@ impl std::fmt::Debug for Agent {
 }
 
 /// 모듈 팩토리 목록. 새 모듈은 여기에 더한다.
-pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
+pub fn module_factories(db: &Arc<StateDb>) -> Vec<Arc<dyn ModuleFactory>> {
     vec![
         Arc::new(x_mod_launcher::LauncherModule),
         Arc::new(x_mod_window::WindowModule),
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
-        Arc::new(x_mod_capture::CaptureModule),
+        Arc::new(x_mod_archive::ArchiveModule {
+            memory: Arc::new(archive::DbMemory(db.clone())),
+            ..Default::default()
+        }),
+        Arc::<x_mod_capture::CaptureModule>::default(),
         Arc::new(x_mod_menubar::MenubarModule),
     ]
 }
@@ -193,6 +198,14 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("archive.max_parallel_jobs", (1.0, 8.0)),
+        ("archive.extract.preview_max_mb", (1.0, 2048.0)),
+        ("archive.extract.limits.ratio", (10.0, 100_000.0)),
+        ("archive.extract.limits.ratio_min_gb", (0.0, 100_000.0)),
+        ("archive.extract.limits.size_gb", (1.0, 100_000.0)),
+        ("archive.extract.limits.entries", (1000.0, 100_000_000.0)),
+        ("archive.create.threads", (0.0, 256.0)),
+        ("archive.create.split_mb", (0.0, 1_048_576.0)),
         ("capture.quality", (1.0, 100.0)),
         ("capture.record.fps", (30.0, 60.0)),
         ("capture.record.gif_fps", (10.0, 30.0)),
@@ -336,7 +349,7 @@ impl Agent {
             runtime: handle.clone(),
         };
         let cfg = config.clone();
-        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories());
+        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories(&db));
         manager.set_safe_mode(launch.safe_mode);
 
         let mut manifests = manager.manifests();
@@ -434,7 +447,9 @@ impl Agent {
             while let Some((module, surface, json)) = module_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
                 if let Err(e) = a.manager.intent(&module, &surface, json).await {
-                    a.hud.show(&Feedback::warning("icon.warning", e.message()));
+                    // 꺼진 모듈에 파일을 끌어다 놓은 경우 등. 켜는 버튼이 있는 HUD를 띄운다.
+                    let inv = Invocation::new(format!("{module}.view.intent"), Origin::Panel);
+                    x_command::FeedbackSink::failed(a.hud.as_ref(), &inv, &e);
                 }
             }
         });
