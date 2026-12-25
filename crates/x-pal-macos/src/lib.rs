@@ -17,9 +17,13 @@ mod displays;
 #[cfg(target_os = "macos")]
 mod ffi;
 #[cfg(target_os = "macos")]
+mod hid_source;
+#[cfg(target_os = "macos")]
 mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
+#[cfg(target_os = "macos")]
+mod menubar;
 #[cfg(target_os = "macos")]
 mod permissions;
 #[cfg(target_os = "macos")]
@@ -65,7 +69,7 @@ pub fn platform() -> x_pal::Platform {
         system_state: Arc::new(power::MacSystemState::new()),
         secrets: Arc::new(clipboard::MacSecrets),
         capture: Arc::new(x_pal::unsupported::Unsupported),
-        menubar: Arc::new(x_pal::unsupported::Unsupported),
+        menubar: Arc::new(menubar::MacMenuBar),
         notifications: Arc::new(x_pal::unsupported::Unsupported),
         charge: Arc::new(x_pal::unsupported::Unsupported),
         network: Arc::new(context::MacNetwork),

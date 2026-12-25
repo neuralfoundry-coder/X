@@ -424,6 +424,9 @@ dock = "독의 USB 장치"
 layout = "창 레이아웃 이름"
 home-wifi = "집 Wi-Fi 이름"
 slides = "발표 앱"
+item = "메뉴바 항목"
+app = "앱"
+percent = "배터리 (%)"
 
 [context.gallery.desk-awake]
 title = "책상에서는 잠자지 않기"

@@ -9,9 +9,11 @@
 pub mod capability;
 pub mod capture;
 pub mod charge;
+pub mod drag;
 pub mod file_ops;
 pub mod geom;
 pub mod input;
+pub mod input_transform;
 pub mod menubar;
 pub mod network;
 pub mod notifications;

@@ -3,19 +3,24 @@
 //! WindowId = (pid << 32) | CGWindowID. CGWindowID는 비공개 `_AXUIElementGetWindow`를
 //! dlsym으로 찾아 쓰고, 없으면 pid별 일련번호(최상위 비트 1)를 쓴다.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{CString, c_void};
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Arc, OnceLock, mpsc};
 
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::string::CFString;
 use core_foundation_sys::base::{CFEqual, CFRelease, CFRetain};
+use core_foundation_sys::preferences::{CFPreferencesAppSynchronize, CFPreferencesCopyAppValue};
+use core_foundation_sys::runloop::{
+    CFRunLoopAddSource, CFRunLoopSourceInvalidate, CFRunLoopWakeUp, kCFRunLoopCommonModes,
+};
 use parking_lot::Mutex;
 use x_pal::{
-    Capability, Listener, PalError, PalResult, Permission, Rect, Remedy, WindowEvent, WindowId, WindowInfo, Windows,
+    Capability, EdgeTiling, FrameOrder, Listener, PalError, PalResult, Permission, Point, Rect, Remedy, WindowEvent,
+    WindowId, WindowInfo, Windows,
 };
 
 use crate::cf;
@@ -50,12 +55,25 @@ impl AxElem {
         Some(Self(r))
     }
 
-    fn app(pid: i32) -> Option<Self> {
+    pub(crate) fn app(pid: i32) -> Option<Self> {
         // SAFETY: Create 규칙이라 +1을 받는다.
         let el = unsafe { Self::from_owned(AXUIElementCreateApplication(pid))? };
         // SAFETY: 응답 없는 앱 때문에 오래 막히지 않도록 짧은 제한을 둔다.
         unsafe { AXUIElementSetMessagingTimeout(el.0, 0.5) };
         Some(el)
+    }
+
+    /// 이 요소에 묻는 시간 제한(초).
+    pub(crate) fn set_timeout(&self, seconds: f32) {
+        // SAFETY: 유효한 요소.
+        unsafe { AXUIElementSetMessagingTimeout(self.0, seconds) };
+    }
+
+    /// 요소 하나를 담은 속성. 다른 타입이면 `None`.
+    pub(crate) fn element(&self, name: &str) -> Option<AxElem> {
+        let v = self.attr(name).ok()?;
+        // SAFETY: 인자 없는 타입 조회.
+        (v.type_of() == unsafe { AXUIElementGetTypeID() }).then(|| AxElem::from_borrowed(v.as_CFTypeRef()))?
     }
 
     fn attr(&self, name: &str) -> Result<CFType, i32> {
@@ -69,7 +87,7 @@ impl AxElem {
         cf::owned(out).ok_or(AX_ERR_CANNOT_COMPLETE)
     }
 
-    fn string(&self, name: &str) -> Option<String> {
+    pub(crate) fn string(&self, name: &str) -> Option<String> {
         self.attr(name).ok().as_ref().and_then(cf::as_string)
     }
 
@@ -77,7 +95,7 @@ impl AxElem {
         self.attr(name).ok().as_ref().and_then(cf::as_bool)
     }
 
-    fn value<T: Default>(&self, name: &str, ty: u32) -> Result<T, i32> {
+    pub(crate) fn value<T: Default>(&self, name: &str, ty: u32) -> Result<T, i32> {
         let v = self.attr(name)?;
         let mut out = T::default();
         // SAFETY: v는 AXValue여야 하며, 타입이 맞지 않으면 AXValueGetValue가 false를 돌려준다.
@@ -114,7 +132,7 @@ impl AxElem {
         if err == kAXErrorSuccess { Ok(()) } else { Err(err) }
     }
 
-    fn perform(&self, action: &str) -> Result<(), i32> {
+    pub(crate) fn perform(&self, action: &str) -> Result<(), i32> {
         let key = CFString::new(action);
         // SAFETY: 유효한 요소와 동작 이름.
         let err = unsafe { AXUIElementPerformAction(self.0, key.as_concrete_TypeRef()) };
@@ -134,7 +152,7 @@ impl AxElem {
     }
 
     /// 창 배열 속성(AXWindows 등)을 요소 목록으로.
-    fn elements(&self, name: &str) -> Vec<AxElem> {
+    pub(crate) fn elements(&self, name: &str) -> Vec<AxElem> {
         let Ok(v) = self.attr(name) else { return Vec::new() };
         let Some(arr) = v.downcast::<CFArray>() else { return Vec::new() };
         arr.iter().filter_map(|p| AxElem::from_borrowed(*p as AXUIElementRef)).collect()
@@ -202,12 +220,17 @@ fn map_ax(err: i32) -> PalError {
     }
 }
 
+/// 창 식별자와 요소의 대응.
 #[derive(Default)]
-pub struct MacWindows {
+struct Registry {
     map: Mutex<HashMap<u64, AxElem>>,
     next: AtomicU32,
-    watching: std::sync::atomic::AtomicBool,
-    listeners: std::sync::Arc<Mutex<Vec<Listener<WindowEvent>>>>,
+}
+
+#[derive(Default)]
+pub struct MacWindows {
+    reg: Arc<Registry>,
+    observer: OnceLock<Arc<Observer>>,
 }
 
 impl MacWindows {
@@ -215,6 +238,12 @@ impl MacWindows {
         Self::default()
     }
 
+    fn register(&self, pid: i32, el: &AxElem) -> WindowId {
+        self.reg.register(pid, el)
+    }
+}
+
+impl Registry {
     fn register(&self, pid: i32, el: &AxElem) -> WindowId {
         let hi = (pid as u32 as u64) << 32;
         let mut map = self.map.lock();
@@ -230,9 +259,11 @@ impl MacWindows {
         map.insert(id, el.clone());
         WindowId(id)
     }
+}
 
+impl MacWindows {
     fn lookup(&self, id: WindowId) -> PalResult<AxElem> {
-        if let Some(el) = self.map.lock().get(&id.0) {
+        if let Some(el) = self.reg.map.lock().get(&id.0) {
             return Ok(el.clone());
         }
         // 맵에 없으면 그 pid의 창을 다시 훑어 찾는다.
@@ -300,7 +331,7 @@ impl Windows for MacWindows {
         let pid = el.pid().unwrap_or((id.0 >> 32) as i32);
         match self.info(id, &el, pid, None) {
             Err(PalError::NotFound) => {
-                self.map.lock().remove(&id.0);
+                self.reg.map.lock().remove(&id.0);
                 Err(PalError::NotFound)
             }
             r => r,
@@ -322,11 +353,15 @@ impl Windows for MacWindows {
             }
         }
         // 닫힌 창의 요소를 정리한다.
-        self.map.lock().retain(|k, _| seen.contains(k));
+        self.reg.map.lock().retain(|k, _| seen.contains(k));
         Ok(out)
     }
 
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()> {
+        self.set_frame_ordered(id, frame, FrameOrder::PositionFirst)
+    }
+
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, order: FrameOrder) -> PalResult<()> {
         require_trusted()?;
         let el = self.lookup(id)?;
         if !el.settable("AXPosition") && !el.settable("AXSize") {
@@ -337,8 +372,88 @@ impl Windows for MacWindows {
         // 크기 → 위치 → 크기: 화면 경계 때문에 첫 크기 변경이 잘리는 경우를 보정한다.
         let _ = el.set_value("AXSize", kAXValueCGSizeType, &size);
         el.set_value("AXPosition", kAXValueCGPointType, &pos).map_err(map_ax)?;
-        let _ = el.set_value("AXSize", kAXValueCGSizeType, &size);
+        if order == FrameOrder::PositionFirst {
+            let _ = el.set_value("AXSize", kAXValueCGSizeType, &size);
+        }
         Ok(())
+    }
+
+    /// 창 서버의 앞뒤 순서로 찾는다. 대상 앱의 응답을 기다리지 않는다.
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        require_trusted()?;
+        let hit = cg_windows(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements)
+            .into_iter()
+            .find(|w| w.layer == 0 && w.frame.contains_point(p));
+        let Some(w) = hit else { return Ok(None) };
+        match self.get(WindowId(((w.pid as u32 as u64) << 32) | w.number as u64)) {
+            Ok(i) => Ok(Some(i)),
+            // 접근성으로 내놓지 않는 창(도구 막대 등)은 배치 대상이 아니다.
+            Err(PalError::NotFound) => Ok(None),
+            Err(e) => Err(e),
+        }
+    }
+
+    fn is_visible(&self, id: WindowId) -> PalResult<bool> {
+        let low = id.0 as u32;
+        if low & 0x8000_0000 != 0 {
+            // 창 번호를 모르는 창은 최소화 여부만 안다.
+            require_trusted()?;
+            return Ok(!self.lookup(id)?.bool("AXMinimized").unwrap_or(false));
+        }
+        Ok(cg_windows(kCGWindowListOptionOnScreenOnly).iter().any(|w| w.number == low))
+    }
+
+    /// 창 서버에는 있지만 접근성 목록에 없는 창. AX는 현재 Space의 창과 최소화한 창만 내놓는다.
+    /// 보이지 않는 보조 창을 세지 않도록 아주 작은 창은 뺀다.
+    fn has_windows_elsewhere(&self, app_id: &str) -> PalResult<bool> {
+        require_trusted()?;
+        let pids: Vec<i32> =
+            ws::running_apps().into_iter().filter(|a| a.bundle_id.as_deref() == Some(app_id)).map(|a| a.pid).collect();
+        if pids.is_empty() {
+            return Ok(false);
+        }
+        let known: Vec<u32> = pids
+            .iter()
+            .filter_map(|p| AxElem::app(*p))
+            .flat_map(|a| a.elements("AXWindows"))
+            .filter_map(|w| cg_window_id(&w))
+            .collect();
+        Ok(cg_windows(kCGWindowListOptionAll).iter().any(|w| {
+            pids.contains(&w.pid)
+                && w.layer == 0
+                && !w.onscreen
+                && w.frame.w >= 200
+                && w.frame.h >= 100
+                && !known.contains(&w.number)
+        }))
+    }
+
+    /// "창을 화면 가장자리로 끌어 타일로 정렬"과 위 변의 설정. macOS 15부터 있다.
+    /// 값이 없을 때의 기본값은 문서에서 확인하지 못했다. 미리보기가 겹치지 않는 쪽으로 켜진 것으로 본다
+    /// (FR-WIN-039). 사용자가 끄면 값이 기록되므로 그때부터는 읽은 값을 쓴다.
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        if objc2_foundation::NSProcessInfo::processInfo().operatingSystemVersion().majorVersion < 15 {
+            return Ok(EdgeTiling { enabled: Some(false), settings_url: None });
+        }
+        let on = |key: &str| {
+            let key = CFString::new(key);
+            let app = CFString::new("com.apple.WindowManager");
+            // SAFETY: 살아 있는 CFString 둘. 결과는 Copy 규칙(+1)이거나 NULL이다.
+            let v = unsafe {
+                CFPreferencesAppSynchronize(app.as_concrete_TypeRef());
+                CFPreferencesCopyAppValue(key.as_concrete_TypeRef(), app.as_concrete_TypeRef())
+            };
+            match cf::owned(v) {
+                None => Some(true),
+                Some(v) => cf::as_bool(&v),
+            }
+        };
+        let enabled = match (on("EnableTilingByEdgeDrag"), on("EnableTopTilingByEdgeDrag")) {
+            (Some(a), Some(b)) => Some(a || b),
+            _ => None,
+        };
+        let url = "x-apple.systempreferences:com.apple.Desktop-Settings.extension";
+        Ok(EdgeTiling { enabled, settings_url: Some(url.into()) })
     }
 
     fn focus(&self, id: WindowId) -> PalResult<()> {
@@ -357,28 +472,305 @@ impl Windows for MacWindows {
     }
 
     fn watch(&self, listener: Listener<WindowEvent>) {
-        self.listeners.lock().push(listener);
-        if self.watching.swap(true, Ordering::AcqRel) {
-            return;
+        self.observer.get_or_init(|| Observer::start(self.reg.clone())).listeners.lock().push(Arc::from(listener));
+    }
+}
+
+/// 창 서버가 아는 창 한 줄. 제목은 읽지 않는다.
+struct CgWindow {
+    number: u32,
+    pid: i32,
+    layer: i64,
+    frame: Rect,
+    onscreen: bool,
+}
+
+/// 앞에서 뒤 순서.
+fn cg_windows(option: u32) -> Vec<CgWindow> {
+    // SAFETY: Copy 규칙이라 +1이거나 NULL이다.
+    let Some(list) = cf::owned(unsafe { CGWindowListCopyWindowInfo(option, 0) } as *const c_void) else {
+        return Vec::new();
+    };
+    let Some(list) = list.downcast::<CFArray>() else { return Vec::new() };
+    list.iter()
+        .filter_map(|p| {
+            let d = *p as CFDictionaryRef;
+            let b = cf::dict_get(d, "kCGWindowBounds")?;
+            let b = cf::as_dict_ref(&b)?;
+            let v = |k: &str| cf::dict_get(b, k).as_ref().and_then(cf::as_f64).map(|x| x.round() as i32);
+            Some(CgWindow {
+                number: cf::dict_i64(d, "kCGWindowNumber")? as u32,
+                pid: cf::dict_i64(d, "kCGWindowOwnerPID")? as i32,
+                layer: cf::dict_i64(d, "kCGWindowLayer")?,
+                frame: Rect::new(v("X")?, v("Y")?, v("Width")?, v("Height")?),
+                onscreen: cf::dict_bool(d, "kCGWindowIsOnscreen").unwrap_or(false),
+            })
+        })
+        .collect()
+}
+
+// ───────────────────────────── 창 이벤트 (AXObserver) ─────────────────────────────
+
+/// 앱 요소에 걸면 그 앱의 모든 창에 대해 온다.
+const APP_NOTIFICATIONS: [&str; 4] = ["AXWindowCreated", "AXWindowMoved", "AXWindowResized", "AXFocusedWindowChanged"];
+/// 창 요소마다 걸어야 한다.
+const DESTROYED: &str = "AXUIElementDestroyed";
+
+enum Task {
+    /// 앱을 관찰한다. `launched`면 이미 열린 창도 새 창으로 알린다.
+    Attach {
+        pid: i32,
+        launched: bool,
+        tries: u8,
+    },
+    Detach(i32),
+    /// 새 창의 닫힘을 지켜본다.
+    Window {
+        pid: i32,
+        el: AxElem,
+        id: WindowId,
+    },
+}
+
+/// 소유한(+1) AXObserver.
+struct ObserverRef(AXObserverRef);
+// SAFETY: 만든 뒤에는 AXObserverAddNotification과 해제에만 쓰고, 둘 다 붙이기 스레드에서만 한다.
+unsafe impl Send for ObserverRef {}
+
+impl Drop for ObserverRef {
+    fn drop(&mut self) {
+        // SAFETY: 런루프 소스를 무효화한 뒤 우리 몫의 참조를 놓는다. 그 뒤로 콜백이 오지 않는다.
+        unsafe {
+            CFRunLoopSourceInvalidate(AXObserverGetRunLoopSource(self.0));
+            CFRelease(self.0);
         }
+    }
+}
+
+/// 앱마다 AXObserver를 하나씩 둔다. 콜백은 전용 런루프 스레드에서 오고, 대상 앱의 응답을 기다릴 수 있는
+/// 붙이기는 다른 스레드에서 한다. 프로세스 수명 동안 산다.
+struct Observer {
+    reg: Arc<Registry>,
+    listeners: Mutex<Vec<Arc<Listener<WindowEvent>>>>,
+    /// 닫힘을 지켜보는 창. 닫힌 요소는 비교만 할 수 있다.
+    open: Mutex<Vec<(WindowId, AxElem)>>,
+    tasks: Mutex<mpsc::Sender<Task>>,
+}
+
+impl Observer {
+    fn start(reg: Arc<Registry>) -> Arc<Self> {
+        let (tx, rx) = mpsc::channel();
+        let me = Arc::new(Self { reg, listeners: Mutex::default(), open: Mutex::default(), tasks: Mutex::new(tx) });
+        let (rl_tx, rl_rx) = mpsc::channel::<usize>();
+        crate::runloop::spawn_forever("x-ax-events", move |rl| {
+            let _ = rl_tx.send(rl as usize);
+            Ok(Box::new(|| {}))
+        });
+        let o = me.clone();
+        let spawned = std::thread::Builder::new().name("x-ax-attach".into()).spawn(move || {
+            if let Ok(rl) = rl_rx.recv() {
+                o.attach_loop(rl as CFRunLoopRef, rx);
+            }
+        });
+        if let Err(e) = spawned {
+            tracing::warn!(error = %e, "창 이벤트 스레드를 띄우지 못함");
+        }
+        for a in ws::running_apps().into_iter().filter(|a| a.regular) {
+            me.task(Task::Attach { pid: a.pid, launched: false, tries: 0 });
+        }
+        let o = me.clone();
+        ws::observe_workspace("NSWorkspaceDidLaunchApplicationNotification", move |n| {
+            if let Some(a) = ws::notification_app(n).filter(|a| a.regular) {
+                o.task(Task::Attach { pid: a.pid, launched: true, tries: 0 });
+            }
+        });
+        let o = me.clone();
+        ws::observe_workspace("NSWorkspaceDidTerminateApplicationNotification", move |n| {
+            if let Some(a) = ws::notification_app(n) {
+                o.task(Task::Detach(a.pid));
+            }
+        });
+        let o = me.clone();
+        ws::observe_workspace("NSWorkspaceDidActivateApplicationNotification", move |n| {
+            let Some(a) = ws::notification_app(n) else { return };
+            // 권한이 나중에 허용됐거나 앞서 실패한 앱은 여기서 다시 붙는다.
+            o.task(Task::Attach { pid: a.pid, launched: false, tries: 0 });
+            if let Some(b) = a.bundle_id {
+                o.emit(WindowEvent::AppActivated(b));
+            }
+        });
         // 전체 화면은 공간이 바뀌며 들고 난다. 앱은 그대로여도 활성 창의 상태가 달라졌음을 알린다.
-        let ls = self.listeners.clone();
+        let o = me.clone();
         ws::observe_workspace("NSWorkspaceActiveSpaceDidChangeNotification", move |_| {
             if let Some(id) = ws::frontmost().and_then(|a| a.bundle_id) {
-                for l in ls.lock().iter() {
-                    l(WindowEvent::AppActivated(id.clone()));
-                }
+                o.emit(WindowEvent::AppActivated(id));
             }
         });
-        let ls = self.listeners.clone();
-        // AXObserver 기반 창 단위 알림은 아직 없다(TODO). 활성 앱 변화만 알린다.
-        ws::observe_workspace("NSWorkspaceDidActivateApplicationNotification", move |n| {
-            if let Some(bid) = ws::notification_bundle_id(n) {
-                for l in ls.lock().iter() {
-                    l(WindowEvent::AppActivated(bid.clone()));
+        me
+    }
+
+    fn task(&self, t: Task) {
+        let _ = self.tasks.lock().send(t);
+    }
+
+    fn emit(&self, ev: WindowEvent) {
+        // 듣는 쪽이 다시 구독할 수 있으므로 락을 놓고 부른다.
+        let ls = self.listeners.lock().clone();
+        for l in ls {
+            l(ev.clone());
+        }
+    }
+
+    fn attach_loop(self: Arc<Self>, rl: CFRunLoopRef, rx: mpsc::Receiver<Task>) {
+        let me = std::process::id() as i32;
+        let mut apps: HashMap<i32, ObserverRef> = HashMap::new();
+        let mut retrying: HashSet<i32> = HashSet::new();
+        while let Ok(t) = rx.recv() {
+            match t {
+                Task::Attach { pid, .. } if pid == me || apps.contains_key(&pid) => {}
+                Task::Attach { pid, launched, tries } => {
+                    if tries > 0 {
+                        retrying.remove(&pid);
+                    }
+                    if !trusted() {
+                        continue;
+                    }
+                    if let Some(obs) = self.attach(rl, pid) {
+                        apps.insert(pid, obs);
+                        self.adopt(pid, launched, &apps);
+                    } else if tries < 5 && retrying.insert(pid) {
+                        // 막 뜬 앱은 접근성 서버가 준비되기 전일 수 있다. 몇 번만 다시 시도한다.
+                        let o = self.clone();
+                        let _ = std::thread::Builder::new().name("x-ax-retry".into()).spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(300 << tries));
+                            o.task(Task::Attach { pid, launched, tries: tries + 1 });
+                        });
+                    }
+                }
+                Task::Detach(pid) => {
+                    apps.remove(&pid);
+                    let gone: Vec<WindowId> = {
+                        let mut open = self.open.lock();
+                        let gone =
+                            open.iter().filter(|(id, _)| (id.0 >> 32) as i32 == pid).map(|(id, _)| *id).collect();
+                        open.retain(|(id, _)| (id.0 >> 32) as i32 != pid);
+                        gone
+                    };
+                    for id in gone {
+                        self.emit(WindowEvent::Closed(id));
+                    }
+                }
+                Task::Window { pid, el, id } => {
+                    if let Some(obs) = apps.get(&pid) {
+                        self.watch_close(obs, &el, id);
+                    }
                 }
             }
-        });
+        }
+    }
+
+    fn attach(&self, rl: CFRunLoopRef, pid: i32) -> Option<ObserverRef> {
+        let app = AxElem::app(pid)?;
+        let mut obs: AXObserverRef = std::ptr::null_mut();
+        // SAFETY: 정적 콜백과 출력 포인터. 성공하면 +1을 받는다.
+        if unsafe { AXObserverCreate(pid, ax_event, &mut obs) } != kAXErrorSuccess || obs.is_null() {
+            return None;
+        }
+        let obs = ObserverRef(obs);
+        let mut any = false;
+        for n in APP_NOTIFICATIONS {
+            any |= self.add(&obs, &app, n);
+        }
+        // SAFETY: rl은 프로세스 수명 동안 도는 우리 런루프. CFRunLoop 함수는 다른 스레드에서 불러도 된다.
+        unsafe {
+            CFRunLoopAddSource(rl, AXObserverGetRunLoopSource(obs.0), kCFRunLoopCommonModes);
+            CFRunLoopWakeUp(rl);
+        }
+        any.then_some(obs)
+    }
+
+    fn add(&self, obs: &ObserverRef, el: &AxElem, name: &str) -> bool {
+        let n = CFString::new(name);
+        // SAFETY: refcon은 이 Observer다. `MacWindows`와 스레드가 Arc를 쥐고 있고 붙이기 스레드는 끝나지
+        // 않으므로 관찰자가 살아 있는 동안 유효하다.
+        let err = unsafe {
+            AXObserverAddNotification(obs.0, el.0, n.as_concrete_TypeRef(), self as *const Observer as *mut c_void)
+        };
+        err == kAXErrorSuccess
+    }
+
+    fn watch_close(&self, obs: &ObserverRef, el: &AxElem, id: WindowId) {
+        {
+            let mut open = self.open.lock();
+            if open.iter().any(|(i, _)| *i == id) {
+                return;
+            }
+            open.push((id, el.clone()));
+        }
+        if !self.add(obs, el, DESTROYED) {
+            self.open.lock().retain(|(i, _)| *i != id);
+        }
+    }
+
+    /// 붙이기 전에 열린 창을 등록한다.
+    fn adopt(&self, pid: i32, launched: bool, apps: &HashMap<i32, ObserverRef>) {
+        let (Some(app), Some(obs)) = (AxElem::app(pid), apps.get(&pid)) else { return };
+        for w in app.elements("AXWindows") {
+            let id = self.reg.register(pid, &w);
+            let new = !self.open.lock().iter().any(|(i, _)| *i == id);
+            self.watch_close(obs, &w, id);
+            if launched && new {
+                self.emit(WindowEvent::Created(id));
+            }
+        }
+    }
+
+    /// 런루프 스레드에서 불린다.
+    fn on_event(&self, el: AxElem, name: &str) {
+        if name == DESTROYED {
+            let hit = {
+                let mut open = self.open.lock();
+                open.iter().position(|(_, e)| e.same(&el)).map(|i| open.swap_remove(i).0)
+            };
+            if let Some(id) = hit {
+                self.reg.map.lock().remove(&id.0);
+                self.emit(WindowEvent::Closed(id));
+            }
+            return;
+        }
+        let Some(pid) = el.pid() else { return };
+        // 도구 설명·메뉴 같은 창 아닌 요소와, 창 없이 온 포커스 알림을 거른다.
+        if name != "AXWindowMoved" && name != "AXWindowResized" && el.string("AXRole").as_deref() != Some("AXWindow") {
+            return;
+        }
+        let id = self.reg.register(pid, &el);
+        match name {
+            "AXWindowCreated" => {
+                let new = !self.open.lock().iter().any(|(i, _)| *i == id);
+                self.task(Task::Window { pid, el, id });
+                if new {
+                    self.emit(WindowEvent::Created(id));
+                }
+            }
+            "AXFocusedWindowChanged" => self.emit(WindowEvent::Focused(id)),
+            _ => self.emit(WindowEvent::Moved(id)),
+        }
+    }
+}
+
+unsafe extern "C" fn ax_event(_obs: AXObserverRef, el: AXUIElementRef, name: CFStringRef, refcon: *mut c_void) {
+    if refcon.is_null() || name.is_null() {
+        return;
+    }
+    // SAFETY: refcon은 `add`에서 넘긴, 프로세스 수명 동안 사는 Observer다.
+    let me = unsafe { &*(refcon as *const Observer) };
+    let Some(el) = AxElem::from_borrowed(el) else { return };
+    // SAFETY: 콜백 동안 유효한 알림 이름이다.
+    let name = unsafe { CFString::wrap_under_get_rule(name) }.to_string();
+    // 패닉이 C 경계를 넘으면 프로세스가 죽는다.
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| me.on_event(el, &name)));
+    if r.is_err() {
+        tracing::error!("창 이벤트 처리 중 패닉");
     }
 }
 
@@ -394,5 +786,26 @@ mod tests {
             assert!(matches!(cap, Capability::Blocked { .. }));
             assert!(w.focused().is_err());
         }
+    }
+
+    /// 읽기만 한다: 창 서버 목록과 OS 타일링 설정.
+    #[test]
+    fn window_server_list_and_tiling_are_readable() {
+        for w in cg_windows(kCGWindowListOptionOnScreenOnly) {
+            assert!(w.pid > 0 && w.frame.w >= 0 && w.frame.h >= 0);
+        }
+        let t = MacWindows::new().edge_tiling().unwrap();
+        assert!(t.settings_url.is_some());
+    }
+
+    /// 구독해도 창을 건드리지 않고 멈추지 않는다. 권한이 있으면 열린 창이 등록된다.
+    #[test]
+    fn watch_starts_without_blocking() {
+        let w = MacWindows::new();
+        let t = std::time::Instant::now();
+        w.watch(Box::new(|_| {}));
+        w.watch(Box::new(|_| {}));
+        assert!(t.elapsed() < std::time::Duration::from_secs(5));
+        assert_eq!(w.observer.get().unwrap().listeners.lock().len(), 2);
     }
 }

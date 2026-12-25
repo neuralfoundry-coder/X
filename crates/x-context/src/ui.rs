@@ -741,9 +741,11 @@ pub fn gallery(
     e: &Engine,
     x: &dyn Text,
     commands: &[CommandEntry],
+    templates: &[Template],
+    pro: bool,
     filled: &BTreeMap<String, String>,
 ) -> Vec<TemplateVm> {
-    crate::gallery::templates().iter().map(|t| template_vm(e, x, commands, t, filled)).collect()
+    templates.iter().map(|t| template_vm(e, x, commands, t, pro, filled)).collect()
 }
 
 fn template_vm(
@@ -751,10 +753,11 @@ fn template_vm(
     x: &dyn Text,
     commands: &[CommandEntry],
     t: &Template,
+    pro: bool,
     filled: &BTreeMap<String, String>,
 ) -> TemplateVm {
-    let texts = [&t.rule.on, &t.rule.guard, &t.rule.hold];
-    let exprs = texts.into_iter().flatten().filter_map(|s| parse(s).ok());
+    let conditions = t.conditions();
+    let exprs = conditions.iter().filter_map(|s| parse(s).ok());
     let blocked_signal =
         exprs.flat_map(|p| p.required_signals()).find_map(|id| e.read_signal(&id).err().map(|cap| cap_reason(x, &cap)));
     let blocked_command =
@@ -762,7 +765,10 @@ fn template_vm(
             None => Some(x.render(&LocalizedText::new("context.rule.issue.unknown_command").arg("command", &a.run))),
             Some(c) => c.disabled_reason.as_ref().map(|t| x.render(t)),
         });
-    let reason = blocked_signal.or(blocked_command);
+    let tier = (t.pro && !pro).then(|| x.t("context.block.pro_command"));
+    let reason = blocked_signal.or(blocked_command).or(tier);
+    let prefix = format!("{}/", t.id);
+    let mine = filled.iter().filter_map(|(k, v)| Some((k.strip_prefix(&prefix)?.to_string(), v.clone()))).collect();
     let slots = t
         .slot
         .iter()
@@ -789,8 +795,8 @@ fn template_vm(
         .collect();
     TemplateVm {
         id: t.id.clone(),
-        title: x.t(&format!("context.gallery.{}.title", t.id)),
-        description: x.t(&format!("context.gallery.{}.desc", t.id)),
+        title: x.render(&t.title(&mine)),
+        description: x.try_t(&format!("context.gallery.{}.desc", t.id)).unwrap_or_default(),
         enabled: reason.is_none(),
         reason,
         slots,

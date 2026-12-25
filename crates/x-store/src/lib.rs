@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod context;
+mod input;
 
 pub use context::RuleActivity;
 
@@ -339,6 +340,10 @@ impl Ledger for StateDb {
 }
 
 impl StateStore for StateDb {
+    fn input_devices(&self) -> Option<&dyn x_core::input_store::InputDeviceStore> {
+        Some(self)
+    }
+
     fn get(&self, module: &str, key: &str) -> Option<Value> {
         let s: Option<String> = self
             .conn

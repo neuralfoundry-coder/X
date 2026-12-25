@@ -102,7 +102,7 @@ async fn fr_ctx_038_every_template_fills_into_a_valid_rule() {
         assert!(!doc.to_string().contains('{') || !doc.to_string().contains("{profile}"), "{doc}");
     }
     // 쓸 수 없는 신호를 쓰는 템플릿은 이유와 함께 흐리게 보인다.
-    let vm = ui::gallery(&r.engine, &Keys, &commands(&r), &BTreeMap::new());
+    let vm = ui::gallery(&r.engine, &Keys, &commands(&r), &all, false, &BTreeMap::new());
     let focus = vm.iter().find(|t| t.id == "focus-profile").unwrap();
     assert!(!focus.enabled && focus.reason.is_some());
     assert!(vm.iter().find(|t| t.id == "desk-awake").unwrap().enabled);

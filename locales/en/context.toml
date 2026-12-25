@@ -424,6 +424,9 @@ dock = "USB device of the dock"
 layout = "Window layout name"
 home-wifi = "Home Wi-Fi name"
 slides = "Presentation app"
+item = "Menu bar item"
+app = "App"
+percent = "Battery (%)"
 
 [context.gallery.desk-awake]
 title = "Stay Awake at the Desk"

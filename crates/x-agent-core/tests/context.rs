@@ -499,6 +499,103 @@ async fn fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules() {
     r.a.shutdown();
 }
 
+/// 프로필이 스킴을 켜고 끄면 판정이 바로 바뀌고, 프로필이 꺼지면 돌아온다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_inp_010_profile_switches_a_scheme() {
+    use x_pal::DeviceClass;
+    use x_pal::input::{Decision, EventMeta, RawEvent, monotonic_us};
+    let root = root("scheme");
+    let cfg =
+        "[[input.scheme]]\nname = \"표준\"\nif = { device-class = \"mouse\" }\nscroll = { direction = \"standard\" }\n";
+    std::fs::write(root.join("config/config.toml"), format!("{FAST}{cfg}")).unwrap();
+    let profile =
+        "[[profile]]\nid = \"p\"\nname = \"원래 방향\"\n[profile.set.input.scheme_enabled]\n\"표준\" = false\n";
+    std::fs::write(root.join("config/profiles.toml"), profile).unwrap();
+    let r = boot(root, false).await;
+    let wheel = RawEvent::Scroll { dx: 0.0, dy: 1.0, continuous: false, device: DeviceClass::Mouse };
+    let go = |r: &Rig| r.fake.inject_with(wheel, EventMeta::default(), monotonic_us());
+    let on = Decision::ReplaceScroll { dx: 0.0, dy: -1.0 };
+    r.until("스킴 적용", |r| go(r) == on).await;
+    r.run("context.profile.activate", json!({ "name": "p" })).await.unwrap();
+    r.until("스킴 꺼짐", |r| go(r) == Decision::Pass).await;
+    r.run("context.profile.deactivate", json!({ "name": "p" })).await.unwrap();
+    r.until("스킴 돌아옴", |r| go(r) == on).await;
+    r.a.shutdown();
+}
+
+/// 프로필의 `menubar.*`는 Pro에서만 쓰이고, 재시작 없이 백엔드까지 간다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_mnb_072_fr_ctx_048_profile_changes_the_menu_bar_with_pro() {
+    let root = root("menubar");
+    std::fs::write(root.join("config/config.toml"), FAST).unwrap();
+    let profile = "[[profile]]\nid = \"p\"\nname = \"발표\"\n[profile.set.menubar]\nmode = \"sections\"\n[profile.set.menubar.appearance]\nitem_spacing = 4\n";
+    std::fs::write(root.join("config/profiles.toml"), profile).unwrap();
+    let r = boot(root, false).await;
+    let spacing = |r: &Rig| r.fake.bar(|b| b.spacing);
+    let was = spacing(&r);
+    r.a.manager().ensure_loaded("menubar").await.unwrap();
+    let mode = |r: &Rig| r.a.config().get("menubar.mode").unwrap().as_str().unwrap().to_string();
+    let toggle = async |on: bool| {
+        let id = if on { "context.profile.activate" } else { "context.profile.deactivate" };
+        r.run(id, json!({ "name": "p" })).await.unwrap();
+        r.wait().await;
+    };
+    toggle(true).await;
+    assert_eq!((mode(&r).as_str(), spacing(&r)), ("simple", was), "Free에서는 쓰지 않는다");
+    toggle(false).await;
+    r.a.dispatcher().set_policy(x_command::Policy { pro: true });
+    toggle(true).await;
+    assert_eq!(mode(&r), "sections");
+    r.until("간격", |r| spacing(r) == Some(4)).await;
+    toggle(false).await;
+    assert_eq!(mode(&r), "simple");
+    r.until("간격 복원", |r| spacing(r) == was).await;
+    r.a.shutdown();
+}
+
+/// 메뉴바 모듈의 템플릿이 갤러리에 보이고, 채우면 오류 없는 규칙이 된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_mnb_073_menu_bar_templates_are_in_the_gallery() {
+    let r = rig("mnb-gallery", "", "").await;
+    r.run("context.gallery.show", json!({})).await.unwrap();
+    r.wait().await;
+    let find = |r: &Rig, id: &str| {
+        let all = r.view()["gallery"].as_array().unwrap().clone();
+        all.into_iter().find(|t| t["id"] == id).unwrap()
+    };
+    let ext = find(&r, "menubar-external-display");
+    assert_eq!(
+        (ext["title"].as_str(), ext["enabled"].as_bool()),
+        (Some("외장 디스플레이가 있을 때 전부 표시"), Some(false))
+    );
+    assert_ne!(ext["reason"], json!(null), "Pro가 필요하다고 알린다");
+
+    r.a.dispatcher().set_policy(x_command::Policy { pro: true });
+    r.op(json!({ "op": "fill", "key": "menubar-battery-low/percent", "value": "15" })).await;
+    let low = find(&r, "menubar-battery-low");
+    assert_eq!(low["title"], "배터리가 15% 이하일 때만 표시");
+    assert_eq!(low["enabled"], true, "{low:#}");
+    r.op(json!({ "op": "fill", "key": "menubar-battery-low/item", "value": "com.vpn" })).await;
+    r.op(json!({ "op": "add_template", "id": "menubar-battery-low" })).await;
+    r.op(json!({ "op": "tab", "value": "gallery" })).await;
+    r.op(json!({ "op": "fill", "key": "menubar-app-running/item", "value": "com.vpn" })).await;
+    r.op(json!({ "op": "fill", "key": "menubar-app-running/app", "value": "it's' or true" })).await;
+    r.op(json!({ "op": "add_template", "id": "menubar-app-running" })).await;
+    r.op(json!({ "op": "tab", "value": "gallery" })).await;
+    r.op(json!({ "op": "add_template", "id": "menubar-external-display" })).await;
+    let file = r.file("rules.toml");
+    assert!(file.contains("env.battery.percent <= 15") && file.contains("contains @app"), "{file}");
+    for id in ["menubar-battery-low", "menubar-app-running", "menubar-external-display"] {
+        assert_eq!(r.state(id), "idle", "{id}\n{file}\n{:#}", r.view()["rules"]);
+    }
+    // 식에 들어가는 칸에는 숫자만 받는다.
+    r.op(json!({ "op": "tab", "value": "gallery" })).await;
+    r.op(json!({ "op": "fill", "key": "menubar-battery-low/percent", "value": "1 or true" })).await;
+    r.op(json!({ "op": "add_template", "id": "menubar-battery-low" })).await;
+    assert_eq!(r.file("rules.toml"), file);
+    r.a.shutdown();
+}
+
 /// 코드가 쓰는 사전 키가 모두 있다. 조합해서 만드는 키는 값의 목록으로 확인한다.
 #[test]
 fn context_dictionary_is_complete() {
@@ -531,6 +628,7 @@ fn context_dictionary_is_complete() {
             keys.extend(v.iter().map(|o| format!("context.value.{o}")));
         }
     }
+    keys.extend(["item", "app", "percent"].map(|s| format!("context.gallery.slot.{s}")));
     for t in x_context::gallery::templates() {
         keys.extend([format!("context.gallery.{}.title", t.id), format!("context.gallery.{}.desc", t.id)]);
         keys.extend(t.slot.iter().map(|s| format!("context.gallery.slot.{}", s.id)));

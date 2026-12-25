@@ -1,2 +1,10 @@
 [pal.macos]
 paste_accessibility = "Accessibility permission is required to paste"
+menubar_accessibility = "Reading and clicking menu bar items requires Accessibility permission"
+menubar_hide = "macOS 27 has no public way to hide other apps' menu bar items. Search and clicking still work"
+menubar_reorder = "macOS 27 has no public way to move other apps' menu bar items. You can ⌘-drag them yourself"
+menubar_spacing = "macOS has no public setting for item spacing"
+menubar_image = "This version shows app icons instead of item images"
+menubar_pointer = "Nothing is hidden in this version, so there is nothing to reveal with the pointer"
+menubar_locked = "macOS locks this item, so it can't be clicked for you"
+menubar_offscreen_click = "Only a regular click works on items that are out of view"

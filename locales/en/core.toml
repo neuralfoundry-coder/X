@@ -77,6 +77,9 @@ desc = "Open the config file"
 [cmd."settings.config.reload"]
 title = "Reload Settings"
 desc = "Re-read the config files"
+[cmd."settings.config.set"]
+title = "Save Setting"
+desc = "Write a value to the config file"
 [cmd."settings.config.reset"]
 title = "Reset Settings"
 desc = "Restore settings to defaults"
@@ -103,6 +106,7 @@ title = "Activate License"
 desc = "Enter a Pro license key"
 
 [arg]
+value = "Value"
 command = "Command"
 duration = "Duration"
 tile = "Tile"
@@ -153,6 +157,7 @@ macro_desc = "Macro with {count} steps"
 
 [error.command]
 extension = "Extensions can't run this command"
+internal_only = "This command can only be called from within the app"
 rule_not_allowed = "Allow this command for the rule first"
 cli_not_allowed = "Allow this command first to run it from the command line"
 not_ready = "X isn't ready yet"
@@ -237,6 +242,14 @@ unparsable = "Can't read shortcut \"{value}\" for {command}"
 reserved = "\"{value}\" for {command} is reserved for emergency release"
 emergency = "Emergency release: hold both Shift keys and press Esc — turns off all input transforms and shortcuts at once"
 [settings.option]
+expo-out = "Fast start (expo-out)"
+cubic-out = "Smooth (cubic-out)"
+quad-out = "Gentle (quad-out)"
+linear = "Constant (linear)"
+none = "None"
+horizontal = "Horizontal scroll"
+zoom = "Zoom"
+curve = "Custom curve"
 system = "Follow system"
 ko = "한국어"
 en = "English"

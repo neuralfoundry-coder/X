@@ -41,7 +41,12 @@ impl StatusComposer {
         } else {
             ("icon.x".to_string(), String::new())
         };
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge };
+        let own = crate::menubar_host::own(a);
+        bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));
+        // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
+        let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
+        let items = crate::menubar_host::arrange(&own, items);
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {

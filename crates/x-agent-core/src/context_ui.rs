@@ -430,7 +430,7 @@ impl ContextUi {
     }
 
     async fn add_template(&self, a: &Arc<Agent>, e: &Arc<Engine>, id: &str) -> Result<(), LocalizedText> {
-        let all = gallery::templates();
+        let all = context::templates();
         let Some(t) = all.iter().find(|t| t.id == id) else { return Ok(()) };
         let prefix = format!("{id}/");
         let values: BTreeMap<String, String> = {
@@ -438,7 +438,7 @@ impl ContextUi {
             let mine = s.filled.iter().filter_map(|(k, v)| Some((k.strip_prefix(&prefix)?.to_string(), v.clone())));
             mine.collect()
         };
-        let name = a.localizer.text(&format!("context.gallery.{id}.title"));
+        let name = a.localizer.render(&t.title(&values));
         let mut f = gallery::fill(t, name, &values).map_err(|slot| {
             let label = a.localizer.text(&format!("context.gallery.slot.{slot}"));
             LocalizedText::new("context.gallery.fill_first").arg("slot", label)
@@ -613,7 +613,10 @@ impl ContextUi {
                 }
                 vm.simulator = Some(ui::simulator(e, &x, &over, &s.typed));
             }
-            _ => vm.gallery = ui::gallery(e, &x, &commands, &s.filled),
+            _ => {
+                let pro = a.dispatcher.policy().pro;
+                vm.gallery = ui::gallery(e, &x, &commands, &context::templates(), pro, &s.filled);
+            }
         }
         drop(s);
         a.shell.view("context", serde_json::to_value(vm).unwrap_or_default());

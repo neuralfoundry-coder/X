@@ -13,6 +13,7 @@ use x_config::{ConfigFile, ProfileLayer};
 use x_context::clock::SystemClock;
 use x_context::edit;
 use x_context::engine::{Engine, Saved, Settings};
+use x_context::gallery::{self, Slot, Template};
 use x_context::host::{CommandInfo, Host, Layer, Notice, Record};
 use x_context::profiles::{Active, Owner, parse_profiles};
 use x_context::rules::{Rule, parse_rules};
@@ -48,6 +49,47 @@ impl ContextHub {
     pub fn engine(&self) -> Option<&Arc<Engine>> {
         self.engine.get()
     }
+}
+
+/// 갤러리의 템플릿: 앱과 함께 온 것과 모듈이 내놓는 것 (FR-CTX-038, FR-MNB-073).
+pub fn templates() -> Vec<Template> {
+    let mut all = gallery::templates();
+    let more = x_mod_menubar::rule_templates();
+    all.extend(more.as_array().into_iter().flatten().filter_map(module_template));
+    all
+}
+
+/// 모듈의 템플릿을 갤러리의 모양으로. 이름을 받는 칸은 별칭으로 바꿔 식에 글자가 섞이지 않게 한다.
+fn module_template(v: &Json) -> Option<Template> {
+    let mut rule: edit::Draft = serde_json::from_value(v["rule"].clone()).ok()?;
+    if let Some(exit) = v.get("exit").filter(|e| !e.is_null()) {
+        // 되돌리는 커맨드가 따로 있으므로 자동 되돌리기와 겹치지 않게 한다.
+        rule.actions.iter_mut().for_each(|a| a.on_exit = Some("keep".into()));
+        rule.exit.push(serde_json::from_value(exit.clone()).ok()?);
+    }
+    let params = v["params"].as_array()?.iter().filter_map(Json::as_str);
+    let slot = params
+        .map(|p| {
+            let quoted = format!("'{{{p}}}'");
+            let mut alias = false;
+            for c in [&mut rule.on, &mut rule.guard, &mut rule.hold].into_iter().flatten() {
+                if c.contains(&quoted) {
+                    *c = c.replace(&quoted, &format!("@{p}"));
+                    alias = true;
+                }
+            }
+            let signal = (p == "app").then(|| "env.app.running".to_string());
+            let default = (p == "percent").then(|| "20".to_string());
+            Slot { id: p.to_string(), signal, default, alias }
+        })
+        .collect();
+    Some(Template {
+        id: format!("menubar-{}", v["id"].as_str()?),
+        title: v["title"].as_str().map(String::from),
+        pro: v["tier"] == "pro",
+        slot,
+        rule,
+    })
 }
 
 pub fn manifest() -> ModuleManifest {
