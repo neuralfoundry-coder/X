@@ -993,6 +993,17 @@ async fn sources_follow_settings_fr_lau_028() {
     assert!(h.query("g rust").await.rows().all(|r| !r.id.starts_with("link:")));
 }
 
+/// 조건이 참이 될 때까지 기다린다. 부하가 걸린 기계에서도 고정 대기처럼 흔들리지 않는다.
+async fn until(f: impl Fn() -> bool) {
+    for _ in 0..500 {
+        if f() {
+            return;
+        }
+        ms(10).await;
+    }
+    panic!("5초 안에 조건이 참이 되지 않음");
+}
+
 /// 첫 조각에서 끝나지 않아도 이어서 끝까지 찾고, 새 입력이 오면 이전 질의는 버린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn search_continues_in_slices_fr_lau_021_020() {
@@ -1003,21 +1014,20 @@ async fn search_continues_in_slices_fr_lau_021_020() {
     h.run("launcher.palette.open").await.unwrap();
     let vm = h.query("zebra").await;
     assert_eq!(vm.total, 0, "첫 조각에는 아직 없다");
-    ms(200).await;
-    assert_eq!(first_title(&h.sink.last()), "Zebra");
+    until(|| first_title(&h.sink.last()) == "Zebra").await;
     // 조각내도 결과는 한 번에 찾은 것과 같다.
-    h.query("filler 1").await;
-    ms(200).await;
-    let sliced: Vec<_> = h.shared().palette.lock().hits.iter().map(|h| h.data.id.clone()).collect();
+    let ids = || h.shared().palette.lock().hits.iter().map(|h| h.data.id.clone()).collect::<Vec<_>>();
     *h.shared().slice.write() = Duration::from_secs(10);
     h.query("filler 1").await;
-    let whole: Vec<_> = h.shared().palette.lock().hits.iter().map(|h| h.data.id.clone()).collect();
-    assert_eq!(sliced, whole);
+    let whole = ids();
+    assert!(whole.len() > 1);
+    h.query("zebra").await;
     *h.shared().slice.write() = Duration::ZERO;
+    h.query("filler 1").await;
+    until(|| ids() == whole).await;
     h.query("filler").await;
     let g = h.query("zebra").await.generation;
-    ms(200).await;
-    assert!(h.sink.last().generation == g && h.sink.last().total == 1);
+    until(|| h.sink.last().generation == g && h.sink.last().total == 1).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
