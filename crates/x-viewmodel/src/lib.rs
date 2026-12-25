@@ -195,6 +195,10 @@ pub enum PaletteIntent {
     },
     /// Tab: 인자 입력으로 들어가거나 제목으로 완성한다 (FR-LAU-005).
     Complete,
+    /// ⌘(Ctrl)과 함께 누른 액션 키 (FR-LAU-060). 표시한 그대로다: `⇧C`, `⌫`.
+    Shortcut {
+        key: String,
+    },
     /// ⌘K
     ToggleActions,
     Back,
@@ -504,6 +508,10 @@ pub enum SettingsIntent {
         enabled: bool,
     },
     RevealConfig,
+    /// 단축키 칸이 누른 조합을 받기 시작했거나 마쳤다 (FR-CMD-020).
+    RecordShortcut {
+        on: bool,
+    },
     Close,
 }
 

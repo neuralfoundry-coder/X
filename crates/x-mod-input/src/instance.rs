@@ -11,20 +11,19 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use x_core::bus::CoreEvent;
 use x_core::input_store::DeviceRecord;
+use x_core::{ArgValue, Origin, Undo};
 use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance};
-use x_core::{Origin, Undo};
 use x_i18n::LocalizedText;
 use x_pal::input::{Chord, HookMsg, Key, Mods, ScrollDirection};
 use x_pal::{DeviceClass, Display, InputDevice, OsKind, PalResult, SystemEvent, WindowEvent};
 use x_viewmodel::{ActionVm, HudKind, HudVm};
 
 use crate::action::{Action, ButtonValue, PressMode, assignable, validate_buttons};
-use crate::config::{
-    Acceleration, Fullscreen, InputConfig, Invalid, Overlay, PointerPatch, PointerSpeed, ScrollPatch, Skipped,
-};
+use crate::config::{Fullscreen, InputConfig, Invalid, Overlay, Skipped};
 use crate::pointer::{PointerPlan, apply_pointer, restore_pointer};
 use crate::scheme::{Bucket, DEFAULT_SCHEME, Environment, Registry, Situation, compile, pointer_values, resolve};
 use crate::synth::{Synth, SynthMsg};
+use crate::write::{self, Edit};
 use crate::{MODULE_ID, SIGNAL_MOUSE, SIGNAL_STATE, STATE_OVERLAY, STATE_SAFETY};
 
 /// 같은 이벤트를 바꾸는 앱 (§11).
@@ -73,7 +72,10 @@ enum Event {
 
 struct State {
     base: InputConfig,
+    /// `base`를 읽어 낸 설정 구획. 커맨드가 고칠 값을 여기서 찾는다.
+    raw: toml::Value,
     skipped: Vec<Skipped>,
+    /// 예전 판이 상태 저장소에 둔 값. 설정 파일로 옮기면 비운다.
     overlay: Overlay,
     /// `input.transform.toggle`의 실행 상태. 설정 파일과 무관하다.
     enabled: bool,
@@ -111,6 +113,8 @@ struct Inner {
     alive: AtomicBool,
     /// 다시 컴파일하고 적용하는 일을 한 번에 하나만 한다.
     gate: tokio::sync::Mutex<()>,
+    /// 설정을 읽고 고쳐 쓰는 일을 한 번에 하나만 한다. `gate`보다 먼저 잡는다.
+    writes: tokio::sync::Mutex<()>,
 }
 
 pub(crate) struct InputInstance {
@@ -137,8 +141,8 @@ impl InputInstance {
             _ if ctx.env.input.bypassed() => SafetyState::Bypassed,
             _ => SafetyState::Normal,
         };
-        if safety == SafetyState::Bypassed {
-            // 재시작 뒤에도 해제 상태로 뜬다 (§8.5).
+        if safety != SafetyState::Normal {
+            // 재시작 뒤에도 해제·차단 상태로 뜬다 (§8.5).
             ctx.env.input.force_bypass();
         }
         if let Err(e) = ctx.env.input.set_emergency_combo(base.safety.bypass) {
@@ -153,6 +157,7 @@ impl InputInstance {
             state: Mutex::new(State {
                 os_natural: base.os_natural(os),
                 base,
+                raw: ctx.config.clone(),
                 skipped,
                 overlay,
                 enabled: true,
@@ -173,6 +178,7 @@ impl InputInstance {
             active_app: Mutex::new(None),
             alive: AtomicBool::new(true),
             gate: tokio::sync::Mutex::new(()),
+            writes: tokio::sync::Mutex::new(()),
             ctx,
         });
 
@@ -263,6 +269,16 @@ impl InputInstance {
         }
         inner.warn_skipped();
         inner.warn_other_tools().await;
+        if inner.state.lock().overlay != Overlay::default() {
+            // 시작이 끝나야 설정 변경 알림을 받을 수 있으므로 기다리지 않는다.
+            let me = inner.clone();
+            inner.ctx.tasks.spawn(async move {
+                let _writing = me.writes.lock().await;
+                if let Err(e) = me.migrate_overlay().await {
+                    tracing::warn!(error = %e, "예전 입력 설정을 설정 파일로 옮기지 못함");
+                }
+            });
+        }
         Ok(Arc::new(InputInstance { inner }))
     }
 }
@@ -437,6 +453,8 @@ impl Inner {
         }
         tracing::warn!("입력 훅이 반복해서 끊겨 변환을 멈춤");
         self.set_safety(SafetyState::Tripped);
+        // 비상 해제와 같은 경로로 단축키 가로채기와 창 드래그까지 모두 멈춘다 (§8.5).
+        self.ctx.env.input.force_bypass();
         if let Err(e) = self.rebuild().await {
             tracing::debug!(error = %e, "자동 차단 후 재구성 실패");
         }
@@ -605,36 +623,79 @@ impl Inner {
         Ok(())
     }
 
-    fn persist_overlay(&self) {
-        let v = serde_json::to_value(&self.state.lock().overlay).unwrap_or(Value::Null);
-        self.ctx.env.state.set(MODULE_ID, STATE_OVERLAY, v);
+    /// 설정 파일에 적는다. 코어가 `on_config_changed`로 다시 알린다.
+    async fn write_config(&self, key: &[String], value: &toml::Value) -> Result<(), CommandError> {
+        let inv = Invocation::new("settings.config.set", Origin::Internal)
+            .with_arg("key", ArgValue::Str(format!("{MODULE_ID}.{}", key.join("."))))
+            .with_arg("value", ArgValue::Str(value.to_string()));
+        self.ctx.env.invoker.invoke(inv).await.map(|_| ())
+    }
+
+    /// 고칠 것을 설정 파일에 적고 되돌리는 일을 낸다. 적거나 적용하지 못하면 원래 값으로 돌려놓는다.
+    async fn commit(&self, edits: &[Edit]) -> Result<Vec<Edit>, CommandError> {
+        let before = self.state.lock().raw.clone();
+        let mut after = before.clone();
+        let (undo, keys) = write::apply(&mut after, edits);
+        let mut res = Ok(());
+        let mut done = Vec::new();
+        for key in &keys {
+            res = self.write_config(key, &write::value_at(&after, key)).await;
+            if res.is_err() {
+                break;
+            }
+            done.push(key);
+        }
+        if res.is_ok() {
+            res = self.rebuild().await.map_err(CommandError::from);
+        }
+        if let Err(e) = res {
+            for key in done {
+                let _ = self.write_config(key, &write::value_at(&before, key)).await;
+            }
+            return Err(e);
+        }
+        Ok(undo)
+    }
+
+    /// 상태 저장소에 남은 옛 값을 설정 파일로 옮긴다. 남겨 두면 설정 창에서 바꾼 값을 계속 덮는다. `writes`를 잡고 부른다.
+    async fn migrate_overlay(&self) -> Result<(), CommandError> {
+        let (edits, before) = {
+            let s = self.state.lock();
+            if s.overlay == Overlay::default() {
+                return Ok(());
+            }
+            (write::migrate(&s.raw, &s.base, &s.overlay), s.raw.clone())
+        };
+        self.commit(&edits).await?;
+        {
+            let mut s = self.state.lock();
+            // 시작하는 중이면 변경 알림이 오지 않는다. 적은 값을 직접 반영한다.
+            if s.raw == before {
+                write::apply(&mut s.raw, &edits);
+                if let Ok((base, _)) = InputConfig::parse(&s.raw, self.ctx.platform().os) {
+                    s.base = base;
+                }
+            }
+            s.overlay = Overlay::default();
+        }
+        self.ctx.env.state.remove(MODULE_ID, STATE_OVERLAY);
+        Ok(())
     }
 
     /// 커맨드로 설정을 바꾸고 되돌리기를 만든다.
-    async fn change_overlay(
+    async fn change_config(
         self: &Arc<Self>,
-        f: impl FnOnce(&mut Overlay, &InputConfig) -> Result<(), CommandError>,
+        f: impl FnOnce(&State) -> Result<Vec<Edit>, CommandError>,
         feedback: Feedback,
     ) -> CmdResult {
-        let prev = {
-            let mut s = self.state.lock();
-            let (eff, _) = s.effective();
-            let mut ov = s.overlay.clone();
-            f(&mut ov, &eff)?;
-            std::mem::replace(&mut s.overlay, ov)
-        };
-        if let Err(e) = self.rebuild().await {
-            // 적용하지 못한 값은 남기지 않는다.
-            self.state.lock().overlay = prev;
-            let _ = self.rebuild().await;
-            return Err(e.into());
-        }
-        self.persist_overlay();
+        let _writing = self.writes.lock().await;
+        self.migrate_overlay().await?;
+        let edits = f(&self.state.lock())?;
+        let undo = self.commit(&edits).await?;
         let me = self.clone();
         Ok(Done::ok().feedback(feedback).undo(Undo::new("input.undo.settings", move || async move {
-            me.state.lock().overlay = prev;
-            me.persist_overlay();
-            me.rebuild().await.map_err(CommandError::from)
+            let _writing = me.writes.lock().await;
+            me.commit(&undo).await.map(|_| ())
         })))
     }
 
@@ -707,11 +768,8 @@ impl Inner {
                 };
                 let new = on.unwrap_or(!current);
                 let key = if new { "input.feedback.smooth_on" } else { "input.feedback.smooth_off" };
-                self.change_overlay(
-                    move |ov, _| {
-                        scroll_patch(ov, scheme).smooth = Some(new);
-                        Ok(())
-                    },
+                self.change_config(
+                    move |_| Ok(vec![Edit::new(scheme.as_deref(), &["scroll", "smooth"], new.into())]),
                     Feedback::success("icon.input.smooth", key),
                 )
                 .await
@@ -719,13 +777,11 @@ impl Inner {
             "input.direction.set" => {
                 let scheme = self.check_scheme(inv.str_arg("scheme"))?;
                 let raw = inv.str_arg("direction").unwrap_or("system");
-                let dir: ScrollDirection = serde_json::from_value(json!(raw))
+                serde_json::from_value::<ScrollDirection>(json!(raw))
                     .map_err(|_| CommandError::invalid("direction", "error.arg.type"))?;
-                self.change_overlay(
-                    move |ov, _| {
-                        scroll_patch(ov, scheme).direction = Some(dir);
-                        Ok(())
-                    },
+                let edit = Edit::new(scheme.as_deref(), &["scroll", "direction"], raw.into());
+                self.change_config(
+                    move |_| Ok(vec![edit]),
                     Feedback::success("icon.input.direction", "input.feedback.direction_set"),
                 )
                 .await
@@ -737,16 +793,12 @@ impl Inner {
                 if speed.is_none() && accel.is_none() {
                     return Err(CommandError::invalid("speed", "input.error.nothing_to_set"));
                 }
-                self.change_overlay(
-                    move |ov, _| {
-                        let p = pointer_patch(ov, scheme);
-                        if let Some(v) = speed {
-                            p.speed = Some(PointerSpeed::Value(v.clamp(0.0, 1.0)));
-                        }
-                        if let Some(a) = accel {
-                            p.acceleration = Some(if a { Acceleration::On } else { Acceleration::Off });
-                        }
-                        Ok(())
+                self.change_config(
+                    move |_| {
+                        let set = |k, v| Edit::new(scheme.as_deref(), &["pointer", k], v);
+                        let speed = speed.map(|v| set("speed", v.clamp(0.0, 1.0).into()));
+                        let accel = accel.map(|a| set("acceleration", if a { "on" } else { "off" }.into()));
+                        Ok(speed.into_iter().chain(accel).collect())
                     },
                     Feedback::success("icon.input.pointer", "input.feedback.pointer_set"),
                 )
@@ -766,11 +818,8 @@ impl Inner {
                 let new = on.unwrap_or(!current);
                 let key = if new { "input.feedback.scheme_on" } else { "input.feedback.scheme_off" };
                 let text = LocalizedText::new(key).arg("name", &name);
-                self.change_overlay(
-                    move |ov, _| {
-                        ov.scheme_enabled.insert(name, new);
-                        Ok(())
-                    },
+                self.change_config(
+                    move |s| Ok(vec![write::scheme_enabled(&s.raw, &name, new)]),
                     Feedback::success("icon.input.scheme", text),
                 )
                 .await
@@ -785,11 +834,8 @@ impl Inner {
                 };
                 let key = if excepted { "input.feedback.exception_removed" } else { "input.feedback.exception_added" };
                 let text = LocalizedText::new(key).arg("app", &app);
-                self.change_overlay(
-                    move |ov, _| {
-                        ov.exceptions.insert(app, !excepted);
-                        Ok(())
-                    },
+                self.change_config(
+                    move |s| Ok(write::exceptions(&s.base, &[(app, !excepted)].into())),
                     Feedback::success("icon.input.exception", text),
                 )
                 .await
@@ -828,20 +874,18 @@ impl Inner {
                 // 주 클릭 보호, 순환, 읽을 수 없는 값은 저장하지 않는다 (FR-INP-054).
                 let reject = |arg: &str, e: Invalid| CommandError::invalid(arg, e.key);
                 assignable(&button).map_err(|e| reject("button", e))?;
-                self.change_overlay(
-                    move |ov, eff| {
-                        let (all, own) = match &scheme {
-                            None => (Some(&eff.default.buttons), &mut ov.default_buttons),
-                            Some(n) => (
-                                eff.scheme.iter().find(|s| &s.name == n).map(|s| &s.buttons),
-                                ov.scheme_buttons.entry(n.clone()).or_default(),
-                            ),
+                self.change_config(
+                    move |s| {
+                        let own = match &scheme {
+                            None => Some(&s.base.default.buttons),
+                            Some(n) => s.base.scheme.iter().find(|s| &s.name == n).map(|s| &s.buttons),
                         };
-                        let mut merged = all.cloned().unwrap_or_default();
+                        let mut merged = own.cloned().unwrap_or_default();
                         merged.insert(button.clone(), value.clone());
                         validate_buttons(&merged, os).map_err(|e| reject("action", e))?;
-                        own.insert(button, value);
-                        Ok(())
+                        let v = toml::Value::try_from(&value)
+                            .map_err(|_| CommandError::invalid("action", "input.invalid.action"))?;
+                        Ok(vec![Edit::new(scheme.as_deref(), &["buttons", &button], v)])
                     },
                     Feedback::success("icon.input", "input.feedback.button_set"),
                 )
@@ -951,20 +995,6 @@ fn label(s: &State) -> &'static str {
     }
 }
 
-fn scroll_patch(ov: &mut Overlay, scheme: Option<String>) -> &mut ScrollPatch {
-    match scheme {
-        None => &mut ov.default_scroll,
-        Some(n) => ov.scheme_scroll.entry(n).or_default(),
-    }
-}
-
-fn pointer_patch(ov: &mut Overlay, scheme: Option<String>) -> &mut PointerPatch {
-    match scheme {
-        None => &mut ov.default_pointer,
-        Some(n) => ov.scheme_pointer.entry(n).or_default(),
-    }
-}
-
 #[async_trait]
 impl ModuleInstance for InputInstance {
     async fn handle(&self, inv: Invocation) -> CmdResult {
@@ -986,6 +1016,7 @@ impl ModuleInstance for InputInstance {
         {
             let mut s = self.inner.state.lock();
             s.base = cfg;
+            s.raw = config.clone();
             s.skipped = skipped;
         }
         self.inner.warn_skipped();

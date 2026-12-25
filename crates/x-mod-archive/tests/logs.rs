@@ -1,5 +1,6 @@
 //! 암호가 로그·화면·결과 어디에도 남지 않는지 실제로 모아서 본다 (FR-ARC-058, specs/04 §13).
 //! 로그 받는 쪽은 프로세스 전체의 것이라 시험 하나만 둔다.
+#![cfg(unix)]
 
 #[path = "../../x-archive/tests/common/mod.rs"]
 mod common;

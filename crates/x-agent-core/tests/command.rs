@@ -2,19 +2,26 @@
 
 mod support;
 
-use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::time::Duration;
 
 use serde_json::json;
 use support::*;
 use x_control::ControlClient;
-use x_core::{CommandError, Origin, OutcomeStatus};
+use x_core::Origin;
+#[cfg(unix)]
+use x_core::{CommandError, OutcomeStatus};
+#[cfg(unix)]
+use x_pal::ProcessIdentity;
 use x_pal::input::{Decision, Key, Mods, RawEvent};
-use x_pal::{KeyLayout, ProcessIdentity, WindowId};
+use x_pal::{KeyLayout, WindowId};
 use x_pal_fake::{Fake, Profile};
 use x_viewmodel::*;
 
+/// 셸 스크립트를 쓰는 시험은 유닉스에서만 돈다. Windows에는 실행 권한과 `#!`가 없다.
+#[cfg(unix)]
 fn script(d: &x_config::Dirs, name: &str, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
     let dir = d.config.join("scripts");
     std::fs::create_dir_all(&dir).unwrap();
     let p = dir.join(name);
@@ -29,6 +36,7 @@ fn press(f: &Fake, key: Key, mods: Mods) -> Decision {
 const MOD: fn() -> Mods = || Mods::CTRL | Mods::ALT;
 
 /// FR-CMD-052: 처음에는 내용을 보여 주고 묻는다. 파일이 바뀌면 다시 묻는다.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_052_script_trust_follows_content() {
     let d = dirs("trust");
@@ -57,6 +65,7 @@ async fn fr_cmd_052_script_trust_follows_content() {
 }
 
 /// 확인 표식만으로는 스크립트를 신뢰한 것이 되지 않는다. 허용 창이 떠 있는 동안 바뀐 내용도 실행하지 않는다.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_052_confirm_is_not_trust() {
     let d = dirs("swap");
@@ -72,6 +81,7 @@ async fn fr_cmd_052_confirm_is_not_trust() {
 }
 
 /// FR-CMD-050, 051: 검색·다시 읽기, 출력 방식, 실패 사유.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_051_script_outputs() {
     let d = dirs("outputs");
@@ -104,6 +114,7 @@ async fn fr_cmd_051_script_outputs() {
 }
 
 /// FR-CMD-034, 045: 제어 API의 진행 알림과 취소, 모르는 클라이언트의 승인.
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn fr_cmd_034_045_control_api() {
     let d = dirs("api");
@@ -485,6 +496,9 @@ async fn fr_set_070_control_api_bundles() {
     let d = dirs("apibundle");
     std::fs::write(d.config.join("config.toml"), "[window]\ngap = 6\n").unwrap();
     let r = start_with(Fake::new(Profile::Macos), d, |o| o.control_api = true).await;
+    // `xctl`로 부른 것이다. 다른 프로그램은 fr_cmd_042_outside_path_is_shown_and_always_asked가 본다.
+    let me = ProcessIdentity { path: "/usr/local/bin/xctl".into(), own_cli: true };
+    r.fake.with(|w| w.host.processes.insert(std::process::id() as i32, me));
     r.a.set_import_for_test(&r.dirs.data, std::sync::Arc::new(x_import::handle));
     let sock = r.dirs.control_socket();
     let call = |method: &'static str, p: serde_json::Value| {
@@ -598,6 +612,8 @@ async fn fr_cmd_061_065_tiles_and_automation_line() {
     r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
     assert_eq!(r.rec.panel_vm().automation, "");
     let has = |vm: &PanelVm| vm.tiles.iter().any(|t| t.id == "power.awake");
+    // 모듈은 부팅이 끝난 뒤에도 타일을 낸다.
+    settle().await;
     assert!(has(&r.rec.panel_vm()));
     let _ = r.run("window.snap.maximize", json!({}), Origin::Rule("회의".into())).await;
     settle().await;

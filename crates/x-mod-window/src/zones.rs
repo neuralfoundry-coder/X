@@ -217,7 +217,7 @@ pub fn build_zone_table(
     let mut b = Builder { cfg, zones: Vec::new() };
     for d in displays {
         b.edges(d, displays);
-        if let Some(set) = active.get(&d.id).and_then(|n| cfg.zone_set(n)) {
+        if let Some(set) = cfg.active_zone_set(active, &d.id) {
             b.zone_set(d.work_area, set);
         }
     }
@@ -299,21 +299,21 @@ mod tests {
         assert_eq!(at(3199, 540).map(|z| z.dwell_ms), Some(0));
     }
 
-    /// FR-WIN-040, 064: 영역은 세트가 활성인 디스플레이에만 있고, 경계에서는 두 영역을 합친다.
+    /// FR-WIN-040, 064: 하나뿐인 세트는 끄지 않은 디스플레이에 있고, 경계에서는 두 영역을 합친다.
     #[test]
     fn fr_win_064_boundary_merges_two_zones() {
         let set =
             ZoneSet { name: "s".into(), columns: 4, rows: 2, zones: vec![[0, 0, 1, 2], [1, 0, 3, 1], [1, 1, 3, 1]] };
         let cfg = WindowConfig { zone_sets: vec![set], gaps: Gaps { inner: 8, outer: 8 }, ..Default::default() };
         let d = [display("a", Rect::new(0, 0, 1920, 1080), true), display("b", Rect::new(1920, 0, 1920, 1080), false)];
-        let active = HashMap::from([(DisplayId("a".into()), "s".to_string())]);
+        let active = HashMap::from([(DisplayId("b".into()), String::new())]);
         let t = build_zone_table(1, &d, &cfg, &active);
         let label = |x, y| hit(&t, Layer::ZoneSet, x, y).map(|z| z.label.clone());
         assert_eq!(label(200, 500), Some(ZoneLabel::Zones(vec![1])));
         assert_eq!(label(1000, 200), Some(ZoneLabel::Zones(vec![2])));
         assert_eq!(label(485, 200), Some(ZoneLabel::Zones(vec![1, 2])));
         assert_eq!(label(1000, 555), Some(ZoneLabel::Zones(vec![2, 3])));
-        assert_eq!(label(2500, 500), None, "세트를 켜지 않은 디스플레이");
+        assert_eq!(label(2500, 500), None, "세트를 끈 디스플레이");
         let m = hit(&t, Layer::ZoneSet, 1000, 555).unwrap();
         assert_eq!(m.position, Position::Grid(GridSpan::new(4, 2, 1, 0, 3, 2)));
         assert_eq!(m.preview.right(), 1920 - 8);

@@ -1,12 +1,11 @@
 //! 원본을 에이전트에게서 묶음으로 받는다 (FR-ARC-040). 한 묶음만 들고 있으므로 원본이 많아도 핸들이 늘지 않는다.
 
 use std::fs::File;
-use std::os::fd::{AsFd, OwnedFd};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use x_ipc::Sender;
 use x_ipc::archive::{FromWorker, SOURCE_BATCH, SourceInfo, SourceKind};
+use x_ipc::{Handle, Sender};
 
 use crate::entry::{Error, Result};
 
@@ -16,13 +15,13 @@ pub struct Source {
     pub name: String,
     pub kind: SourceKind,
     /// `kind`가 `Handle`일 때만 있다.
-    pub fd: Option<OwnedFd>,
+    pub fd: Option<Handle>,
 }
 
 pub type Batch = Vec<Source>;
 
 /// 메시지와 딸려 온 핸들을 짝짓는다. 핸들 수는 [`handles`]와 같아야 한다.
-pub fn pair(infos: Vec<SourceInfo>, fds: Vec<OwnedFd>) -> Batch {
+pub fn pair(infos: Vec<SourceInfo>, fds: Vec<Handle>) -> Batch {
     let mut fds = fds.into_iter();
     infos
         .into_iter()
@@ -47,7 +46,7 @@ pub struct Feed {
 }
 
 impl Feed {
-    pub fn held(name: &str, fds: Vec<OwnedFd>) -> Self {
+    pub fn held(name: &str, fds: Vec<Handle>) -> Self {
         let all: Vec<_> = fds
             .into_iter()
             .map(|fd| Arc::new(Source { name: name.into(), kind: SourceKind::Handle, fd: Some(fd) }))
@@ -92,7 +91,7 @@ impl Feed {
     pub fn files(&self) -> Result<Vec<File>> {
         (0..self.count)
             .map(|i| match &self.get(i)?.fd {
-                Some(fd) => Ok(File::from(fd.as_fd().try_clone_to_owned()?)),
+                Some(fd) => Ok(File::from(fd.try_clone()?)),
                 None => Err(Error::corrupt("source kind")),
             })
             .collect()

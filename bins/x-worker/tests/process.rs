@@ -1,4 +1,5 @@
-//! 진짜 프로세스로 돌리는 종단 시험과 샌드박스 시험 (FR-ARC-070, 071).
+//! 진짜 프로세스로 돌리는 종단 시험과 샌드박스 시험 (FR-ARC-070, 071). Windows는 `windows.rs`.
+#![cfg(unix)]
 
 use std::fs::File;
 use std::io::{Read, Write};
@@ -23,7 +24,7 @@ fn assert_own_build() {
 
 fn start(kind: JobKind, sources: &[PathBuf], staging: Option<&Path>) -> (WorkerProcess, x_ipc::Sender, Rx) {
     assert_own_build();
-    let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false).unwrap();
+    let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false, false).unwrap();
     tx.send(&ToWorker::Hello { version: PROTOCOL_VERSION }).unwrap();
     assert!(matches!(rx.recv().unwrap(), FromWorker::Hello { version: PROTOCOL_VERSION }));
     let give = match &kind {
@@ -263,7 +264,7 @@ fn killing_the_worker_closes_the_channel() {
 
 #[test]
 fn bad_hello_is_refused() {
-    let (mut p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), true).unwrap();
+    let (mut p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), true, false).unwrap();
     tx.send(&ToWorker::Hello { version: 999 }).unwrap();
     assert!(rx.recv::<FromWorker>().is_err());
     assert!(!p.finish(Duration::from_secs(5)));
@@ -309,7 +310,7 @@ fn sandbox_probe() {
     let port = std::env::var("X_PROBE_PORT").unwrap();
     // 격리 전에 연 핸들은 계속 쓸 수 있다.
     let mut held = File::open(root.join("outside.txt")).unwrap();
-    let r = enter(&Access { write: vec![root.join("staging")], read: vec![], images: false }).unwrap();
+    let r = enter(&Access { write: vec![root.join("staging")], ..Access::default() }).unwrap();
     assert_eq!(r, Isolation::Isolated("sandbox_init"));
 
     let mut s = String::new();
@@ -331,7 +332,7 @@ fn sandbox_probe() {
     assert!(std::net::UdpSocket::bind("127.0.0.1:0").and_then(|u| u.send_to(b"x", "127.0.0.1:9")).is_err(), "UDP");
     assert!(Command::new("/usr/bin/true").status().is_err(), "프로세스 실행");
     // 다시 넓힐 수 없다.
-    assert!(enter(&Access { write: vec!["/".into()], read: vec![], images: false }).is_err(), "격리 풀기");
+    assert!(enter(&Access { write: vec!["/".into()], ..Access::default() }).is_err(), "격리 풀기");
     println!("probe ok");
 }
 
@@ -350,7 +351,7 @@ struct Real;
 impl x_ipc::launch::Launcher for Real {
     fn launch(&self, background: bool) -> std::io::Result<x_ipc::launch::Link> {
         assert_own_build();
-        let (p, tx, rx) = WorkerProcess::spawn(Path::new(EXE), background)?;
+        let (p, tx, rx) = WorkerProcess::spawn(Path::new(EXE), background, false)?;
         Ok(x_ipc::launch::Link { tx, rx, worker: Box::new(p) })
     }
 }

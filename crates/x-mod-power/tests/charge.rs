@@ -369,6 +369,56 @@ async fn fr_pwr_050_ignored_write_is_reported() {
     assert_eq!(key(r.limit(90, Origin::Panel).await), "power.charge.not_applied");
 }
 
+/// FR-PWR-053: 원래 상한을 읽지 못했으면 100%로 짐작하지 않는다. 바꿀 때 알리고, 끄거나 지워도 쓰지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_053_unknown_original_is_never_guessed() {
+    let blind = || {
+        let f = plugged(70.0, 85);
+        f.with(|w| drop(w.caps.insert("charge_read", Capability::unsupported("t"))));
+        f
+    };
+    // 설정에서 끈다.
+    let r = boot(blind(), ON, None, false).await;
+    assert_eq!(r.writes(), vec![80]);
+    assert_eq!(r.te.store.entries("power")[0].original, Value::Null, "모름으로 적는다");
+    assert_eq!(r.titles(), ["원래 충전 상한을 알 수 없음"]);
+    r.m.on_config_changed(&toml::from_str("[charge]\nenabled = false\n").unwrap()).await.unwrap();
+    settle().await;
+    assert_eq!(r.writes(), vec![80], "임의의 값을 쓰지 않는다");
+    assert!(r.te.store.entries("power").is_empty());
+    assert_eq!(r.titles().last().unwrap(), "충전 상한을 되돌리지 않음");
+    // 커맨드로 되돌린다.
+    let r = boot(blind(), ON, None, false).await;
+    let d = r.run("power.charge.restore-default", Origin::Panel).await.unwrap();
+    assert_eq!((d.feedback.unwrap().text.key.as_str(), r.writes()), ("power.charge.kept", vec![80]));
+    // 모듈을 지운다.
+    let store = Arc::new(MemoryStore::default());
+    let r = boot(blind(), ON, Some(store.clone()), false).await;
+    r.m.stop().await;
+    let rc =
+        RecoveryContext { module: "power", platform: r.fake.platform(), ledger: store.clone(), state: store.clone() };
+    PowerModule.recover(rc, RecoveryReason::Uninstall).await.unwrap();
+    assert_eq!(r.writes(), vec![80]);
+    assert!(store.entries("power").is_empty());
+}
+
+/// FR-PWR-046: 규칙이 겹치면 나중에 적용된 것이 아니라 우선순위가 높은 규칙의 상한이 이긴다 (§8.4).
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_046_higher_priority_rule_wins() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let rule = |id: &str, limit, priority| {
+        let mut i =
+            Invocation::new("power.charge.set-limit", Origin::Rule(id.into())).with_arg("limit", ArgValue::Int(limit));
+        i.context.rule_priority = priority;
+        r.m.handle(i)
+    };
+    let high = rule("desk", 90, 10).await.unwrap();
+    rule("trip", 95, 1).await.unwrap();
+    assert_eq!(r.os(), 90);
+    (high.undo.unwrap().run)().await.unwrap();
+    assert_eq!(r.os(), 95, "끝나면 남은 규칙의 것이 된다");
+}
+
 /// 되돌릴 값을 백엔드가 받지 못하면 처음부터 바꾸지 않는다.
 #[tokio::test(start_paused = true)]
 async fn no_write_without_a_way_back() {

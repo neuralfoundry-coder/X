@@ -4,12 +4,9 @@ use std::collections::HashMap;
 use std::fs::File;
 use std::io::{self, BufWriter, Cursor, Read, Seek, Write};
 use std::num::NonZeroU64;
-use std::os::fd::{AsFd, OwnedFd};
-use std::os::unix::ffi::OsStrExt;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, fstat, openat, readlinkat, statat};
 use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderConfiguration, EncoderMethod, Password};
 use x_ipc::archive::{CreateFormat, CreateOpts, Preset, Problem, Reason, Report, SourceKind, numbered_name};
@@ -21,6 +18,7 @@ use crate::formats::zipwrite::{Item as ZipItem, ZipWriter};
 use crate::input::Control;
 use crate::output::{SplitOut, wipe};
 use crate::policy::normalize;
+use crate::sys::{self, FileId, Handle};
 
 /// 이미 압축된 파일 종류 (FR-ARC-044).
 const COMPRESSED: &[&str] = &[
@@ -92,9 +90,9 @@ struct Walk<'a> {
     ctl: &'a Control,
     items: Vec<Item>,
     problems: Vec<Problem>,
-    /// 지금 내려와 있는 폴더들의 (장치, inode). 링크를 따라갈 때만 채운다.
-    above: Vec<(u64, u64)>,
-    linked: HashMap<(u64, u64), u32>,
+    /// 지금 내려와 있는 폴더들의 정체. 링크를 따라갈 때만 채운다.
+    above: Vec<FileId>,
+    linked: HashMap<FileId, u32>,
 }
 
 /// 원본들을 훑어 넣을 항목을 정한다. 읽을 수 없는 것은 적고 넘어간다 (FR-ARC-050).
@@ -142,15 +140,12 @@ impl Walk<'_> {
         OURS.iter().any(|p| last.starts_with(p)) || self.opts.exclude.iter().any(|p| glob(p, name))
     }
 
-    /// 링크를 따라 이 폴더에 들어가도 되는가.
-    fn enter(&mut self, root: &OwnedFd, rel: &[u8], id: (u64, u64)) -> bool {
+    /// 링크(정션 포함)를 따라 이 폴더에 들어가도 되는가.
+    fn enter(&mut self, root: &Handle, rel: &[u8], id: FileId) -> bool {
         if self.above.contains(&id) {
             return false;
         }
-        let link = !rel.is_empty()
-            && statat(root, rel, AtFlags::SYMLINK_NOFOLLOW)
-                .is_ok_and(|s| FileType::from_raw_mode(s.st_mode) == FileType::Symlink);
-        if !link {
+        if rel.is_empty() || sys::stat(root, rel, false).is_ok_and(|s| s.kind == sys::Kind::Dir) {
             return true;
         }
         let n = self.linked.entry(id).or_default();
@@ -158,35 +153,32 @@ impl Walk<'_> {
         *n <= MAX_REVISIT
     }
 
-    fn visit(&mut self, root: &OwnedFd, index: usize, rel: Vec<u8>, name: String, depth: usize) -> Result<()> {
+    fn visit(&mut self, root: &Handle, index: usize, rel: Vec<u8>, name: String, depth: usize) -> Result<()> {
         self.ctl.check()?;
         if self.excluded(&name) {
             return Ok(());
         }
-        let flags = if self.opts.follow_symlinks { AtFlags::empty() } else { AtFlags::SYMLINK_NOFOLLOW };
-        let st = if rel.is_empty() { fstat(root) } else { statat(root, &rel[..], flags) };
-        let Ok(st) = st else {
+        let Ok(st) = sys::stat(root, &rel, self.opts.follow_symlinks) else {
             self.unreadable(name);
             return Ok(());
         };
-        let what = match FileType::from_raw_mode(st.st_mode) {
-            FileType::RegularFile => What::File,
-            FileType::Directory => What::Dir,
-            FileType::Symlink => match readlinkat(root, &rel[..], Vec::new()) {
-                Ok(t) => What::Link(t.into_bytes()),
+        let what = match st.kind {
+            sys::Kind::File => What::File,
+            sys::Kind::Dir => What::Dir,
+            sys::Kind::Symlink => match sys::read_link(root, &rel) {
+                Ok(t) => What::Link(t),
                 Err(_) => {
                     self.unreadable(name);
                     return Ok(());
                 }
             },
-            _ => {
+            sys::Kind::Special => {
                 self.problems.push(Problem { name, reason: Reason::SpecialFile });
                 return Ok(());
             }
         };
         let is_dir = matches!(what, What::Dir);
-        let id = (st.st_dev as u64, st.st_ino);
-        if is_dir && self.opts.follow_symlinks && !self.enter(root, &rel, id) {
+        if is_dir && self.opts.follow_symlinks && !self.enter(root, &rel, st.id) {
             self.problems.push(Problem { name, reason: Reason::LinkLoop });
             return Ok(());
         }
@@ -194,10 +186,10 @@ impl Walk<'_> {
             name: name.clone(),
             root: index,
             rel: rel.clone(),
-            size: if is_dir { 0 } else { st.st_size.max(0) as u64 },
+            size: if is_dir { 0 } else { st.size },
             what,
-            mode: st.st_mode as u32,
-            mtime: st.st_mtime,
+            mode: st.mode,
+            mtime: st.mtime,
         });
         if !is_dir {
             return Ok(());
@@ -206,25 +198,12 @@ impl Walk<'_> {
             self.unreadable(name);
             return Ok(());
         }
-        let list = (|| {
-            let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-            let path: &[u8] = if rel.is_empty() { b"." } else { &rel };
-            let d = Dir::new(openat(root, path, flags, Mode::empty())?)?;
-            let mut v: Vec<Vec<u8>> = Vec::new();
-            for e in d {
-                let n = e?.file_name().to_bytes().to_vec();
-                if n != b"." && n != b".." {
-                    v.push(n);
-                }
-            }
-            v.sort();
-            Ok::<_, rustix::io::Errno>(v)
-        })();
-        let Ok(list) = list else {
+        let Ok(mut list) = sys::list(root, &rel) else {
             self.unreadable(name);
             return Ok(());
         };
-        self.above.push(id);
+        list.sort();
+        self.above.push(st.id);
         for n in list {
             let mut r = rel.clone();
             if !r.is_empty() {
@@ -273,15 +252,8 @@ struct Job<'a> {
 fn open(feed: &Feed, it: &Item, follow: bool, ctl: &Arc<Control>) -> io::Result<Source> {
     let root = feed.get(it.root).map_err(carry)?;
     let root = root.fd.as_ref().ok_or(io::ErrorKind::NotFound)?;
-    let mut file = if it.rel.is_empty() {
-        File::from(root.as_fd().try_clone_to_owned()?)
-    } else {
-        let mut flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
-        if !follow {
-            flags |= OFlags::NOFOLLOW;
-        }
-        File::from(openat(root, &it.rel[..], flags, Mode::empty())?)
-    };
+    let mut file =
+        if it.rel.is_empty() { File::from(root.try_clone()?) } else { sys::open_read(root, &it.rel, follow)? };
     // 훑은 뒤에 다른 것으로 바뀌었으면 넣지 않는다.
     if !file.metadata()?.is_file() {
         return Err(io::ErrorKind::InvalidInput.into());
@@ -316,7 +288,7 @@ impl Job<'_> {
 }
 
 /// 압축 파일을 만든다. 결과의 `rejected`에는 넣지 못한 원본이 들어 있다.
-pub fn create(feed: Feed, staging: Arc<OwnedFd>, opts: &CreateOpts, ctl: &Arc<Control>) -> Result<Report> {
+pub fn create(feed: Feed, staging: Arc<Handle>, opts: &CreateOpts, ctl: &Arc<Control>) -> Result<Report> {
     let (mut items, mut found) = walk(&feed, opts, ctl)?;
     let feed = Arc::new(feed);
     let part = if opts.format.supports_password() { opts.split_bytes } else { 0 };
@@ -658,7 +630,7 @@ fn tar(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64
         match (&it.what, src) {
             (What::Link(t), _) => {
                 h.set_entry_type(tar::EntryType::Symlink);
-                b.append_link(&mut h, &name, std::ffi::OsStr::from_bytes(t))?;
+                b.append_link(&mut h, &name, sys::os_str(t))?;
             }
             (What::File, Some(src)) => {
                 let size = src.file.metadata()?.len();

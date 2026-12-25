@@ -5,7 +5,6 @@
 
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom};
-use std::os::unix::fs::FileExt;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -209,7 +208,7 @@ impl Read for Input {
         let Some(p) = self.parts.get(i) else { return Ok(0) };
         let at = self.pos - p.start;
         let n = (buf.len() as u64).min(p.len - at) as usize;
-        let n = p.file.read_at(&mut buf[..n], p.skip + at)?;
+        let n = crate::sys::read_at(&p.file, &mut buf[..n], p.skip + at)?;
         self.pos += n as u64;
         Ok(n)
     }

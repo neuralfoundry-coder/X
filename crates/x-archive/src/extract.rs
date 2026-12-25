@@ -5,16 +5,10 @@
 
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::Write;
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::io::{self, ErrorKind, Write};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 
-use rustix::fs::{
-    AtFlags, FileType, Mode, OFlags, Timespec, Timestamps, fchmod, fstat, futimens, linkat, mkdirat, openat, statat,
-    symlinkat, unlinkat,
-};
-use rustix::io::Errno;
 use x_ipc::archive::{Collision, Limits, NameRules, Normalize, Problem, Question, Reason, Report};
 
 use crate::entry::{Error, Kind, RawEntry, Result};
@@ -22,6 +16,7 @@ use crate::formats::{Backend, Sink};
 use crate::input::Control;
 use crate::names::Codec;
 use crate::policy::{self, Item};
+use crate::sys::{self, FileId, Handle};
 
 /// 심볼릭 링크 대상의 최대 길이.
 const MAX_LINK: usize = 4096;
@@ -42,7 +37,7 @@ pub type Ask<'a> = &'a mut dyn FnMut(Question) -> Result<bool>;
 
 struct Extractor<'a> {
     /// 없으면 검사만 한다 (FR-ARC-018).
-    root: Option<&'a OwnedFd>,
+    root: Option<&'a Handle>,
     entries: &'a [RawEntry],
     items: &'a [Item],
     opts: &'a Options,
@@ -51,7 +46,7 @@ struct Extractor<'a> {
     accepted: bool,
     written: u64,
     /// 마지막으로 연 상위 폴더. 같은 폴더의 파일이 이어질 때 다시 열지 않는다.
-    parent: Option<(Vec<String>, OwnedFd)>,
+    parent: Option<(Vec<String>, Handle)>,
     out: Out,
     /// 심볼릭 링크 대상. 형식이 내용으로 저장하면 읽을 때 채운다.
     links: HashMap<usize, Vec<u8>>,
@@ -61,8 +56,8 @@ struct Extractor<'a> {
     actual: HashMap<usize, Vec<String>>,
     /// 폴더 경로 → 바꾼 이름. 파일 시스템이 먼저 만든 파일과 같은 이름으로 본 폴더다.
     aliases: HashMap<Vec<String>, String>,
-    /// 만든 파일의 inode → 항목. 덮어쓰기 정책에서 앞의 것을 찾는 데 쓴다.
-    inodes: HashMap<u64, usize>,
+    /// 만든 파일의 정체 → 항목. 덮어쓰기 정책에서 앞의 것을 찾는 데 쓴다.
+    inodes: HashMap<FileId, usize>,
     report: Report,
 }
 
@@ -85,11 +80,6 @@ enum Made<T> {
     Refused(Reason),
 }
 
-/// 이 이름만의 문제인가. 다른 항목은 계속 풀 수 있다.
-fn bad_name(e: Errno) -> bool {
-    matches!(e, Errno::ILSEQ | Errno::NAMETOOLONG | Errno::INVAL)
-}
-
 pub fn reason(e: &Error) -> Reason {
     match e {
         Error::Checksum => Reason::Checksum,
@@ -105,52 +95,26 @@ pub fn over(l: &Limits, archive_bytes: u64, written: u64) -> bool {
 }
 
 /// 권한: 소유자는 언제나 읽고 쓸 수 있고, 그룹·기타의 쓰기와 setuid·setgid·sticky는 뺀다 (FR-ARC-017, 076).
-fn file_mode(mode: Option<u32>) -> Mode {
+fn file_mode(mode: Option<u32>) -> u32 {
     let m = mode.filter(|m| m & 0o777 != 0).unwrap_or(0o644);
-    Mode::from_raw_mode((m & 0o755 | 0o600) as _)
-}
-
-fn times(t: i64) -> Timestamps {
-    let ts = Timespec { tv_sec: t, tv_nsec: 0 };
-    Timestamps { last_access: ts, last_modification: ts }
-}
-
-fn open_dir(at: BorrowedFd<'_>, name: &str) -> rustix::io::Result<OwnedFd> {
-    openat(at, name, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::empty())
+    m & 0o755 | 0o600
 }
 
 impl Extractor<'_> {
     /// 폴더를 만들며 내려가 핸들을 돌려준다.
-    fn dir(&mut self, root: &OwnedFd, parts: &[String]) -> Result<OwnedFd> {
+    fn dir(&mut self, root: &Handle, parts: &[String]) -> io::Result<Handle> {
         if let Some((p, fd)) = &self.parent
             && p == parts
         {
-            return Ok(fd.try_clone()?);
+            return fd.try_clone();
         }
         let mut at = root.try_clone()?;
         for (i, p) in parts.iter().enumerate() {
             let name = self.aliases.get(&parts[..=i]).unwrap_or(p).clone();
-            match mkdirat(&at, name.as_str(), Mode::from_raw_mode(0o755)) {
-                Ok(()) | Err(Errno::EXIST) => {}
-                Err(e) => return Err(e.into()),
-            }
-            at = match open_dir(at.as_fd(), &name) {
+            at = match sys::make_dir(&at, &name) {
                 // 파일 시스템이 같은 이름으로 보는 파일이 먼저 있다. 폴더 이름에 번호를 붙인다.
-                Err(Errno::NOTDIR | Errno::LOOP) => {
-                    let mut free = None;
-                    for n in 2..100_000 {
-                        let next = policy::numbered(p, n, self.opts.rules);
-                        match mkdirat(&at, next.as_str(), Mode::from_raw_mode(0o755)) {
-                            Ok(()) => {
-                                free = Some(next);
-                                break;
-                            }
-                            Err(Errno::EXIST) => {}
-                            Err(e) => return Err(e.into()),
-                        }
-                    }
-                    let next = free.ok_or(Errno::EXIST)?;
-                    let fd = open_dir(at.as_fd(), &next)?;
+                Err(e) if sys::not_a_dir(&e) => {
+                    let (next, fd) = self.free_dir(&at, p)?;
                     self.aliases.insert(parts[..=i].to_vec(), next);
                     fd
                 }
@@ -161,8 +125,19 @@ impl Extractor<'_> {
         Ok(at)
     }
 
-    fn split<'p>(&mut self, root: &OwnedFd, parts: &'p [String]) -> Result<(OwnedFd, &'p str)> {
-        let (last, dir) = parts.split_last().ok_or_else(|| Error::corrupt("empty path"))?;
+    fn free_dir(&self, at: &Handle, name: &str) -> io::Result<(String, Handle)> {
+        for n in 2..100_000 {
+            let next = policy::numbered(name, n, self.opts.rules);
+            match sys::create_dir(at, &next) {
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+                r => return r.map(|fd| (next, fd)),
+            }
+        }
+        Err(ErrorKind::AlreadyExists.into())
+    }
+
+    fn split<'p>(&mut self, root: &Handle, parts: &'p [String]) -> io::Result<(Handle, &'p str)> {
+        let (last, dir) = parts.split_last().ok_or(ErrorKind::InvalidData)?;
         Ok((self.dir(root, dir)?, last))
     }
 
@@ -180,31 +155,29 @@ impl Extractor<'_> {
     /// 만들기가 `EEXIST`로 실패하고, 그때 충돌 정책을 적용한다 (FR-ARC-015).
     fn make<T>(
         &mut self,
-        root: &OwnedFd,
+        root: &Handle,
         i: usize,
-        create: &mut dyn FnMut(&OwnedFd, &str) -> rustix::io::Result<T>,
+        create: &mut dyn FnMut(&Handle, &str) -> io::Result<T>,
     ) -> Result<Made<T>> {
         let items = self.items;
         let (dir, name) = match self.split(root, &items[i].parts) {
             Ok(x) => x,
-            Err(Error::Io(e)) if Errno::from_io_error(&e).is_some_and(bad_name) => {
-                return Ok(Made::Refused(Reason::NameInvalid));
-            }
-            Err(e) => return Err(e),
+            Err(e) if sys::bad_name(&e) => return Ok(Made::Refused(Reason::NameInvalid)),
+            Err(e) => return Err(e.into()),
         };
         match create(&dir, name) {
             Ok(v) => return Ok(Made::Yes(v)),
-            Err(Errno::EXIST) => {}
-            Err(e) if bad_name(e) => return Ok(Made::Refused(Reason::NameInvalid)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
+            Err(e) if sys::bad_name(&e) => return Ok(Made::Refused(Reason::NameInvalid)),
             Err(e) => return Err(e.into()),
         }
         match self.opts.collision {
             Collision::Skip => return Ok(Made::Skipped),
             Collision::Overwrite => {
-                let before = statat(&dir, name, AtFlags::SYMLINK_NOFOLLOW)?;
-                if FileType::from_raw_mode(before.st_mode) == FileType::RegularFile {
-                    unlinkat(&dir, name, AtFlags::empty())?;
-                    if let Some(old) = self.inodes.remove(&before.st_ino) {
+                let before = sys::stat(&dir, name.as_bytes(), false)?;
+                if before.kind == sys::Kind::File {
+                    sys::remove_file(&dir, name)?;
+                    if let Some(old) = self.inodes.remove(&before.id) {
                         self.report.entries -= 1;
                         self.report.skipped.push(items[old].shown.clone());
                         self.paths.retain(|_, p| *p != old);
@@ -224,11 +197,11 @@ impl Extractor<'_> {
                     self.actual.insert(i, p);
                     return Ok(Made::Yes(v));
                 }
-                Err(Errno::EXIST) => {}
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e.into()),
             }
         }
-        Err(Errno::EXIST.into())
+        Err(io::Error::from(ErrorKind::AlreadyExists).into())
     }
 
     fn reject(&mut self, i: usize, reason: Reason) {
@@ -300,7 +273,7 @@ impl Extractor<'_> {
             };
             let from = self.at(from);
             let (from_dir, from_name) = self.split(root, &from)?;
-            let made = self.make(root, i, &mut |dir, name| linkat(&from_dir, from_name, dir, name, AtFlags::empty()));
+            let made = self.make(root, i, &mut |dir, name| sys::hard_link(&from_dir, from_name, dir, name));
             self.linked(i, made)?;
         }
         Ok(())
@@ -332,7 +305,7 @@ impl Extractor<'_> {
                 continue;
             };
             let target = target.replace('\\', "/");
-            let made = self.make(root, i, &mut |dir, name| symlinkat(target.as_str(), dir, name));
+            let made = self.make(root, i, &mut |dir, name| sys::symlink(&target, dir, name));
             self.linked(i, made)?;
         }
         Ok(())
@@ -344,6 +317,8 @@ impl Extractor<'_> {
             Ok(Made::Yes(())) => self.created(i),
             Ok(Made::Skipped) => self.report.skipped.push(self.items[i].shown.clone()),
             Ok(Made::Refused(r)) => self.reject(i, r),
+            // 링크를 만들 권한이 없는 OS (Windows).
+            Err(Error::Unsupported(_)) => self.reject(i, Reason::SpecialFile),
             Err(e) if e.fatal() => return Err(e),
             Err(_) => self.reject(i, Reason::Unreadable),
         }
@@ -368,23 +343,23 @@ impl Extractor<'_> {
             self.ctl.check()?;
             let d = match self.dir(root, &items[i].parts) {
                 Ok(d) => d,
-                Err(Error::Io(e)) if Errno::from_io_error(&e).is_some_and(bad_name) => {
+                Err(e) if sys::bad_name(&e) => {
                     if !finish {
                         self.reject(i, Reason::NameInvalid);
                     }
                     continue;
                 }
-                Err(e) => return Err(e),
+                Err(e) => return Err(e.into()),
             };
             if !finish {
                 self.created(i);
                 continue;
             }
             if let Some(m) = self.entries[i].mode {
-                let _ = fchmod(&d, Mode::from_raw_mode((m & 0o755 | 0o700) as _));
+                let _ = sys::set_mode(&d, m & 0o755 | 0o700);
             }
             if let Some(t) = self.entries[i].mtime {
-                let _ = futimens(&d, &times(t));
+                let _ = sys::set_time(&d, t);
             }
         }
         Ok(())
@@ -401,9 +376,8 @@ impl Sink for Extractor<'_> {
             return Ok(());
         }
         let Some(root) = self.root else { return Ok(()) };
-        let flags = OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-        self.out = match self.make(root, i, &mut |d, n| openat(d, n, flags, Mode::from_raw_mode(0o600)))? {
-            Made::Yes(fd) => Out::File(fd.into()),
+        self.out = match self.make(root, i, &mut |d, n| sys::create_new(d, n, 0o600))? {
+            Made::Yes(f) => Out::File(f),
             Made::Skipped => Out::Skip,
             Made::Refused(r) => Out::Refuse(r),
         };
@@ -438,7 +412,7 @@ impl Sink for Extractor<'_> {
                 drop(f);
                 let at = self.at(i);
                 let (dir, name) = self.split(root, &at)?;
-                unlinkat(&dir, name, AtFlags::empty())?;
+                sys::remove_file(&dir, name)?;
                 self.actual.remove(&i);
             }
             self.reject(i, reason(&e));
@@ -458,12 +432,12 @@ impl Sink for Extractor<'_> {
                 return Ok(());
             }
             Out::File(f) => {
-                fchmod(&f, file_mode(self.entries[i].mode))?;
+                sys::set_mode(&f, file_mode(self.entries[i].mode))?;
                 if let Some(t) = self.entries[i].mtime {
-                    let _ = futimens(&f, &times(t));
+                    let _ = sys::set_time(&f, t);
                 }
                 if self.opts.collision == Collision::Overwrite {
-                    self.inodes.insert(fstat(&f)?.st_ino, i);
+                    self.inodes.insert(FileId::held(&f)?, i);
                 }
             }
             Out::Check => {}
@@ -482,7 +456,7 @@ pub fn extract(
     backend: &mut dyn Backend,
     entries: &[RawEntry],
     items: &[Item],
-    root: Option<&OwnedFd>,
+    root: Option<&Handle>,
     opts: &Options,
     ctl: &Arc<Control>,
     ask: Ask<'_>,

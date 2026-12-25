@@ -6,15 +6,12 @@
 use std::collections::HashSet;
 use std::fs::{File, Metadata};
 use std::io;
-use std::os::fd::AsFd;
-use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
-
-use rustix::fs::{CWD, Mode, OFlags, openat};
+use std::time::SystemTime;
 
 use crate::archive::{SOURCE_BATCH, SourceInfo, SourceKind, ToWorker};
+use crate::handle::{FileId, borrow, open};
 use crate::{FrameError, Sender};
 
 /// 샌드박스에 여는 경로의 상한. 프로파일이 커지면 격리에 들어가는 시간이 크게 는다(1,000개에 0.2초, 5,000개에 3초).
@@ -36,15 +33,14 @@ pub enum SourceError {
 /// 연 파일의 정체. 내용이 바뀌었는지도 크기와 시각으로 본다.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Seen {
-    dev: u64,
-    ino: u64,
+    id: FileId,
     len: u64,
-    mtime: (i64, i64),
+    mtime: Option<SystemTime>,
 }
 
-impl From<&Metadata> for Seen {
-    fn from(m: &Metadata) -> Self {
-        Self { dev: m.dev(), ino: m.ino(), len: m.len(), mtime: (m.mtime(), m.mtime_nsec()) }
+impl Seen {
+    fn new(id: FileId, m: &Metadata) -> Self {
+        Self { id, len: m.len(), mtime: m.modified().ok() }
     }
 }
 
@@ -74,23 +70,24 @@ impl Sources {
 
     fn open(&self, i: usize) -> io::Result<(SourceKind, Option<File>)> {
         let p = &self.paths[i];
-        if !self.follow {
-            let m = std::fs::symlink_metadata(p)?;
-            if m.is_symlink() {
-                let target = std::fs::read_link(p)?.as_os_str().as_bytes().to_vec();
-                return Ok((SourceKind::Link { target, mtime: m.mtime() }, None));
-            }
+        if !self.follow
+            && let Some(k) = link(p)?
+        {
+            return Ok((k, None));
         }
         let m = if self.follow { std::fs::metadata(p)? } else { std::fs::symlink_metadata(p)? };
         if !m.is_file() && !m.is_dir() {
             return Ok((SourceKind::Special, None));
         }
         // 그 사이에 FIFO로 바뀌어도 여는 데서 멈추지 않는다.
-        let mut flags = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
-        flags.set(OFlags::NOFOLLOW, !self.follow);
-        let f = File::from(openat(CWD, p.as_path(), flags, Mode::empty())?);
+        let f = open(p, self.follow)?;
+        let m = f.metadata()?;
+        if m.is_symlink() {
+            // 방금 링크로 바뀌었다 (Windows는 링크 자신을 연다).
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
         if self.all {
-            let seen = Seen::from(&f.metadata()?);
+            let seen = Seen::new(FileId::held(&f)?, &m);
             let mut all = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
             all[i].get_or_insert(seen);
         }
@@ -116,7 +113,7 @@ impl Sources {
             let name = self.paths[i].file_name().unwrap_or_default().to_string_lossy().into_owned();
             infos.push(SourceInfo { name, kind });
         }
-        let fds: Vec<_> = files.iter().map(|f| f.as_fd()).collect();
+        let fds: Vec<_> = files.iter().map(borrow).collect();
         Ok(tx.send_with(&ToWorker::Sources(infos), &fds)?)
     }
 
@@ -125,14 +122,16 @@ impl Sources {
         let seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
         seen.len() == self.paths.len()
             && self.paths.iter().zip(seen.iter()).all(|(p, s)| {
-                s.is_some_and(|s| std::fs::symlink_metadata(p).is_ok_and(|m| m.is_file() && Seen::from(&m) == s))
+                let m = std::fs::symlink_metadata(p).ok().filter(Metadata::is_file);
+                s.is_some() && m.zip(FileId::of(p)).map(|(m, id)| Seen::new(id, &m)) == *s
             })
     }
 
     /// 워커가 직접 열어야 하는 곳: 압축할 폴더들과, 링크를 따라갈 때 폴더 밖의 대상들.
     /// 파일 원본은 핸들로 받으므로 넣지 않는다.
     pub fn reach(&self) -> Vec<PathBuf> {
-        if self.all {
+        // Windows의 압축 워커는 쓰기만 막힌 토큰으로 돌아 원본을 스스로 읽는다. 열어 줄 곳이 없다.
+        if self.all || cfg!(windows) {
             return Vec::new();
         }
         let dirs = self.paths.iter().filter(|p| {
@@ -152,6 +151,32 @@ impl Sources {
     }
 }
 
+/// 고른 것이 링크면 그 대상. 구분자는 `/`다.
+#[cfg(unix)]
+fn link(p: &Path) -> io::Result<Option<SourceKind>> {
+    use std::os::unix::ffi::OsStrExt;
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::symlink_metadata(p)?;
+    if !m.is_symlink() {
+        return Ok(None);
+    }
+    let target = std::fs::read_link(p)?.as_os_str().as_bytes().to_vec();
+    Ok(Some(SourceKind::Link { target, mtime: m.mtime() }))
+}
+
+/// 고른 것이 링크면 그 대상. 정션은 폴더 안에 있을 때처럼 넣지 않는다.
+#[cfg(windows)]
+fn link(p: &Path) -> io::Result<Option<SourceKind>> {
+    use x_pal_sandbox::win::fs::{Kind, read_link, stat};
+    let f = open(p, false)?;
+    let s = stat(borrow(&f), "", false)?;
+    Ok(match s.kind {
+        Kind::File | Kind::Dir => None,
+        Kind::Symlink => Some(SourceKind::Link { target: read_link(borrow(&f), "")?.into_bytes(), mtime: s.mtime }),
+        Kind::Other => Some(SourceKind::Special),
+    })
+}
+
 /// 다른 것 안에 든 경로를 뺀다.
 fn outermost(mut v: Vec<PathBuf>) -> Vec<PathBuf> {
     v.sort();
@@ -167,12 +192,12 @@ fn outermost(mut v: Vec<PathBuf>) -> Vec<PathBuf> {
 /// 폴더 안의 링크가 가리키는 바깥 대상을 찾아 넣는다. 이름과 링크만 보고 내용은 읽지 않는다.
 fn follow(reach: &mut Vec<PathBuf>) {
     let mut todo: Vec<PathBuf> = reach.clone();
-    let mut done: HashSet<(u64, u64)> = HashSet::new();
+    let mut done: HashSet<FileId> = HashSet::new();
     while let Some(d) = todo.pop() {
         if done.len() >= MAX_SCAN || reach.len() >= MAX_REACH {
             return;
         }
-        if !std::fs::metadata(&d).is_ok_and(|m| done.insert((m.dev(), m.ino()))) {
+        if !FileId::followed(&d).is_some_and(|id| done.insert(id)) {
             continue;
         }
         for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {

@@ -98,6 +98,7 @@ private final class ThumbCard: NSView, NSDraggingSource {
         down = nil
         let item = NSDraggingItem(pasteboardWriter: URL(fileURLWithPath: f) as NSURL)
         item.setDraggingFrame(bounds, contents: slot.image.map { NSImage(cgImage: $0, size: bounds.size) })
+        act("dragging")
         beginDraggingSession(with: [item], event: e, source: self)
     }
     override func scrollWheel(with e: NSEvent) {
@@ -108,6 +109,6 @@ private final class ThumbCard: NSView, NSDraggingSource {
 
     func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { .copy }
     func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) {
-        if !operation.isEmpty { act("dragged") }
+        act(operation.isEmpty ? "drag-end" : "dragged")
     }
 }

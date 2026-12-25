@@ -66,12 +66,17 @@ impl RecSink {
 #[derive(Default)]
 struct RecInvoker {
     calls: Mutex<Vec<Invocation>>,
+    /// 다음 호출이 낼 오류.
+    fail: Mutex<Option<CommandError>>,
 }
 
 #[async_trait]
 impl Invoker for RecInvoker {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError> {
         self.calls.lock().push(inv);
+        if let Some(e) = self.fail.lock().take() {
+            return Err(e);
+        }
         Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false, undo_token: None })
     }
 }
@@ -462,6 +467,28 @@ async fn inline_args_invoke_directly_fr_lau_007() {
     assert_eq!(calls[0].args.get("duration"), Some(&ArgValue::Int(7200)));
     let u = Usage::from_json(h.shared().ctx.env.state.get("launcher", "frecency"));
     assert!(u.learned.contains_key("awake") && !u.learned.contains_key("awake 2h"));
+}
+
+/// 실패하면 입력하던 그대로 다시 열어 이유를 보인다. 확인·권한은 디스패처의 HUD에 맡긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failure_is_shown_in_the_palette_fr_cmd_031() {
+    let h = Harness::new("").await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.query("awake 2h").await;
+    *h.invoker.fail.lock() = Some(CommandError::failed("launcher.error.open"));
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(h.invoker.calls.lock()[0].context.shows_errors, "디스패처가 HUD를 또 띄우지 않는다");
+    let vm = h.sink.last();
+    assert!(vm.visible && vm.query == "awake 2h", "{vm:?}");
+    assert!(vm.message.is_some() && h.sink.huds.lock().is_empty());
+    let vm = h.query("awake 3h").await;
+    assert!(vm.message.is_none(), "고치면 사라진다");
+
+    *h.invoker.fail.lock() = Some(CommandError::NeedsConfirmation);
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!h.sink.last().visible);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

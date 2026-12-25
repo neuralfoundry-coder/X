@@ -11,6 +11,7 @@ use std::io::{self, BufRead, BufReader, Write};
 use std::path::{Component, Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+pub use x_ipc::FileId as Id;
 use x_ipc::archive::numbered_name;
 use x_pal::FileOps;
 
@@ -18,26 +19,6 @@ use crate::publish::{PREFIX, exists, text};
 
 pub const BACKUP: &str = ".x-backup-";
 const LOG: &str = "log";
-
-/// 파일의 정체. 경로가 바뀌어도 같은 파일인지 안다.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Id {
-    pub dev: u64,
-    pub ino: u64,
-}
-
-impl Id {
-    /// 링크를 따라가지 않는다.
-    pub fn of(p: &Path) -> Option<Self> {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::symlink_metadata(p).ok().map(|m| Self { dev: m.dev(), ino: m.ino() })
-    }
-
-    pub fn followed(p: &Path) -> Option<Self> {
-        use std::os::unix::fs::MetadataExt;
-        std::fs::metadata(p).ok().map(|m| Self { dev: m.dev(), ino: m.ino() })
-    }
-}
 
 #[derive(Debug, thiserror::Error)]
 pub enum MoveError {
@@ -111,6 +92,17 @@ pub fn place_new(ops: &dyn FileOps, from: &Path, to: &Path) -> io::Result<PathBu
     Err(io::ErrorKind::AlreadyExists.into())
 }
 
+#[cfg(unix)]
+fn sync_dir(d: &Path) -> io::Result<()> {
+    File::open(d)?.sync_all()
+}
+
+/// Windows에는 폴더를 따로 내리는 방법이 없다. 폴더의 변경은 NTFS의 저널이 순서대로 지킨다.
+#[cfg(windows)]
+fn sync_dir(_: &Path) -> io::Result<()> {
+    Ok(())
+}
+
 struct Log {
     base: PathBuf,
     dir: PathBuf,
@@ -129,8 +121,8 @@ impl Log {
             }
             log.write(&all)?;
             // 기록 파일의 이름도 디스크에 남아야 다음 시작 때 찾는다.
-            File::open(dir)?.sync_all()?;
-            File::open(base)?.sync_all()?;
+            sync_dir(dir)?;
+            sync_dir(base)?;
             Ok(log)
         })();
         if r.is_err() {
@@ -213,6 +205,8 @@ pub fn run(
         log.write(&end)?;
         Ok(out)
     })();
+    // Windows는 열린 파일이 든 폴더를 바로 지우지 못할 수 있다.
+    drop(log);
     match r {
         Ok(out) => {
             // 지우다 실패해도 결과는 바뀌지 않는다. 남은 보관본은 다음 시작 때 지운다.
@@ -221,7 +215,7 @@ pub fn run(
         }
         Err(e) => {
             let to_staging = |p: &Path, n: usize| std::fs::rename(p, staging.join(format!(".back-{n}")));
-            match restore(ops, &undo, &to_staging).and_then(|()| discard(&log.dir)) {
+            match restore(ops, &undo, &to_staging).and_then(|()| discard(&dir)) {
                 Ok(()) => Err(e),
                 Err(why) => Err(MoveError::Rollback(why)),
             }

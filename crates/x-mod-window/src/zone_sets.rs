@@ -49,14 +49,8 @@ fn to_value(sets: &[ZoneSet]) -> toml::Value {
 }
 
 impl Inner {
-    /// 디스플레이의 활성 세트. 고른 적이 없고 세트가 하나뿐이면 그것.
     pub(crate) fn zone_set_for<'a>(&self, cfg: &'a WindowConfig, d: &Display) -> Option<&'a ZoneSet> {
-        let active = self.state.lock().active_sets.get(&d.id).cloned();
-        match active.and_then(|n| cfg.zone_set(&n)) {
-            Some(s) => Some(s),
-            None if cfg.zone_sets.len() == 1 => cfg.zone_sets.first(),
-            None => None,
-        }
+        cfg.active_zone_set(&self.state.lock().active_sets, &d.id)
     }
 
     pub(crate) async fn zone_snap(self: &Arc<Self>, inv: &Invocation) -> CmdResult {
@@ -107,11 +101,8 @@ impl Inner {
         let d = self.display_arg(inv).await?;
         let before = self.state.lock().active_sets.clone();
         let mut now = before.clone();
-        if name.is_empty() {
-            now.remove(&d.id);
-        } else {
-            now.insert(d.id.clone(), name.clone());
-        }
+        // 끈 것도 적는다. 지우기만 하면 하나뿐인 세트가 다시 쓰인다.
+        now.insert(d.id.clone(), name.clone());
         self.set_active_sets(now).await;
         let me = self.clone();
         let text = if name.is_empty() {
@@ -133,9 +124,10 @@ impl Inner {
         let d = self.display_arg(inv).await?;
         let cfg = self.cfg.read().clone();
         let l = &self.ctx.env.localizer;
+        let only = cfg.zone_sets.first().filter(|_| cfg.zone_sets.len() == 1);
         let set = match inv.str_arg("set") {
             Some(n) => cfg.zone_set(n).cloned().unwrap_or_else(|| new_set(n.into())),
-            None => self.zone_set_for(&cfg, &d).cloned().unwrap_or_else(|| {
+            None => self.zone_set_for(&cfg, &d).or(only).cloned().unwrap_or_else(|| {
                 let base = l.text("window.zone.new_name");
                 let free = (1..).map(|i| format!("{base} {i}")).find(|n| cfg.zone_set(n).is_none());
                 new_set(free.unwrap_or(base))

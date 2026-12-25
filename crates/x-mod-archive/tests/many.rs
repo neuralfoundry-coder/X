@@ -1,4 +1,5 @@
 //! 핸들 한도가 낮은 프로세스에서 원본이 많은 압축 (FR-ARC-040). 한도는 프로세스 전체의 것이라 시험 하나만 둔다.
+#![cfg(unix)]
 
 #[path = "../../x-archive/tests/common/mod.rs"]
 mod common;

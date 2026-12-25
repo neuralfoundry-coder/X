@@ -4,9 +4,12 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use parking_lot::Mutex;
 use serde_json::{Value, json};
+use tokio::sync::watch;
 use tokio::time::Instant;
 use x_core::scheduler::TimerId;
 use x_core::{CmdResult, CommandError, Done};
@@ -29,6 +32,8 @@ use crate::{MODULE_ID, RECORDING_KEY};
 pub const MIN_FREE: u64 = 500 * 1024 * 1024;
 const TICK: Duration = Duration::from_secs(1);
 const SPACE_EVERY: u32 = 5;
+/// 모듈이 멈출 때 시작 중이던 녹화가 거두어지기를 기다리는 시간.
+const START_CANCEL: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub(crate) struct Options {
@@ -75,13 +80,23 @@ pub(crate) struct Trim {
     duration_ms: u64,
 }
 
+/// 시작하는 중. PAL이 스트림을 여는 동안에는 끊을 수 없으므로 표시만 하고, 시작하는 쪽이 보고 거둔다.
+#[derive(Clone)]
+pub(crate) struct Starting {
+    cancelled: Arc<AtomicBool>,
+    /// 시작하는 쪽이 끝나면 닫힌다.
+    done: watch::Receiver<()>,
+    /// 준비하는 동안 온 이벤트. 시작한 뒤에 처리한다.
+    early: Arc<Mutex<Option<RecordEvent>>>,
+}
+
 #[derive(Default)]
 pub(crate) enum RecState {
     #[default]
     Off,
     Setup(Setup),
     /// 카운트다운과 스트림 준비.
-    Starting,
+    Starting(Starting),
     Active(Active),
     Trim(Trim),
     Saving,
@@ -138,18 +153,26 @@ impl Inner {
         let now = match &self.st.lock().rec {
             RecState::Off => Now::Off,
             RecState::Setup(_) => Now::Close,
-            RecState::Starting => Now::Countdown,
+            RecState::Starting(_) => Now::Countdown,
             RecState::Active(_) => Now::Stop,
             RecState::Trim(_) | RecState::Saving => Now::Busy,
         };
         match now {
             Now::Off => return Ok(false),
             Now::Close => self.close_setup(),
-            Now::Countdown => self.stop_countdown(),
+            Now::Countdown => self.cancel_start(),
             Now::Stop => self.stop_recording(true).await?,
             Now::Busy => return Err(failed("capture.error.record_unsaved")),
         }
         Ok(true)
+    }
+
+    /// 시작하는 중이면 시작하지 않게 한다.
+    fn cancel_start(&self) {
+        if let RecState::Starting(s) = &self.st.lock().rec {
+            s.cancelled.store(true, Ordering::SeqCst);
+        }
+        self.stop_countdown();
     }
 
     fn close_setup(&self) {
@@ -272,15 +295,22 @@ impl Inner {
                 _ => {}
             }
         }
+        let keys = matches!(&self.st.lock().rec, RecState::Setup(s) if s.opt.keys);
+        if id == "keys" && keys {
+            self.warn("capture.warn.keys_visible");
+        }
         self.publish_setup().await;
     }
 
+    /// 녹화가 쓰는 볼륨의 여유 공간. 찍는 동안은 캐시에, 끝나면 저장 폴더에 쓰므로 둘 중 적은 쪽이다.
     async fn free(&self) -> u64 {
-        let dir = self.work_dir();
+        let (work, save) = (self.work_dir(), name::expand(&self.cfg.read().save_dir));
         self.ctx
             .blocking(move |p| {
-                std::fs::create_dir_all(&dir).ok();
-                p.capture.free_bytes(&dir)
+                std::fs::create_dir_all(&work).ok();
+                // 저장 폴더는 아직 없을 수 있다. 만들어질 볼륨은 가장 가까운 상위 폴더와 같다.
+                let save = save.ancestors().find(|d| d.exists()).map(Path::to_path_buf);
+                [Some(work), save].into_iter().flatten().filter_map(|d| p.capture.free_bytes(&d).ok()).min()
             })
             .await
             // 알 수 없으면 막지 않는다.
@@ -288,9 +318,12 @@ impl Inner {
     }
 
     pub async fn start_recording(self: &Arc<Self>) -> Result<(), CommandError> {
+        // 이 함수가 끝나면 `done`이 닫힌다.
+        let (_done, done) = watch::channel(());
+        let gate = Starting { cancelled: Arc::default(), done, early: Arc::default() };
         let s = {
             let mut st = self.st.lock();
-            match std::mem::replace(&mut st.rec, RecState::Starting) {
+            match std::mem::replace(&mut st.rec, RecState::Starting(gate.clone())) {
                 RecState::Setup(s) => s,
                 other => {
                     st.rec = other;
@@ -299,7 +332,7 @@ impl Inner {
             }
         };
         self.view("capture.record", off());
-        let r = self.begin(s).await;
+        let r = self.begin(s, &gate).await;
         if r.is_err() {
             self.st.lock().rec = RecState::Off;
             self.view("capture.record", off());
@@ -308,13 +341,17 @@ impl Inner {
         r
     }
 
-    async fn begin(self: &Arc<Self>, s: Setup) -> Result<(), CommandError> {
+    async fn begin(self: &Arc<Self>, s: Setup, gate: &Starting) -> Result<(), CommandError> {
+        let cancelled = || gate.cancelled.load(Ordering::SeqCst);
         if self.free().await < MIN_FREE {
             return Err(failed("capture.error.no_space"));
         }
         let c = self.cfg.read().record.clone();
         if c.countdown_s > 0 {
             self.countdown(c.countdown_s, s.area, "capture.record.toggle").await?;
+        }
+        if cancelled() {
+            return Err(CommandError::Cancelled);
         }
         let path = self.work_dir().join(format!("rec-{:016x}.mp4", rand::random::<u64>()));
         let webcam = s.opt.webcam.then(|| {
@@ -351,7 +388,7 @@ impl Inner {
                 tasks.spawn(async move { i.on_record_event(ev).await });
             }
         });
-        let rec = match self.ctx.blocking(move |p| p.capture.record(spec, listener)).await {
+        let rec: Arc<dyn Recording> = match self.ctx.blocking(move |p| p.capture.record(spec, listener)).await {
             Ok(r) => Arc::from(r),
             Err(e) => {
                 self.ctx.env.state.remove(MODULE_ID, RECORDING_KEY);
@@ -363,9 +400,9 @@ impl Inner {
             self.observe_input();
         }
         let timer = self.timer(TICK, true, |i| Box::pin(async move { i.tick().await }));
-        self.st.lock().rec = RecState::Active(Active {
-            rec,
-            path,
+        let active = RecState::Active(Active {
+            rec: rec.clone(),
+            path: path.clone(),
             opt: s.opt,
             area: s.area,
             // 움직이는 창에는 테두리를 고정할 수 없다.
@@ -377,7 +414,35 @@ impl Inner {
             ticks: 0,
             timer,
         });
+        // 확인과 바꾸기를 한 잠금 안에서 한다. 이 뒤의 정지는 녹화 중 정지로 처리된다.
+        let started = {
+            let mut st = self.st.lock();
+            let ok = !cancelled();
+            if ok {
+                st.rec = active;
+            }
+            ok
+        };
+        if !started {
+            self.ctx.env.scheduler.cancel(timer);
+            if effects {
+                let _ = self.ctx.env.input.set_observe(false);
+            }
+            self.ctx
+                .blocking(move |_| {
+                    let _ = rec.stop();
+                    let _ = std::fs::remove_file(&path);
+                })
+                .await;
+            self.ctx.env.state.remove(MODULE_ID, RECORDING_KEY);
+            return Err(CommandError::Cancelled);
+        }
         self.publish_recording();
+        let early = gate.early.lock().take();
+        if let Some(ev) = early {
+            let me = self.clone();
+            self.ctx.tasks.spawn(async move { me.on_record_event(ev).await });
+        }
         Ok(())
     }
 
@@ -399,6 +464,8 @@ impl Inner {
                     HookMsg::ObservedClick if opt.clicks => {
                         i.ctx.env.platform.capture.pointer().ok().map(RecordEffect::Click)
                     }
+                    // 암호를 입력하는 중이면 그리지 않는다. 녹화된 글자는 되돌릴 수 없다.
+                    HookMsg::ObservedKey { .. } if i.ctx.env.platform.host.secure_input() => None,
                     HookMsg::ObservedKey { key, mods } if opt.keys => Some(RecordEffect::Key(key_label(key, mods, os))),
                     _ => None,
                 };
@@ -413,13 +480,14 @@ impl Inner {
     }
 
     async fn tick(self: Arc<Self>) {
-        let check = match &mut self.st.lock().rec {
+        let (rec, check) = match &mut self.st.lock().rec {
             RecState::Active(a) => {
                 a.ticks += 1;
-                !a.paused && a.ticks.is_multiple_of(SPACE_EVERY)
+                (a.rec.clone(), !a.paused && a.ticks.is_multiple_of(SPACE_EVERY))
             }
             _ => return,
         };
+        self.ctx.blocking(move |_| rec.check()).await;
         self.publish_recording();
         if check && self.free().await < MIN_FREE {
             self.warn("capture.warn.space_stopped");
@@ -528,16 +596,20 @@ impl Inner {
 
     /// 잠들거나 잠기면 멈추고, 돌아오면 이어 갈지 묻는다 (§11).
     pub async fn on_system(self: &Arc<Self>, ev: SystemEvent) {
+        if let SystemEvent::ScreenLocked(on) = ev {
+            self.st.lock().locked = on;
+        }
         match ev {
             SystemEvent::WillSleep | SystemEvent::ScreenLocked(true) => {
                 let _ = self.set_paused(true, true).await;
             }
             _ => {
-                let auto = match &mut self.st.lock().rec {
-                    RecState::Active(a) => std::mem::take(&mut a.auto_paused),
-                    _ => false,
+                let ask = {
+                    let st = self.st.lock();
+                    // 잠긴 채 깨어나면 물음이 보이지 않는다. 잠금이 풀릴 때 묻는다.
+                    !st.locked && matches!(&st.rec, RecState::Active(a) if a.auto_paused)
                 };
-                if auto {
+                if ask {
                     self.hud(
                         HudKind::Warning,
                         "icon.capture.pause",
@@ -550,8 +622,16 @@ impl Inner {
     }
 
     async fn on_record_event(self: Arc<Self>, ev: RecordEvent) {
-        if !self.recording() {
-            return;
+        {
+            let st = self.st.lock();
+            match &st.rec {
+                RecState::Active(_) => {}
+                RecState::Starting(s) => {
+                    *s.early.lock() = Some(ev);
+                    return;
+                }
+                _ => return,
+            }
         }
         match ev {
             RecordEvent::TargetGone => self.warn("capture.warn.target_gone"),
@@ -709,12 +789,16 @@ impl Inner {
     pub async fn discard_recording(self: &Arc<Self>) -> CmdResult {
         let old = {
             let mut st = self.st.lock();
-            if matches!(st.rec, RecState::Off | RecState::Saving) {
-                return Err(failed("capture.error.not_recording"));
+            match &st.rec {
+                RecState::Off | RecState::Saving => return Err(failed("capture.error.not_recording")),
+                RecState::Starting(_) => None,
+                _ => Some(std::mem::take(&mut st.rec)),
             }
-            std::mem::take(&mut st.rec)
         };
-        self.stop_countdown();
+        let Some(old) = old else {
+            self.cancel_start();
+            return Ok(Done::ok());
+        };
         let path = match old {
             RecState::Active(a) => {
                 self.ctx.env.scheduler.cancel(a.timer);
@@ -772,6 +856,18 @@ impl Inner {
 
     /// 모듈이 내려간다. 진행 중이던 녹화는 자르지 않고 그대로 저장한다.
     pub async fn shutdown_recording(self: &Arc<Self>) {
+        let starting = match &self.st.lock().rec {
+            RecState::Starting(s) => Some(s.done.clone()),
+            _ => None,
+        };
+        if let Some(mut done) = starting {
+            self.cancel_start();
+            tokio::select! {
+                // 보내는 값은 없다. 시작하는 쪽이 끝나 닫히면 오류로 깨어난다.
+                _ = done.changed() => {}
+                () = self.wait(START_CANCEL) => tracing::warn!("시작 중이던 녹화가 제때 끝나지 않았다"),
+            }
+        }
         let trim = {
             let mut st = self.st.lock();
             match std::mem::take(&mut st.rec) {

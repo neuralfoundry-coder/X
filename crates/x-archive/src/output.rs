@@ -2,17 +2,14 @@
 
 use std::fs::File;
 use std::io::{self, Seek, SeekFrom, Write};
-use std::os::fd::OwnedFd;
-use std::os::unix::fs::FileExt;
 use std::sync::Arc;
 
-use rustix::fs::{AtFlags, Mode, OFlags, openat, renameat, unlinkat};
-
-use crate::entry::{Error, Result, carry};
+use crate::entry::{Result, carry};
 use crate::input::Control;
+use crate::sys::{self, Handle};
 
 pub struct SplitOut {
-    dir: Arc<OwnedFd>,
+    dir: Arc<Handle>,
     name: String,
     /// 0이면 나누지 않는다.
     part: u64,
@@ -24,7 +21,7 @@ pub struct SplitOut {
 }
 
 impl SplitOut {
-    pub fn new(dir: Arc<OwnedFd>, name: &str, part: u64, ctl: Arc<Control>) -> Self {
+    pub fn new(dir: Arc<Handle>, name: &str, part: u64, ctl: Arc<Control>) -> Self {
         Self { dir, name: name.to_string(), part, files: Vec::new(), pos: 0, high: 0, ctl }
     }
 
@@ -34,9 +31,7 @@ impl SplitOut {
 
     fn file(&mut self, i: usize) -> io::Result<&File> {
         while self.files.len() <= i {
-            let flags = OFlags::CREATE | OFlags::EXCL | OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
-            let fd = openat(&*self.dir, self.part_name(self.files.len()), flags, Mode::from_raw_mode(0o644))?;
-            self.files.push(fd.into());
+            self.files.push(sys::create_new(&self.dir, &self.part_name(self.files.len()), 0o644)?);
         }
         Ok(&self.files[i])
     }
@@ -59,7 +54,7 @@ impl SplitOut {
         for i in 0..self.files.len() {
             let start = self.part * i as u64;
             if i > 0 && start >= end {
-                unlinkat(&*self.dir, self.part_name(i), AtFlags::empty())?;
+                sys::remove_file(&self.dir, &self.part_name(i))?;
                 continue;
             }
             let len = if self.part == 0 { end } else { (end - start).min(self.part) };
@@ -70,7 +65,7 @@ impl SplitOut {
         }
         // 한 조각에 다 들어갔으면 나눈 것처럼 보이지 않게 한다.
         if self.part != 0 && names.len() == 1 {
-            renameat(&*self.dir, &names[0], &*self.dir, &self.name)?;
+            sys::rename(&self.dir, &names[0], &self.name)?;
             names[0] = self.name.clone();
         }
         Ok(names)
@@ -78,11 +73,11 @@ impl SplitOut {
 }
 
 /// 만들다 만 출력을 지운다. 다시 만들기 전에 부른다.
-pub fn wipe(dir: &OwnedFd, name: &str) -> Result<()> {
-    let gone = |n: &str| match unlinkat(dir, n, AtFlags::empty()) {
+pub fn wipe(dir: &Handle, name: &str) -> Result<()> {
+    let gone = |n: &str| match sys::remove_file(dir, n) {
         Ok(()) => Ok(true),
-        Err(rustix::io::Errno::NOENT) => Ok(false),
-        Err(e) => Err(Error::from(e)),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+        Err(e) => Err(e),
     };
     gone(name)?;
     for i in 1.. {
@@ -102,7 +97,7 @@ impl Write for SplitOut {
             let at = self.pos % self.part;
             ((self.pos / self.part) as usize, at, (buf.len() as u64).min(self.part - at) as usize)
         };
-        let n = self.file(i)?.write_at(&buf[..n], at)?;
+        let n = sys::write_at(self.file(i)?, &buf[..n], at)?;
         self.pos += n as u64;
         self.high = self.high.max(self.pos);
         Ok(n)

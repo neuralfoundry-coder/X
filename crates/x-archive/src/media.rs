@@ -2,8 +2,8 @@
 
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Cursor, Read, Write};
-use std::os::fd::OwnedFd;
 
+use x_ipc::Handle;
 use x_ipc::archive::{Failure, Report};
 use x_ipc::media::{MAX_SIDE, Picture};
 
@@ -30,12 +30,12 @@ pub fn decode_portable(bytes: &[u8]) -> Option<Picture> {
     Some(Picture { w: img.width(), h: img.height(), hidpi: false, rgba: img.into_raw() })
 }
 
-fn two(fds: Vec<OwnedFd>) -> Result<(File, File), Failure> {
-    let [a, b] = <[OwnedFd; 2]>::try_from(fds).map_err(|_| Failure::Io)?;
+fn two(fds: Vec<Handle>) -> Result<(File, File), Failure> {
+    let [a, b] = <[Handle; 2]>::try_from(fds).map_err(|_| Failure::Io)?;
     Ok((a.into(), b.into()))
 }
 
-pub(crate) fn decode(fds: Vec<OwnedFd>, f: Decode<'_>) -> Result<Report, Failure> {
+pub(crate) fn decode(fds: Vec<Handle>, f: Decode<'_>) -> Result<Report, Failure> {
     let (input, mut out) = two(fds)?;
     let mut bytes = Vec::new();
     input.take(MAX_FILE + 1).read_to_end(&mut bytes).map_err(|_| Failure::Io)?;
@@ -47,7 +47,7 @@ pub(crate) fn decode(fds: Vec<OwnedFd>, f: Decode<'_>) -> Result<Report, Failure
     Ok(Report { entries: 1, bytes: p.rgba.len() as u64, ..Report::default() })
 }
 
-pub(crate) fn gif(fds: Vec<OwnedFd>, fps: u32) -> Result<Report, Failure> {
+pub(crate) fn gif(fds: Vec<Handle>, fps: u32) -> Result<Report, Failure> {
     let (input, out) = two(fds)?;
     let mut input = BufReader::with_capacity(1 << 20, input);
     let mut g = GifWriter::new(BufWriter::new(out), fps);

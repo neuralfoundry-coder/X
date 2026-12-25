@@ -1,8 +1,6 @@
 //! 작업 프로세스 하나와의 대화.
 
-use std::fs::File;
 use std::io;
-use std::os::fd::AsFd;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
@@ -57,7 +55,7 @@ impl Session {
         staging: Option<&Path>,
         background: bool,
     ) -> Result<Self, End> {
-        let staging = staging.map(File::open).transpose().map_err(|e| End::Source(e.kind()))?;
+        let staging = staging.map(x_ipc::open_source).transpose().map_err(|e| End::Source(e.kind()))?;
         let job = Job {
             kind,
             name: sources.paths().first().map(|p| name_of(p)).unwrap_or_default(),
@@ -66,11 +64,11 @@ impl Session {
             staging: staging.is_some(),
             reach: sources.reach(),
         };
-        let mut link = launcher.launch(background).map_err(|e| {
+        let mut link = launcher.launch_for(&job.kind, background).map_err(|e| {
             tracing::error!(kind = %e.kind(), "작업 프로세스를 띄우지 못함");
             End::Launch
         })?;
-        let fds: Vec<_> = staging.iter().map(|f| f.as_fd()).collect();
+        let fds: Vec<_> = staging.iter().map(x_ipc::borrow).collect();
         if let Err(e) = link.begin(job, &fds) {
             tracing::error!(error = %e, "작업 프로세스와 인사하지 못함");
             link.worker.kill();

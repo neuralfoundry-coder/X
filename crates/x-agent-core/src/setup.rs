@@ -157,6 +157,9 @@ fn choose_preset(a: &Agent, p: &mut Progress, preset: &str) {
 async fn apply_modules(a: &Arc<Agent>, p: &Progress) {
     for (m, on) in &p.modules {
         if a.manager.is_enabled(m) != *on {
+            if *on {
+                conflicts::settle_rivals(a, m);
+            }
             crate::settings_ui::set_module_enabled(a, m, *on).await;
         }
     }
@@ -202,6 +205,12 @@ fn module_sections(a: &Agent, p: &Progress) -> Vec<SettingSectionVm> {
         })
         .collect();
     out.push(section(a.localizer.text("setup.modules_title"), rows));
+    // 켜면 같은 것을 두고 다툴 앱이 실행 중이면 여기서 먼저 고르게 한다 (FR-SET-047).
+    let turning_on = p.modules.iter().filter(|(m, on)| **on && !a.manager.is_enabled(m));
+    let rivals: Vec<_> = turning_on.flat_map(|(m, _)| conflicts::rival_rows(a, m)).collect();
+    if !rivals.is_empty() {
+        out.push(section(a.localizer.text("conflicts.apps"), rivals));
+    }
     if p.modules.get("window").copied().unwrap_or(false) {
         out.push(section("", vec![set_row(a)]));
     }

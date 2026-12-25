@@ -50,12 +50,14 @@ impl CoreHandler for CommandHandler {
                 Ok(Done::ok())
             }
             "command.hotkeys.pause" => {
-                let paused = !a.hotkeys_paused_by_user();
+                let secs = inv.i64_arg("duration").filter(|s| *s > 0);
+                // 이미 멈췄어도 시간을 주면 풀지 않고 그 시간으로 다시 잰다.
+                let paused = secs.is_some() || !a.hotkeys_paused_by_user();
                 a.set_hotkeys_paused(paused).map_err(CommandError::from)?;
                 if let Some(t) = self.pause_timer.lock().take() {
                     a.manager.env().scheduler.cancel(t);
                 }
-                if paused && let Some(secs) = inv.i64_arg("duration").filter(|s| *s > 0) {
+                if let Some(secs) = secs {
                     let me = self.agent.clone();
                     let t = a.manager.env().scheduler.after(
                         Duration::from_secs(secs as u64),
@@ -112,6 +114,9 @@ impl CoreHandler for CommandHandler {
             "command.history.show" => {
                 use x_store::ActivityLog;
                 let recent = a.db.recent(50);
+                if inv.origin.is_user_surface() || matches!(inv.origin, Origin::Url(_)) {
+                    show_activity(&a, &recent);
+                }
                 Ok(Done::ok().result(serde_json::to_value(recent).unwrap_or_default()))
             }
             _ => Err(CommandError::Unavailable {
@@ -122,13 +127,53 @@ impl CoreHandler for CommandHandler {
     }
 }
 
+/// 최근 활동: 언제, 어디서, 무엇이, 어떤 결과로 (FR-CMD-037).
+fn show_activity(a: &Agent, recent: &[x_store::ActivityRecord]) {
+    use x_viewmodel::{ButtonStyle, SettingRowVm, SheetVm};
+    let t = |k: &str| a.localizer.text(k);
+    let reg = a.dispatcher.registry();
+    let rows: Vec<_> = recent
+        .iter()
+        .map(|r| {
+            let title = reg.get(&CommandId::new(&r.command)).map(|e| a.localizer.render(&e.spec.title));
+            let from = t(&format!("command.activity.from.{}", r.origin));
+            let done = r.status == "done";
+            let key = format!("command.activity.status.{}", r.status);
+            let status = Some(t(&key)).filter(|s| *s != key).unwrap_or_else(|| t("command.activity.status.failed"));
+            // 사전 키로 남긴 이유는 문장으로 바꾼다.
+            let why = r.message.as_deref().map(t).unwrap_or_else(|| status.clone());
+            SettingRowVm {
+                description: format!("{} · {from}", crate::data::ago(a, r.ts)),
+                error: (!done).then_some(why),
+                ..crate::rows::info(title.unwrap_or_else(|| r.command.clone()), status)
+            }
+        })
+        .collect();
+    let vm = SheetVm {
+        id: "activity".into(),
+        visible: true,
+        title: t("cmd.command.history.show.title"),
+        text: t(if rows.is_empty() { "command.activity.empty" } else { "command.activity.text" }),
+        sections: vec![crate::rows::section("", rows)],
+        buttons: vec![crate::core_views::button(a, "close", ButtonStyle::Cancel)],
+        ..Default::default()
+    };
+    a.views.show_sheet(a, vm);
+}
+
 pub struct SettingsHandler(pub Weak<Agent>);
 
 #[async_trait]
 impl CoreHandler for SettingsHandler {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         let a = agent(&self.0)?;
-        match inv.command.as_str() {
+        // 화면에서 사람만 하는 것. 라이선스는 명령줄에서도 풀 수 없다 (specs/11 §5).
+        let id = inv.command.as_str();
+        let by_rule = matches!(inv.origin, Origin::Rule(_)) && crate::manifests::BY_HAND.contains(&id);
+        if by_rule || inv.origin == Origin::Cli && id == "settings.license.deactivate" {
+            return Err(CommandError::Denied { reason: "error.command.by_hand".into() });
+        }
+        match id {
             "settings.preset.bind" => crate::menubar_host::internal(&a, &inv).await,
             "settings.window.open" => {
                 a.settings.open(&a, inv.str_arg("path"));
@@ -225,8 +270,13 @@ impl CoreHandler for SettingsHandler {
                         "location" => vec![x_pal::Permission::Location],
                         _ => return Err(CommandError::invalid("permission", "error.arg.type")),
                     };
+                    let only = wanted[0];
                     let missing: Vec<_> =
                         wanted.into_iter().filter(|w| p.status(*w) != x_pal::PermissionState::Granted).collect();
+                    if let (true, Some(p)) = (missing.is_empty(), a.permissions.as_ref().filter(|_| !perm.is_empty())) {
+                        // 이미 허용했어도 살펴보거나 끌 수 있게 그 화면을 연다 (FR-SET-033).
+                        p.open_settings(only);
+                    }
                     // OS의 요청 창은 한 번에 하나만 띄운다 (FR-SET-031).
                     if let Some(first) = missing.first() {
                         p.request(*first);
@@ -244,6 +294,11 @@ impl CoreHandler for SettingsHandler {
                 let m = inv.str_arg("module").unwrap_or_default().to_string();
                 let on = inv.command.as_str() == "settings.module.enable";
                 let was = a.manager.is_enabled(&m);
+                // 사람이 부른 것은 설정 창의 스위치처럼 먼저 알린다. 규칙과 명령줄에는 물을 화면이 없다.
+                let asks = inv.origin.is_user_surface() || matches!(inv.origin, Origin::Url(_));
+                if asks && was != on && crate::conflicts::ask_switch(&a, &[&m], on) {
+                    return Ok(Done::ok());
+                }
                 crate::settings_ui::set_module_enabled(&a, &m, on).await;
                 let mut done = Done::ok();
                 if was != on {
@@ -261,6 +316,9 @@ impl CoreHandler for SettingsHandler {
                     LocalizedText::new(if on { "settings.module.enabled" } else { "settings.module.disabled" })
                         .arg("module", a.localizer.text(&format!("module.{m}.title"))),
                 )))
+            }
+            "settings.capability.fix" => {
+                crate::settings_ui::fix_capability(&a, inv.str_arg("name").unwrap_or_default())
             }
             "settings.config.edit" => {
                 use x_config::ConfigFile;
@@ -285,13 +343,17 @@ impl CoreHandler for SettingsHandler {
             }
             "settings.config.set" => {
                 // 바깥(CLI·URL·확장)에서는 부를 수 없다. CLI에는 자기 설정 명령이 있다.
-                if inv.origin != Origin::Internal {
+                // 다른 프로그램이 청한 것은 값을 보여 준 HUD에서 확인한 것만 받는다.
+                let confirmed = inv.origin == Origin::Hud && inv.context.confirmed;
+                if inv.origin != Origin::Internal && !confirmed {
                     return Err(CommandError::Denied { reason: "error.command.internal_only".into() });
                 }
                 let key = inv.str_arg("key").unwrap_or_default();
+                let local = inv.str_arg("target") == Some("local");
+                let target = if local { x_config::Target::Local } else { x_config::Target::Config };
                 let change = a
                     .config
-                    .set(key, inv.str_arg("value").unwrap_or_default(), x_config::Target::Config)
+                    .set(key, inv.str_arg("value").unwrap_or_default(), target)
                     .map_err(|e| CommandError::Failed { reason: e.message() })?;
                 a.on_config_change(change).await;
                 Ok(Done::ok())

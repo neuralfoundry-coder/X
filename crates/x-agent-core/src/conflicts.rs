@@ -29,7 +29,8 @@ const LOGIN_ITEMS: &str = "ms-settings:startupapps";
 #[derive(Default)]
 pub struct Conflicts {
     choice: Mutex<BTreeMap<String, String>>,
-    module: Mutex<Option<String>>,
+    /// 켜거나 끄기 전에 묻고 있는 모듈들.
+    modules: Mutex<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -178,7 +179,7 @@ pub fn resolve(a: &Arc<Agent>) {
 }
 
 /// 이 모듈과 같은 자원을 쓰는, 실행 중인 앱.
-fn rivals(a: &Agent, module: &str) -> Vec<Conflict> {
+pub fn rivals(a: &Agent, module: &str) -> Vec<Conflict> {
     crate::import::detect(a)
         .into_iter()
         .filter(|f| f.running && f.def.conflicts == module)
@@ -234,19 +235,38 @@ fn mentions(v: &toml::Value, prefix: &str) -> bool {
     }
 }
 
-/// 설정 창의 모듈 스위치. 알릴 것이 있으면 먼저 시트로 묻는다.
-pub async fn switch_module(a: &Arc<Agent>, module: &str, on: bool) {
-    let rows: Vec<_> = if on {
-        let r = rivals(a, module);
-        r.iter().map(|c| choice_row(a, c)).collect()
-    } else {
-        impact(a, module)
-    };
-    if rows.is_empty() {
-        return crate::settings_ui::set_module_enabled(a, module, on).await;
+/// 다툴 앱마다 고르는 줄.
+pub fn rival_rows(a: &Agent, module: &str) -> Vec<SettingRowVm> {
+    rivals(a, module).iter().map(|c| choice_row(a, c)).collect()
+}
+
+/// 고른 것(종료, 로그인 항목)을 한다. 모듈을 켜기 직전에 부른다.
+pub fn settle_rivals(a: &Agent, module: &str) {
+    for c in rivals(a, module) {
+        match a.conflicts.choice.lock().remove(&c.key()).as_deref() {
+            Some("quit") => quit_apps(a, &c.bundle_ids),
+            Some("login") => a.shell.request(ShellRequest::OpenUrl { url: LOGIN_ITEMS.into() }),
+            _ => {}
+        }
     }
-    *a.conflicts.module.lock() = Some(module.into());
-    let name = a.localizer.text(&format!("module.{module}.title"));
+}
+
+/// 모듈 스위치. 알릴 것이 있으면 먼저 시트로 묻는다.
+pub async fn switch_module(a: &Arc<Agent>, module: &str, on: bool) {
+    if !ask_switch(a, &[module], on) {
+        crate::settings_ui::set_module_enabled(a, module, on).await;
+    }
+}
+
+/// 켜면 다투는 앱이 있거나 끄면 멈추는 것이 있으면 시트를 열고 참. 답을 받아 시트가 바꾼다.
+pub fn ask_switch(a: &Agent, modules: &[&str], on: bool) -> bool {
+    let rows: Vec<_> = modules.iter().flat_map(|m| if on { rival_rows(a, m) } else { impact(a, m) }).collect();
+    if rows.is_empty() {
+        return false;
+    }
+    *a.conflicts.modules.lock() = modules.iter().map(|m| m.to_string()).collect();
+    let names: Vec<_> = modules.iter().map(|m| a.localizer.text(&format!("module.{m}.title"))).collect();
+    let name = names.join(", ");
     let (id, title, text, go) = if on {
         (ENABLE_SHEET, "conflicts.enable_title", "conflicts.enable_text", "enable")
     } else {
@@ -264,27 +284,29 @@ pub async fn switch_module(a: &Arc<Agent>, module: &str, on: bool) {
             ..Default::default()
         },
     );
+    true
 }
 
 pub async fn sheet_button(a: &Arc<Agent>, id: &str, b: &str) {
     a.views.close_sheet(a, id);
-    let module = a.conflicts.module.lock().take();
-    match (id, b, module) {
-        (SHEET, "apply", _) => resolve(a),
-        (ENABLE_SHEET, "enable", Some(m)) => {
-            // 고른 것(종료, 로그인 항목)을 먼저 하고 켠다.
-            let chosen = a.conflicts.choice.lock().clone();
-            for c in rivals(a, &m) {
-                if chosen.get(&c.key()).is_some_and(|v| v == "quit") {
-                    quit_apps(a, &c.bundle_ids);
-                } else if chosen.get(&c.key()).is_some_and(|v| v == "login") {
-                    a.shell.request(ShellRequest::OpenUrl { url: LOGIN_ITEMS.into() });
-                }
+    let modules = std::mem::take(&mut *a.conflicts.modules.lock());
+    match (id, b) {
+        (SHEET, "apply") => resolve(a),
+        (ENABLE_SHEET, "enable") => {
+            for m in &modules {
+                settle_rivals(a, m);
+                crate::settings_ui::set_module_enabled(a, m, true).await;
             }
             a.conflicts.choice.lock().clear();
-            crate::settings_ui::set_module_enabled(a, &m, true).await;
+            if a.manager.safe_mode() {
+                crate::settings_ui::show_safe_mode(a);
+            }
         }
-        (DISABLE_SHEET, "disable", Some(m)) => crate::settings_ui::set_module_enabled(a, &m, false).await,
+        (DISABLE_SHEET, "disable") => {
+            for m in &modules {
+                crate::settings_ui::set_module_enabled(a, m, false).await;
+            }
+        }
         _ => {
             a.conflicts.choice.lock().clear();
             // 스위치를 원래 자리로 그린다.

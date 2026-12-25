@@ -1139,3 +1139,228 @@ async fn argument_candidates_come_from_signal_fr_lau_007() {
     enter().await;
     assert_eq!(first_title(&h.query("com.x#1").await), "com.x#1");
 }
+
+// ───────────────────────────── 감사에서 나온 결함 ─────────────────────────────
+
+/// 셸은 팔레트를 띄우며 X를 앞에 둔다. 닫은 뒤 이전 앱이 돌아올 때까지 커맨드도 붙여넣기도 시작하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn commands_wait_for_the_previous_app_fr_win_011_fr_lau_072() {
+    let h = Harness::new("").await;
+    let x = x_pal::WindowInfo {
+        id: x_pal::WindowId(77),
+        app_id: "dev.x".into(),
+        ..h.fake.with(|w| w.windows[&x_pal::WindowId(1)].clone())
+    };
+    h.fake.put_window(x);
+    let run = async |q: &str| {
+        h.fake.focus_window(Some(x_pal::WindowId(1)));
+        h.run("launcher.palette.open").await.unwrap();
+        h.fake.focus_window(Some(x_pal::WindowId(77)));
+        h.query(q).await;
+        h.fake.clear_calls();
+        h.intent(PaletteIntent::Activate { secondary: q == "1+1" }).await;
+        ms(200).await;
+    };
+    run("휴지통").await;
+    assert!(h.invoker.calls.lock().is_empty(), "아직 X의 창이 앞에 있다");
+    h.fake.focus_window(Some(x_pal::WindowId(1)));
+    until(|| !h.invoker.calls.lock().is_empty()).await;
+    // 붙여넣기: 끝내 돌아오지 않으면 ⌘V를 보내지 않고 안내한다 (§11).
+    run("1+1").await;
+    assert!(!h.fake.calls().contains(&Call::Paste));
+    let hint = h.shared().text("launcher.clipboard.paste_manually");
+    until(|| h.sink.huds.lock().iter().any(|v| v.text == hint)).await;
+    assert!(!h.fake.calls().contains(&Call::Paste));
+    assert_eq!(clip_text(&h).as_deref(), Some("2"));
+    run("1+1").await;
+    h.fake.focus_window(Some(x_pal::WindowId(1)));
+    until(|| h.fake.calls().contains(&Call::Paste)).await;
+}
+
+/// 제외 앱에서 복사하고 다음 확인 전에 앱을 바꿔도 기록하지 않는다. 그다음 복사는 기록한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn excluded_app_is_remembered_between_polls_fr_lau_075() {
+    let h = Harness::new("[clipboard]\nexclude_apps = [\"com.secret\"]").await;
+    let s = h.shared().clone();
+    h.fake.activate("com.secret");
+    h.fake.external_copy(text("pw"));
+    h.fake.activate("com.example.editor");
+    s.poll_clipboard().await;
+    ms(20).await;
+    assert_eq!(s.clip.read().as_ref().unwrap().count(), 0);
+    h.fake.external_copy(text("ok"));
+    s.poll_clipboard().await;
+    until(|| s.clip.read().as_ref().unwrap().count() == 1).await;
+}
+
+/// 보존 규칙은 설정 읽기 잠금을 쥔 채 다시 읽지 않는다. 그 사이 쓰기가 기다리면 멈춘다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn retention_does_not_deadlock_with_config_change_fr_lau_078() {
+    let h = Harness::new("[clipboard]\nretention_days = 0").await;
+    let (a, b) = (h.shared().clone(), h.shared().clone());
+    let read = tokio::task::spawn_blocking(move || {
+        for _ in 0..50_000 {
+            let _ = a.retention();
+        }
+    });
+    let write = tokio::task::spawn_blocking(move || {
+        for _ in 0..50_000 {
+            let c = b.cfg();
+            *b.cfg.write() = c;
+        }
+    });
+    tokio::time::timeout(Duration::from_secs(60), async { tokio::join!(read, write) }).await.map(|_| ()).expect("교착");
+}
+
+/// 앞쪽 결과가 모두 제외 대상이어도 맞는 파일을 찾고, 파일 화면에는 개수 상한이 없다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn file_filters_do_not_hide_later_matches_fr_lau_042() {
+    let h = Harness::new("").await;
+    let hit = |p: String| FileHit { name: p.rsplit('/').next().unwrap().into(), path: p, is_dir: false };
+    h.fake.with(|w| {
+        w.files.extend((0..1500).map(|i| hit(format!("/d/node_modules/report{i}.txt"))));
+        w.files.extend((0..700).map(|i| hit(format!("/d/report{i}.txt"))));
+    });
+    h.run("launcher.palette.open").await.unwrap();
+    h.query("report").await;
+    until(|| h.sink.last().rows().any(|r| r.id.starts_with("file:"))).await;
+    h.run("launcher.files.search").await.unwrap();
+    h.query("report").await;
+    until(|| h.sink.last().total == 700).await;
+}
+
+/// 색인이 바뀐 뒤 온 결과로 검색이 처음부터 다시 시작돼도 끝까지 간다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn scan_restarts_after_index_change_fr_lau_021() {
+    let mut apps: Vec<AppEntry> = (0..900).map(|i| app(&format!("t.{i}"), &format!("Filler {i}"), None)).collect();
+    apps.push(app("t.last", "Zebra", None));
+    let h = Harness::with("", apps.clone(), Vec::new()).await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.query("zebra").await;
+    until(|| h.sink.last().total == 1).await;
+    ms(150).await;
+    *h.shared().slice.write() = Duration::ZERO;
+    apps.push(app("t.last2", "Zebra Two", None));
+    h.shared().engine.write().set_apps(&apps, Lang::Ko);
+    h.shared().after_async_result();
+    until(|| h.sink.last().total == 2).await;
+}
+
+/// 액션 패널이 열린 동안 온 결과는 패널을 닫으면 보인다. 고른 행은 그대로다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn results_arriving_under_the_panel_show_on_close_fr_lau_060_022() {
+    let h = Harness::new("").await;
+    h.catalog.providers.lock().push(provider("t", "제공자", vec![hit("a", "Safari 기록", &[])], 80));
+    h.run("launcher.palette.open").await.unwrap();
+    let vm = h.query("safari").await;
+    let first = vm.rows().next().unwrap().id.clone();
+    h.intent(PaletteIntent::ToggleActions).await;
+    ms(300).await;
+    h.intent(PaletteIntent::ToggleActions).await;
+    let vm = h.sink.last();
+    assert!(vm.rows().any(|r| r.id.starts_with("prov:")), "{:?}", vm.sections);
+    assert_eq!(vm.rows().next().unwrap().id, first);
+}
+
+/// 패널이 보여 주는 창 안 단축키가 실제로 듣는다. 고른 결과에 없는 액션이면 아무 일도 없다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn action_shortcuts_work_fr_lau_060() {
+    let h = Harness::new("").await;
+    h.fake.external_copy(text("지울 것"));
+    h.shared().poll_clipboard().await;
+    until(|| h.shared().clip.read().as_ref().unwrap().count() == 1).await;
+    let key = |k: &str| PaletteIntent::Shortcut { key: k.into() };
+    h.run("launcher.clipboard.show").await.unwrap();
+    h.intent(PaletteIntent::ToggleActions).await;
+    let shown = h.sink.last().actions.unwrap();
+    assert!(shown.iter().any(|a| a.shortcut == "⌘⇧P") && shown.iter().any(|a| a.shortcut == "⌘⌫"));
+    h.intent(key("⇧P")).await;
+    assert!(h.shared().clip.read().as_ref().unwrap().list()[0].pinned);
+    h.intent(key("⇧F")).await;
+    assert!(h.sink.last().visible, "클립보드 항목에는 위치 보기가 없다");
+    h.intent(key("⌫")).await;
+    assert_eq!(h.shared().clip.read().as_ref().unwrap().count(), 0);
+}
+
+/// 창 결과에도 보조 액션이 있다. 창 모듈이 꺼져 있으면 배치 커맨드는 내지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn window_results_have_secondary_actions_fr_lau_060() {
+    let mut commands = test_commands();
+    commands.push(entry(titled("window.snap.maximize", "Maximize")));
+    let h = Harness::with("", test_apps(), commands).await;
+    h.run("launcher.window.switch").await.unwrap();
+    until(|| h.sink.last().total == 1).await;
+    h.intent(PaletteIntent::ToggleActions).await;
+    let ids: Vec<String> = h.sink.last().actions.unwrap().into_iter().map(|a| a.id).collect();
+    assert_eq!(ids.len(), 4, "꺼진 왼쪽 절반은 없다: {ids:?}");
+    h.intent(PaletteIntent::ActivateRow { id: ids[3].clone() }).await;
+    until(|| !h.invoker.calls.lock().is_empty()).await;
+    let call = h.invoker.calls.lock().pop().unwrap();
+    assert_eq!((call.command.as_str(), call.str_arg("window")), ("window.snap.maximize", Some("1")));
+    h.run("launcher.window.switch").await.unwrap();
+    until(|| h.sink.last().total == 1).await;
+    h.intent(PaletteIntent::Activate { secondary: true }).await;
+    until(|| h.fake.with(|w| w.windows.is_empty())).await;
+}
+
+/// 커맨드·시스템 동작·계산기도 소스로서 끄고 개수를 정한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn commands_calculator_and_system_are_sources_fr_lau_028() {
+    let ids = async |cfg: &str, q: &str| -> Vec<String> {
+        let h = Harness::new(cfg).await;
+        h.run("launcher.palette.open").await.unwrap();
+        h.query(q).await.rows().map(|r| r.id.clone()).collect()
+    };
+    let has = |v: &[String], p: &str| v.iter().any(|i| i.starts_with(p));
+    assert!(has(&ids("", "휴지통").await, "cmd:launcher.system."));
+    assert!(!has(&ids("[sources]\nsystem = { enabled = false }", "휴지통").await, "cmd:launcher.system."));
+    let v = ids("[sources]\ncommands = { in_root = false }", "휴지통").await;
+    assert!(has(&v, "cmd:launcher.system."), "시스템 동작은 따로다: {v:?}");
+    assert!(!has(&ids("[sources]\ncommands = { enabled = false }", "awake 2h").await, "cmd:"));
+    let v = ids("[sources]\ncommands = { max_in_root = 1 }", "클립보드").await;
+    assert_eq!(v.iter().filter(|i| i.starts_with("cmd:")).count(), 1);
+    let n = ids("", "1+1").await.len();
+    assert!(n > 0 && !ids("[sources]\ncalculator = { enabled = false }", "1+1").await.iter().any(|i| i == "calc"));
+}
+
+/// Tab으로 인자 단계에 들어가도 한 줄에 적은 인자는 학습 기록에 남지 않는다 (§12).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tab_does_not_learn_arguments_fr_lau_026() {
+    let mut commands = test_commands();
+    commands.push(entry(
+        titled("t.two.args", "Twofold")
+            .arg(ArgSpec::new("a", ArgKind::Duration).required())
+            .arg(ArgSpec::new("b", ArgKind::Bool)),
+    ));
+    let h = Harness::with("", test_apps(), commands).await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.query("twofold 2h").await;
+    h.intent(PaletteIntent::Complete).await;
+    assert!(matches!(h.sink.last().mode, PaletteMode::Args { .. }));
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    until(|| !h.invoker.calls.lock().is_empty()).await;
+    let u = Usage::from_json(h.shared().ctx.env.state.get("launcher", "frecency"));
+    assert_eq!(u.learned.keys().collect::<Vec<_>>(), ["twofold"]);
+}
+
+/// 기간을 정한 일시 중지는 다음 복사를 기다리지 않고 끝난다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn timed_clipboard_pause_ends_by_itself_fr_lau_081() {
+    let h = Harness::new("").await;
+    let inv = Invocation::new("launcher.clipboard.pause", Origin::Palette).with_arg("duration", ArgValue::Int(1));
+    h.inst.handle(inv).await.unwrap();
+    assert_eq!(h.inst.status()["clipboard_paused"], true);
+    until(|| h.shared().ctx.env.bus.get("launcher.clipboard.paused") == Some(serde_json::json!(false))).await;
+    assert_eq!(h.inst.status()["clipboard_paused"], false);
+}
+
+/// 서식 없이 붙여넣은 뒤 원래 클립보드의 서식이 돌아온다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn paste_plain_keeps_the_original_fr_lau_072() {
+    let h = Harness::new("").await;
+    h.fake.with(|w| w.launcher.record_text = true);
+    h.fake.external_copy(ClipContent { html: Some("<b>A</b>".into()), ..text("A") });
+    h.run("launcher.clipboard.paste-plain").await.unwrap();
+    assert!(h.fake.calls().contains(&Call::PasteText("A".into())));
+    until(|| h.fake.with(|w| w.clipboard.html.is_some())).await;
+}

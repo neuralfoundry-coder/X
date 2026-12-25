@@ -1,4 +1,5 @@
 //! 독립 감사에서 나온 결함의 회귀 시험 (2026-12-26). 파일은 모두 임시 폴더 안에 있고 휴지통은 가짜 PAL이다.
+#![cfg(unix)]
 
 #[path = "../../x-archive/tests/common/mod.rs"]
 mod common;

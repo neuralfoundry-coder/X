@@ -360,6 +360,50 @@ async fn fr_ctx_027_disable_exits_and_returns_after_duration() {
     assert_eq!(r.state("s"), RuleState::Off);
 }
 
+const BYE: &str = "exit = [{ run = \"input.pointer.note\", args = { value = \"bye\" } }]";
+
+/// 조건이 거짓이 될 때뿐 아니라 끄거나, 고치거나, 막혀서 내려갈 때도 종료 액션까지 한다.
+#[tokio::test(start_paused = true)]
+async fn fr_ctx_027_turning_off_runs_the_exit_actions() {
+    let gone = ["undo e:power.awake.start=", "e:input.pointer.note(bye)"];
+    let rules = state("e", AC, BYE, AWAKE);
+    let r = rig(&rules).await;
+    r.fake.set_power(true);
+    r.secs(3).await;
+    r.take();
+    r.engine.disable_rule_for("e", 60);
+    r.ms(10).await;
+    assert_eq!(r.take(), gone, "끔");
+    r.secs(65).await;
+    assert_eq!(r.take(), ["e:power.awake.start()"]);
+    r.reload(&state("e", AC, &format!("priority = 3\n{BYE}"), AWAKE));
+    r.ms(10).await;
+    assert_eq!(r.take()[..2], gone, "고침");
+    r.secs(5).await;
+    r.take();
+    r.host.off_modules.lock().insert("power".into());
+    r.engine.recheck();
+    r.ms(10).await;
+    assert_eq!(r.take(), gone, "막힘");
+    // 진입하지 않은 규칙은 종료 처리도 없다.
+    let r = rig(&rules).await;
+    r.engine.disable_rule_for("e", 60);
+    r.ms(10).await;
+    assert!(r.take().is_empty());
+}
+
+/// 되돌리기가 사용자의 값을 보고 물러났으면 되돌렸다고 적지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_ctx_067_skipped_revert_is_not_recorded_as_done() {
+    let r = rig(&pointer("a", "env.session.locked", 0, "A")).await;
+    r.a(true).await;
+    r.host.log.lock().values.insert("pointer".into(), "silent".into());
+    r.a(false).await;
+    assert_eq!(r.pointer().as_deref(), Some("silent"));
+    let exit = r.records().into_iter().find(|x| x.event == EventKind::Exited).unwrap();
+    assert_eq!(exit.actions[0].result, ActionResult::Changed);
+}
+
 #[tokio::test(start_paused = true)]
 async fn fr_ctx_029_030_blocked_rules_show_state_reason_and_fix() {
     let rules = [
@@ -646,6 +690,36 @@ async fn fr_ctx_066_wake_waits_and_keeps_state_rules() {
     assert!(r.ran().is_empty());
     r.ms(200).await;
     assert_eq!(r.take(), ["undo d:power.awake.start="]);
+}
+
+/// 자거나 깨어나는 동안 신호를 읽을 수 없게 되어도 보유를 놓지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_ctx_066_unavailable_signal_during_sleep_keeps_the_rule() {
+    let r = rig(&state("w", "env.wifi.ssid == 'home'", "", AWAKE)).await;
+    r.fake.set_network(NetworkKind::Wifi, Some("home"));
+    r.secs(6).await;
+    assert_eq!(r.take(), ["w:power.awake.start()"]);
+    let gone = || Capability::blocked("pal.network.location", Remedy::GrantPermission(Permission::Location));
+    r.fake.emit_system(SystemEvent::WillSleep);
+    r.fake.set_capability("ssid", gone());
+    r.fake.set_network(NetworkKind::Wifi, None);
+    r.engine.recheck();
+    r.secs(600).await;
+    assert!(r.ran().is_empty(), "자는 동안");
+    r.fake.emit_system(SystemEvent::DidWake);
+    r.secs(1).await;
+    r.fake.set_capability("ssid", Capability::Available(()));
+    r.fake.set_network(NetworkKind::Wifi, Some("home"));
+    r.secs(10).await;
+    assert!(r.take().is_empty(), "깨어난 뒤 돌아왔으면 그대로다");
+    // 깨어난 뒤에도 쓸 수 없으면 그때 내린다.
+    r.fake.emit_system(SystemEvent::WillSleep);
+    r.fake.set_capability("ssid", gone());
+    r.fake.set_network(NetworkKind::Wifi, None);
+    r.fake.emit_system(SystemEvent::DidWake);
+    r.secs(10).await;
+    assert_eq!(r.take(), ["undo w:power.awake.start="]);
+    assert_eq!(r.state("w"), RuleState::SignalUnavailable);
 }
 
 #[tokio::test(start_paused = true)]

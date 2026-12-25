@@ -35,6 +35,8 @@ struct Filling {
 }
 
 const MAX_ROWS: usize = 9;
+/// 이보다 늦게 실패하면 팔레트를 다시 열지 않는다.
+const REOPEN_WITHIN: std::time::Duration = std::time::Duration::from_secs(2);
 const ITEM_ROW: &str = "menubar.item:";
 
 impl MinimalPalette {
@@ -97,7 +99,7 @@ impl MinimalPalette {
                         Some(item) => ("menubar.item.activate", serde_json::json!({ "item": item })),
                         None => (id.as_str(), serde_json::json!({})),
                     };
-                    let _ = a.invoke_async(cmd, args, Origin::Palette, false).await;
+                    self.run(a, cmd, args).await;
                 }
                 return;
             }
@@ -176,9 +178,33 @@ impl MinimalPalette {
         if let Some(f) = ready {
             self.state.lock().visible = false;
             self.push(a);
-            let _ = a.invoke_async(f.command.as_str(), f.args.into(), Origin::Palette, false).await;
+            self.run(a, f.command.as_str(), f.args.into()).await;
             return;
         }
+        self.search(a);
+        self.push(a);
+    }
+
+    /// 숨긴 채 실행하고, 실패하면 입력하던 그대로 다시 열어 이유를 보인다 (FR-CMD-031).
+    async fn run(&self, a: &Arc<Agent>, cmd: &str, args: serde_json::Value) {
+        let mut inv = x_core::Invocation::new(cmd, Origin::Palette);
+        inv.args = a.args_from(cmd, args);
+        inv.context.shows_errors = true;
+        let began = std::time::Instant::now();
+        let Err(e) = a.dispatcher.run(inv).await else { return };
+        if e.needs_hud() {
+            return;
+        }
+        // 한참 뒤에 실패했으면 하던 일 위로 팔레트를 띄우지 않고 HUD로 알린다.
+        if self.state.lock().visible || began.elapsed() > REOPEN_WITHIN {
+            return a.hud.show(&x_core::Feedback::warning("icon.warning", e.message()));
+        }
+        {
+            let mut s = self.state.lock();
+            s.visible = true;
+            s.error = Some(a.localizer.render(&e.message()));
+        }
+        self.generation.store(x_viewmodel::next_palette_epoch(), Ordering::SeqCst);
         self.search(a);
         self.push(a);
     }

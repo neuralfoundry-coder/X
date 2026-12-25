@@ -37,6 +37,9 @@ pub struct AlertDef {
 
 pub const DEFAULT_COOLDOWN_S: u64 = 600;
 
+/// 발동 중인 알림을 값 없음 때문에 풀기까지.
+const MISSING_GRACE: Duration = Duration::from_secs(60);
+
 /// 해제 임계값을 생략했을 때: 임계값의 5% 안쪽.
 pub fn default_clear(when: When, threshold: f64) -> f64 {
     let d = threshold.abs() * 0.05;
@@ -142,6 +145,8 @@ pub struct AlertState {
     since: Option<Instant>,
     last_fired: Option<Instant>,
     pub active: bool,
+    /// 발동 중에 값이 없어진 때.
+    missing: Option<Instant>,
     /// 값을 얻을 수 없어 판정하지 못한다.
     pub undecidable: bool,
 }
@@ -149,6 +154,16 @@ pub struct AlertState {
 impl AlertState {
     pub fn update(&mut self, d: &AlertDef, value: Option<f64>, now: Instant) -> Option<Change> {
         self.undecidable = value.is_none();
+        // 발동 중에는 잠깐의 값 없음으로 풀지 않는다. 깨어난 직후의 첫 표본은 속도 값이 없는데, 그때 풀면
+        // 조건이 이어져도 재알림 간격 동안 다시 알리지 못한다.
+        if self.active && value.is_none() {
+            let since = *self.missing.get_or_insert(now);
+            if now.duration_since(since) < MISSING_GRACE {
+                return None;
+            }
+        } else {
+            self.missing = None;
+        }
         // 값 없음은 조건 거짓이고 지속 시간을 처음부터 다시 센다.
         let (hit, clear) = match (value, d.when) {
             (None, _) => (false, true),
@@ -190,6 +205,19 @@ pub struct Alerts {
 }
 
 impl Alerts {
+    /// `defs`에 켜져 있는 알림의 상태만 남긴다. 버린 것 중 발동 중이던 이름을 돌려준다.
+    pub fn keep(&mut self, defs: &[AlertDef]) -> Vec<String> {
+        let mut dropped = Vec::new();
+        self.states.retain(|n, s| {
+            let on = defs.iter().any(|d| d.enabled && d.name == *n);
+            if !on && s.active {
+                dropped.push(n.clone());
+            }
+            on
+        });
+        dropped
+    }
+
     /// 방금 읽은 그룹의 알림만 판정한다.
     pub fn evaluate(
         &mut self,
@@ -198,7 +226,6 @@ impl Alerts {
         read: impl Fn(Group) -> bool,
         now: Instant,
     ) -> Vec<(AlertDef, Change, Option<f64>)> {
-        self.states.retain(|n, _| defs.iter().any(|d| d.enabled && d.name == *n));
         let mut out = Vec::new();
         for d in defs.iter().filter(|d| d.enabled && read(group(&d.metric))) {
             let v = value(&d.metric, hub);
@@ -273,6 +300,17 @@ mod tests {
         let mut s = AlertState::default();
         s.update(&d, None, Instant::now());
         assert!(s.undecidable);
+    }
+
+    #[test]
+    fn fr_mon_061_wake_gap_does_not_clear_an_active_alert() {
+        let d = def(0);
+        // 깨어난 뒤 첫 표본은 값이 없다.
+        assert_eq!(run(&d, [Some(95.0), None, Some(95.0), Some(80.0)]), [(0, Change::Fired), (3, Change::Cleared)]);
+        // 계속 없으면 조건이 거짓이다 (§4.6).
+        let mut v = vec![Some(95.0)];
+        v.extend([None; 100]);
+        assert_eq!(run(&d, v), [(0, Change::Fired), (61, Change::Cleared)]);
     }
 
     #[test]

@@ -82,6 +82,17 @@ async fn settle() {
     tokio::time::sleep(Duration::from_millis(150)).await;
 }
 
+/// 모듈을 끈다. 멈추는 것이 있으면 먼저 묻는 시트에서 끈다 (FR-SET-058).
+async fn turn_off(a: &Arc<Agent>, module: &str) {
+    let args = serde_json::json!({ "module": module });
+    a.invoke_async("settings.module.disable", args, Origin::Settings, true).await.unwrap();
+    if a.manager().is_enabled(module) {
+        a.on_shell_intent(serde_json::json!({ "view": "sheet_button", "id": "module-disable", "button": "disable" }))
+            .await;
+    }
+    assert!(!a.manager().is_enabled(module), "{module}");
+}
+
 /// 18 §6 확인 항목: 단축키, 팔레트, 제어 API가 같은 결과를 낸다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn left_half_via_three_surfaces() {
@@ -277,9 +288,7 @@ async fn fr_inp_063_resume_survives_restart_and_disabled_module() {
     let fake = Fake::new(Profile::Macos);
     let (a, _) = start_with(&fake, dirs).await;
     assert_eq!(a.status_json()["input"]["bypassed"], false);
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "input"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "input").await;
     bypass(&fake);
     settle().await;
     assert_eq!(a.status_json()["input"]["bypassed"], true);
@@ -340,9 +349,7 @@ async fn fr_lau_012_generation_never_goes_back() {
         settle().await;
         a.palette_intent(serde_json::json!({"intent": "close"}));
     }
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "launcher"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "launcher").await;
     a.invoke_async("command.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
     settle().await;
     let gens: Vec<u64> = rec.palettes.lock().iter().map(|p| p.generation).collect();
@@ -404,9 +411,7 @@ async fn fr_mon_041_panel_tiles_follow_module() {
     let tile = panel.tiles.iter().find(|t| t.id == "monitor.cpu").expect("CPU 타일");
     let args = serde_json::from_str(&tile.args_json).unwrap();
     a.invoke_async(&tile.command, args, Origin::Panel, false).await.unwrap();
-    a.invoke_async("settings.module.disable", serde_json::json!({"module": "monitor"}), Origin::Settings, true)
-        .await
-        .unwrap();
+    turn_off(&a, "monitor").await;
     settle().await;
     assert!(rec.panels.lock().last().unwrap().tiles.iter().all(|t| !t.id.starts_with("monitor.")));
     a.shutdown();
@@ -424,6 +429,34 @@ async fn fr_inp_040_pointer_speed_from_config() {
     }
     assert!(a.config().set(key, "1.5", x_config::Target::Config).is_err(), "범위 밖");
     a.config().set(key, "\"system\"", x_config::Target::Config).unwrap();
+    assert!(a.config().issues().iter().all(|i| !i.is_error()));
+    a.shutdown();
+}
+
+/// 입력 커맨드가 바꾼 값은 실제 설정 파일에 남고, 뒤에 설정에서 바꾼 값이 이긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_010_commands_write_the_config_file() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("input-write");
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    let file = dirs.config.join("config.toml");
+    let src = "# 메모\n[window]\ngap = 4\n\n[[input.scheme]]\nname = \"mouse\"\nif = { device-class = \"mouse\" }\n\
+               [input.scheme.scroll]\nspeed = 2.0\n";
+    std::fs::write(&file, src).unwrap();
+    let (a, _) = start_with(&fake, dirs).await;
+    let run = async |id: &str, args| a.invoke_async(id, args, Origin::Panel, false).await.unwrap();
+    run("input.scheme.toggle", serde_json::json!({"name": "mouse"})).await;
+    run("input.exception.toggle", serde_json::json!({"app": "com.example.a"})).await;
+    run("input.pointer.set", serde_json::json!({"speed": 0.3})).await;
+    let doc: toml::Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
+    let scheme = &doc["input"]["scheme"][0];
+    assert_eq!(scheme["enabled"].as_bool(), Some(false));
+    assert_eq!(scheme["scroll"]["speed"].as_float(), Some(2.0));
+    assert_eq!(doc["input"]["exceptions"][0].as_str(), Some("com.example.a"));
+    assert_eq!(doc["window"]["gap"].as_integer(), Some(4));
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.3));
+    run("input.pointer.set", serde_json::json!({"speed": 0.7})).await;
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.7));
     assert!(a.config().issues().iter().all(|i| !i.is_error()));
     a.shutdown();
 }
@@ -635,6 +668,34 @@ async fn fr_cmd_042_trust_by_source_and_revoke() {
     );
     settle().await;
     assert!(matches!(cli(NONE()).await, Err(x_core::CommandError::Denied { .. })), "철회하면 다시 거부한다");
+    a.shutdown();
+}
+
+/// FR-MON-072: 확인 창은 대상 프로세스를 고정해 묻고, 그 사이 PID가 재사용되면 종료하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_carries_the_pinned_process() {
+    let fake = Fake::new(Profile::Macos);
+    let proc_ =
+        |name: &str, at| x_pal::ProcessSample { pid: 4242, name: name.into(), started_us: at, ..Default::default() };
+    fake.with(|w| w.processes = vec![proc_("victim", 5)]);
+    let (a, rec) = start(&fake, "pinned").await;
+    let ask =
+        || a.invoke_async("monitor.process.force-quit", serde_json::json!({"process": "4242"}), Origin::Palette, false);
+    let ok = || {
+        let act = rec.huds.lock().last().cloned().unwrap().action.unwrap();
+        let args = serde_json::from_str(&act.args_json).unwrap();
+        let a = a.clone();
+        async move { a.invoke_async(&act.command, args, Origin::Hud, false).await }
+    };
+    let killed = || fake.calls().iter().any(|c| matches!(c, x_pal_fake::Call::Terminate(..)));
+    assert!(matches!(ask().await, Err(x_core::CommandError::NeedsConfirmation)));
+    assert!(rec.huds.lock().last().unwrap().text.contains("victim"));
+    fake.with(|w| w.processes = vec![proc_("bystander", 9)]);
+    assert!(ok().await.is_err());
+    assert!(!killed());
+    assert!(ask().await.is_err());
+    ok().await.unwrap();
+    assert!(killed());
     a.shutdown();
 }
 
@@ -961,10 +1022,21 @@ async fn fr_win_045_radial_hotkey_opens_menu() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     let fake = Fake::new(Profile::Macos);
+    // 배터리에서는 주기가 두 배라 아래에서 기다리는 시간보다 길다.
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.on_ac = Some(true);
+    });
     let (a, _) = start(&fake, "collapse").await;
     settle().await;
     let timed = || a.manager().env().accounting.get("monitor").wakeups;
     let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    let cpu = || a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool());
+    run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
+    assert_eq!(cpu(), Some(true));
+    let idle = timed();
+    tokio::time::sleep(std::time::Duration::from_millis(2_600)).await;
+    assert!(timed() > idle, "켠 위젯은 읽는다");
     run("menubar.widgets.toggle", NONE()).await.unwrap();
     settle().await;
     let before = timed();
@@ -974,7 +1046,7 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     run("monitor.runner.toggle", NONE()).await.unwrap();
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
-    assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(cpu(), Some(false));
     a.shutdown();
 }
 
@@ -997,10 +1069,8 @@ async fn fr_arc_081_settings_page_has_an_association_button() {
             if let ControlVm::Button { label, command, .. } = &r.control { Some((label, command)) } else { None }
         })
         .collect();
-    assert_eq!(buttons.len(), 1);
-    assert_eq!(
-        (buttons[0].0.as_str(), buttons[0].1.as_deref().unwrap_or_default()),
-        ("형식 고르기…", "archive.association.set")
-    );
+    let got: Vec<_> = buttons.iter().map(|(l, c)| (l.as_str(), c.as_deref().unwrap_or_default())).collect();
+    // 앞의 것은 모든 모듈 화면에 있는 영수증 링크다 (FR-SET-057).
+    assert_eq!(got, [("자세히", "settings.window.open"), ("형식 고르기…", "archive.association.set")]);
     a.shutdown();
 }

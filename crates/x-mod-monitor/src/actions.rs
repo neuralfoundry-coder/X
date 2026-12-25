@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 use x_core::sampler::Groups;
 use x_core::{ArgValue, CmdResult, CommandError, Done, Feedback, Invocation, Origin, Undo};
 use x_i18n::LocalizedText;
+use x_pal::ProcessSample;
 use x_viewmodel::sheet::SHEET_CLOSED;
 use x_viewmodel::{ActionVm, HudKind, HudVm, WidgetStyle};
 
@@ -301,13 +302,11 @@ impl Inner {
     async fn quit_named(&self, inv: &Invocation, force: bool, shows: bool) -> CmdResult {
         let target = inv.str_arg("process").ok_or_else(|| missing("process"))?.to_string();
         let list = self.ctx.blocking(|p| p.processes.list()).await?;
-        let found: Vec<_> = match target.parse::<i32>() {
-            Ok(pid) => list.iter().filter(|p| p.pid == pid).collect(),
-            Err(_) => list
-                .iter()
-                .filter(|p| p.name.eq_ignore_ascii_case(&target) || p.app_id.as_deref() == Some(target.as_str()))
-                .collect(),
-        };
+        let mut found = named(&list, &target);
+        if let Some(at) = inv.i64_arg("started") {
+            // 확인을 물을 때의 바로 그 프로세스여야 한다. PID는 그 사이 재사용될 수 있다 (FR-MON-072).
+            found.retain(|p| p.started_us as i64 == at);
+        }
         match found.as_slice() {
             [] => Err(CommandError::failed("monitor.process.not_found")),
             [one] => self.terminate(one.pid, one.started_us, force).await,
@@ -317,6 +316,23 @@ impl Inner {
                 Ok(Done::ok().feedback(Feedback::info("icon.monitor.process", "monitor.process.choose")))
             }
             _ => Err(CommandError::invalid("process", "monitor.process.ambiguous")),
+        }
+    }
+
+    /// 확인을 묻기 전에 대상 프로세스를 시작 시각으로 고정한다. PID로 받았으면 확인 문구에 보일 이름도 채운다.
+    pub async fn pin_process(&self, inv: &mut Invocation) {
+        let Some(target) = inv.str_arg("process").map(String::from) else { return };
+        let Ok(list) = self.ctx.blocking(|p| p.processes.list()).await else { return };
+        let (at, name) = match named(&list, &target).as_slice() {
+            [one] => (one.started_us as i64, one.name.clone()),
+            // 지금 없는 것을 확인받는 동안 생긴 다른 프로세스로 바꾸지 않는다.
+            [] => (-1, target.clone()),
+            // 여럿이면 실행할 때 목록에서 고른다.
+            _ => return,
+        };
+        inv.args.insert("started".into(), ArgValue::Int(at));
+        if target.parse::<i32>().is_ok() && !name.is_empty() && name.parse::<i32>().is_err() {
+            inv.args.insert("process".into(), ArgValue::Str(name));
         }
     }
 
@@ -417,7 +433,7 @@ impl Inner {
 
     // ───────────────────────────── 시트 의도 ─────────────────────────────
 
-    fn ask(&self, c: Confirm) -> CmdResult {
+    async fn ask(&self, c: Confirm) -> CmdResult {
         let closed = {
             let mut s = self.s.lock();
             s.confirm = Some(c);
@@ -425,6 +441,8 @@ impl Inner {
         };
         if closed {
             self.s.lock().open = Some(Open::Processes { sort: ProcSort::Cpu, query: String::new() });
+            // 새로 연 목록도 갱신돼야 한다.
+            self.reschedule().await;
         }
         self.redraw();
         Ok(Done::ok())
@@ -471,16 +489,12 @@ impl Inner {
                     .into_iter()
                     .find(|p| p.pid == pid && p.started_us == started_us)
                     .ok_or_else(|| CommandError::failed("monitor.process.not_found"))?;
-                return self.ask(Confirm::Kill {
-                    pid,
-                    started_us,
-                    name: p.name,
-                    app: p.app_id,
-                    force: verb == "force",
-                });
+                return self
+                    .ask(Confirm::Kill { pid, started_us, name: p.name, app: p.app_id, force: verb == "force" })
+                    .await;
             }
-            "clear" => return self.ask(Confirm::ClearHistory),
-            "disable" => return self.ask(Confirm::DisableModule(rest.to_string())),
+            "clear" => return self.ask(Confirm::ClearHistory).await,
+            "disable" => return self.ask(Confirm::DisableModule(rest.to_string())).await,
             "confirm.cancel" => {
                 self.s.lock().confirm = None;
                 self.redraw();
@@ -592,6 +606,16 @@ impl Inner {
         }
         self.redraw();
         Ok(Done::ok())
+    }
+}
+
+/// PID, 이름, 앱 식별자로 찾은 프로세스.
+fn named<'a>(list: &'a [ProcessSample], target: &str) -> Vec<&'a ProcessSample> {
+    match target.parse::<i32>() {
+        Ok(pid) => list.iter().filter(|p| p.pid == pid).collect(),
+        Err(_) => {
+            list.iter().filter(|p| p.name.eq_ignore_ascii_case(target) || p.app_id.as_deref() == Some(target)).collect()
+        }
     }
 }
 

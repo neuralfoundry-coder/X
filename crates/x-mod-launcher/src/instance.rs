@@ -33,21 +33,28 @@ use crate::expand::Expander;
 use crate::files::{FileFilter, human_size};
 use crate::index::{Apply, Engine, Hit, RowData, SearchOpts, Section, Source, Target, group_hits, sort_hits};
 use crate::palette::{
-    Action, ActionsState, ArgsState, ClipState, Mode, PAGE, PaletteState, SubKind, action_shortcut, actions_for,
+    Action, ActionsState, ArgsState, ClipState, Mode, PAGE, PaletteState, SubKind, WINDOW_SNAPS, action_key,
+    action_shortcut, actions_for,
 };
 use crate::quicklinks::{LinkFile, url_query};
 use crate::rates::RateTable;
 use crate::selection::Subject;
+use crate::services::Inject;
 use crate::snippets::{SnippetFile, escape_body};
 use crate::usage::Usage;
 
 pub(crate) const MODULE: &str = crate::MODULE_ID;
+/// 이보다 늦게 실패하면 팔레트를 다시 열지 않는다.
+const REOPEN_WITHIN: Duration = Duration::from_secs(2);
 const POLL: Duration = Duration::from_millis(500);
 pub(crate) const PASTE_DELAY: Duration = Duration::from_millis(80);
 /// 메모리 검색 한 조각 (FR-LAU-021).
 const SLICE_BUDGET: Duration = Duration::from_millis(4);
-/// 파일 화면에 보일 최대 개수. 뷰 모델에는 보이는 만큼만 싣는다.
-const MAX_FILES: usize = 500;
+/// 파일 질의의 첫 한도와 늘리는 배수. 거른 뒤 모자라면 늘려서 다시 묻는다 (FR-LAU-042).
+const FILE_BATCH: usize = 200;
+const FILE_GROWTH: usize = 8;
+/// 팔레트를 닫은 뒤 이전 앱이 앞으로 오기를 기다리는 한도.
+const RETURN_WAIT: Duration = Duration::from_millis(500);
 const PREVIEW_BYTES: usize = 8 * 1024;
 /// 화면이 다른 사람에게 보이고 있다는 신호 (FR-LAU-084).
 const SHARING_SIGNALS: [&str; 2] = ["capture.record.active", "system.screen.shared"];
@@ -71,6 +78,8 @@ enum Effect {
     OpenFile(String),
     Reveal(String),
     Focus(WindowId),
+    CloseWindow(WindowId),
+    MinimizeWindow(WindowId),
     Terminate {
         app_id: String,
         force: bool,
@@ -132,6 +141,12 @@ pub(crate) struct Shared {
     pub(crate) rates_timer: Mutex<Option<TimerId>>,
     pub(crate) provider_strikes: Mutex<HashMap<String, u32>>,
     pub(crate) file_watch: Mutex<Option<notify::RecommendedWatcher>>,
+    /// 직전 확인 이후 앞에 있던 앱들. 마지막 것이 지금 앱이다 (FR-LAU-075).
+    recent_apps: Mutex<Vec<String>>,
+    /// 팔레트를 열기 전에 앞에 있던 앱. 셸이 닫을 때 이 앱으로 포커스를 돌려준다.
+    return_to: Mutex<Option<String>>,
+    /// 앱이 바뀌었다.
+    activated: tokio::sync::Notify,
     /// 첫 조각의 시간 예산. 시험에서 줄인다.
     pub(crate) slice: RwLock<Duration>,
     /// 오늘 날짜를 바꿔 끼울 수 있게 (테스트).
@@ -196,6 +211,9 @@ impl LauncherInstance {
             rates_timer: Mutex::new(None),
             provider_strikes: Mutex::new(HashMap::new()),
             file_watch: Mutex::new(None),
+            recent_apps: Mutex::default(),
+            return_to: Mutex::default(),
+            activated: tokio::sync::Notify::new(),
             slice: RwLock::new(SLICE_BUDGET),
             today: RwLock::new(None),
             ctx,
@@ -219,6 +237,7 @@ impl LauncherInstance {
             s.sync_rates().await;
         });
         shared.watch_sharing();
+        shared.watch_active_app().await;
         shared.watch_apps();
         if cfg.enabled && cfg.clipboard.enabled && cfg.sources.clipboard().enabled {
             shared.start_clipboard().await;
@@ -262,6 +281,8 @@ impl Shared {
 
     pub(crate) fn opts(&self, cfg: &LauncherConfig, mode: &Mode) -> SearchOpts {
         let root = matches!(mode, Mode::Root);
+        let on = |r: crate::config::SourceRule| root && r.enabled && r.in_root;
+        let (commands, system) = (cfg.sources.commands(), cfg.sources.system());
         let apps = cfg.sources.apps();
         let wins = cfg.sources.windows();
         let snips = cfg.sources.snippets();
@@ -273,8 +294,11 @@ impl Shared {
             choseong: cfg.search.choseong,
             half_life: cfg.search.half_life(),
             now: self.now(),
-            commands: root,
-            apps: root && apps.enabled && apps.in_root,
+            commands: on(commands),
+            commands_max: commands.max_in_root,
+            system: on(system),
+            system_max: system.max_in_root,
+            apps: on(apps),
             apps_max: apps.max_in_root,
             windows: (root && wins.enabled && wins.in_root) || sub_windows,
             windows_max: if sub_windows { usize::MAX } else { wins.max_in_root },
@@ -345,6 +369,61 @@ impl Shared {
         });
     }
 
+    /// 활성 앱을 따라간다. 클립보드 제외 앱 판정과 포커스가 돌아온 때를 아는 데 쓴다.
+    async fn watch_active_app(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        self.ctx.env.platform.windows.watch(Box::new(move |ev| {
+            if let (x_pal::WindowEvent::AppActivated(app), Some(s)) = (ev, weak.upgrade()) {
+                let mut v = s.recent_apps.lock();
+                if v.last() != Some(&app) {
+                    v.push(app);
+                }
+                drop(v);
+                s.activated.notify_waiters();
+            }
+        }));
+        let front = self.ctx.blocking(|p| p.windows.frontmost_app()).await.ok().flatten();
+        let mut v = self.recent_apps.lock();
+        if v.is_empty() {
+            v.extend(front);
+        }
+    }
+
+    /// 직전 확인 이후 앞에 있던 앱들을 꺼낸다. 지금 앱은 다음 확인을 위해 남긴다.
+    fn take_recent_apps(&self) -> Vec<String> {
+        let mut v = self.recent_apps.lock();
+        let last = v.last().cloned();
+        std::mem::replace(&mut *v, last.into_iter().collect())
+    }
+
+    /// 팔레트를 닫은 뒤 `back`이 다시 앞에 올 때까지 기다린다 (FR-WIN-011, FR-LAU-072).
+    /// 셸은 X를 앞에 두고 팔레트를 띄우므로, 기다리지 않으면 커맨드가 X의 창을 보게 된다.
+    pub(crate) async fn focus_returned(&self, back: Option<String>) -> bool {
+        let Some(app) = back else { return true };
+        let until = tokio::time::Instant::now() + RETURN_WAIT;
+        loop {
+            // 확인하는 사이에 온 알림을 놓치지 않도록 먼저 등록한다.
+            let next = self.activated.notified();
+            tokio::pin!(next);
+            next.as_mut().enable();
+            let front = self.ctx.blocking(|p| p.windows.frontmost_app()).await;
+            match front {
+                Ok(Some(a)) if a == app => return true,
+                Ok(Some(_)) => {}
+                // 앞의 앱을 알 수 없는 환경에서는 기다릴 근거가 없다.
+                _ => return true,
+            }
+            if tokio::time::Instant::now() >= until {
+                return false;
+            }
+            let _ = tokio::time::timeout_at(until, next).await;
+        }
+    }
+
+    pub(crate) fn take_return_to(&self) -> Option<String> {
+        self.return_to.lock().take()
+    }
+
     /// 클립보드 내용을 가려야 하는가.
     fn concealed(&self) -> bool {
         self.cfg.read().clipboard.hide_when_sharing
@@ -382,19 +461,39 @@ impl Shared {
     /// 비동기 결과가 도착했을 때 팔레트를 다시 계산한다 (FR-LAU-022 규칙으로 합침).
     pub(crate) fn after_async_result(self: &Arc<Self>) {
         let mut st = self.palette.lock();
+        // 액션 패널이 열려 있으면 미루고, 패널을 닫을 때 반영한다.
         if !st.visible || st.actions.is_some() || matches!(st.mode, Mode::Args(_)) {
             return;
         }
-        let (fresh, msg) = self.compute(&mut st);
-        st.merge_late(fresh);
-        st.message = msg;
-        self.ensure_file_info(&mut st);
+        self.merge_fresh(&mut st);
         self.push_vm(&st);
     }
 
+    fn merge_fresh(self: &Arc<Self>, st: &mut PaletteState) {
+        let (fresh, msg) = self.compute(st);
+        st.merge_late(fresh);
+        st.message = msg;
+        self.ensure_file_info(st);
+        // 그사이 색인이 바뀌었으면 검색을 처음부터 다시 한다. 한 조각으로 끝나지 않을 수 있다.
+        self.spawn_scan(st);
+    }
+
+    /// 액션 패널을 닫고, 열려 있는 동안 미뤄 둔 결과를 고른 행은 그대로 둔 채 반영한다.
+    fn close_actions(self: &Arc<Self>, st: &mut PaletteState) {
+        st.actions = None;
+        if !matches!(st.mode, Mode::Args(_)) {
+            st.user_moved = true;
+            self.merge_fresh(st);
+        }
+    }
+
     /// 첫 조각에서 끝나지 않은 메모리 검색을 이어 간다 (FR-LAU-021). 새 입력이 오면 멈춘다.
-    fn spawn_scan(self: &Arc<Self>, st: &PaletteState) {
+    fn spawn_scan(self: &Arc<Self>, st: &mut PaletteState) {
         let Some(generation) = st.scan.as_ref().filter(|s| !s.done).map(|s| s.generation) else { return };
+        if st.scanning == Some(generation) {
+            return;
+        }
+        st.scanning = Some(generation);
         let s = self.clone();
         self.ctx.tasks.spawn(async move {
             loop {
@@ -408,6 +507,7 @@ impl Shared {
                     if st.scan.as_ref().is_some_and(|x| !x.done) {
                         continue;
                     }
+                    st.scanning = None;
                 }
                 s.after_async_result();
                 return;
@@ -467,7 +567,9 @@ impl Shared {
     /// 지금 적용할 보존 규칙. Pro가 끝나면 30일 유예를 센다 (FR-LAU-078, §11).
     pub(crate) fn retention(&self) -> Retention {
         // 화면을 그릴 때마다 부르므로 기간을 정해 둔 흔한 경우에는 상태를 읽지 않는다.
-        match self.cfg.read().clipboard.retention_days {
+        // `match`에 바로 쓰면 읽기 잠금이 갈래 안까지 남아 `step_retention`의 재귀 읽기가 멈출 수 있다.
+        let days = self.cfg.read().clipboard.retention_days;
+        match days {
             0 => self.step_retention(),
             d => Retention::Days(d.min(90)),
         }
@@ -522,7 +624,7 @@ impl Shared {
         let q = st.query.trim().to_string();
         let (enabled, limit) = match st.mode {
             Mode::Root => (rule.enabled && rule.in_root && q.chars().count() >= 3, rule.max_in_root),
-            Mode::Sub(SubKind::Files) => (rule.enabled && !q.is_empty(), MAX_FILES),
+            Mode::Sub(SubKind::Files) => (rule.enabled && !q.is_empty(), usize::MAX),
             _ => (false, 0),
         };
         if !enabled || limit == 0 {
@@ -555,51 +657,61 @@ impl Shared {
                     queries.push(x_hangul::compose(&j));
                 }
             }
-            let found = s
-                .ctx
-                .blocking(move |p| {
-                    let mut all: Vec<x_pal::FileHit> = Vec::new();
-                    for qq in &queries {
-                        if let Ok(hits) = p.files.query(qq, &roots, limit * 2) {
-                            for h in hits {
-                                if !all.iter().any(|a| a.path == h.path) {
-                                    all.push(h);
-                                }
-                            }
-                        }
-                    }
-                    all
-                })
-                .await;
-            let mut found: Vec<_> = found
-                .into_iter()
-                .filter(|f| file_allowed(&f.path, &excludes, hidden) && filter.accepts_kind(&f.name, f.is_dir))
-                .collect();
-            if filter.modified_days.is_some() {
-                let now = s.now();
-                let f2 = filter.clone();
-                found = s
+            let (queries, roots, excludes, filter) =
+                (Arc::new(queries), Arc::new(roots), Arc::new(excludes), Arc::new(filter));
+            let mut ask = FILE_BATCH.max(limit.saturating_mul(2).min(FILE_BATCH * FILE_GROWTH));
+            loop {
+                let (s2, queries, roots) = (s.clone(), queries.clone(), roots.clone());
+                let (excludes, filter) = (excludes.clone(), filter.clone());
+                let (found, more) = s
                     .ctx
                     .blocking(move |p| {
-                        found.retain(|f| {
-                            f2.accepts_modified(p.files.info(&f.path, 0).ok().and_then(|i| i.modified), now)
-                        });
-                        found
+                        let mut seen = std::collections::HashSet::new();
+                        let mut all: Vec<x_pal::FileHit> = Vec::new();
+                        let mut more = false;
+                        let now = s2.now();
+                        for qq in queries.iter() {
+                            // 그사이 새로 입력했으면 시작하지 않는다 (FR-LAU-021).
+                            if s2.palette.lock().generation != generation {
+                                return (all, false);
+                            }
+                            let Ok(hits) = p.files.query(qq, &roots, ask) else { continue };
+                            more |= hits.len() >= ask;
+                            all.extend(hits.into_iter().filter(|h| {
+                                seen.insert(h.path.clone())
+                                    && file_allowed(&h.path, &excludes, hidden)
+                                    && filter.accepts_kind(&h.name, h.is_dir)
+                                    && (filter.modified_days.is_none()
+                                        || filter.accepts_modified(
+                                            p.files.info(&h.path, 0).ok().and_then(|i| i.modified),
+                                            now,
+                                        ))
+                            }));
+                        }
+                        (all, more)
                     })
                     .await;
+                // 거르고도 모자라면 더 받아 본다. 있는 만큼은 먼저 보인다.
+                let more = more && found.len() < limit;
+                if !(more && found.is_empty()) {
+                    let cfg = s.cfg();
+                    let opts = s.opts(&cfg, &Mode::Root);
+                    let mut hits = s.engine.read().file_hits(&found, &q, &opts);
+                    sort_hits(&mut hits);
+                    hits.truncate(limit);
+                    let mut st = s.palette.lock();
+                    if st.generation != generation || !st.visible {
+                        return; // 이전 세대의 응답은 버린다.
+                    }
+                    st.file_hits = Some((generation, hits));
+                    drop(st);
+                    s.after_async_result();
+                }
+                if !more {
+                    return;
+                }
+                ask = ask.saturating_mul(FILE_GROWTH);
             }
-            let cfg = s.cfg();
-            let opts = s.opts(&cfg, &Mode::Root);
-            let mut hits = s.engine.read().file_hits(&found, &q, &opts);
-            sort_hits(&mut hits);
-            hits.truncate(limit);
-            let mut st = s.palette.lock();
-            if st.generation != generation || !st.visible {
-                return; // 이전 세대의 응답은 버린다.
-            }
-            st.file_hits = Some((generation, hits));
-            drop(st);
-            s.after_async_result();
         });
     }
 
@@ -871,7 +983,11 @@ impl Shared {
         } else {
             Currency::Off
         };
-        let calc_row = evaluate(q, self.today(), cfg.calculator.decimal_places, currency).map(|o| self.calc_hit(o));
+        let calc = cfg.sources.calculator();
+        let calc_row = (calc.enabled && calc.in_root && calc.max_in_root > 0)
+            .then(|| evaluate(q, self.today(), cfg.calculator.decimal_places, currency))
+            .flatten()
+            .map(|o| self.calc_hit(o));
         let scanning = st.scan.as_ref().is_some_and(|s| !s.done);
         if hits.is_empty() && calc_row.is_none() && !scanning {
             return (self.fallback_rows(q, cfg, &engine), None);
@@ -1243,7 +1359,17 @@ impl Shared {
             }),
             _ => None,
         };
-        actions_for(h, paste, clip.unwrap_or_default())
+        let mut v = actions_for(h, paste, clip.unwrap_or_default());
+        if matches!(h.data.target, Target::Window { .. }) {
+            // 창 모듈이 켜져 있으면 배치 커맨드도 낸다 (§7.2).
+            let engine = self.engine.read();
+            let on = |id: &&&'static str| {
+                let e = engine.find(&format!("cmd:{id}"));
+                matches!(e.map(|e| &e.data.target), Some(Target::Command { disabled: None, .. }))
+            };
+            v.extend(WINDOW_SNAPS.iter().filter(on).map(|id| Action::Snap(id)));
+        }
+        v
     }
 
     fn action_label(&self, h: &Hit, a: Action) -> String {
@@ -1251,6 +1377,7 @@ impl Shared {
             (Target::Provider { actions, .. }, Action::Extra(i)) => {
                 actions.get(i).map(|(l, _)| l.clone()).unwrap_or_default()
             }
+            (_, Action::Snap(id)) => self.text(&format!("cmd.{id}.title")),
             _ => self.text(a.label_key()),
         }
     }
@@ -1356,7 +1483,7 @@ impl Shared {
             total: st.hits.len() as u32,
             preview,
             footer,
-            message: st.message.as_ref().map(|m| self.render(m)),
+            message: st.failure.as_ref().or(st.message.as_ref()).map(|m| self.render(m)),
             actions: actions_vm,
             keep_on_blur: !cfg.palette.close_on_blur,
             on_pointer_display: cfg.palette.display == "pointer",
@@ -1484,6 +1611,8 @@ impl Shared {
         st.window_start = 0;
         st.user_moved = false;
         st.query_at = Instant::now();
+        // 이전 입력의 파일 질의를 멈춘다 (FR-LAU-021).
+        self.ctx.env.platform.files.cancel();
         self.recompute(st);
         self.spawn_scan(st);
         self.spawn_file_query(st);
@@ -1512,6 +1641,9 @@ impl Shared {
         setup: impl FnOnce(&mut PaletteState),
     ) {
         self.refresh_commands();
+        if !self.visible.load(Ordering::SeqCst) {
+            *self.return_to.lock() = self.ctx.env.platform.windows.frontmost_app().ok().flatten();
+        }
         let restore_within = self.cfg.read().palette.restore_within();
         let mut st = self.palette.lock();
         // 대상이나 확인이 필요한 화면은 다시 열어도 뜻이 없다.
@@ -1531,6 +1663,7 @@ impl Shared {
         st.subject_note = None;
         st.pending_link = None;
         st.file_info = None;
+        st.failure = None;
         setup(&mut st);
         st.visible = true;
         self.visible.store(true, Ordering::SeqCst);
@@ -1553,6 +1686,7 @@ impl Shared {
         st.actions = None;
         st.closed_at = Some(Instant::now());
         self.visible.store(false, Ordering::SeqCst);
+        self.ctx.env.platform.files.cancel();
         // 가져온 선택과 복호화한 미리보기를 붙들고 있지 않는다.
         st.subject = None;
         st.pending_link = None;
@@ -1566,7 +1700,26 @@ impl Shared {
     /// 다른 앱이나 창을 앞으로 가져오면서 닫는다. 이전 앱으로 돌아가는 것과 겨루지 않게 셸에 알린다.
     fn hide_handoff(&self, st: &mut PaletteState) {
         st.handoff = true;
+        *self.return_to.lock() = None;
         self.hide(st);
+    }
+
+    /// 실행하려고 닫은 팔레트를 입력하던 그대로 다시 열어 이유를 보인다 (FR-CMD-031).
+    /// 한참 지났거나 사용자가 이미 다시 열었으면 하던 일을 막지 않고 HUD로 알린다.
+    fn show_failure(self: &Arc<Self>, began: Instant, why: LocalizedText) {
+        let query = {
+            let st = self.palette.lock();
+            let busy = st.visible || began.elapsed() > REOPEN_WITHIN;
+            (!busy).then(|| match &st.mode {
+                Mode::Args(a) => a.learn_query.clone(),
+                Mode::Root => st.query.clone(),
+                _ => String::new(),
+            })
+        };
+        match query {
+            Some(q) => self.open_palette_with(Some(q), Mode::Root, |st| st.failure = Some(why)),
+            None => self.hud(HudKind::Error, &why),
+        }
     }
 
     pub(crate) fn toggle(self: &Arc<Self>) {
@@ -1593,6 +1746,7 @@ impl Shared {
                         a.selected = 0;
                     } else {
                         st.query = text;
+                        st.failure = None;
                         self.refresh(&mut st);
                     }
                 }
@@ -1637,9 +1791,17 @@ impl Shared {
                         effects = self.activate(&mut st, false);
                     }
                 }
+                PaletteIntent::Shortcut { key } => {
+                    if let Some(h) = st.selected_hit().cloned()
+                        && let Some(a) = self.actions_of(&h).into_iter().find(|a| action_key(*a) == Some(key.as_str()))
+                    {
+                        st.actions = None;
+                        effects = self.run_action(&mut st, h, a);
+                    }
+                }
                 PaletteIntent::ToggleActions => {
                     if st.actions.is_some() {
-                        st.actions = None;
+                        self.close_actions(&mut st);
                     } else if st.selected_hit().is_some() {
                         st.actions = Some(ActionsState::default());
                     }
@@ -1647,7 +1809,7 @@ impl Shared {
                 PaletteIntent::Back => {
                     // 한 번에 한 단계만 (FR-LAU-004).
                     if st.actions.is_some() {
-                        st.actions = None;
+                        self.close_actions(&mut st);
                     } else if !st.query.is_empty() {
                         st.query.clear();
                         self.refresh(&mut st);
@@ -1692,7 +1854,9 @@ impl Shared {
                 if next.is_none() {
                     return; // 한 줄에 인자까지 다 적었다. Enter만 남았다.
                 }
-                let mut a = self.args_state(&hit, spec, args, st.query.clone());
+                // 한 줄에 적은 인자는 학습 기록에 남기지 않는다 (§12).
+                let learn = if hit.learn_query.is_empty() { st.query.clone() } else { hit.learn_query.clone() };
+                let mut a = self.args_state(&hit, spec, args, learn);
                 // Tab으로 들어왔으면 선택 인자도 하나 묻는다.
                 a.ask_first = next;
                 self.goto(st, Mode::Args(a), String::new());
@@ -1847,6 +2011,14 @@ impl Shared {
             (Target::Window { id: wid }, Action::Focus) => {
                 self.hide_handoff(st);
                 vec![Effect::Focus(*wid)]
+            }
+            (Target::Window { id: wid }, Action::Close | Action::Minimize) => {
+                self.hide(st);
+                vec![if action == Action::Close { Effect::CloseWindow(*wid) } else { Effect::MinimizeWindow(*wid) }]
+            }
+            (Target::Window { id: wid }, Action::Snap(cmd)) => {
+                self.hide(st);
+                vec![Effect::Invoke(Self::invocation(cmd, [("window", wid.0.to_string())]))]
             }
             (Target::Clip { id: cid }, Action::Paste | Action::PastePlain | Action::Copy) => {
                 let Some(store) = self.clip.read().clone() else { return Vec::new() };
@@ -2174,21 +2346,36 @@ impl Shared {
     }
 
     fn exec(self: &Arc<Self>, effects: Vec<Effect>) {
+        // 팔레트가 닫혔고 이전 앱으로 돌아가는 중이면 그 앱. 아직 열려 있으면 다음에 쓴다.
+        let back =
+            if !effects.is_empty() && !self.visible.load(Ordering::SeqCst) { self.take_return_to() } else { None };
         for e in effects {
             let s = self.clone();
+            let back = back.clone();
             match e {
                 Effect::Hud(kind, text) => self.hud(kind, &text),
                 Effect::OpenUrl(url) => self.ctx.env.shell.request(ShellRequest::OpenUrl { url }),
-                Effect::Invoke(inv) => self.ctx.tasks.spawn(async move {
-                    // 실패 안내는 디스패처가 띄운다. 여기서 또 띄우면 확인·권한 버튼이 있는 HUD를 덮는다.
-                    let _ = s.ctx.env.invoker.invoke(inv).await;
+                Effect::Invoke(mut inv) => self.ctx.tasks.spawn(async move {
+                    s.focus_returned(back).await;
+                    // 확인·권한처럼 버튼이 필요한 것은 디스패처가 HUD로 띄운다. 나머지 이유는 팔레트가 보인다.
+                    inv.context.shows_errors = true;
+                    let began = Instant::now();
+                    if let Err(e) = s.ctx.env.invoker.invoke(inv).await
+                        && !e.needs_hud()
+                    {
+                        s.show_failure(began, e.message());
+                    }
                 }),
                 Effect::OpenLink { name, query } => self.ctx.tasks.spawn(async move {
+                    s.focus_returned(back).await;
                     if let Err(e) = s.open_link(&name, &query, true).await {
                         s.hud(HudKind::Warning, &e);
                     }
                 }),
-                Effect::CopyLink { name, query } => self.copy_link(name, query),
+                Effect::CopyLink { name, query } => self.ctx.tasks.spawn(async move {
+                    s.focus_returned(back).await;
+                    s.copy_link(name, query);
+                }),
                 Effect::OpenConfirmed { name, url } => self.ctx.tasks.spawn(async move {
                     let Some(l) = s.links.read().find(&name).cloned() else { return };
                     s.trust_link(&l);
@@ -2202,7 +2389,7 @@ impl Shared {
                         s.hud(HudKind::Error, &LocalizedText::new("launcher.error.open"));
                     }
                 }),
-                Effect::UseSnippet { name, paste } => self.use_snippet(&name, paste),
+                Effect::UseSnippet { name, paste } => self.use_snippet(&name, paste, back),
                 Effect::Launch(app) => self.ctx.tasks.spawn(async move {
                     let id = app.clone();
                     if let Err(e) = s.ctx.blocking(move |p| p.apps.launch(&app)).await {
@@ -2226,6 +2413,8 @@ impl Shared {
                         s.hud(HudKind::Error, &LocalizedText::new("launcher.error.focus"));
                     }
                 }),
+                Effect::CloseWindow(id) => self.window_op(move |p| p.windows.close(id)),
+                Effect::MinimizeWindow(id) => self.window_op(move |p| p.windows.minimize(id)),
                 Effect::Terminate { app_id, force } => self.ctx.tasks.spawn(async move {
                     let _ = s
                         .ctx
@@ -2239,9 +2428,18 @@ impl Shared {
                         })
                         .await;
                 }),
-                Effect::WriteClipboard { content, paste } => self.write_clipboard(content, paste),
+                Effect::WriteClipboard { content, paste } => self.write_clipboard(content, paste, back),
             }
         }
+    }
+
+    fn window_op(self: &Arc<Self>, op: impl FnOnce(&x_pal::Platform) -> x_pal::PalResult<()> + Send + 'static) {
+        let s = self.clone();
+        self.ctx.tasks.spawn(async move {
+            if s.ctx.blocking(op).await.is_err() {
+                s.hud(HudKind::Error, &LocalizedText::new("launcher.error.window"));
+            }
+        });
     }
 
     pub(crate) fn mark_own(&self, count: u64) {
@@ -2263,7 +2461,9 @@ impl Shared {
     }
 
     /// 클립보드에 쓰고(히스토리에 남기지 않음) 필요하면 팔레트가 숨은 뒤 붙여넣는다 (FR-LAU-072).
-    pub(crate) fn write_clipboard(self: &Arc<Self>, content: ClipContent, paste: bool) {
+    ///
+    /// `back`이 다시 앞에 오지 않으면 엉뚱한 앱에 붙이지 않고 직접 붙여넣으라고 안내한다 (§11).
+    pub(crate) fn write_clipboard(self: &Arc<Self>, content: ClipContent, paste: bool, back: Option<String>) {
         let s = self.clone();
         self.ctx.tasks.spawn(async move {
             let r = s
@@ -2276,8 +2476,10 @@ impl Shared {
             match r {
                 Ok(count) => {
                     s.watch.lock().self_count = Some(count);
-                    if paste {
+                    if paste && s.focus_returned(back).await {
                         s.paste_later();
+                    } else if paste {
+                        s.hud(HudKind::Warning, &LocalizedText::new("launcher.clipboard.paste_manually"));
                     } else {
                         s.hud(HudKind::Success, &LocalizedText::new("launcher.clipboard.copied"));
                     }
@@ -2399,6 +2601,7 @@ impl Shared {
             .ctx
             .blocking(move |p| {
                 let store = s.clip.read().clone()?;
+                let recent = s.take_recent_apps();
                 let count = p.clipboard.change_count().ok()?;
                 {
                     let mut w = s.watch.lock();
@@ -2420,6 +2623,10 @@ impl Shared {
                     None
                 };
                 if skip_reason(&formats, active.as_deref(), &cfg.clipboard).is_some() {
+                    return None;
+                }
+                // 복사한 뒤 앱을 바꿨을 수 있다. 직전 확인 이후 제외 앱이 앞에 있었으면 기록하지 않는다 (FR-LAU-075).
+                if recent.iter().any(|a| cfg.clipboard.is_excluded(a)) {
                     return None;
                 }
                 let mut content = p.clipboard.read().ok()?;
@@ -2471,7 +2678,11 @@ impl Shared {
                 let Some(text) = current.text else {
                     return Err(CommandError::failed("launcher.clipboard.no_text"));
                 };
-                self.write_clipboard(ClipContent { text: Some(text), ..Default::default() }, true);
+                // 서식이 있는 원래 내용은 붙여넣은 뒤 되돌린다.
+                if self.inject(Inject { text: text.clone(), ..Default::default() }).await.is_err() {
+                    self.write_clipboard_quiet(text_clip(&text)).await;
+                    self.hud(HudKind::Warning, &LocalizedText::new("launcher.clipboard.paste_manually"));
+                }
                 Ok(Done::ok())
             }
             "launcher.clipboard.pause" => {
@@ -2490,6 +2701,19 @@ impl Shared {
                     }
                 };
                 self.ctx.env.bus.set("launcher.clipboard.paused", json!(!resumed));
+                // 다음 복사를 기다리지 않고 끝나는 때에 알린다.
+                if let (false, Some(secs)) = (resumed, inv.i64_arg("duration").filter(|s| *s > 0)) {
+                    let weak = Arc::downgrade(self);
+                    self.ctx.env.scheduler.after(
+                        Duration::from_secs(secs as u64),
+                        Some(self.ctx.account.clone()),
+                        Arc::new(move || {
+                            if let Some(s) = weak.upgrade() {
+                                s.paused(s.now());
+                            }
+                        }),
+                    );
+                }
                 let key = if resumed { "launcher.clipboard.resumed" } else { "launcher.clipboard.paused" };
                 Ok(Done::ok().feedback(Feedback::info("icon.launcher.pause", LocalizedText::new(key))))
             }
@@ -2704,7 +2928,7 @@ impl ModuleInstance for LauncherInstance {
         let items = s.clip.read().as_ref().map(|c| c.count());
         let (paused, locked) = {
             let w = s.watch.lock();
-            (w.paused_until.is_some(), w.locked)
+            (w.paused_until.is_some_and(|t| s.now() < t), w.locked)
         };
         // Free로 바뀐 뒤 유예가 끝나면 지워질 항목 수 (§11).
         let scheduled = match s.retention() {

@@ -1,5 +1,6 @@
 //! 만들고 풀기의 왕복, 다른 도구와의 교차 확인, 암호, 분할.
-
+// 워커를 유닉스 소켓과 스레드로 흉내 낸다. Windows의 종단 시험은 `bins/x-worker/tests/windows.rs`.
+#![cfg(unix)]
 #![allow(clippy::cloned_ref_to_slice_refs)]
 
 mod common;

@@ -1,5 +1,7 @@
 //! 압축 모듈 종단 시험. 워커는 스레드로 돌리고, 셸은 의도를 돌려주는 가짜다.
 //! 파일은 모두 임시 폴더 안에 있고 휴지통은 가짜 PAL이다.
+// 워커를 유닉스 소켓과 스레드로 흉내 낸다. Windows의 종단 시험은 `bins/x-worker/tests/windows.rs`.
+#![cfg(unix)]
 
 #[path = "../../x-archive/tests/common/mod.rs"]
 mod common;
