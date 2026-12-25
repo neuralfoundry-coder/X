@@ -1,0 +1,11 @@
+[pal.win]
+no_window_to_close = "닫을 창이 없는 프로세스라 정상 종료를 요청할 수 없습니다. 강제 종료는 할 수 있습니다"
+elevated_window = "관리자 권한으로 실행 중인 창이라 X가 다룰 수 없습니다"
+elevated_remedy = "Windows는 일반 권한 앱이 관리자 권한 창을 다루는 것을 막습니다. 그 앱을 관리자 권한 없이 다시 실행하세요"
+charge_vendor = "충전 상한은 PC 제조사마다 방법이 달라 아직 지원하지 않습니다. 제조사 앱에서 설정하세요"
+no_lid = "이 기기에는 덮개가 없습니다"
+thermal_driver = "Windows에서 온도와 팬 속도를 읽으려면 커널 드라이버가 필요해 지원하지 않습니다"
+ssid_location = "Wi-Fi 이름을 읽으려면 Windows 설정에서 위치 접근을 허용해야 합니다"
+notifications_off = "Windows 설정에서 X의 알림이 꺼져 있습니다"
+tray_limited = "Windows는 다른 앱의 트레이 아이콘을 옮기거나 대신 누르는 방법을 제공하지 않습니다"
+tray_old = "트레이 아이콘 숨김은 Windows 11에서만 지원합니다"
