@@ -24,6 +24,7 @@ mod hid_source;
 mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
+#[cfg(target_os = "macos")]
 mod menubar;
 #[cfg(target_os = "macos")]
 mod notifications;

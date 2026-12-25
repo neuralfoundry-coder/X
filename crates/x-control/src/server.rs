@@ -1,14 +1,20 @@
 //! 제어 소켓 서버.
 
+#[cfg(unix)]
 use std::io;
+#[cfg(unix)]
 use std::os::unix::fs::PermissionsExt;
+#[cfg(unix)]
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{Value, json};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncWrite, AsyncWriteExt, BufReader};
+#[cfg(unix)]
 use tokio::net::{UnixListener, UnixStream};
-use tokio::sync::{broadcast, mpsc, oneshot};
+#[cfg(unix)]
+use tokio::sync::oneshot;
+use tokio::sync::{broadcast, mpsc};
 use tokio::task::JoinHandle;
 
 use crate::{EVENT_METHOD, Request, Response, RpcError, SUBSCRIBE_METHOD};
@@ -28,12 +34,14 @@ pub trait ControlHandler: Send + Sync + 'static {
 }
 
 /// 실행 중인 서버. 버리거나 [`shutdown`](Self::shutdown)하면 멈추고 소켓 파일을 지운다.
+#[cfg(unix)]
 pub struct ControlServer {
     path: PathBuf,
     stop: Option<oneshot::Sender<()>>,
     task: Option<JoinHandle<()>>,
 }
 
+#[cfg(unix)]
 impl std::fmt::Debug for ControlServer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ControlServer").field("path", &self.path).finish_non_exhaustive()
@@ -41,6 +49,7 @@ impl std::fmt::Debug for ControlServer {
 }
 
 /// 상대 프로세스의 유효 uid.
+#[cfg(unix)]
 fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     #[cfg(any(target_os = "linux", target_os = "android"))]
     {
@@ -53,6 +62,7 @@ fn peer_uid(s: &UnixStream) -> io::Result<u32> {
     }
 }
 
+#[cfg(unix)]
 impl ControlServer {
     /// 소켓을 열고 받기 시작한다. 경로에 남은 소켓이 있으면 듣는 쪽이 없을 때만 지운다
     /// (누가 듣고 있으면 `AddrInUse`).
@@ -104,6 +114,7 @@ impl ControlServer {
     }
 }
 
+#[cfg(unix)]
 impl Drop for ControlServer {
     fn drop(&mut self) {
         self.stop_inner();
@@ -113,6 +124,7 @@ impl Drop for ControlServer {
     }
 }
 
+#[cfg(unix)]
 async fn accept_loop(listener: UnixListener, handler: Arc<dyn ControlHandler>, mut stop: oneshot::Receiver<()>) {
     let my_uid = nix::unistd::geteuid().as_raw();
     loop {
@@ -122,7 +134,8 @@ async fn accept_loop(listener: UnixListener, handler: Arc<dyn ControlHandler>, m
                 Ok((stream, _)) => {
                     match peer_uid(&stream) {
                         Ok(uid) if uid == my_uid => {
-                            tokio::spawn(serve_conn(stream, handler.clone()));
+                            let (rd, wr) = stream.into_split();
+                            tokio::spawn(serve_conn(rd, wr, handler.clone()));
                         }
                         Ok(_) => tracing::warn!("제어 소켓: 다른 사용자의 연결을 거부"),
                         Err(e) => tracing::warn!(error = %e, "제어 소켓: 상대 확인 실패"),
@@ -142,8 +155,12 @@ fn line(v: &impl serde::Serialize) -> String {
         .unwrap_or_else(|_| r#"{"jsonrpc":"2.0","error":{"code":-32603,"message":"serialize"},"id":null}"#.to_string())
 }
 
-async fn serve_conn(stream: UnixStream, handler: Arc<dyn ControlHandler>) {
-    let (rd, mut wr) = stream.into_split();
+/// 연결 하나를 끝까지 처리한다. 상대가 우리 사용자인지는 부르는 쪽이 이미 확인했다.
+pub(crate) async fn serve_conn(
+    rd: impl AsyncRead + Unpin,
+    mut wr: impl AsyncWrite + Unpin + Send + 'static,
+    handler: Arc<dyn ControlHandler>,
+) {
     let (tx, mut rx) = mpsc::channel::<String>(256);
     let writer = tokio::spawn(async move {
         while let Some(mut l) = rx.recv().await {

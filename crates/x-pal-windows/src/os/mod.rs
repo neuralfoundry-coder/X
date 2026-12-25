@@ -24,6 +24,7 @@ mod power;
 mod process;
 mod rawinput;
 mod sensors;
+mod shell;
 mod system;
 mod tray;
 mod windows;

@@ -156,7 +156,11 @@ fn tokens() -> Result<()> {
                 "    static let {id} = NSColor(name: \"{k}\") {{ ap in ap.bestMatch(from: [.darkAqua, .vibrantDark]) != nil ? NSColor(srgbRed: {r2:.4}, green: {g2:.4}, blue: {b2:.4}, alpha: {a2:.4}) : NSColor(srgbRed: {r:.4}, green: {g:.4}, blue: {b:.4}, alpha: {a:.4}) }}\n"
             ));
             css.push_str(&format!("  --x-{cssname}: {light};\n  --x-{cssname}-dark: {dark};\n"));
-            xaml.push_str(&format!("  <Color x:Key=\"{k}\">{light}</Color>\n"));
+            // XAML은 투명도가 앞에 온다 (#AARRGGBB).
+            for (key, (r, g, b, a)) in [(k.clone(), hex_rgba(light)), (format!("{k}.dark"), hex_rgba(dark))] {
+                let h = [a, r, g, b].map(|c| format!("{:02X}", (c * 255.0).round() as u8)).concat();
+                xaml.push_str(&format!("  <Color x:Key=\"{key}\">#{h}</Color>\n"));
+            }
         } else if let (Some(size), Some(weight)) =
             (v.get("size").and_then(Value::as_f64), v.get("weight").and_then(Value::as_str))
         {

@@ -1,29 +1,43 @@
-//! 외부 제어 API (07 §9.2, specs/10 §8.8): 사용자 전용 Unix 도메인 소켓 위의 JSON-RPC 2.0.
+//! 외부 제어 API (07 §9.2, specs/10 §8.8): 사용자 전용 Unix 도메인 소켓(Windows는 명명된 파이프) 위의 JSON-RPC 2.0.
 //!
 //! - 줄 단위 JSON (한 줄에 메시지 하나).
 //! - 런타임 디렉터리 0700, 소켓 0600, 연결마다 상대 uid가 우리 uid와 같은지 확인한다.
 //! - 메서드의 뜻은 [`ControlHandler`] 구현(에이전트)이 정한다. `events.subscribe`만 서버가
 //!   [`ControlHandler::subscribe`]로 받아 `{"method":"event"}` 알림 줄을 흘려보낸다.
-//! - Windows 명명된 파이프는 아직 없다.
+//! - Windows에서는 소켓 경로로 만든 이름의 파이프를 쓴다. 이 사용자만 열 수 있고 원격 연결은 거부한다.
+//!   실제 Windows에서 실행해 확인하지 않았다(타입 검사만).
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-#[cfg(unix)]
 mod client;
-#[cfg(unix)]
 mod server;
+#[cfg(windows)]
+mod server_windows;
 
-#[cfg(unix)]
 pub use client::{ClientError, ControlClient, Notification};
+pub use server::ControlHandler;
 #[cfg(unix)]
-pub use server::{ControlHandler, ControlServer};
+pub use server::ControlServer;
+#[cfg(windows)]
+pub use server_windows::ControlServer;
 
 /// 구독 메서드 이름.
 pub const SUBSCRIBE_METHOD: &str = "events.subscribe";
 /// 서버가 보내는 알림의 메서드 이름.
 pub const EVENT_METHOD: &str = "event";
+
+/// 소켓 경로 → 파이프 이름. 경로가 다르면(시험, 다른 데이터 폴더) 이름도 다르다. 대소문자는 구분하지 않는다.
+#[cfg(any(windows, test))]
+pub(crate) fn pipe_name(path: &std::path::Path) -> String {
+    let h = path
+        .to_string_lossy()
+        .to_lowercase()
+        .bytes()
+        .fold(0xcbf2_9ce4_8422_2325u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    format!(r"\\.\pipe\x-control-{h:016x}")
+}
 
 /// JSON-RPC 오류 객체.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, thiserror::Error)]
@@ -92,5 +106,18 @@ impl Response {
     }
     pub fn err(id: Value, e: RpcError) -> Self {
         Self { jsonrpc: "2.0".into(), result: None, error: Some(e), id }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn fr_cmd_043_pipe_name_depends_on_the_path() {
+        let a = super::pipe_name(Path::new(r"C:\Users\kim\X\runtime\control.sock"));
+        assert!(a.starts_with(r"\\.\pipe\x-control-") && a.len() < 256);
+        assert_eq!(a, super::pipe_name(Path::new(r"c:\users\KIM\X\runtime\control.sock")));
+        assert_ne!(a, super::pipe_name(Path::new(r"C:\Users\lee\X\runtime\control.sock")));
     }
 }
