@@ -164,3 +164,35 @@ critical = 0
 
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]
+
+[archive]
+enabled = true
+open_action = "smart"         # 압축 파일을 두 번 눌렀을 때: "smart" | "browse" | "here"
+max_parallel_jobs = 2         # 1–8
+
+[archive.extract]
+conflict = "ask"              # "ask" | "overwrite" | "skip" | "rename"
+open_after = false
+delete_source = false
+normalize = "auto"            # "auto" | "nfc" | "nfd" | "keep"
+preview_max_mb = 100          # 1–2048
+offer_keychain = true
+auto_try_passwords = true     # Pro
+
+[archive.extract.limits]
+ratio = 200                   # 풀린 크기 ÷ 압축 크기. 10–100000
+ratio_min_gb = 1
+size_gb = 50                  # 1–100000
+entries = 1000000
+
+[archive.create]
+format = "zip"                # "zip" | "7z" | "tar" | "tar.gz" | "tar.bz2" | "tar.xz" | "tar.zst" | "tar.lz4"
+preset = "normal"             # "store" | "fast" | "normal" | "max"
+threads = 0                   # 0 = 논리 코어 수. 0–256
+normalize = "nfc"             # "nfc" | "keep"
+exclude = [".DS_Store", "__MACOSX"]
+store_compressed = true
+solid = true                  # 7z 전용
+encrypt_names = true          # 7z에 암호를 걸 때 이름도 암호화
+split_mb = 0                  # 0 = 나누지 않음
+follow_symlinks = false

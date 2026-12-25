@@ -512,3 +512,16 @@ fn fr_arc_033_only_selected_entries_are_written() {
         assert_eq!(r.entries, 3);
     }
 }
+
+#[test]
+fn fr_arc_026_zip_comments_use_the_same_encoding() {
+    let names = [cp949("회의록 최종본.txt"), cp949("거래처 목록.txt")];
+    let mut z = RawZip::new().file(&names[0], b"1").file(&names[1], b"2").build();
+    let comment = cp949("작성자: 총무팀");
+    let n = z.len();
+    z[n - 2..].copy_from_slice(&(comment.len() as u16).to_le_bytes());
+    z.extend(&comment);
+    let t = Tmp::new();
+    let (opened, _) = list(&t.write("a.zip", &z), read_opts()).unwrap();
+    assert_eq!((opened.encoding.encoding.as_str(), opened.comment.as_str()), ("cp949", "작성자: 총무팀"));
+}

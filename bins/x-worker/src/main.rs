@@ -9,6 +9,12 @@ use std::process::ExitCode;
 use x_archive::worker::{Reach, run};
 use x_pal_sandbox::{Access, Isolation, enter};
 
+/// 개발 빌드에만: 어느 소스 폴더에서 만들었는지. 산출물 폴더를 여러 작업 사본이 함께 쓰므로 시험이
+/// 자기 소스로 만든 실행 파일을 돌리는지 확인하는 데 쓴다.
+#[cfg(debug_assertions)]
+#[used]
+static BUILT_FROM: &str = concat!("x-worker built from ", env!("CARGO_MANIFEST_DIR"), ";");
+
 fn isolate(r: Reach) -> Result<Option<String>, String> {
     Ok(match enter(&Access { write: r.write, read: r.read })? {
         Isolation::Isolated(how) => Some(how.to_string()),

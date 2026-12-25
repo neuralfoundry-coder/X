@@ -86,6 +86,8 @@ pub enum Concurrency {
     #[default]
     Queue,
     CancelPrevious,
+    /// 디스패처가 줄 세우지 않는다. 모듈이 자기 대기열을 가진다 (specs/04 FR-ARC-064).
+    Parallel,
 }
 
 /// OS별 지원 등급 (08 §3). `X`면 검색에 나타나지 않는다 (FR-CMD-004).

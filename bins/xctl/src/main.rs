@@ -230,7 +230,7 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
                     ui.err(LocalizedText::new("xctl.bad_arg").arg("arg", kv));
                     return Err(64);
                 };
-                args.insert(k.to_string(), Value::String(v.to_string()));
+                push_arg(&mut args, k, Value::String(absolute(k, v)));
             }
             if let Some(k) = &a.arg_stdin {
                 let mut s = String::new();
@@ -307,6 +307,27 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
         }
         Cmd::Recover => recover(ui, dirs),
     }
+}
+
+/// 같은 이름을 되풀이하면 목록이 된다 (FR-CMD-013).
+fn push_arg(args: &mut Map<String, Value>, k: &str, v: Value) {
+    match args.get_mut(k) {
+        Some(Value::Array(a)) => a.push(v),
+        Some(first) => *first = Value::Array(vec![first.take(), v]),
+        None => drop(args.insert(k.to_string(), v)),
+    }
+}
+
+/// 파일 인자의 상대 경로와 `~/`는 여기서 푼다. 에이전트는 호출한 셸의 작업 폴더를 모른다.
+fn absolute(k: &str, v: &str) -> String {
+    if !matches!(k, "path" | "dest") {
+        return v.to_string();
+    }
+    let p = match v.strip_prefix("~/") {
+        Some(rest) => std::env::home_dir().map(|h| h.join(rest)),
+        None => std::path::absolute(v).ok(),
+    };
+    p.and_then(|p| p.into_os_string().into_string().ok()).unwrap_or_else(|| v.to_string())
 }
 
 /// 커맨드 제목: 서버가 렌더링한 문자열이거나 사전 키 객체.
@@ -415,4 +436,25 @@ fn recover(ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
     ui.print(&serde_json::to_value(&entries).unwrap_or(Value::Null));
     ui.err(LocalizedText::new("xctl.recover.listed").arg("count", entries.len()));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fr_arc_084_repeated_args_become_a_list_and_paths_absolute() {
+        let mut m = Map::new();
+        for v in ["a", "b", "c"] {
+            push_arg(&mut m, "path", json!(v));
+        }
+        push_arg(&mut m, "format", json!("7z"));
+        assert_eq!(Value::Object(m), json!({ "path": ["a", "b", "c"], "format": "7z" }));
+        let here = std::env::current_dir().unwrap();
+        assert_eq!(absolute("path", "./x.zip"), here.join("x.zip").to_str().unwrap());
+        assert_eq!(absolute("dest", "/abs"), "/abs");
+        assert!(absolute("path", "~/x").ends_with("/x") && !absolute("path", "~/x").contains('~'));
+        // 파일이 아닌 인자는 건드리지 않는다.
+        assert_eq!(absolute("text", "./x"), "./x");
+    }
 }

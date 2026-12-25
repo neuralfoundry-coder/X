@@ -6,6 +6,8 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+pub mod archive;
+
 use serde::{Deserialize, Serialize};
 
 // ───────────────────────────── HUD ─────────────────────────────

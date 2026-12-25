@@ -13,11 +13,19 @@ use x_ipc::{PROTOCOL_VERSION, WorkerProcess, channel};
 
 const EXE: &str = env!("CARGO_BIN_EXE_x-worker");
 
+/// 다른 작업 사본이 같은 자리에 덮어쓴 실행 파일이면 시험 결과를 믿을 수 없다.
+fn assert_own_build() {
+    let mine = concat!("x-worker built from ", env!("CARGO_MANIFEST_DIR"), ";").as_bytes();
+    let exe = std::fs::read(EXE).unwrap();
+    assert!(exe.windows(mine.len()).any(|w| w == mine), "다른 작업 사본이 만든 x-worker다. 다시 빌드해야 한다");
+}
+
 fn start(
     kind: JobKind,
     sources: &[PathBuf],
     staging: Option<&Path>,
 ) -> (WorkerProcess, x_ipc::Sender, x_ipc::Receiver) {
+    assert_own_build();
     let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false).unwrap();
     tx.send(&ToWorker::Hello { version: PROTOCOL_VERSION }).unwrap();
     assert!(matches!(rx.recv().unwrap(), FromWorker::Hello { version: PROTOCOL_VERSION }));

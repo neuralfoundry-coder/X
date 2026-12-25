@@ -29,6 +29,35 @@ impl std::fmt::Debug for Secret {
     }
 }
 
+/// 자동 추정의 후보 (FR-ARC-021).
+pub const CANDIDATES: [&str; 6] = ["cp949", "shift-jis", "gbk", "big5", "cp437", "utf-8"];
+
+/// 전체 목록에서 고를 수 있는 인코딩 (여섯 후보 다음에 보인다).
+pub const OTHERS: [&str; 22] = [
+    "euc-jp",
+    "iso-2022-jp",
+    "gb18030",
+    "windows-1250",
+    "windows-1251",
+    "windows-1252",
+    "windows-1253",
+    "windows-1254",
+    "windows-1255",
+    "windows-1256",
+    "windows-1257",
+    "windows-1258",
+    "windows-874",
+    "ibm866",
+    "koi8-r",
+    "koi8-u",
+    "iso-8859-2",
+    "iso-8859-5",
+    "iso-8859-7",
+    "iso-8859-15",
+    "macintosh",
+    "x-mac-cyrillic",
+];
+
 /// 압축 폭탄 한도 (FR-ARC-074).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limits {

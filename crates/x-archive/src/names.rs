@@ -19,8 +19,7 @@ pub const MIN_GAP: f32 = 0.2;
 /// 표본으로 볼 바이트 수의 상한. 10,000개 이름을 20 ms 안에 끝내기 위한 값이다.
 const SAMPLE_BYTES: usize = 64 << 10;
 
-/// 자동 추정의 후보 (FR-ARC-021).
-pub const CANDIDATES: [&str; 6] = ["cp949", "shift-jis", "gbk", "big5", "cp437", "utf-8"];
+pub use x_ipc::archive::{CANDIDATES, OTHERS};
 
 /// 디코더. 여섯 후보 외에 인코딩 표준의 모든 이름을 받는다 (FR-ARC-024).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,32 +78,6 @@ fn cp437(bytes: &[u8]) -> Cow<'_, str> {
     static TABLE: LazyLock<Vec<char>> = LazyLock::new(|| data::CP437.chars().collect());
     bytes.iter().map(|&b| if b < 128 { b as char } else { TABLE[b as usize - 128] }).collect()
 }
-
-/// 전체 목록에서 고를 수 있는 인코딩 (여섯 후보 다음에 보인다).
-pub const OTHERS: [&str; 22] = [
-    "euc-jp",
-    "iso-2022-jp",
-    "gb18030",
-    "windows-1250",
-    "windows-1251",
-    "windows-1252",
-    "windows-1253",
-    "windows-1254",
-    "windows-1255",
-    "windows-1256",
-    "windows-1257",
-    "windows-1258",
-    "windows-874",
-    "ibm866",
-    "koi8-r",
-    "koi8-u",
-    "iso-8859-2",
-    "iso-8859-5",
-    "iso-8859-7",
-    "iso-8859-15",
-    "macintosh",
-    "x-mac-cyrillic",
-];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Guess {

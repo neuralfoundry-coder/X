@@ -1,0 +1,319 @@
+# Archive module (specs/04)
+
+[archive]
+default_name = "Archive"
+repaired_suffix = "repaired"
+interrupted = "A previous archive job didn't finish. Its partial output was removed"
+
+[archive.arg]
+path = "Files"
+password = "Password"
+encoding = "File name encoding"
+conflict = "If names collide"
+open = "Open folder when done"
+delete_source = "Move original to Trash on success"
+strict = "Fail if any item is refused"
+dest = "Save to"
+entries = "Items"
+format = "Format"
+preset = "Compression"
+split_mb = "Split"
+each = "Compress each item separately"
+id = "Job"
+ext = "Extensions"
+
+[archive.button]
+cancel = "Cancel"
+ok = "OK"
+close = "Close"
+delete = "Delete"
+add = "Add"
+pause = "Pause"
+resume = "Resume"
+
+[archive.pick]
+folder = "Choose where to extract"
+folder_button = "Choose"
+files = "Choose files"
+files_button = "Choose"
+recent = "Recent locations"
+
+[archive.password]
+title = "Password required"
+message = "Enter the password for “{name}”"
+tried = "Tried {n} saved passwords"
+wrong = "That password didn't work. Try again"
+save = "Save in Keychain"
+manage = "Saved passwords"
+manage_message = "Tried on encrypted archives, most recently successful first. Up to {max} are kept in Keychain."
+saved = "Saved passwords"
+label = "Label"
+pick_one = "Choose a password to delete"
+full = "The list is full. Delete a password you no longer use"
+empty = "Enter a password"
+save_failed = "Couldn't save to Keychain"
+
+[archive.limit]
+title = "This archive expands to an unusual size"
+message = "The archive is {archive}, but {written} ({ratio}×) and {entries} items have been extracted so far. It may be made to fill your disk."
+continue = "Continue"
+stop = "Stop"
+
+[archive.conflict]
+title = "Name already exists"
+message = "“{name}” already exists"
+all = "Apply to all remaining items"
+overwrite = "Replace"
+skip = "Skip"
+rename = "Keep both"
+
+[archive.encoding]
+title = "Check file name encoding"
+message = "This archive doesn't say how its file names are encoded. Choose the one that reads correctly."
+other = "Other encoding"
+remember = "Remember for this archive"
+extract = "Extract with this encoding"
+cp949 = "Korean (CP949)"
+"shift-jis" = "Japanese (Shift-JIS)"
+gbk = "Simplified Chinese (GBK)"
+big5 = "Traditional Chinese (Big5)"
+cp437 = "Western DOS (CP437)"
+"utf-8" = "Unicode (UTF-8)"
+
+[archive.create]
+title = "Compression options"
+message = "Compress “{name}”"
+message_many = "Compress {n} items"
+start = "Compress"
+choose_dest = "Change location…"
+again = "Confirm password"
+mismatch = "The passwords don't match"
+encrypt_names = "Encrypt file names too"
+zip_names = "File names stay visible in an encrypted ZIP. Choose 7z to hide them."
+no_split = "Don't split"
+split_custom = "Custom"
+split_size = "Part size (MB)"
+bad_split = "Enter a part size of 1 or more"
+exclude = "Names to leave out (comma separated)"
+follow = "Store the target instead of symbolic links"
+
+[archive.preset]
+store = "None"
+fast = "Fast"
+normal = "Normal"
+max = "Smallest"
+
+[archive.jobs]
+title = "Archive jobs"
+empty = "No jobs in progress"
+
+[archive.job]
+entries = "{n}/{total} items"
+left = "{time} left"
+seconds = "{n} s"
+minutes = "{n} min"
+
+[archive.phase]
+queued = "Waiting"
+paused = "Paused"
+asking = "Waiting for your answer"
+publishing = "Finishing"
+cancelled = "Cancelled"
+
+[archive.tile]
+drop = "Drop files here"
+jobs = "{n} jobs"
+
+[archive.done]
+extract = "Extracted {n} items to “{name}”"
+many = "Extracted {ok} archives ({failed} failed, {n} items)"
+rejected = "{summary}. {n} refused"
+verify = "“{name}” is intact ({n} items)"
+damaged = "Found {bad} damaged items in “{name}”"
+create = "Created “{name}”"
+create_many = "Created {ok} archives ({failed} failed)"
+skipped = "{summary}. {n} items skipped"
+
+[archive.hud]
+reveal = "Open folder"
+details = "Details"
+
+[archive.undo]
+extract = "Extract"
+create = "Compress"
+
+[archive.note]
+skipped = "skipped"
+
+[archive.reason]
+path-traversal = "path points outside the destination"
+link-escape = "link points outside the destination"
+special-file = "device or special file"
+name-invalid = "invalid name"
+checksum = "damaged (checksum mismatch)"
+unsupported-method = "unsupported compression method"
+unreadable = "unreadable"
+
+[archive.column]
+name = "Name"
+size = "Size"
+packed = "Packed"
+modified = "Modified"
+encrypted = "Locked"
+
+[archive.browser]
+search = "Search names"
+status = "{n} items · {size} · {format}"
+selected = "{n} selected · {size}"
+solid = "Earlier data must be unpacked first, about {n} s"
+mismatch = "The extension doesn't match the contents. Opened as {format}."
+lost = "Can't read this archive any more. Close the window and open it again."
+encoding = "File name encoding"
+encoding_auto = "File name encoding (detected)"
+extract_selected = "Extract selected…"
+extract_all = "Extract all"
+
+[archive.preview]
+loading = "Loading"
+too_large = "Too large to preview"
+executable = "Programs and scripts can't be previewed"
+none = "No preview for this kind of file"
+unreadable = "Can't read the contents"
+password = "Password required"
+truncated = "Showing only the beginning"
+
+[archive.association]
+title = "Open archives with X"
+message = "Choose which formats open in X when double-clicked. To go back to another app, use Get Info in Finder."
+done = "{n} formats now open in X"
+
+[archive.error]
+not_found = "Can't find “{name}”"
+no_access = "Can't access “{name}”. Check folder access under Privacy in System Settings"
+no_space = "“{name}”: the disk is full. Stopped and removed the partial output"
+space = "“{name}” needs {need}, but only {free} is free"
+io = "Couldn't read or write “{name}”"
+crashed = "The job working on “{name}” quit unexpectedly"
+cannot_open = "“{name}” can't be opened. The job kept quitting unexpectedly"
+stalled = "The job for “{name}” stopped responding and was ended"
+worker = "Couldn't start the archive job. Reinstall X"
+sandbox = "The archive job couldn't be isolated safely, so it wasn't started"
+unsupported = "“{name}”: unsupported format or method ({what})"
+unknown_format = "“{name}” is not a known format"
+memory = "“{name}” needs {mb} MB of memory to extract, so it wasn't opened"
+strict = "“{name}”: {n} items were refused, so everything was cancelled"
+corrupt = "“{name}” is damaged"
+password_required = "“{name}” needs a password"
+wrong_password = "Wrong password for “{name}”"
+limit = "“{name}”: stopped because the extracted size went over the limit"
+empty = "Nothing to process in “{name}”"
+missing_part = "“{name}” also needs the part “{part}”"
+dest = "Can't write to “{name}”. Choose another location"
+unsafe = "The output of “{name}” failed the safety check and was removed"
+mark = "“{name}”: couldn't mark the files as downloaded, so the output was removed"
+exists = "“{name}”: a file with this name already exists"
+format_option = "{format} doesn't support passwords or splitting"
+relative = "Use a full path"
+no_job = "No such job"
+
+[cmd."archive.extract.smart"]
+title = "Smart Extract"
+desc = "Extract, making a folder when there are several items"
+[cmd."archive.extract.here"]
+title = "Extract Here"
+desc = "Extract straight into the archive's folder"
+[cmd."archive.extract.to"]
+title = "Extract To"
+desc = "Extract to a location you choose"
+[cmd."archive.extract.open"]
+title = "Extract and Open"
+desc = "Extract, then open the resulting folder"
+[cmd."archive.extract.entries"]
+title = "Extract Selected Items"
+desc = "Extract only the chosen items"
+[cmd."archive.browse.open"]
+title = "Browse Archive"
+desc = "Look inside without extracting"
+[cmd."archive.browse.list"]
+title = "List Archive Contents"
+desc = "Return the items in an archive as JSON"
+[cmd."archive.verify.run"]
+title = "Test Archive"
+desc = "Check for damaged items without extracting"
+[cmd."archive.create.quick"]
+title = "Quick Compress"
+desc = "Make an archive next to the original with default settings"
+[cmd."archive.create.custom"]
+title = "Compress with Options"
+desc = "Choose format, password, splitting and location"
+[cmd."archive.job.show"]
+title = "Show Archive Jobs"
+desc = "See running and finished archive jobs"
+[cmd."archive.job.pause"]
+title = "Pause/Resume Archive Job"
+desc = "Pause or resume archive jobs"
+[cmd."archive.job.cancel"]
+title = "Cancel Archive Job"
+desc = "Stop the job and remove its partial output"
+[cmd."archive.job.reveal"]
+title = "Show Last Archive Result"
+desc = "Show the last result in the file manager"
+[cmd."archive.password.manage"]
+title = "Manage Saved Archive Passwords"
+desc = "Manage passwords to try on encrypted archives"
+[cmd."archive.repair.run"]
+title = "Repair Archive"
+desc = "Rebuild a damaged ZIP from its intact items"
+[cmd."archive.association.set"]
+title = "Open Archives with X"
+desc = "Choose which formats open in X when double-clicked"
+
+# Settings
+[settings.option]
+smart = "Smart extract"
+browse = "Browse"
+here = "Extract here"
+ask = "Ask"
+overwrite = "Replace"
+skip = "Skip"
+rename = "Add a number"
+auto = "Automatic"
+nfc = "NFC (composed)"
+nfd = "NFD (decomposed)"
+store = "None"
+fast = "Fast"
+normal = "Normal"
+max = "Smallest"
+
+[settings.section.archive]
+extract = "Extracting"
+"extract.limits" = "Archive bomb limits"
+create = "Compressing"
+
+[settings.key.archive]
+open_action = "When an archive is double-clicked"
+max_parallel_jobs = "Jobs at once"
+[settings.key.archive.extract]
+conflict = "If names collide"
+open_after = "Open folder when done"
+delete_source = "Move original to Trash on success"
+normalize = "Unicode form of names"
+preview_max_mb = "Preview size limit (MB)"
+offer_keychain = "Offer to save passwords in Keychain"
+auto_try_passwords = "Try saved passwords automatically (Pro)"
+[settings.key.archive.extract.limits]
+ratio = "Times larger than the archive"
+ratio_min_gb = "Check the ratio above (GB)"
+size_gb = "Extracted size (GB)"
+entries = "Number of items"
+[settings.key.archive.create]
+format = "Default format"
+preset = "Default compression"
+threads = "Threads (0 is automatic)"
+normalize = "Unicode form of names"
+exclude = "Names to leave out"
+store_compressed = "Store already compressed files as they are"
+solid = "Solid 7z archives"
+encrypt_names = "Encrypt names in password-protected 7z"
+split_mb = "Split size (MB, 0 for none)"
+follow_symlinks = "Store the target instead of symbolic links"

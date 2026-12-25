@@ -8,6 +8,7 @@
 //! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
 #![forbid(unsafe_code)]
 
+mod archive;
 mod control;
 mod core_cmds;
 mod hud;
@@ -93,13 +94,17 @@ impl std::fmt::Debug for Agent {
 }
 
 /// 모듈 팩토리 목록. 새 모듈은 여기에 더한다.
-pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
+pub fn module_factories(db: &Arc<StateDb>) -> Vec<Arc<dyn ModuleFactory>> {
     vec![
         Arc::new(x_mod_launcher::LauncherModule),
         Arc::new(x_mod_window::WindowModule),
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
+        Arc::new(x_mod_archive::ArchiveModule {
+            memory: Arc::new(archive::DbMemory(db.clone())),
+            ..Default::default()
+        }),
     ]
 }
 
@@ -131,6 +136,14 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("archive.max_parallel_jobs", (1.0, 8.0)),
+        ("archive.extract.preview_max_mb", (1.0, 2048.0)),
+        ("archive.extract.limits.ratio", (10.0, 100_000.0)),
+        ("archive.extract.limits.ratio_min_gb", (0.0, 100_000.0)),
+        ("archive.extract.limits.size_gb", (1.0, 100_000.0)),
+        ("archive.extract.limits.entries", (1000.0, 100_000_000.0)),
+        ("archive.create.threads", (0.0, 256.0)),
+        ("archive.create.split_mb", (0.0, 1_048_576.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
@@ -228,7 +241,7 @@ impl Agent {
             runtime: handle.clone(),
         };
         let cfg = config.clone();
-        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories());
+        let manager = ModuleManager::new(env, Arc::new(move |id| cfg.effective(id)), module_factories(&db));
         manager.set_safe_mode(launch.safe_mode);
 
         let mut manifests = manager.manifests();
@@ -743,6 +756,18 @@ impl Agent {
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
         let _ = self.settings_tx.send(json);
+    }
+
+    /// 모듈이 [`ShellSink::view`]로 띄운 화면의 의도. `surface`는 모듈이 정한 화면 이름이다.
+    pub fn view_intent(self: &Arc<Self>, module: &str, surface: &str, json: serde_json::Value) {
+        let (me, module, surface) = (self.clone(), module.to_string(), surface.to_string());
+        self.handle.spawn(async move {
+            if let Err(e) = me.manager.intent(&module, &surface, json).await {
+                // 꺼진 모듈에 파일을 끌어다 놓은 경우 등. 켜는 버튼이 있는 HUD를 띄운다.
+                let inv = Invocation::new(format!("{module}.view.intent"), Origin::Panel);
+                x_command::FeedbackSink::failed(me.hud.as_ref(), &inv, &e);
+            }
+        });
     }
 
     pub fn panel(self: &Arc<Self>, visible: bool) {

@@ -369,3 +369,50 @@ fn fr_arc_043_thread_count_does_not_change_the_contents() {
         check_same(&src, &w.path("o"));
     }
 }
+
+#[test]
+fn fr_arc_017_times_and_exec_bits_come_back_but_not_owners() {
+    let t = Tmp::new();
+    let src = sample(&t);
+    for f in [CreateFormat::Zip, CreateFormat::SevenZ, CreateFormat::TarZst] {
+        let work = Tmp::new();
+        let name = format!("a.{}", f.id());
+        create(&[src.clone()], work.0.path(), create_opts(f, &name)).unwrap();
+        extract(&work.path(&name), &work.dir("out")).unwrap();
+        check_same(&src, &work.path("out"));
+    }
+    // 다른 사용자의 것으로 적힌 항목도 지금 사용자의 것이 된다.
+    use std::os::unix::fs::MetadataExt;
+    let mut b = tar::Builder::new(Vec::new());
+    let mut h = tar::Header::new_ustar();
+    h.set_size(1);
+    h.set_mode(0o640);
+    h.set_uid(0);
+    h.set_gid(0);
+    b.append_data(&mut h, "root.txt", &b"x"[..]).unwrap();
+    let z = t.write("owner.tar", &b.into_inner().unwrap());
+    extract(&z, &t.dir("owner")).unwrap();
+    let (got, mine) = (std::fs::metadata(t.path("owner/root.txt")).unwrap(), std::fs::metadata(t.0.path()).unwrap());
+    assert_eq!(got.uid(), mine.uid());
+}
+
+#[test]
+fn fr_arc_047_solid_can_be_turned_off() {
+    let t = Tmp::new();
+    // 비슷한 파일 여럿은 솔리드로 묶으면 훨씬 작다.
+    let base: Vec<u8> = (0..60_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 24) as u8).collect();
+    for i in 0..8u8 {
+        let mut b = base.clone();
+        b[0] = i;
+        t.write(&format!("묶음/{i}.bin"), &b);
+    }
+    let size = |solid| {
+        let name = format!("{solid}.7z");
+        let o = CreateOpts { solid, ..create_opts(CreateFormat::SevenZ, &name) };
+        create(&[t.path("묶음")], t.0.path(), o).unwrap();
+        let (opened, _) = list(&t.path(&name), read_opts()).unwrap();
+        assert_eq!(opened.solid, solid);
+        std::fs::metadata(t.path(&name)).unwrap().len()
+    };
+    assert!(size(true) * 2 < size(false));
+}

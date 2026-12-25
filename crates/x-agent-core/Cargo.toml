@@ -21,6 +21,7 @@ x-mod-launcher.workspace = true
 x-mod-power.workspace = true
 x-mod-input.workspace = true
 x-mod-monitor.workspace = true
+x-mod-archive.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

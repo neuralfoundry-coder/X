@@ -29,7 +29,7 @@ const NAV: &[(&str, &str, bool)] = &[
 ];
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["menubar", "archive", "capture", "automation", "extensions"];
+const LATER: &[&str] = &["menubar", "capture", "automation", "extensions"];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -51,6 +51,12 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
+        "archive.open_action" => &["smart", "browse", "here"],
+        "archive.extract.conflict" => &["ask", "overwrite", "skip", "rename"],
+        "archive.extract.normalize" => &["auto", "nfc", "nfd", "keep"],
+        "archive.create.format" => &["zip", "7z", "tar", "tar.gz", "tar.bz2", "tar.xz", "tar.zst", "tar.lz4"],
+        "archive.create.preset" => &["store", "fast", "normal", "max"],
+        "archive.create.normalize" => &["nfc", "keep"],
         _ => return None,
     })
 }

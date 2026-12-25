@@ -25,6 +25,8 @@ pub fn parse_value(kind: &ArgKind, raw: &str) -> Option<ArgValue> {
         ArgKind::Duration => parse_duration(s).map(ArgValue::Int),
         ArgKind::Time => parse_time(s).map(|(h, m)| ArgValue::Str(format!("{h:02}:{m:02}"))),
         ArgKind::Percent => parse_percent(s).map(ArgValue::Int),
+        // 파일 이름에는 쉼표가 들어갈 수 있다. 경로 목록은 배열로만 여러 개를 준다.
+        ArgKind::List { item } if **item == ArgKind::Path => parse_value(item, s).map(|v| ArgValue::List(vec![v])),
         ArgKind::List { item } => {
             let parts: Option<Vec<_>> =
                 s.split(',').filter(|p| !p.trim().is_empty()).map(|p| parse_value(item, p)).collect();
@@ -148,6 +150,13 @@ pub fn from_json(kind: &ArgKind, v: &serde_json::Value) -> Option<ArgValue> {
     }
 }
 
+/// 민감한 인자(암호)를 지운다. 호출을 기억해 둘 때 쓴다 (FR-ARC-058).
+pub fn strip_sensitive(specs: &[ArgSpec], args: &mut ArgValues) {
+    for s in specs.iter().filter(|s| s.sensitive) {
+        args.remove(&s.name);
+    }
+}
+
 /// 스키마로 검증하고 기본값을 채운다 (FR-CMD-030).
 pub fn validate(specs: &[ArgSpec], args: &mut ArgValues) -> Result<(), CommandError> {
     for name in args.keys() {
@@ -253,6 +262,22 @@ pub fn first_missing<'a>(specs: &'a [ArgSpec], args: &ArgValues) -> Option<&'a A
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fr_arc_058_sensitive_args_are_not_kept() {
+        let specs = [ArgSpec::new("path", ArgKind::Path), ArgSpec::new("password", ArgKind::String).sensitive()];
+        let s = |v: &str| ArgValue::Str(v.into());
+        let mut args = ArgValues::from([("path".into(), s("/a")), ("password".into(), s("hunter2"))]);
+        strip_sensitive(&specs, &mut args);
+        assert_eq!(args, ArgValues::from([("path".into(), s("/a"))]));
+    }
+
+    #[test]
+    fn a_path_list_given_as_text_is_one_path() {
+        let kind = ArgKind::List { item: Box::new(ArgKind::Path) };
+        let one = ArgValue::List(vec![ArgValue::Str("/a/1, 2.zip".into())]);
+        assert_eq!(parse_value(&kind, "/a/1, 2.zip"), Some(one));
+    }
 
     #[test]
     fn durations() {

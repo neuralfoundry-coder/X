@@ -171,6 +171,16 @@ impl XCore {
         }));
     }
 
+    /// 모듈 화면(`view` 콜백으로 띄운 창)의 의도.
+    pub fn view_intent(&self, module: String, surface: String, json: String) {
+        let Some(a) = &self.agent else { return };
+        let _ = catch_unwind(AssertUnwindSafe(|| {
+            if let Ok(v) = serde_json::from_str(&json) {
+                a.view_intent(&module, &surface, v);
+            }
+        }));
+    }
+
     pub fn panel(&self, visible: bool) {
         let Some(a) = &self.agent else { return };
         let _ = catch_unwind(AssertUnwindSafe(|| a.panel(visible)));

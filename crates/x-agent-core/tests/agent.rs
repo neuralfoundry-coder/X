@@ -673,3 +673,23 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
     a.shutdown();
 }
+
+/// FR-ARC-082: 압축 모듈이 꺼져 있으면 놓은 파일을 조용히 버리지 않고 켜는 버튼을 보인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_arc_082_drop_on_disabled_module_offers_to_enable() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "archive-off").await;
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "archive"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    rec.huds.lock().clear();
+    a.view_intent("archive", "files", serde_json::json!({"paths": ["/없는/자료.zip"], "action": "drop"}));
+    settle().await;
+    let hud = rec.huds.lock().last().cloned().expect("안내 HUD");
+    let action = hud.action.expect("켜기 버튼");
+    assert_eq!(action.command, "settings.module.enable");
+    a.invoke_async(&action.command, serde_json::from_str(&action.args_json).unwrap(), Origin::Hud, false)
+        .await
+        .unwrap();
+    a.shutdown();
+}
