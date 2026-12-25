@@ -159,6 +159,10 @@ pub enum Format {
 
 /// 시그니처로 판별한다 (FR-ARC-001). 이름은 시그니처가 없는 형식(`.lzma`)에만 쓴다.
 pub fn detect(input: &Input, name: &str) -> Result<Format> {
+    // 디스크 이미지는 압축된 블록으로 시작해서 앞부분만 보면 bzip2 등으로 보인다. 꼬리표를 먼저 본다.
+    if input.peek(input.len().saturating_sub(512), 4)? == b"koly" {
+        return Ok(Format::Dmg);
+    }
     let head = input.peek(0, 512)?;
     let starts = |s: &[u8]| head.starts_with(s);
     let table: &[(&[u8], Format)] = &[
@@ -199,9 +203,6 @@ pub fn detect(input: &Input, name: &str) -> Result<Format> {
     }
     if tarball::is_header(&head) {
         return Ok(Format::Tar);
-    }
-    if input.peek(input.len().saturating_sub(512), 4)? == b"koly" {
-        return Ok(Format::Dmg);
     }
     if input.peek(32769, 5)? == b"CD001" {
         return Ok(Format::Iso);

@@ -146,6 +146,8 @@ struct Opened_ {
     entries: Vec<RawEntry>,
     codec: Codec,
     guess: Guess,
+    /// 사용자가 고르거나 기억해 둔 인코딩인가.
+    chosen: bool,
     items: Vec<Item>,
     archive_bytes: u64,
 }
@@ -331,15 +333,16 @@ impl Worker {
         }
         // 선언된 이름과 부가 정보는 표본에서 뺀다. 설명의 인코딩은 이름을 따른다 (FR-ARC-026).
         let guess = names::guess(entries.iter().filter(|e| !e.utf8).map(|e| e.name.as_slice()), &o.locale);
-        let codec = o.encoding.as_deref().and_then(Codec::from_name).unwrap_or(guess.codec);
-        let mut a = Opened_ { backend, entries, codec, guess, items: Vec::new(), archive_bytes: input.len() };
+        let asked = o.encoding.as_deref().and_then(Codec::from_name);
+        let (codec, chosen) = (asked.unwrap_or(guess.codec), asked.is_some());
+        let mut a = Opened_ { backend, entries, codec, guess, chosen, items: Vec::new(), archive_bytes: input.len() };
         a.items = policy::plan(&a.entries, a.codec, o.normalize, o.rules, collision);
         Ok(a)
     }
 
     fn reencode(&self, a: &mut Opened_, name: &str, o: &ReadOpts, collision: Collision) {
         if let Some(c) = Codec::from_name(name) {
-            a.codec = c;
+            (a.codec, a.chosen) = (c, true);
         }
         a.items = policy::plan(&a.entries, a.codec, o.normalize, o.rules, collision);
     }
@@ -348,7 +351,7 @@ impl Worker {
     fn announce(&self, a: &Opened_, name: &str, o: &ReadOpts) -> std::result::Result<(), FrameError> {
         let raw: Vec<&[u8]> = a.entries.iter().filter(|e| !e.utf8).map(|e| e.name.as_slice()).collect();
         let undeclared = raw.iter().any(|n| !n.is_ascii());
-        let chosen = o.encoding.is_some() || a.codec != a.guess.codec;
+        let chosen = a.chosen;
         let encoding = EncodingReport {
             encoding: a.codec.id(),
             confidence: if chosen { 1.0 } else { a.guess.confidence },

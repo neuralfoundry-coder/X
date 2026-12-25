@@ -310,18 +310,40 @@ impl Iso {
         }
         let primary = primary.ok_or_else(bad)?;
         let root = extent(&primary).ok_or_else(bad)?;
-        // 루트의 첫 기록에 SUSP 표시가 있으면 Rock Ridge를 쓴다.
-        let first = input.peek(root.0, 256)?;
-        let area = first.first().and_then(|n| first.get(34..*n as usize)).unwrap_or_default();
-        let skip = (area.starts_with(b"SP") && area.get(4..6) == Some(b"\xbe\xef")).then(|| area.get(6).copied());
         let mut iso = Self { input: input.clone(), entries: Vec::new(), extents: Vec::new() };
         let mut seen = HashSet::new();
-        match (skip.flatten(), &joliet) {
-            (Some(n), _) => iso.walk(root, &[], false, Some(n as usize), 0, &mut seen)?,
-            (None, Some(j)) => iso.walk(extent(j).ok_or_else(bad)?, &[], true, None, 0, &mut seen)?,
-            _ => iso.walk(root, &[], false, None, 0, &mut seen)?,
+        let rr = iso.probe(root)?;
+        match joliet {
+            // Rock Ridge 이름이 가장 정확하다. macOS는 표시만 하고 이름은 Joliet 쪽에만 적는다.
+            Some(j) if !rr.is_some_and(|r| r.1) => {
+                let root = extent(&j).ok_or_else(bad)?;
+                let rr = iso.probe(root)?;
+                iso.walk(root, &[], true, rr.map(|r| r.0), 0, &mut seen)?
+            }
+            _ => iso.walk(root, &[], false, rr.map(|r| r.0), 0, &mut seen)?,
         }
         Ok(iso)
+    }
+
+    /// 루트의 첫 기록에 SUSP 표시가 있으면 건너뛸 바이트 수와, 이름까지 적혀 있는지를 돌려준다.
+    fn probe(&self, (at, len): (u64, u64)) -> Result<Option<(usize, bool)>> {
+        let dir = self.input.peek(at, len.min(SECTOR) as usize)?;
+        let first = dir.first().and_then(|n| dir.get(34..*n as usize)).unwrap_or_default();
+        if !first.starts_with(b"SP") || first.get(4..6) != Some(b"\xbe\xef") {
+            return Ok(None);
+        }
+        let skip = first.get(6).copied().unwrap_or(0) as usize;
+        let mut i = 0;
+        while let Some(rec) = dir.get(i).and_then(|n| dir.get(i..i + *n as usize)).filter(|r| r.len() > 33) {
+            i += rec.len();
+            let id = rec[32] as usize;
+            let mut ridge = RockRidge::default();
+            self.susp(rec.get(33 + id + (id + 1) % 2 + skip..).unwrap_or_default(), &mut ridge)?;
+            if !ridge.name.is_empty() {
+                return Ok(Some((skip, true)));
+            }
+        }
+        Ok(Some((skip, false)))
     }
 
     fn walk(
@@ -364,8 +386,9 @@ impl Iso {
             if ridge.relocated {
                 continue;
             }
+            let plain = joliet || ridge.name.is_empty();
             let (own, utf8) = if joliet {
-                let wide = id.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]]));
+                let wide = id.as_chunks::<2>().0.iter().map(|c| u16::from_be_bytes(*c));
                 (char::decode_utf16(wide).map(|c| c.unwrap_or('\u{fffd}')).collect::<String>().into_bytes(), true)
             } else if !ridge.name.is_empty() {
                 (std::mem::take(&mut ridge.name), false)
@@ -374,7 +397,7 @@ impl Iso {
             };
             // 기본 이름과 Joliet 이름 끝의 판 번호(`;1`)와 남은 점을 뗀다.
             let mut own = own;
-            if rr.is_none() {
+            if plain {
                 if let Some(p) = own.iter().rposition(|b| *b == b';') {
                     own.truncate(p);
                 }
@@ -536,8 +559,7 @@ fn hfs_error(e: hfsplus::HfsPlusError) -> Error {
 
 impl Dmg {
     pub fn open(input: &Input) -> Result<Self> {
-        let mut opts = udif::DmgReaderOptions::default();
-        opts.max_in_memory = Some(MAX_DMG);
+        let opts = udif::DmgReaderOptions { max_in_memory: Some(MAX_DMG), ..Default::default() };
         let mut r = udif::DmgReader::with_options(BufReader::new(input.fresh()), opts).map_err(dmg_error)?;
         let Ok(id) = r.hfs_partition_id() else {
             return Err(Error::Unsupported("dmg without HFS+".into()));

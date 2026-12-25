@@ -368,7 +368,7 @@ mod tests {
         let long = format!("{}.pdf", "가".repeat(200));
         let p = safe_path(&long, Normalize::Nfc, MAC).unwrap();
         assert!(p.renamed && p.parts[0].len() <= 255 && p.parts[0].ends_with(".pdf"));
-        let deep = vec!["가나다라마바사아자차카타파하가나다라마바사아자차카타파하"; 12].join("/");
+        let deep = ["가나다라마바사아자차카타파하가나다라마바사아자차카타파하"; 12].join("/");
         let p = safe_path(&deep, Normalize::Nfc, MAC).unwrap();
         assert!(p.renamed && p.parts.join("/").len() < MAX_PATH);
         assert_eq!(path(&"a/".repeat(500), MAC), Err(Reason::NameInvalid));
@@ -378,8 +378,8 @@ mod tests {
     fn fr_arc_027_normalization_forms() {
         let nfd: String = "한글.txt".nfd().collect();
         assert_eq!(safe_path(&nfd, Normalize::Nfc, MAC).unwrap().parts, ["한글.txt"]);
-        assert_eq!(safe_path("한글.txt", Normalize::Nfd, MAC).unwrap().parts, [nfd.clone()]);
-        assert_eq!(safe_path(&nfd, Normalize::Keep, MAC).unwrap().parts, [nfd.clone()]);
+        assert_eq!(safe_path("한글.txt", Normalize::Nfd, MAC).unwrap().parts, std::slice::from_ref(&nfd));
+        assert_eq!(safe_path(&nfd, Normalize::Keep, MAC).unwrap().parts, std::slice::from_ref(&nfd));
         // 정규화하면 같아지는 두 이름은 충돌이다.
         let e = files(&["한글.txt", &nfd]);
         let it = plan(&e, utf8(), Normalize::Nfc, MAC, Collision::Rename);

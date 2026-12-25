@@ -147,7 +147,7 @@ impl Walk<'_> {
             size: if is_dir { 0 } else { st.st_size.max(0) as u64 },
             what,
             mode: st.st_mode as u32,
-            mtime: st.st_mtime as i64,
+            mtime: st.st_mtime,
         });
         if !is_dir {
             return Ok(());

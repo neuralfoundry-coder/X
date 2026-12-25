@@ -299,9 +299,9 @@ impl<W: Write + Seek> ZipWriter<W> {
         let version: u16 = if enc { 51 } else { 45 };
         let (y, mo, d, hh, mi, s) = date_of(h.mtime + self.utc_offset as i64);
         let (date, time) = if (1980..2108).contains(&y) {
-            (((y - 1980) as u16) << 9 | (mo as u16) << 5 | d as u16, (hh << 11 | mi << 5 | s / 2) as u16)
+            ((((y - 1980) as u16) << 9) | ((mo as u16) << 5) | d as u16, ((hh << 11) | (mi << 5) | (s / 2)) as u16)
         } else {
-            (1 << 5 | 1, 0)
+            ((1 << 5) | 1, 0)
         };
         let mut v = Vec::with_capacity(16);
         v.extend(version.to_le_bytes());

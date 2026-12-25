@@ -1,5 +1,7 @@
 //! 악성·손상 입력 (FR-ARC-070–079). 표본은 모두 여기서 만들고, 임시 폴더 안에서만 푼다.
 
+#![allow(clippy::cloned_ref_to_slice_refs)]
+
 mod common;
 
 use std::io::Write;

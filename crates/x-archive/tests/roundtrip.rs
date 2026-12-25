@@ -1,5 +1,7 @@
 //! 만들고 풀기의 왕복, 다른 도구와의 교차 확인, 암호, 분할.
 
+#![allow(clippy::cloned_ref_to_slice_refs)]
+
 mod common;
 
 use std::os::unix::fs::{PermissionsExt, symlink};
@@ -309,7 +311,7 @@ fn fr_arc_050_unreadable_sources_are_skipped() {
     let t = Tmp::new();
     t.write("d/ok.txt", b"ok");
     let bad = t.write("d/막힘.txt", b"secret");
-    std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0)).unwrap();
+    std::fs::set_permissions(&bad, std::fs::Permissions::from_mode(0o000)).unwrap();
     if std::fs::File::open(&bad).is_ok() {
         return; // root로 돌면 막을 수 없다.
     }
