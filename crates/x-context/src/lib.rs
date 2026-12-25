@@ -4,6 +4,9 @@
 pub mod catalog;
 pub mod eval;
 pub mod expr;
+pub mod profiles;
+pub mod rules;
+pub mod store;
 pub mod value;
 
 pub use value::Value;
