@@ -22,6 +22,7 @@ pub struct StatusComposer {
 }
 
 const TILES_KEY: &str = "command.panel.tiles";
+const OPEN: &str = "settings.window.open";
 const PANEL_RESULTS: usize = 8;
 
 impl StatusComposer {
@@ -105,6 +106,9 @@ impl StatusComposer {
             self.query.lock().clear();
         } else {
             self.focus.lock().take();
+            if self.panel_visible() {
+                a.seen_whats_new();
+            }
         }
         self.panel_visible.store(visible, Ordering::SeqCst);
         // 패널이 열려 있는 동안 모니터 샘플링을 높인다 (FR-MON-022).
@@ -141,6 +145,39 @@ impl StatusComposer {
             cols: 1,
             rows: 1,
         });
+        let notice = |id: &str, title: String, subtitle: String, command: &str, args: serde_json::Value| TileVm {
+            id: id.into(),
+            title,
+            subtitle,
+            icon: "icon.settings".into(),
+            state: TileState::Attention,
+            command: command.into(),
+            args_json: args.to_string(),
+            cols: 1,
+            rows: 1,
+        };
+        let t = |k: &str| a.localizer.text(k);
+        // 풀린 권한 (FR-SET-036), 업데이트 뒤 첫 실행 (FR-SET-091), 멈춘 모듈 (FR-SET-105).
+        let missing = crate::perms::missing(a);
+        if !missing.is_empty() {
+            let names: Vec<_> = missing.iter().map(|p| t(&format!("settings.permission.{}", p.id()))).collect();
+            let open = serde_json::json!({ "path": "permissions" });
+            tiles.push(notice("notice.permissions", t("settings.permissions.tile"), names.join(", "), OPEN, open));
+        }
+        if let Some(n) = a.whats_new() {
+            let title = x_i18n::LocalizedText::new("update.updated").arg("version", &n.version);
+            let open = serde_json::json!({ "path": "updates" });
+            let first = n.notes.lines().next().unwrap_or_default().to_string();
+            tiles.push(notice("notice.update", a.localizer.render(&title), first, OPEN, open));
+        }
+        for m in a.manager.manifests() {
+            if a.manager.state(m.id) == Some(x_core::manager::ModuleState::Faulted) {
+                let args = serde_json::json!({ "module": m.id });
+                let id = format!("notice.fault.{}", m.id);
+                let cmd = "settings.module.enable";
+                tiles.push(notice(&id, a.localizer.render(&m.title), t("settings.fault.retry"), cmd, args));
+            }
+        }
         tiles.push(TileVm {
             id: "settings".into(),
             title: a.localizer.text("module.settings.title"),
@@ -160,8 +197,10 @@ impl StatusComposer {
         let order = configured_tiles(a);
         let custom = a.config.get_explain(TILES_KEY).is_some_and(|e| e.source != x_config::Source::Default);
         let at = |t: &TileVm| order.iter().position(|o| *o == t.id);
-        let (mut shown, rest): (Vec<_>, Vec<_>) = tiles.into_iter().partition(|t| !custom || at(t).is_some());
-        shown.sort_by_key(|t| at(t).unwrap_or(usize::MAX));
+        let (mut shown, rest): (Vec<_>, Vec<_>) =
+            tiles.into_iter().partition(|t| !custom || at(t).is_some() || t.id.starts_with("notice."));
+        // 알림은 맨 앞에 둔다.
+        shown.sort_by_key(|t| if t.id.starts_with("notice.") { 0 } else { at(t).map_or(usize::MAX, |n| n + 1) });
         (shown, rest)
     }
 

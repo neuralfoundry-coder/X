@@ -2999,12 +2999,15 @@ dependencies = [
  "toml_edit",
  "tracing",
  "tracing-subscriber",
+ "x-cloud",
  "x-command",
  "x-config",
  "x-control",
  "x-core",
  "x-hangul",
  "x-i18n",
+ "x-import",
+ "x-license",
  "x-mod-input",
  "x-mod-launcher",
  "x-mod-monitor",
@@ -3014,6 +3017,7 @@ dependencies = [
  "x-pal-fake",
  "x-store",
  "x-viewmodel",
+ "zip",
 ]
 
 [[package]]
@@ -3139,6 +3143,7 @@ dependencies = [
  "tracing-subscriber",
  "uniffi",
  "x-agent-core",
+ "x-config",
  "x-core",
  "x-pal",
  "x-pal-linux",
@@ -3460,6 +3465,7 @@ dependencies = [
  "x-control",
  "x-core",
  "x-i18n",
+ "x-import",
  "x-store",
 ]
 

@@ -185,7 +185,7 @@ crashes = "X quit unexpectedly three times in five minutes, so it started in saf
 requested = "Started in safe mode as requested. Only system modules are on."
 
 [settings]
-usage = "{state} · {calls} runs · {wakeups} wakeups"
+usage = "{state} · CPU {cpu} ms · {calls} runs · {wakeups} wakeups"
 [settings.state]
 disabled = "Off"
 enabled = "On (idle)"

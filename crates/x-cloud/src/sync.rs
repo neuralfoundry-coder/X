@@ -22,6 +22,11 @@ use crate::{NetError, Service};
 
 pub type Key = [u8; 32];
 
+/// 기기 ID. 기기나 사람을 알아볼 수 있는 값에서 만들지 않는다.
+pub fn new_device_id() -> String {
+    random::<16>().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 fn random<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];
     OsRng.fill_bytes(&mut b);

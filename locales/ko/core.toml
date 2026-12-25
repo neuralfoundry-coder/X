@@ -185,7 +185,7 @@ crashes = "5분 안에 세 번 비정상 종료해서 안전 모드로 시작했
 requested = "요청에 따라 안전 모드로 시작했습니다. 시스템 모듈만 켜져 있습니다."
 
 [settings]
-usage = "{state} · 실행 {calls}회 · 깨어남 {wakeups}회"
+usage = "{state} · CPU {cpu}ms · 실행 {calls}회 · 깨어남 {wakeups}회"
 [settings.state]
 disabled = "꺼짐"
 enabled = "켜짐 (대기)"

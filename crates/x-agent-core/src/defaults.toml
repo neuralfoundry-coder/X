@@ -13,6 +13,19 @@ history_days = 90             # 7–365
 
 [settings.diagnostics]
 log_level = "info"
+module_log_levels = {}        # { launcher = "debug" }
+
+[settings.permissions]
+notify_on_revoke = true
+
+[settings.update]
+channel = "stable"            # "stable" | "beta"
+auto_check = true
+auto_download = true
+
+[settings.telemetry]
+usage = false
+crash_reports = false
 
 [command]
 key_mode = "physical"

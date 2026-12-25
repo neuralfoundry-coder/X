@@ -8,16 +8,24 @@
 //! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
 #![forbid(unsafe_code)]
 
+mod cloud;
+mod conflicts;
 mod control;
 mod core_cmds;
 mod core_views;
+mod data;
 mod hud;
+mod import;
 mod input_page;
+mod keymap_page;
 pub mod launch;
 pub mod manifests;
 mod palette;
+mod perms;
+mod rows;
 mod scripts;
 mod settings_ui;
+mod setup;
 mod status;
 
 use std::sync::Arc;
@@ -86,6 +94,16 @@ pub struct Agent {
     pub(crate) hud: Arc<hud::HudRouter>,
     pub(crate) views: core_views::CoreViews,
     pub(crate) scripts: scripts::Scripts,
+    pub(crate) perms: perms::PermWatch,
+    pub(crate) importer: import::Importer,
+    pub(crate) conflicts: conflicts::Conflicts,
+    pub(crate) setup: setup::Setup,
+    pub(crate) keys: keymap_page::KeymapUi,
+    pub(crate) data: data::DataUi,
+    pub(crate) cloud: cloud::Cloud,
+    /// 이번 실행이 시작될 때 설정 파일이 이미 있었는가 (FR-SET-005).
+    had_config: bool,
+    pub(crate) started_at: i64,
     /// 단축키 일시 정지: 사용자가 멈춤, 전체 화면 앱이라 멈춤.
     pause: Mutex<(bool, bool)>,
     /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
@@ -147,10 +165,21 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
 
 fn resolve_lang(setting: &str, system: &str) -> Lang {
     match setting {
-        "ko" => Lang::Ko,
-        "en" => Lang::En,
-        _ => Lang::from_code(system).unwrap_or(Lang::En),
+        "system" | "" => Lang::from_code(system).unwrap_or(Lang::En),
+        code => Lang::from_code(code).unwrap_or(Lang::En),
     }
+}
+
+/// 로그 필터: 전체 수준과 모듈별 수준 (FR-SET-100). 모르는 수준은 버린다.
+fn log_directives(level: &str, modules: Option<&toml::Table>) -> String {
+    let known = |l: &str| matches!(l, "error" | "warn" | "info" | "debug" | "trace" | "off");
+    let mut out = vec![if known(level) { level } else { "info" }.to_string()];
+    for (m, l) in modules.into_iter().flatten() {
+        if let Some(l) = l.as_str().filter(|l| known(l) && m.chars().all(|c| c.is_ascii_alphanumeric())) {
+            out.push(format!("x_mod_{m}={l}"));
+        }
+    }
+    out.join(",")
 }
 
 impl Agent {
@@ -184,6 +213,7 @@ impl Agent {
     ) -> Result<Arc<Agent>> {
         let dirs = opts.dirs.unwrap_or_else(Dirs::resolve);
         dirs.ensure().context("디렉터리")?;
+        let had_config = x_config::read_set(&dirs.config).is_ok_and(|s| !s.is_empty());
         let launch = launch::on_start(&dirs.data, &dirs.safe_mode_marker());
         let os = opts.platform.os;
 
@@ -202,6 +232,7 @@ impl Agent {
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
+                    "settings.diagnostics.module_log_levels",
                 ]),
         );
         config.reload();
@@ -302,6 +333,15 @@ impl Agent {
             hud,
             views: Default::default(),
             scripts: Default::default(),
+            perms: Default::default(),
+            importer: Default::default(),
+            conflicts: Default::default(),
+            setup: Default::default(),
+            keys: Default::default(),
+            data: Default::default(),
+            cloud: Default::default(),
+            had_config,
+            started_at: unix_now(),
             pause: Default::default(),
             palette_tx,
             settings_tx,
@@ -442,6 +482,23 @@ impl Agent {
         if self.input.bypassed() {
             self.status.publish(&self);
         }
+        self.manager.env().bus.set("settings.safe-mode.active", serde_json::json!(safe));
+        self.start_cloud();
+        self.check_permissions();
+        self.check_conflict_copies();
+        let me = Arc::downgrade(&self);
+        self.manager.env().scheduler.every(
+            std::time::Duration::from_secs(3600),
+            None,
+            Arc::new(move || {
+                if let Some(a) = me.upgrade() {
+                    a.check_permissions();
+                }
+            }),
+        );
+        if !safe {
+            setup::on_boot(&self, self.had_config).await;
+        }
         tracing::info!(safe_mode = safe, crashed, "에이전트 시작");
     }
 
@@ -472,6 +529,7 @@ impl Agent {
     /// 활성 창이 바뀌었다: 전체 화면 일시 정지와 보안 입력 표시를 다시 본다.
     fn on_focus_changed(self: &Arc<Self>) {
         self.check_secure_input();
+        self.check_permissions();
         if !self.config.get("command.pause_in_fullscreen").and_then(|v| v.as_bool()).unwrap_or(false) {
             // 켜져 있다가 꺼졌으면 멈춤도 푼다.
             self.set_fullscreen_pause(false);
@@ -569,6 +627,15 @@ impl Agent {
         self.input.resume();
         x_core::store::StateStore::remove(self.db.as_ref(), "input", "bypassed");
         self.manager.env().bus.emit(CoreEvent::InputResumed);
+    }
+
+    /// `location` 표식을 둘 곳. 시험처럼 자리를 따로 준 실행은 그 자리 안에 둔다.
+    pub(crate) fn location_home(&self) -> std::path::PathBuf {
+        if self.dirs.config == Dirs::resolve().config {
+            Dirs::platform_default().config
+        } else {
+            self.dirs.config.clone()
+        }
     }
 
     /// 단축키 표를 훅에 반영한다.
@@ -692,7 +759,8 @@ impl Agent {
             self.shell.request(x_viewmodel::ShellRequest::SetTheme { theme });
         }
         if let (Some(f), Some(level)) = (&self.log_level, text("settings.diagnostics.log_level")) {
-            f(&level);
+            let modules = self.config.get("settings.diagnostics.module_log_levels");
+            f(&log_directives(&level, modules.as_ref().and_then(|v| v.as_table())));
         }
     }
 
@@ -774,6 +842,8 @@ impl Agent {
                         .unwrap_or_default();
                     self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
                     self.apply_core_settings();
+                    self.sync_autostart();
+                    self.status.publish(self);
                 }
                 "input" => {
                     let _ = self.input.set_emergency_combo(
@@ -799,6 +869,9 @@ impl Agent {
         if let Some(e) = errors.first() {
             self.hud.show(&Feedback::warning("icon.warning", e.message.clone()));
         }
+        self.check_conflict_copies();
+        self.check_permissions();
+        self.sync_soon();
         self.settings.refresh(self);
     }
 
@@ -943,6 +1016,7 @@ impl Agent {
         } else {
             self.handle.spawn(fut);
         }
+        self.install_on_quit();
         launch::on_clean_exit(&self.dirs.data);
     }
 }

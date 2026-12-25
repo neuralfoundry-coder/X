@@ -52,6 +52,9 @@ pub struct SheetVm {
     pub sections: Vec<SettingSectionVm>,
     pub buttons: Vec<SheetButtonVm>,
     pub error: Option<String>,
+    /// 파일을 끌어다 놓을 수 있다. 놓으면 경로를 `drop` 값으로 보낸다 (FR-SET-018).
+    #[serde(default)]
+    pub accepts_drop: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

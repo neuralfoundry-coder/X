@@ -145,7 +145,7 @@ impl Localizer {
     }
     /// 모든 언어로 렌더링 (검색 색인용, FR-CMD/NFR-I18N-005).
     pub fn all_langs(&self, t: &LocalizedText) -> Vec<String> {
-        let mut v: Vec<String> = Lang::ALL.iter().map(|l| self.catalog.render(*l, t)).collect();
+        let mut v: Vec<String> = Lang::SUPPORTED.iter().map(|l| self.catalog.render(*l, t)).collect();
         v.dedup();
         v
     }

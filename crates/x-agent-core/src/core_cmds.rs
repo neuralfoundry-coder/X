@@ -129,6 +129,82 @@ impl CoreHandler for SettingsHandler {
                 a.settings.open(&a, inv.str_arg("path"));
                 Ok(Done::ok())
             }
+            "settings.onboarding.start" => {
+                let r = crate::setup::start(&a, inv.str_arg("step")).await;
+                r.map(|()| Done::ok()).map_err(|reason| CommandError::Failed { reason })
+            }
+            "settings.import.start" => {
+                let file = inv.str_arg("file").map(std::path::PathBuf::from);
+                let r = crate::import::begin(&a, inv.str_arg("app"), file.as_deref()).await;
+                r.map_err(|reason| CommandError::Failed { reason })?;
+                crate::import::show(&a);
+                Ok(Done::ok())
+            }
+            "settings.import.apply" => {
+                // 미리보기를 본 사람만 적용할 수 있다.
+                if inv.origin != Origin::Settings {
+                    return Err(CommandError::Denied { reason: "import.only_from_preview".into() });
+                }
+                crate::import::apply(&a).await
+            }
+            "settings.bundle.import" => {
+                let r = match (inv.str_arg("path"), inv.str_arg("url")) {
+                    (_, Some(u)) => crate::import::begin_link(&a, u).await,
+                    (Some(p), None) => crate::import::begin_bundle(&a, std::path::Path::new(p)).await,
+                    // 끌어다 놓을 창을 연다.
+                    (None, None) => crate::import::begin(&a, None, None).await,
+                };
+                r.map_err(|reason| CommandError::Failed { reason })?;
+                crate::import::show(&a);
+                Ok(Done::ok())
+            }
+            "settings.bundle.export" => {
+                let files = match inv.args.get("files") {
+                    Some(ArgValue::List(l)) => {
+                        Some(l.iter().filter_map(|v| v.as_str().map(String::from)).collect::<Vec<_>>())
+                    }
+                    _ => None,
+                };
+                if files.is_none() && inv.str_arg("path").is_none() {
+                    crate::data::show_export(&a);
+                    return Ok(Done::ok());
+                }
+                crate::data::export(&a, inv.str_arg("path").map(Into::into), files)
+            }
+            "settings.backup.restore" => match inv.str_arg("id") {
+                Some(id) => crate::data::restore(&a, id, inv.str_arg("file")).await,
+                None => {
+                    crate::data::show_backups(&a);
+                    Ok(Done::ok())
+                }
+            },
+            "settings.backup.conflicts" => {
+                crate::data::show_copy(&a, None);
+                Ok(Done::ok())
+            }
+            "settings.data.clear" => crate::data::clear(&a, inv.str_arg("kind").unwrap_or_default()).await,
+            "settings.app.uninstall" => {
+                crate::data::show_uninstall(&a);
+                Ok(Done::ok())
+            }
+            "settings.permissions.check" => {
+                a.check_permissions();
+                Ok(Done::ok())
+            }
+            "settings.license.activate" => crate::cloud::activate(&a, inv.str_arg("key").unwrap_or_default()).await,
+            "settings.license.deactivate" => crate::cloud::deactivate(&a, None).await,
+            "settings.update.check" => crate::cloud::check_update(&a, true).await,
+            "settings.update.install" => match inv.args.get("later").and_then(|v| v.as_bool()) {
+                Some(later) => crate::cloud::install_update(&a, later, &inv.context.progress).await,
+                // 바뀐 점을 먼저 보여 주고 언제 다시 시작할지 고르게 한다.
+                None => {
+                    crate::cloud::show_update(&a);
+                    Ok(Done::ok())
+                }
+            },
+            "settings.update.rollback" => crate::cloud::roll_back(&a),
+            "settings.sync.now" => crate::cloud::sync_now(&a).await,
+            "settings.sync.pause" => crate::cloud::pause_sync(&a, inv.i64_arg("duration")),
             "settings.permissions.show" => {
                 let perm = inv.str_arg("permission").unwrap_or("").to_string();
                 if let Some(p) = &a.permissions {
@@ -137,18 +213,22 @@ impl CoreHandler for SettingsHandler {
                         "input-monitoring" => vec![x_pal::Permission::InputMonitoring],
                         "screen-recording" => vec![x_pal::Permission::ScreenRecording],
                         "accessibility" => vec![x_pal::Permission::Accessibility],
-                        _ => vec![x_pal::Permission::Accessibility, x_pal::Permission::InputMonitoring],
+                        "" => vec![x_pal::Permission::Accessibility, x_pal::Permission::InputMonitoring],
+                        "full-disk-access" => vec![x_pal::Permission::FullDiskAccess],
+                        "automation" => vec![x_pal::Permission::Automation],
+                        "notifications" => vec![x_pal::Permission::Notifications],
+                        _ => return Err(CommandError::invalid("permission", "error.arg.type")),
                     };
                     let missing: Vec<_> =
                         wanted.into_iter().filter(|w| p.status(*w) != x_pal::PermissionState::Granted).collect();
-                    for m in &missing {
-                        p.request(*m);
-                    }
+                    // OS의 요청 창은 한 번에 하나만 띄운다 (FR-SET-031).
                     if let Some(first) = missing.first() {
+                        p.request(*first);
                         p.open_settings(*first);
                     }
                     // 권한이 바뀌었을 수 있으니 훅을 다시 시도한다.
                     a.apply_keymap();
+                    a.check_permissions();
                 } else {
                     a.shell.request(ShellRequest::OpenPermissionSettings { permission: perm });
                 }
@@ -157,14 +237,41 @@ impl CoreHandler for SettingsHandler {
             "settings.module.enable" | "settings.module.disable" => {
                 let m = inv.str_arg("module").unwrap_or_default().to_string();
                 let on = inv.command.as_str() == "settings.module.enable";
+                let was = a.manager.is_enabled(&m);
                 crate::settings_ui::set_module_enabled(&a, &m, on).await;
-                Ok(Done::ok().feedback(Feedback::success(
+                let mut done = Done::ok();
+                if was != on {
+                    let (me, m) = (self.0.clone(), m.clone());
+                    done = done.undo(Undo::new(LocalizedText::new(format!("cmd.{}.title", inv.command)), move || {
+                        let (me, m) = (me.clone(), m.clone());
+                        async move {
+                            crate::settings_ui::set_module_enabled(&agent(&me)?, &m, was).await;
+                            Ok(())
+                        }
+                    }));
+                }
+                Ok(done.feedback(Feedback::success(
                     "icon.settings",
                     LocalizedText::new(if on { "settings.module.enabled" } else { "settings.module.disabled" })
                         .arg("module", a.localizer.text(&format!("module.{m}.title"))),
                 )))
             }
-            "settings.config.reveal" | "settings.config.edit" => {
+            "settings.config.edit" => {
+                use x_config::ConfigFile;
+                let key = inv.str_arg("key").unwrap_or_default();
+                let file = if key.starts_with("keymap") { ConfigFile::Keymap } else { ConfigFile::Config };
+                let at = a.config.get_explain(key).and_then(|e| {
+                    let l = e.layers.into_iter().rev().find(|l| l.file.is_some() && l.line.is_some())?;
+                    Some((l.file?, l.line?))
+                });
+                let (path, line) = at.map_or_else(|| (a.config.file_path(file), None), |(p, l)| (p, Some(l as u32)));
+                if !path.exists() {
+                    let _ = x_config::atomic_write(&path, b"schema = 1\n");
+                }
+                a.shell.request(ShellRequest::EditFile { path: path.display().to_string(), line });
+                Ok(Done::ok())
+            }
+            "settings.config.reveal" => {
                 a.shell.request(ShellRequest::RevealFile {
                     path: a.config.file_path(x_config::ConfigFile::Config).display().to_string(),
                 });
@@ -198,6 +305,7 @@ impl CoreHandler for SettingsHandler {
                     _ => vec![section.clone()],
                 };
                 sections.retain(|s| s != x_config::KEYMAP_SECTION);
+                let undo = a.config.snapshot("reset").map_err(|e| CommandError::Failed { reason: e.message() })?;
                 let mut changes = Vec::new();
                 if section.is_empty() || section == x_config::KEYMAP_SECTION {
                     changes.push(a.config.reset_file(x_config::ConfigFile::Keymap));
@@ -209,24 +317,16 @@ impl CoreHandler for SettingsHandler {
                         Err(e) => return Err(CommandError::Failed { reason: e.message() }),
                     }
                 }
-                Ok(Done::ok().feedback(Feedback::success("icon.settings", "settings.config.reset_done")))
+                Ok(Done::ok()
+                    .feedback(Feedback::success("icon.settings", "settings.config.reset_done"))
+                    .undo(crate::import::undo_to(&a, undo, "cmd.settings.config.reset.title")))
             }
             "settings.diagnostics.export" => {
-                let path = inv
-                    .str_arg("path")
-                    .map(std::path::PathBuf::from)
-                    .unwrap_or_else(|| a.dirs.logs.join(format!("diagnostics-{}.json", unix_now())));
-                // 진단 번들: 상태, 설정 문제, 리소스. 개인정보(창 제목, 경로 내용, 클립보드)는 넣지 않는다.
-                let bundle = serde_json::json!({
-                    "status": crate::control::app_status(&a),
-                    "config_issues": a.config.issues(),
-                    "os": a.manager.env().platform.os,
-                });
-                let _ = std::fs::create_dir_all(path.parent().unwrap_or(&a.dirs.logs));
-                std::fs::write(&path, serde_json::to_vec_pretty(&bundle).unwrap_or_default())
-                    .map_err(|_| CommandError::failed("settings.diagnostics.failed"))?;
-                a.shell.request(ShellRequest::RevealFile { path: path.display().to_string() });
-                Ok(Done::ok().result(serde_json::json!({ "path": path })))
+                let Some(path) = inv.str_arg("path") else {
+                    crate::data::show_diagnostics(&a);
+                    return Ok(Done::ok());
+                };
+                crate::data::save_diagnostics(&a, Some(path.into()), &crate::data::collect(&a))
             }
             "settings.safe-mode.enter" => {
                 let _ = std::fs::write(a.dirs.safe_mode_marker(), "1");

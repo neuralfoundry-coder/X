@@ -12,6 +12,9 @@ x-command.workspace = true
 x-config.workspace = true
 x-store.workspace = true
 x-control.workspace = true
+x-import.workspace = true
+x-license.workspace = true
+x-cloud.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
 x-hangul.workspace = true
@@ -32,9 +35,12 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 anyhow.workspace = true
 sha2 = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 x-pal-fake.workspace = true
+x-cloud = { workspace = true, features = ["mock-server"] }
+x-license = { workspace = true, features = ["test-key"] }
 tokio = { workspace = true, features = ["test-util"] }
 
 [lints]

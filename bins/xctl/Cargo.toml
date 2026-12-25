@@ -12,6 +12,7 @@ x-config.workspace = true
 x-store.workspace = true
 x-core.workspace = true
 x-control.workspace = true
+x-import.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 

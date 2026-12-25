@@ -105,7 +105,8 @@ impl FeedbackSink for HudRouter {
     }
 
     fn done(&self, inv: &Invocation, feedback: Option<&Feedback>, undoable: bool) {
-        if !shows_hud(&inv.origin) {
+        // 설정 창의 조작은 화면에 바로 보이므로, 되돌릴 수 있는 것만 알린다.
+        if !shows_hud(&inv.origin) && !(inv.origin == Origin::Settings && undoable) {
             return;
         }
         if let Some(f) = feedback {

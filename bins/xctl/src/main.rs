@@ -52,6 +52,9 @@ enum Cmd {
     Status,
     /// 다음 시작을 안전 모드로
     SafeMode,
+    /// 신뢰할 수 없는 파일을 해석하는 내부 프로세스. 표준 입력으로 요청을 받는다.
+    #[command(name = "__import", hide = true)]
+    ParseImport,
     /// 복구 장부로 원상 복구 (에이전트 없이도 장부를 보여 준다)
     Recover,
 }
@@ -87,6 +90,20 @@ enum ConfigCmd {
     Check,
     Path,
     Schema,
+    /// 설정을 파일 하나로 내보내기 (`.xbundle`)
+    Export {
+        path: std::path::PathBuf,
+        /// 넣을 파일 (여러 번). 없으면 local.toml을 뺀 전부
+        #[arg(long = "file")]
+        files: Vec<String>,
+    },
+    /// 번들이나 공유 파일 가져오기. 앱의 미리보기 창에서 고르고 적용한다
+    Import {
+        path: std::path::PathBuf,
+        /// 바뀔 것만 보여 주고 창을 열지 않는다
+        #[arg(long)]
+        dry_run: bool,
+    },
 }
 
 #[derive(Subcommand, Debug)]
@@ -136,6 +153,10 @@ fn detect_lang() -> Lang {
 
 fn main() -> ExitCode {
     let cli = Cli::parse();
+    if matches!(cli.cmd, Cmd::ParseImport) {
+        let r = x_import::serve(std::io::stdin(), std::io::stdout());
+        return if r.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let ui = Ui { catalog: Catalog::builtin(), lang: detect_lang(), json: cli.json };
     let dirs = Dirs::resolve();
     match run(cli.cmd, &ui, &dirs) {
@@ -325,6 +346,7 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             Ok(())
         }
         Cmd::Recover => recover(ui, dirs),
+        Cmd::ParseImport => Ok(()),
     }
 }
 
@@ -382,6 +404,18 @@ fn config(cc: ConfigCmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             }
             if has_error { Err(78) } else { Ok(()) }
         }
+        ConfigCmd::Export { path, files } => {
+            let mut c = connect(ui, dirs, false)?;
+            let files = (!files.is_empty()).then_some(files);
+            ui.print(&call(ui, &mut c, "config.export", json!({ "path": absolute(&path), "files": files }))?);
+            Ok(())
+        }
+        ConfigCmd::Import { path, dry_run } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "config.import", json!({ "path": absolute(&path), "dry_run": dry_run }))?;
+            ui.print(&v);
+            Ok(())
+        }
         ConfigCmd::Schema => {
             let mut c = connect(ui, dirs, false)?;
             let v = call(ui, &mut c, "config.schema", json!({}))?;
@@ -389,6 +423,11 @@ fn config(cc: ConfigCmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
             Ok(())
         }
     }
+}
+
+/// 에이전트의 작업 디렉터리는 다르다.
+fn absolute(p: &std::path::Path) -> std::path::PathBuf {
+    std::path::absolute(p).unwrap_or_else(|_| p.into())
 }
 
 /// `file:line: [severity] message`

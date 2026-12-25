@@ -43,39 +43,85 @@ pub fn settings_manifest() -> ModuleManifest {
     let module = || {
         ArgSpec::new(
             "module",
-            ArgKind::Enum {
-                values: ["launcher", "window", "power", "input", "monitor"].iter().map(|s| s.to_string()).collect(),
-            },
+            ArgKind::Enum { values: crate::module_factories().iter().map(|f| f.manifest().id.to_string()).collect() },
         )
         .required()
     };
+    m.signals = vec![
+        "settings.safe-mode.active",
+        "settings.update.available",
+        "settings.sync.state",
+        "settings.permissions.blocked",
+        "settings.license.pro",
+    ];
+    let hidden = |id: &str| CommandSpec { hidden: true, ..CommandSpec::new(id, "icon.settings") };
     m.commands = vec![
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
         CommandSpec::new("settings.onboarding.start", "icon.settings")
             .arg(ArgSpec::new("step", ArgKind::String))
-            .planned(),
+            .keywords(&["onboarding", "setup", "처음 설정"]),
+        CommandSpec::new("settings.import.start", "icon.settings")
+            .arg(ArgSpec::new("app", ArgKind::String))
+            .arg(ArgSpec::new("file", ArgKind::Path))
+            .keywords(&["import", "migrate", "가져오기", "옮기기"]),
+        hidden("settings.import.apply").undoable(),
+        CommandSpec::new("settings.backup.restore", "icon.settings")
+            .arg(ArgSpec::new("id", ArgKind::String))
+            .arg(ArgSpec::new("file", ArgKind::String))
+            .risk_when("id", RiskWhen::Given, Risk::Confirm)
+            .undoable()
+            .keywords(&["backup", "restore", "백업", "복원"]),
+        hidden("settings.backup.conflicts"),
+        CommandSpec::new("settings.bundle.export", "icon.settings")
+            .arg(ArgSpec::new("path", ArgKind::Path))
+            .arg(ArgSpec::new("files", ArgKind::List { item: Box::new(ArgKind::String) }))
+            .keywords(&["export", "내보내기"]),
+        // 언제나 미리보기를 먼저 연다. 적용은 그 화면에서만 한다.
+        CommandSpec::new("settings.bundle.import", "icon.settings")
+            .arg(ArgSpec::new("path", ArgKind::Path))
+            .arg(ArgSpec::new("url", ArgKind::String))
+            .keywords(&["import", "가져오기"]),
+        CommandSpec::new("settings.sync.now", "icon.settings").tier(Tier::Pro).keywords(&["sync", "동기화"]),
+        CommandSpec::new("settings.sync.pause", "icon.settings")
+            .arg(ArgSpec::new("duration", ArgKind::Duration))
+            .tier(Tier::Pro)
+            .keywords(&["sync", "동기화"]),
+        CommandSpec::new("settings.data.clear", "icon.settings")
+            .arg(
+                ArgSpec::new("kind", ArgKind::Enum { values: crate::data::KINDS.map(String::from).to_vec() })
+                    .required(),
+            )
+            .risk(Risk::Confirm)
+            .keywords(&["clear", "지우기"]),
+        // 되돌릴 것과 지울 것의 목록이 곧 확인 화면이라, 커맨드만으로는 아무것도 지우지 않는다.
+        CommandSpec::new("settings.app.uninstall", "icon.warning").keywords(&["uninstall", "remove", "제거"]),
+        hidden("settings.permissions.check"),
+        hidden("settings.update.rollback").risk(Risk::Confirm),
+        CommandSpec::new("settings.update.install", "icon.settings").arg(ArgSpec::new("later", ArgKind::Bool)),
+        CommandSpec::new("settings.license.deactivate", "icon.settings").risk(Risk::Confirm),
         CommandSpec::new("settings.permissions.show", "icon.settings")
             .arg(ArgSpec::new("permission", ArgKind::String))
             .keywords(&["permissions", "권한"]),
-        CommandSpec::new("settings.module.enable", "icon.settings").arg(module()),
-        CommandSpec::new("settings.module.disable", "icon.settings").arg(module()),
+        CommandSpec::new("settings.module.enable", "icon.settings").arg(module()).undoable(),
+        CommandSpec::new("settings.module.disable", "icon.settings").arg(module()).undoable(),
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
         CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
         CommandSpec::new("settings.config.reload", "icon.settings"),
         CommandSpec::new("settings.config.reset", "icon.settings")
             .arg(ArgSpec::new("section", ArgKind::String))
-            .risk(Risk::Confirm),
+            .risk(Risk::Confirm)
+            .undoable(),
         CommandSpec::new("settings.diagnostics.export", "icon.settings").arg(ArgSpec::new("path", ArgKind::Path)),
         CommandSpec::new("settings.safe-mode.enter", "icon.warning").risk(Risk::Confirm),
         CommandSpec::new("settings.safe-mode.exit", "icon.settings").risk(Risk::Confirm),
         CommandSpec::new("settings.app.restart", "icon.system.restart").keywords(&["restart x", "다시 시작"]),
         CommandSpec::new("settings.app.quit", "icon.system.shutdown").risk(Risk::Confirm).keywords(&["quit x", "종료"]),
-        CommandSpec::new("settings.update.check", "icon.settings").planned(),
+        CommandSpec::new("settings.update.check", "icon.settings").keywords(&["update", "업데이트"]),
         CommandSpec::new("settings.license.activate", "icon.settings")
             .arg(ArgSpec::new("key", ArgKind::String).required().sensitive())
-            .planned(),
+            .keywords(&["license", "pro", "라이선스"]),
     ];
     m
 }

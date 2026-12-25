@@ -277,11 +277,36 @@ impl Agent {
                 }
                 self.views.close_sheet(self, id);
             }
-            _ => self.views.close_sheet(self, id),
+            crate::setup::SHEET => crate::setup::sheet_button(self, button).await,
+            crate::import::SHEET => crate::import::sheet_button(self, button).await,
+            crate::conflicts::SHEET | crate::conflicts::ENABLE_SHEET | crate::conflicts::DISABLE_SHEET => {
+                crate::conflicts::sheet_button(self, id, button).await
+            }
+            crate::cloud::UPDATE | crate::cloud::RECOVERY | crate::cloud::SYNC_WARN => {
+                crate::cloud::sheet_button(self, id, button).await
+            }
+            crate::keymap_page::USER_SHEET | crate::keymap_page::RADIAL_SHEET => {
+                crate::keymap_page::sheet_button(self, id, button).await
+            }
+            _ => crate::data::sheet_button(self, id, button).await,
         }
     }
 
     async fn sheet_value(self: &Arc<Self>, id: &str, key: &str, toml_value: &str) {
-        let _ = (id, key, toml_value);
+        match id {
+            crate::setup::SHEET => crate::setup::set_value(self, key, toml_value).await,
+            crate::import::SHEET => {
+                crate::import::set_value(self, key, toml_value).await;
+                crate::import::show(self);
+            }
+            crate::conflicts::SHEET | crate::conflicts::ENABLE_SHEET => {
+                crate::conflicts::set_value(self, key, toml_value);
+            }
+            crate::cloud::RECOVERY => crate::cloud::sheet_value(self, id, key, toml_value),
+            crate::keymap_page::USER_SHEET | crate::keymap_page::RADIAL_SHEET => {
+                crate::keymap_page::sheet_value(self, id, key, toml_value)
+            }
+            _ => crate::data::set_value(self, id, key, toml_value),
+        }
     }
 }

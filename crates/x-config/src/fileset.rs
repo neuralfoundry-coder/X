@@ -233,6 +233,28 @@ impl ConfigStore {
         Ok((self.reload(), undo))
     }
 
+    /// 파일을 통째로 바꾸거나(`None`이면) 지운다. 먼저 `reason`으로 보관하고 그 ID를 준다.
+    pub fn apply_files(
+        &self,
+        files: &BTreeMap<String, Option<String>>,
+        reason: &str,
+    ) -> Result<(ConfigChange, String), ConfigError> {
+        if let Some(bad) = files.keys().find(|n| !valid_name(n)) {
+            return Err(ConfigError::Edit { file: bad.into(), reason: "invalid name".into() });
+        }
+        let undo = self.snapshot(reason)?;
+        let set: FileSet =
+            files.iter().filter_map(|(n, b)| Some((n.clone(), b.as_ref()?.clone().into_bytes()))).collect();
+        self.write_set(&set, false, |_| true)?;
+        for n in files.iter().filter(|(_, b)| b.is_none()).map(|(n, _)| n) {
+            match std::fs::remove_file(self.dirs().config.join(n)) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e.into()),
+                _ => {}
+            }
+        }
+        Ok((self.reload(), undo))
+    }
+
     /// 묶음을 쓴다. `exact`이면 묶음에 없는 파일을 지운다.
     pub(crate) fn write_set(&self, set: &FileSet, exact: bool, only: impl Fn(&str) -> bool) -> Result<(), ConfigError> {
         let _g = self.lock_writes();

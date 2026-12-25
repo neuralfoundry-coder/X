@@ -317,9 +317,26 @@ pub enum ControlVm {
     Info {
         value: String,
     },
+    /// 누르는 버튼. `command`가 있으면 그 커맨드를 부르고, 없으면 행의 값을 `true`로 보낸다.
+    Button {
+        label: String,
+        #[serde(default)]
+        command: Option<String>,
+        /// 커맨드 인자 (JSON 객체).
+        #[serde(default)]
+        args_json: String,
+        #[serde(default)]
+        destructive: bool,
+    },
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+impl Default for ControlVm {
+    fn default() -> Self {
+        ControlVm::Info { value: String::new() }
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SettingRowVm {
     /// 설정 키 (FR-SET-053). `window.gap`
     pub key: String,
@@ -335,6 +352,15 @@ pub struct SettingRowVm {
     pub show_key: bool,
     pub disabled_reason: Option<String>,
     pub pro: bool,
+    /// "이 기기에만 적용" 스위치의 상태. 없으면 고를 수 없는 행이다 (FR-SET-077).
+    #[serde(default)]
+    pub local: Option<bool>,
+    /// 다른 층이 덮어쓰고 있을 때 기본 설정 파일의 값 (FR-SET-060).
+    #[serde(default)]
+    pub base: Option<String>,
+    /// 이 항목의 설정 파일 오류 (FR-SET-066).
+    #[serde(default)]
+    pub error: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -353,16 +379,19 @@ pub struct NavItemVm {
     pub group_start: bool,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AvailabilityVm {
     /// "사용 가능", "권한 필요" …
     pub status: String,
     pub reason: String,
     pub remedy_label: Option<String>,
     pub remedy_command: Option<String>,
+    /// 해결 커맨드의 인자 (JSON 객체).
+    #[serde(default)]
+    pub remedy_args: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SettingsPageVm {
     pub id: String,
     pub title: String,
@@ -373,6 +402,15 @@ pub struct SettingsPageVm {
     pub sections: Vec<SettingSectionVm>,
     pub availability: Vec<AvailabilityVm>,
     pub errors: Vec<String>,
+    /// 모듈 전체의 요약 상태: 사용 가능, 일부 사용 가능, 사용 불가 (FR-SET-055).
+    #[serde(default)]
+    pub summary: String,
+    /// 강조하고 보이는 곳까지 옮길 행의 키 (FR-SET-051, 052).
+    #[serde(default)]
+    pub highlight: Option<String>,
+    /// 이 화면의 링크 (`x://settings/…`).
+    #[serde(default)]
+    pub link: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -400,6 +438,15 @@ pub enum SettingsIntent {
         toml_value: String,
     },
     ResetKey {
+        key: String,
+    },
+    /// "이 기기에만 적용" (FR-SET-077). 켜면 값을 `local.toml`로, 끄면 기본 설정 파일로 옮긴다.
+    SetLocal {
+        key: String,
+        local: bool,
+    },
+    /// "설정 파일에서 보기" (FR-SET-053).
+    RevealKey {
         key: String,
     },
     ResetSection {
@@ -430,6 +477,9 @@ pub struct SafeModeVm {
     pub reason: String,
     pub reverted: Vec<String>,
     pub modules: Vec<SafeModeModuleVm>,
+    /// 업데이트 뒤라면 "이전 버전으로 되돌리기" 버튼의 글자 (FR-SET-104).
+    #[serde(default)]
+    pub roll_back: Option<String>,
 }
 
 // ───────────────────────────── 셸 콜백 ─────────────────────────────
@@ -454,6 +504,11 @@ pub trait ShellSink: Send + Sync {
 pub enum ShellRequest {
     OpenUrl {
         url: String,
+    },
+    /// 기본 편집기로 연다. 줄로 갈 수 없는 편집기면 파일만 연다.
+    EditFile {
+        path: String,
+        line: Option<u32>,
     },
     RevealFile {
         path: String,

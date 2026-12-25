@@ -148,6 +148,23 @@ impl ControlHandler for Handler {
                 Ok(json!({ "ok": true }))
             }
             "config.check" => Ok(serde_json::to_value(a.config.check()).unwrap_or(Value::Null)),
+            "config.export" => {
+                let files = params.get("files").and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok());
+                let path = params["path"].as_str().map(Into::into);
+                let r = crate::data::export(&a, path, files);
+                r.map(|d| d.result.unwrap_or_default()).map_err(|e| rpc_failed(&a, &e))
+            }
+            // 무엇이 바뀌는지 돌려준다. 적용은 화면의 미리보기에서만 한다.
+            "config.import" => {
+                let path = params["path"].as_str().ok_or_else(|| RpcError::invalid_params("path"))?;
+                let fail = |reason| rpc_failed(&a, &x_core::CommandError::Failed { reason });
+                crate::import::begin_bundle(&a, std::path::Path::new(path)).await.map_err(fail)?;
+                let list = crate::import::listing(&a);
+                if params["dry_run"].as_bool() != Some(true) {
+                    crate::import::show(&a);
+                }
+                Ok(json!({ "changes": list }))
+            }
             "config.path" => Ok(json!({ "config": a.dirs.config, "data": a.dirs.data })),
             "config.schema" => Ok(a.config.schema_json()),
             "signal.get" => {
@@ -203,6 +220,10 @@ impl ControlHandler for Handler {
         });
         Ok(rx)
     }
+}
+
+fn rpc_failed(a: &Agent, e: &x_core::CommandError) -> RpcError {
+    RpcError::invalid_params(a.localizer.render(&e.message()))
 }
 
 pub fn start(a: &Arc<Agent>) -> anyhow::Result<()> {
