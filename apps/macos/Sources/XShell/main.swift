@@ -13,13 +13,26 @@ func otherInstances() -> [NSRunningApplication] {
 }
 
 /// 받은 URL을 떠 있는 사본에 넘긴다.
-private func forward(_ urls: [String], to pid: pid_t) {
+private let sourceKeyword = AEKeyword(0x5873_7263)  // 'Xsrc'
+
+struct IncomingURL { var link: String; var source: String }
+
+/// URL을 보낸 앱의 번들 ID. 다른 X 사본이 넘겨준 것이면 그 사본이 적은 원래 출처를 쓴다.
+func urlSource(_ event: NSAppleEventDescriptor) -> String {
+    let pid = event.attributeDescriptor(forKeyword: AEKeyword(keySenderPIDAttr))?.int32Value ?? 0
+    let sender = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier
+    if sender == bundleID, let s = event.paramDescriptor(forKeyword: sourceKeyword)?.stringValue { return s }
+    return sender ?? "unknown"
+}
+
+private func forward(_ urls: [IncomingURL], to pid: pid_t) {
     for u in urls {
         let e = NSAppleEventDescriptor(eventClass: AEEventClass(kInternetEventClass), eventID: AEEventID(kAEGetURL),
                                        targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
                                        returnID: AEReturnID(kAutoGenerateReturnID),
                                        transactionID: AETransactionID(kAnyTransactionID))
-        e.setParam(NSAppleEventDescriptor(string: u), forKeyword: keyDirectObject)
+        e.setParam(NSAppleEventDescriptor(string: u.link), forKeyword: keyDirectObject)
+        e.setParam(NSAppleEventDescriptor(string: u.source), forKeyword: sourceKeyword)
         do { _ = try e.sendEvent(options: [.noReply], timeout: 5) } catch { NSLog("X: URL 전달 실패 \(error)") }
     }
 }
@@ -36,7 +49,7 @@ private func kickstart() -> Bool {
 }
 
 /// 사용자가 직접 연 사본이면 launchd 사본에 URL을 넘기고 true. 이 사본이 계속 돌아야 하면 false.
-func handOffToLaunchd(urls: [String]) -> Bool {
+func handOffToLaunchd(urls: [IncomingURL]) -> Bool {
     guard Bundle.main.bundleURL.pathExtension == "app", !launchedByLaunchd else { return false }
     if let other = otherInstances().first {
         forward(urls, to: other.processIdentifier)

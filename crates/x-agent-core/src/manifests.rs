@@ -25,8 +25,7 @@ pub fn command_manifest() -> ModuleManifest {
         CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)).planned(),
         CommandSpec::new("command.macro.run", "icon.command")
             .arg(ArgSpec::new("name", ArgKind::String).required())
-            .tier(Tier::Pro)
-            .planned(),
+            .tier(Tier::Pro),
         CommandSpec::new("command.script.reload", "icon.command").planned(),
     ];
     m

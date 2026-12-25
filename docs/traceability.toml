@@ -2464,12 +2464,16 @@ status = "partial"
 device = false
 
 ["FR-CMD-006"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_cmd_006_007_parse", "fr_cmd_006_preset_hotkey_search_reload"]
+note = "파일로 정의하면 동작한다. 화면에서 만드는 기능이 남았다"
 
 ["FR-CMD-007"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_cmd_006_007_parse", "fr_cmd_007_macro_runs_undoes_and_stops", "fr_cmd_007_rejects_bad_items"]
+note = "파일로 정의하면 동작한다. 편집 화면이 남았다"
 
 ["FR-CMD-046"]
 status = "partial"
@@ -2590,8 +2594,9 @@ status = "implemented"
 device = false
 
 ["FR-CMD-037"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_037_activity_has_no_argument_values"]
 
 ["FR-CMD-040"]
 status = "partial"
@@ -2600,11 +2605,13 @@ device = false
 ["FR-CMD-041"]
 status = "partial"
 device = false
-tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation"]
+tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
+note = "규칙의 사전 허용은 검사만 있다. 규칙 엔진(4단계)에서 연결한다"
 
 ["FR-CMD-042"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation"]
 
 ["FR-CMD-043"]
 status = "implemented"

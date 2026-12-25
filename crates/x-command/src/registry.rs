@@ -29,6 +29,14 @@ impl Registry {
         Self { entries }
     }
 
+    /// 사용자 커맨드(프리셋·매크로)를 통째로 바꾼다.
+    pub fn set_user(&mut self, specs: Vec<CommandSpec>) {
+        self.entries.retain(|_, e| e.module != crate::USER_MODULE);
+        for spec in specs {
+            self.entries.insert(spec.id.clone(), RegistryEntry { spec, module: crate::USER_MODULE });
+        }
+    }
+
     pub fn get(&self, id: &CommandId) -> Option<&RegistryEntry> {
         self.entries.get(id)
     }

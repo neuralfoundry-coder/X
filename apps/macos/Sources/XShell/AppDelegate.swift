@@ -11,7 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
-    private var pendingURLs: [String]? = []
+    private var pendingURLs: [IncomingURL]? = []
 
     /// URL로 실행되면 이벤트가 didFinishLaunching보다 먼저 온다. 그래서 여기서 등록한다.
     func applicationWillFinishLaunching(_ n: Notification) {
@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         bridge.start()
         let urls = pendingURLs ?? []
         pendingURLs = nil
-        urls.forEach(open(link:))
+        urls.forEach(open(_:))
     }
 
     func applicationWillTerminate(_ n: Notification) {
@@ -46,17 +46,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052)
     @objc func handleURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
         guard let s = event.paramDescriptor(forKeyword: keyDirectObject)?.stringValue else { return }
-        if pendingURLs != nil { pendingURLs?.append(s) } else { open(link: s) }
+        let u = IncomingURL(link: s, source: urlSource(event))
+        if pendingURLs != nil { pendingURLs?.append(u) } else { open(u) }
     }
 
-    private func open(link: String) {
-        guard let url = URLComponents(string: link) else { return }
+    private func open(_ incoming: IncomingURL) {
+        guard let url = URLComponents(string: incoming.link) else { return }
         switch url.host {
         case "run":
             let id = url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
             var args: [String: Any] = [:]
             for q in url.queryItems ?? [] { args[q.name] = q.value ?? "" }
-            bridge.invoke(id, args: args, origin: "url:" + (url.scheme ?? "x"))
+            bridge.invoke(id, args: args, origin: "url:" + incoming.source)
         case "settings":
             bridge.invoke("settings.window.open", args: ["path": url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))], origin: "settings")
         default: break

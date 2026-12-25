@@ -111,7 +111,14 @@ impl SettingsUi {
             }
             SettingsIntent::Search { text } => self.st.lock().search = text,
             SettingsIntent::SetValue { key, toml_value } => {
-                if let Some(cmd) = key.strip_prefix("keymap.") {
+                if let Some(t) = key.strip_prefix("trust:") {
+                    // 허용은 HUD에서만 하고 여기서는 철회만 한다.
+                    if let (Some((kind, rest)), "false") = (t.split_once(':'), toml_value.trim())
+                        && let Some((source, command)) = rest.rsplit_once(':')
+                    {
+                        a.db.trust_remove(kind, source, command);
+                    }
+                } else if let Some(cmd) = key.strip_prefix("keymap.") {
                     let v = toml_value.trim().trim_matches('"').to_string();
                     if let Err(e) = write_binding(a, cmd, &v) {
                         tracing::warn!(error = %e, "단축키 저장 실패");
@@ -403,6 +410,31 @@ impl SettingsUi {
         }
     }
 
+    /// 미리 허용한 호출의 목록. 끄면 철회한다 (specs/10 §8.6).
+    fn trust_section(a: &Arc<Agent>) -> Option<SettingSectionVm> {
+        let rows: Vec<_> =
+            a.db.trust_list()
+                .into_iter()
+                .map(|(kind, source, command)| {
+                    let title = a.dispatcher.registry().get(&CommandId::new(&command)).map(|e| e.spec.title.clone());
+                    SettingRowVm {
+                        key: format!("trust:{kind}:{source}:{command}"),
+                        label: title.map(|t| a.localizer.render(&t)).unwrap_or_else(|| command.clone()),
+                        description: command,
+                        control: ControlVm::Toggle { on: true },
+                        modified: false,
+                        source: a
+                            .localizer
+                            .render(&LocalizedText::new(format!("command.trust.kind.{kind}")).arg("source", source)),
+                        show_key: false,
+                        disabled_reason: None,
+                        pro: false,
+                    }
+                })
+                .collect();
+        (!rows.is_empty()).then(|| SettingSectionVm { title: a.localizer.text("command.trust.section"), rows })
+    }
+
     fn permissions_page(a: &Arc<Agent>) -> SettingsPageVm {
         let mut availability = Vec::new();
         if let Some(p) = &a.permissions {
@@ -427,7 +459,7 @@ impl SettingsUi {
             title: a.localizer.text("module.permissions.title"),
             module_enabled: None,
             usage: String::new(),
-            sections: vec![],
+            sections: Self::trust_section(a).into_iter().collect(),
             availability,
             errors: vec![],
         }

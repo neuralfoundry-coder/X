@@ -512,3 +512,136 @@ async fn fr_set_059_core_settings_take_effect() {
     assert!(a.config().backups().len() <= 10, "{}", a.config().backups().len());
     a.shutdown();
 }
+
+const COMMANDS: &str = r#"
+[[preset]]
+name = "left"
+title = "내 왼쪽"
+command = "window.snap.left-half"
+[[preset]]
+name = "wipe"
+command = "launcher.clipboard.clear"
+[[macro]]
+name = "tidy"
+steps = [{ command = "user.preset.left" }, { command = "power.awake.start", args = { duration = "1h" } }]
+[[macro]]
+name = "broken"
+steps = [{ command = "window.snap.right-half" }, { command = "window.snap.left-half", args = { window = "app:none" } }, { command = "power.awake.start" }]
+"#;
+
+async fn with_commands(fake: &Fake, name: &str) -> (Arc<Agent>, Arc<Recorder>) {
+    let dirs = tmp_dirs(name);
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.config.join("commands.toml"), COMMANDS).unwrap();
+    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"user.preset.left\" = \"Ctrl+Alt+Y\"\n").unwrap();
+    start_with(fake, dirs).await
+}
+
+/// FR-CMD-006: 프리셋이 단축키와 팔레트 검색에서 커맨드처럼 동작하고, 파일을 고치면 바로 반영된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_006_preset_hotkey_search_reload() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = with_commands(&fake, "preset").await;
+    let press = || {
+        let t = x_pal::input::monotonic_us();
+        fake.inject(RawEvent::KeyDown { key: Key::Y, mods: Mods::CTRL | Mods::ALT, repeat: false }, t)
+    };
+    assert_eq!(press(), Decision::Block);
+    settle().await;
+    assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
+    a.invoke_async("launcher.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "내 왼쪽", "composing": false}));
+    settle().await;
+    assert!(rec.palettes.lock().last().unwrap().rows().any(|r| r.title == "내 왼쪽"));
+
+    std::fs::write(a.config().file_path(x_config::ConfigFile::Commands), "").unwrap();
+    a.invoke_async("settings.config.reload", NONE(), Origin::Settings, false).await.unwrap();
+    assert_eq!(press(), Decision::Pass, "없어진 프리셋의 단축키는 놓아 준다");
+    a.shutdown();
+}
+
+/// FR-CMD-007: 매크로는 Pro이고, 되돌리기 한 번이 전체를 되돌리며, 실패하면 멈추고 끝난 단계도 되돌릴 수 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_007_macro_runs_undoes_and_stops() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = with_commands(&fake, "macro").await;
+    let before = fake.frame(x_pal::WindowId(1));
+    let run = |id: &'static str, args: serde_json::Value| a.invoke_async(id, args, Origin::Palette, false);
+    let by_name = serde_json::json!({"name": "tidy"});
+    let r = run("command.macro.run", by_name.clone()).await;
+    assert!(matches!(r, Err(x_core::CommandError::ProRequired)), "{r:?}");
+    assert_eq!(fake.frame(x_pal::WindowId(1)), before);
+    a.dispatcher().set_policy(x_command::Policy { pro: true });
+
+    run("command.macro.run", by_name).await.unwrap();
+    assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
+    assert_eq!(fake.active_assertions().len(), 1);
+    run("command.history.undo", NONE()).await.unwrap();
+    assert_eq!(fake.frame(x_pal::WindowId(1)), before);
+    assert!(fake.active_assertions().is_empty());
+
+    let r = run("user.macro.broken", NONE()).await;
+    assert!(matches!(r, Err(x_core::CommandError::Failed { .. })), "{r:?}");
+    assert!(fake.active_assertions().is_empty(), "실패한 뒤 단계는 실행하지 않는다");
+    assert_ne!(fake.frame(x_pal::WindowId(1)), before);
+    run("command.history.undo", NONE()).await.unwrap();
+    assert_eq!(fake.frame(x_pal::WindowId(1)), before);
+    a.shutdown();
+}
+
+/// FR-CMD-042, 041: URL은 출처별로 "항상 허용"할 수 있고, 확인이 필요한 커맨드에는 그 선택지가 없다.
+/// 명령줄은 화면에서 허용해야 실행된다. 설정에서 철회할 수 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_042_trust_by_source_and_revoke() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = with_commands(&fake, "trust").await;
+    let url = |id: &'static str, src: &str| a.invoke_async(id, NONE(), Origin::Url(src.into()), false);
+    let asks = |r: &Result<_, _>| matches!(r, Err(x_core::CommandError::NeedsConfirmation));
+    let hud = || rec.huds.lock().last().cloned().unwrap();
+    let press = |act: ActionVm| {
+        let args = serde_json::from_str(&act.args_json).unwrap();
+        let a = a.clone();
+        async move { a.invoke_async(&act.command, args, Origin::Hud, false).await }
+    };
+
+    assert!(asks(&url("user.preset.left", "com.example.mail").await));
+    assert!(hud().text.contains("com.example.mail") && hud().text.contains("내 왼쪽"), "{}", hud().text);
+    press(hud().secondary.expect("항상 허용")).await.unwrap();
+    assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
+    url("user.preset.left", "com.example.mail").await.unwrap();
+    assert!(asks(&url("user.preset.left", "com.example.other").await), "출처가 다르면 다시 묻는다");
+    assert!(asks(&url("window.snap.right-half", "com.example.mail").await), "커맨드가 다르면 다시 묻는다");
+    assert!(asks(&url("window.snap.right-half", "unknown").await));
+    assert!(hud().secondary.is_none(), "출처를 모르면 항상 허용을 권하지 않는다");
+    assert!(asks(&url("user.preset.wipe", "com.example.mail").await));
+    assert!(hud().secondary.is_none(), "확인이 필요한 커맨드는 매번 묻는다");
+
+    // 다른 표면은 허용 표식을 흉내 낼 수 없다.
+    let forged = serde_json::json!({"__trust": "cli:"});
+    let cli = |args| a.invoke_async("user.preset.wipe", args, Origin::Cli, false);
+    assert!(matches!(cli(forged).await, Err(x_core::CommandError::Denied { .. })));
+    assert!(matches!(cli(NONE()).await, Err(x_core::CommandError::Denied { .. })));
+    press(hud().action.expect("허용")).await.unwrap();
+    cli(NONE()).await.unwrap();
+
+    a.settings_intent(
+        serde_json::json!({"intent": "set_value", "key": "trust:cli::launcher.clipboard.clear", "toml_value": "false"}),
+    );
+    settle().await;
+    assert!(matches!(cli(NONE()).await, Err(x_core::CommandError::Denied { .. })), "철회하면 다시 거부한다");
+    a.shutdown();
+}
+
+/// FR-CMD-037: 활동 기록에는 커맨드, 표면, 결과만 남고 인자 값은 남지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_037_activity_has_no_argument_values() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "activity").await;
+    let args = serde_json::json!({"while-app": ["com.example.secret-app"]});
+    assert!(a.invoke_async("power.awake.start", args, Origin::Hotkey, false).await.is_err());
+    let log = a.invoke_async("command.history.show", NONE(), Origin::Palette, false).await.unwrap().result.unwrap();
+    let text = log.to_string();
+    assert!(text.contains("power.awake.start") && text.contains("hotkey") && text.contains("failed"), "{text}");
+    assert!(!text.contains("secret-app"), "{text}");
+    a.shutdown();
+}

@@ -335,6 +335,7 @@ impl Inner {
                 command: "input.transform.resume".into(),
                 args_json: "{}".into(),
             }),
+            secondary: None,
             duration_ms: 10_000,
             progress: None,
         });

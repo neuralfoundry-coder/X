@@ -454,6 +454,7 @@ impl Inner {
             icon: "icon.power.awake-off".into(),
             text: self.render(&reason.text()),
             action: None,
+            secondary: None,
             duration_ms: 4000,
             progress: None,
         });

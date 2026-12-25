@@ -8,6 +8,7 @@ struct HudVm: Codable {
     var icon: String
     var text: String
     var action: ActionVm?
+    var secondary: ActionVm?
     var durationMs: UInt32
     var progress: Float?
 }

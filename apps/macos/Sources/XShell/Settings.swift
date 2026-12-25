@@ -135,7 +135,7 @@ struct SettingsView: View {
                         HStack {
                             Button("설정 파일에서 보기") { bridge.settings(["intent": "reveal_config"]) }
                             Spacer()
-                            if vm.page.moduleEnabled != nil || !vm.page.sections.isEmpty {
+                            if vm.page.id != "permissions", vm.page.moduleEnabled != nil || !vm.page.sections.isEmpty {
                                 Button("이 구획 기본값으로 되돌리기") { bridge.settings(["intent": "reset_section", "section": vm.page.id]) }
                             }
                         }

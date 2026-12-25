@@ -174,6 +174,7 @@ impl Shared {
             icon: "icon.launcher.palette".into(),
             text: self.render(text),
             action: None,
+            secondary: None,
             duration_ms: 1800,
             progress: None,
         });

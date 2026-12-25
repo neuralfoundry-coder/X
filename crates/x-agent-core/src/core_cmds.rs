@@ -147,7 +147,7 @@ impl CoreHandler for SettingsHandler {
                         .effective_all()
                         .keys()
                         .cloned()
-                        .chain([x_config::KEYMAP_SECTION.to_string()])
+                        .chain([x_config::COMMANDS_SECTION.to_string(), x_config::KEYMAP_SECTION.to_string()])
                         .collect(),
                     errors: change.errors,
                 })

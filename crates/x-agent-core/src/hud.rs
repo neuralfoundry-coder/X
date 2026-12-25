@@ -1,16 +1,20 @@
 //! 결과 피드백 → HUD (specs/10 §7.2).
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
-use x_command::FeedbackSink;
-use x_core::{CommandError, Feedback, FeedbackKind, Invocation, Localizer, Origin};
+use x_command::{Dispatcher, FeedbackSink};
+use x_core::{CommandError, Feedback, FeedbackKind, Invocation, Localizer, Origin, Risk};
 use x_i18n::LocalizedText;
 use x_viewmodel::{ActionVm, HudKind, HudVm, ShellSink};
 
 pub struct HudRouter {
     pub shell: Arc<dyn ShellSink>,
     pub localizer: Arc<Localizer>,
+    pub dispatcher: Weak<Dispatcher>,
 }
+
+/// 출처를 알 수 없는 URL. 누구나 될 수 있으므로 "항상 허용"을 권하지 않는다.
+pub const UNKNOWN_SOURCE: &str = "unknown";
 
 /// 이 표면에서 HUD를 띄우는가. 규칙·CLI·내부 호출은 활동 기록에만 남긴다.
 fn shows_hud(o: &Origin) -> bool {
@@ -18,6 +22,24 @@ fn shows_hud(o: &Origin) -> bool {
 }
 
 impl HudRouter {
+    fn title(&self, inv: &Invocation) -> String {
+        self.dispatcher
+            .upgrade()
+            .and_then(|d| d.registry().get(&inv.command).map(|e| self.localizer.render(&e.spec.title)))
+            .unwrap_or_else(|| inv.command.to_string())
+    }
+
+    /// 같은 호출을 다시 부르는 버튼. `extra`는 확인·허용 표식으로, 에이전트가 HUD에서 온 것만 인정한다.
+    fn again(&self, inv: &Invocation, label: &str, extra: &[(&str, serde_json::Value)]) -> ActionVm {
+        let mut args: serde_json::Map<_, _> = inv.args.iter().map(|(k, v)| (k.clone(), v.to_json())).collect();
+        args.extend(extra.iter().map(|(k, v)| (k.to_string(), v.clone())));
+        ActionVm {
+            label: self.localizer.text(label),
+            command: inv.command.to_string(),
+            args_json: serde_json::Value::Object(args).to_string(),
+        }
+    }
+
     pub fn show(&self, f: &Feedback) {
         self.shell.hud(self.vm(f));
     }
@@ -37,6 +59,7 @@ impl HudRouter {
                 command: cmd.to_string(),
                 args_json: "{}".into(),
             }),
+            secondary: None,
             duration_ms: if f.action.is_some() { 5000 } else { 1500 },
             progress: None,
         }
@@ -62,7 +85,9 @@ impl FeedbackSink for HudRouter {
     }
 
     fn failed(&self, inv: &Invocation, error: &CommandError) {
-        if !shows_hud(&inv.origin) && inv.origin != Origin::Settings {
+        // 명령줄 호출은 조용히 거부하지 않고, 사용자가 화면에서 허용할 수 있게 한다.
+        let cli_denied = inv.origin == Origin::Cli && matches!(error, CommandError::Denied { .. });
+        if !shows_hud(&inv.origin) && inv.origin != Origin::Settings && !cli_denied {
             return;
         }
         if matches!(error, CommandError::Ignored) {
@@ -73,6 +98,7 @@ impl FeedbackSink for HudRouter {
             icon: "icon.error".into(),
             text: self.localizer.render(&error.message()),
             action: None,
+            secondary: None,
             duration_ms: 3000,
             progress: None,
         };
@@ -80,17 +106,33 @@ impl FeedbackSink for HudRouter {
             CommandError::NeedsConfirmation => {
                 vm.kind = HudKind::Warning;
                 vm.icon = "icon.warning".into();
-                let mut args = serde_json::Map::new();
-                for (k, v) in &inv.args {
-                    args.insert(k.clone(), v.to_json());
-                }
-                args.insert("__confirmed".into(), serde_json::Value::Bool(true));
-                vm.action = Some(ActionVm {
-                    label: self.localizer.text("command.confirm.action"),
-                    command: inv.command.to_string(),
-                    args_json: serde_json::Value::Object(args).to_string(),
-                });
+                vm.action = Some(self.again(inv, "command.confirm.action", &[("__confirmed", true.into())]));
                 vm.duration_ms = 6000;
+                if let Origin::Url(source) = &inv.origin {
+                    vm.text = self.localizer.render(
+                        &LocalizedText::new("command.confirm.url")
+                            .arg("source", source)
+                            .arg("command", self.title(inv)),
+                    );
+                    vm.duration_ms = 10_000;
+                    // "항상 허용"은 안전한 커맨드에만 있다 (§4.5 표).
+                    let safe = self
+                        .dispatcher
+                        .upgrade()
+                        .is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
+                    if safe && source != UNKNOWN_SOURCE {
+                        let trust = format!("url:{source}");
+                        vm.secondary = Some(self.again(inv, "command.trust.always", &[("__trust", trust.into())]));
+                    }
+                }
+            }
+            CommandError::Denied { .. } if cli_denied => {
+                vm.kind = HudKind::Warning;
+                vm.icon = "icon.warning".into();
+                vm.text =
+                    self.localizer.render(&LocalizedText::new("command.trust.cli").arg("command", self.title(inv)));
+                vm.action = Some(self.again(inv, "command.trust.allow", &[("__trust", "cli:".into())]));
+                vm.duration_ms = 10_000;
             }
             CommandError::Unavailable {
                 capability: x_pal::Capability::Blocked { remedy: x_pal::Remedy::GrantPermission(p), .. },

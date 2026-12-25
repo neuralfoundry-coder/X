@@ -14,6 +14,7 @@ use x_pal::{Capability, OsKind};
 
 use crate::registry::Registry;
 use crate::undo::UndoStack;
+use crate::user::{UserCommand, UserCommands, UserIssue};
 
 /// 코어 수준 커맨드 처리기 (`command.*`, `settings.*`처럼 모듈이 아닌 코어가 맡는 것).
 #[async_trait]
@@ -44,9 +45,10 @@ pub type ActivityFn = Arc<dyn Fn(ActivityEvent) + Send + Sync>;
 pub struct Policy {
     /// Pro 라이선스. M1에는 라이선스가 없으므로 false.
     pub pro: bool,
-    /// CLI에서 `confirm`·`privileged`를 실행할 수 있게 사전 허용한 커맨드 (기기별, local.toml).
-    pub cli_allowed: HashSet<CommandId>,
 }
+
+/// 사용자가 미리 허용한 호출인가: (종류 `url`·`cli`·`rule`, 출처, 커맨드). 기록은 기기별 `state.db`에 있다.
+pub type TrustFn = Arc<dyn Fn(&str, &str, &CommandId) -> bool + Send + Sync>;
 
 #[derive(Default)]
 struct RunState {
@@ -64,6 +66,8 @@ pub struct Dispatcher {
     fallback: RwLock<HashMap<CommandId, Arc<dyn CoreHandler>>>,
     undo: UndoStack,
     policy: RwLock<Policy>,
+    user: RwLock<HashMap<CommandId, UserCommand>>,
+    trust: RwLock<Option<TrustFn>>,
     state: Mutex<RunState>,
     last: Mutex<Option<Invocation>>,
     feedback: RwLock<Option<Arc<dyn FeedbackSink>>>,
@@ -86,6 +90,8 @@ impl Dispatcher {
             fallback: RwLock::default(),
             undo: UndoStack::default(),
             policy: RwLock::default(),
+            user: RwLock::default(),
+            trust: RwLock::new(None),
             state: Mutex::default(),
             last: Mutex::new(None),
             feedback: RwLock::new(None),
@@ -113,6 +119,34 @@ impl Dispatcher {
         *self.policy.write() = p;
     }
 
+    pub fn set_trust(&self, f: TrustFn) {
+        *self.trust.write() = Some(f);
+    }
+
+    /// `commands.toml`의 프리셋·매크로를 다시 읽는다.
+    pub fn set_user_commands(&self, file: &toml::Table) -> Vec<UserIssue> {
+        let parsed = UserCommands::parse(file, &self.registry.read());
+        let mut reg = self.registry.write();
+        reg.set_user(parsed.items.iter().map(|(s, _)| s.clone()).collect());
+        *self.user.write() = parsed.items.into_iter().map(|(s, u)| (s.id, u)).collect();
+        parsed.issues
+    }
+
+    /// 실제로 실행될 커맨드들과 그 위험도. 신뢰 기록은 언제나 이 단위로 남긴다.
+    /// 프리셋 이름에 남기면 나중에 내용만 바꿔 확인을 건너뛸 수 있다.
+    pub fn targets(&self, id: &CommandId) -> Vec<(CommandId, Risk)> {
+        let mut out: Vec<CommandId> = Vec::new();
+        let mut todo = vec![id.clone()];
+        while let Some(c) = todo.pop() {
+            match self.user.read().get(&c) {
+                Some(u) => todo.extend(u.targets()),
+                None => out.push(c),
+            }
+        }
+        let reg = self.registry.read();
+        out.into_iter().filter_map(|c| reg.get(&c).map(|e| (c, e.spec.risk))).collect()
+    }
+
     pub fn registry(&self) -> parking_lot::RwLockReadGuard<'_, Registry> {
         self.registry.read()
     }
@@ -127,6 +161,17 @@ impl Dispatcher {
 
     /// 실행 전 검사만 한다 (팔레트의 비활성 표시, `command.describe`).
     pub fn availability(&self, id: &CommandId) -> Result<(), CommandError> {
+        let user = self.user.read().get(id).cloned();
+        match user {
+            Some(UserCommand::Preset(s)) => return self.availability(&s.command),
+            Some(UserCommand::Macro { steps, stop_on_error }) => {
+                if stop_on_error {
+                    steps.iter().try_for_each(|s| self.availability(&s.command))?;
+                }
+                return Ok(());
+            }
+            None => {}
+        }
         let reg = self.registry.read();
         let e = reg.get(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
         if e.spec.availability.grade(self.os) == Grade::X {
@@ -188,7 +233,8 @@ impl Dispatcher {
                 command: inv.command.to_string(),
                 origin: inv.origin.label().to_string(),
                 ok,
-                error: outcome.as_ref().err().map(|e| format!("{e:?}").chars().take(80).collect()),
+                // 인자 값(파일 이름, 앱 이름)이 섞이지 않게 사유의 사전 키만 남긴다.
+                error: outcome.as_ref().err().map(|e| e.message().key),
                 elapsed_us,
             });
         }
@@ -216,6 +262,17 @@ impl Dispatcher {
                 l.context.confirmed = inv.context.confirmed;
                 return Box::pin(self.run_inner(&mut l)).await;
             }
+            "command.macro.run" => {
+                let name = inv.str_arg("name").unwrap_or_default();
+                let id = CommandId::new(format!("user.macro.{name}"));
+                if !self.user.read().contains_key(&id) {
+                    return Err(CommandError::invalid("name", "command.macro.unknown"));
+                }
+                let mut m = inv.clone();
+                m.command = id;
+                m.args.clear();
+                return Box::pin(self.run_inner(&mut m)).await;
+            }
             _ => {}
         }
         let (spec, module) = {
@@ -227,6 +284,20 @@ impl Dispatcher {
         x_core::args::validate(&spec.args, &mut inv.args)?;
         if spec.effective_tier(&inv.origin) == Tier::Pro && !self.policy.read().pro {
             return Err(CommandError::ProRequired);
+        }
+        let user = self.user.read().get(&spec.id).cloned();
+        match user {
+            // 티어·위험도·중복 정책은 대상 커맨드의 것을 그대로 쓴다.
+            Some(UserCommand::Preset(s)) => {
+                let mut t = inv.clone();
+                t.command = s.command;
+                t.args.extend(s.args);
+                return Box::pin(self.run_inner(&mut t)).await;
+            }
+            Some(UserCommand::Macro { steps, stop_on_error }) => {
+                return self.run_macro(&spec, inv, steps, stop_on_error).await;
+            }
+            None => {}
         }
         self.check_risk(&spec, inv)?;
 
@@ -271,14 +342,107 @@ impl Dispatcher {
         }
     }
 
+    /// 단계를 차례로 실행한다 (FR-CMD-007). 되돌리기는 끝난 단계를 거꾸로 되돌리는 한 단위다.
+    async fn run_macro(
+        self: &Arc<Self>,
+        spec: &CommandSpec,
+        inv: &Invocation,
+        steps: Vec<crate::user::Step>,
+        stop_on_error: bool,
+    ) -> CmdResult {
+        // 반쯤 실행한 뒤 확인을 요구하지 않도록 허용 여부를 먼저 모두 본다.
+        for s in &steps {
+            for (id, _) in self.targets(&s.command) {
+                let target = self.registry.read().get(&id).map(|e| e.spec.clone());
+                if let Some(t) = target {
+                    self.check_risk(&t, inv)?;
+                }
+            }
+        }
+        if !self.state.lock().running.insert(spec.id.clone()) {
+            return Err(CommandError::Ignored);
+        }
+        // 도중에 취소돼도 실행 중 표시가 남지 않게 한다.
+        struct Running<'a>(&'a Dispatcher, CommandId);
+        impl Drop for Running<'_> {
+            fn drop(&mut self) {
+                self.0.state.lock().running.remove(&self.1);
+            }
+        }
+        let _running = Running(self, spec.id.clone());
+
+        let total = steps.len();
+        let mut undos = Vec::new();
+        let mut failed: Option<(usize, CommandError)> = None;
+        let mut failures = 0;
+        for (i, s) in steps.into_iter().enumerate() {
+            let mut step = inv.clone();
+            step.command = s.command;
+            step.args = s.args;
+            match Box::pin(self.run_inner(&mut step)).await {
+                Ok(done) => undos.extend(done.undo),
+                Err(e) => {
+                    failures += 1;
+                    failed.get_or_insert((i + 1, e));
+                    if stop_on_error {
+                        break;
+                    }
+                }
+            }
+        }
+        let undo = (!undos.is_empty()).then(|| {
+            let left = Arc::new(tokio::sync::Mutex::new(undos));
+            Undo::new(spec.title.clone(), move || async move {
+                let mut left = left.lock().await;
+                // 되돌린 것부터 빼므로, 실패해서 다시 시도하면 남은 것만 되돌린다.
+                while let Some(u) = left.last() {
+                    (u.run)().await?;
+                    left.pop();
+                }
+                Ok(())
+            })
+        });
+        let mut done = Done::ok().result(serde_json::json!({ "steps": total, "failed": failures }));
+        match failed {
+            Some((n, e)) if stop_on_error => {
+                // 실패로 끝나도 이미 끝난 단계는 되돌릴 수 있어야 한다.
+                if let Some(u) = undo
+                    && !matches!(inv.origin, Origin::Rule(_))
+                {
+                    self.undo.push(spec.id.clone(), u);
+                }
+                let reason = self.manager.env().localizer.render(&e.message());
+                return Err(CommandError::Failed {
+                    reason: LocalizedText::new("command.macro.step_failed").arg("step", n).arg("reason", reason),
+                });
+            }
+            Some(_) => {
+                done = done.feedback(Feedback::warning(
+                    "icon.warning",
+                    LocalizedText::new("command.macro.partial").arg("failed", failures).arg("total", total),
+                ));
+            }
+            None => {
+                done = done.feedback(Feedback::success("icon.command", LocalizedText::new("command.macro.done")));
+            }
+        }
+        done.undo = undo;
+        Ok(done)
+    }
+
+    fn trusted(&self, kind: &str, source: &str, id: &CommandId) -> bool {
+        self.trust.read().as_ref().is_some_and(|f| f(kind, source, id))
+    }
+
     /// 위험도 × 표면 규칙 (specs/10 §4.5 표).
     fn check_risk(&self, spec: &CommandSpec, inv: &Invocation) -> Result<(), CommandError> {
-        let allowed = || self.policy.read().cli_allowed.contains(&spec.id);
         match (spec.risk, &inv.origin) {
             (Risk::Safe, Origin::Extension(_)) => {
                 Err(CommandError::Denied { reason: "error.command.extension".into() })
             }
-            (Risk::Safe, Origin::Url(_)) if !inv.context.confirmed => Err(CommandError::NeedsConfirmation),
+            (Risk::Safe, Origin::Url(src)) if !inv.context.confirmed && !self.trusted("url", src, &spec.id) => {
+                Err(CommandError::NeedsConfirmation)
+            }
             (Risk::Safe, _) => Ok(()),
             (Risk::Confirm, o) if o.is_user_surface() => {
                 if inv.context.confirmed {
@@ -288,7 +452,7 @@ impl Dispatcher {
                 }
             }
             (Risk::Confirm, Origin::Cli) | (Risk::Privileged, Origin::Cli) => {
-                if allowed() {
+                if self.trusted("cli", "", &spec.id) {
                     Ok(())
                 } else {
                     Err(CommandError::Denied { reason: "error.command.cli_not_allowed".into() })
@@ -303,7 +467,13 @@ impl Dispatcher {
             }
             (Risk::Privileged, o) if o.is_user_surface() => Ok(()),
             (_, Origin::Internal) => Ok(()),
-            (_, Origin::Rule(_)) => Ok(()),
+            (_, Origin::Rule(rule)) => {
+                if self.trusted("rule", rule, &spec.id) {
+                    Ok(())
+                } else {
+                    Err(CommandError::Denied { reason: "error.command.rule_not_allowed".into() })
+                }
+            }
             (_, Origin::Extension(_)) => Err(CommandError::Denied { reason: "error.command.extension".into() }),
             _ => Err(CommandError::NeedsConfirmation),
         }

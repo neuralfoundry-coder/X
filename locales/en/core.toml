@@ -125,9 +125,35 @@ paused = "Shortcuts paused"
 resumed = "Shortcuts resumed"
 [command.confirm]
 action = "Run"
+url = "A link from {source} wants to run “{command}”"
+[command.trust]
+always = "Always allow"
+allow = "Allow"
+granted = "Allowed. Run the command again"
+cli = "The command line wants to run “{command}”"
+section = "Allowed in advance"
+[command.trust.kind]
+url = "Link: {source}"
+cli = "Command line"
+rule = "Rule: {source}"
+script = "Script"
+[command.macro]
+unknown = "There is no macro with that name"
+done = "Macro finished"
+partial = "{failed} of {total} steps failed"
+step_failed = "Stopped at step {step}: {reason}"
+[command.user]
+nested = "{command} can't be used inside a macro or preset"
+unknown_target = "commands.toml: unknown command ({command})"
+bad_arg = "commands.toml: argument {arg} of {command} is not valid"
+bad_name = "commands.toml: names may use only lowercase letters, digits and hyphens ({name})"
+duplicate = "commands.toml: duplicate name ({name})"
+no_steps = "commands.toml: the macro has no steps"
+macro_desc = "Macro with {count} steps"
 
 [error.command]
 extension = "Extensions can't run this command"
+rule_not_allowed = "Allow this command for the rule first"
 cli_not_allowed = "Allow this command first to run it from the command line"
 not_ready = "X isn't ready yet"
 

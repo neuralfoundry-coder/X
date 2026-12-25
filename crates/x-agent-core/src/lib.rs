@@ -236,8 +236,14 @@ impl Agent {
         let dispatcher = Dispatcher::new(os, registry, manager.clone());
         late.bind(&dispatcher);
 
-        let hud = Arc::new(hud::HudRouter { shell: opts.shell.clone(), localizer: localizer.clone() });
+        let hud = Arc::new(hud::HudRouter {
+            shell: opts.shell.clone(),
+            localizer: localizer.clone(),
+            dispatcher: Arc::downgrade(&dispatcher),
+        });
         dispatcher.set_feedback(hud.clone());
+        let dbt = db.clone();
+        dispatcher.set_trust(Arc::new(move |kind, source, id| dbt.trusted(kind, source, id.as_str())));
         let dbc = db.clone();
         dispatcher.set_activity(Arc::new(move |e| {
             use x_store::ActivityLog;
@@ -361,6 +367,7 @@ impl Agent {
             }
         }
         self.apply_core_settings();
+        self.apply_user_commands();
         self.apply_keymap();
         self.watch_bus();
         self.watch_config();
@@ -446,6 +453,32 @@ impl Agent {
         if let Err(e) = self.input.set_hotkeys(map, pass) {
             tracing::warn!(error = %e, "단축키 훅 설치 실패 (권한 확인 필요)");
         }
+    }
+
+    /// 프리셋·매크로를 레지스트리에 넣는다. 틀린 항목은 빼고 첫 이유를 알린다.
+    fn apply_user_commands(&self) {
+        let issues = self.dispatcher.set_user_commands(&self.config.commands());
+        for i in &issues {
+            tracing::warn!(id = %i.id, reason = %i.reason.key, "사용자 커맨드를 쓸 수 없음");
+        }
+        if let Some(i) = issues.into_iter().next() {
+            self.hud.show(&Feedback::warning("icon.warning", i.reason));
+        }
+    }
+
+    /// HUD의 허용 버튼. 이어서 실행해야 하면 true.
+    fn grant_trust(&self, id: &CommandId, trust: &str) -> bool {
+        let Some((kind, source)) = trust.split_once(':') else { return false };
+        for (target, risk) in self.dispatcher.targets(id) {
+            // URL의 "항상 허용"은 안전한 커맨드에만 있다.
+            if kind == "url" && risk != x_core::Risk::Safe {
+                return false;
+            }
+            if let Err(e) = self.db.trust_add(kind, source, target.as_str()) {
+                tracing::warn!(error = %e, "허용 기록 실패");
+            }
+        }
+        kind == "url"
     }
 
     /// 창 관리에서 제외한 앱. 창 모듈은 첫 호출 때 로드되므로 그 전에는 설정과 저장된 기록에서 읽는다.
@@ -544,6 +577,10 @@ impl Agent {
             match s.as_str() {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
                 "command" => self.apply_core_settings(),
+                x_config::COMMANDS_SECTION => {
+                    self.apply_user_commands();
+                    self.apply_keymap();
+                }
                 "settings" => {
                     let l = self
                         .config
@@ -601,11 +638,16 @@ impl Agent {
         let id = CommandId::new(command);
         let specs = self.dispatcher.registry().get(&id).map(|e| e.spec.args.clone()).unwrap_or_default();
         let mut inv = Invocation::new(id, origin);
+        let mut trust = None;
         if let serde_json::Value::Object(m) = args {
             for (k, v) in m {
                 if k == "__confirmed" {
                     // HUD의 "확인" 버튼만 확인을 실어 보낼 수 있다. URL·CLI가 넣은 값은 무시한다.
                     confirmed |= inv.origin == Origin::Hud && v.as_bool().unwrap_or(false);
+                    continue;
+                }
+                if k == "__trust" {
+                    trust = v.as_str().filter(|_| inv.origin == Origin::Hud).map(String::from);
                     continue;
                 }
                 let val = specs
@@ -616,6 +658,19 @@ impl Agent {
                 if let Some(val) = val {
                     inv.args.insert(k, val);
                 }
+            }
+        }
+        if let Some(t) = trust {
+            confirmed |= self.grant_trust(&inv.command, &t);
+            if !confirmed {
+                // 명령줄 호출은 이미 거부로 끝났다. 허용만 기록하고 대신 실행하지는 않는다.
+                self.hud.show(&Feedback::success("icon.command", LocalizedText::new("command.trust.granted")));
+                return Ok(Outcome {
+                    status: x_core::OutcomeStatus::Done,
+                    result: None,
+                    message: None,
+                    undoable: false,
+                });
             }
         }
         inv.context.confirmed = confirmed;

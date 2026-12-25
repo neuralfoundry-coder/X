@@ -28,6 +28,9 @@ pub struct HudVm {
     pub text: String,
     /// 버튼 (예: "다시 켜기", "되돌리기"). 누르면 셸이 이 커맨드를 실행한다.
     pub action: Option<ActionVm>,
+    /// 두 번째 버튼 (예: "항상 허용").
+    #[serde(default)]
+    pub secondary: Option<ActionVm>,
     pub duration_ms: u32,
     pub progress: Option<f32>,
 }

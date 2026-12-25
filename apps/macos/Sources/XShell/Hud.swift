@@ -7,7 +7,9 @@ final class HudController {
     private let icon = NSImageView()
     private let label = NSTextField(labelWithString: "")
     private let button = NSButton(title: "", target: nil, action: nil)
+    private let secondButton = NSButton(title: "", target: nil, action: nil)
     private var action: ActionVm?
+    private var secondary: ActionVm?
     private var hideWork: DispatchWorkItem?
     private var tracking: NSTrackingArea?
     private var hovering = false
@@ -33,7 +35,10 @@ final class HudController {
         button.bezelStyle = .inline
         button.target = self
         button.action = #selector(tap)
-        let row = NSStackView(views: [icon, label, button])
+        secondButton.bezelStyle = .inline
+        secondButton.target = self
+        secondButton.action = #selector(tapSecond)
+        let row = NSStackView(views: [icon, label, button, secondButton])
         row.spacing = Tokens.space2
         row.edgeInsets = NSEdgeInsets(top: Tokens.space2, left: Tokens.space4, bottom: Tokens.space2, right: Tokens.space4)
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -65,6 +70,9 @@ final class HudController {
         action = vm.action
         button.isHidden = vm.action == nil
         button.title = vm.action?.label ?? ""
+        secondary = vm.secondary
+        secondButton.isHidden = vm.secondary == nil
+        secondButton.title = vm.secondary?.label ?? ""
         let size = panel.contentView!.fittingSize
         let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main!
         let w = max(Tokens.hudMinWidth, size.width)
@@ -80,6 +88,11 @@ final class HudController {
         let w = DispatchWorkItem { [weak self] in if self?.hovering == false { self?.panel.orderOut(nil) } }
         hideWork = w
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(max(ms, 800)), execute: w)
+    }
+
+    @objc private func tapSecond() {
+        if let a = secondary { bridge.invoke(action: a) }
+        panel.orderOut(nil)
     }
 
     @objc private func tap() {

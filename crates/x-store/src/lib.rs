@@ -39,6 +39,14 @@ const MIGRATIONS: &[&str] = &[
         message TEXT
      );
      CREATE INDEX activity_ts ON activity (ts);",
+    // 2: 미리 허용한 호출 (specs/10 §8.6). 기기별이며 동기화하지 않는다.
+    "CREATE TABLE trust (
+        kind TEXT NOT NULL,
+        source TEXT NOT NULL,
+        command TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, source, command)
+     );",
 ];
 
 /// 현재 코드가 아는 스키마 버전.
@@ -197,6 +205,48 @@ impl StateDb {
             tracing::warn!(error = %e, "활동 기록 정리 실패");
             0
         })
+    }
+
+    /// 미리 허용한 호출을 기록한다.
+    pub fn trust_add(&self, kind: &str, source: &str, command: &str) -> Result<(), StoreError> {
+        self.conn.lock().execute(
+            "INSERT OR REPLACE INTO trust (kind, source, command, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![kind, source, command, now()],
+        )?;
+        Ok(())
+    }
+
+    /// 읽지 못하면 허용하지 않은 것으로 본다.
+    pub fn trusted(&self, kind: &str, source: &str, command: &str) -> bool {
+        self.conn
+            .lock()
+            .query_row(
+                "SELECT 1 FROM trust WHERE kind = ?1 AND source = ?2 AND command = ?3",
+                params![kind, source, command],
+                |_| Ok(()),
+            )
+            .is_ok()
+    }
+
+    pub fn trust_remove(&self, kind: &str, source: &str, command: &str) -> bool {
+        self.conn
+            .lock()
+            .execute(
+                "DELETE FROM trust WHERE kind = ?1 AND source = ?2 AND command = ?3",
+                params![kind, source, command],
+            )
+            .is_ok_and(|n| n > 0)
+    }
+
+    /// 허용 목록: (종류, 출처, 커맨드).
+    pub fn trust_list(&self) -> Vec<(String, String, String)> {
+        let conn = self.conn.lock();
+        let read = || -> rusqlite::Result<Vec<_>> {
+            conn.prepare("SELECT kind, source, command FROM trust ORDER BY kind, source, command")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect()
+        };
+        read().unwrap_or_default()
     }
 
     /// 모듈의 상태를 모두 지운다 ("모든 데이터 지우기"·모듈 초기화).
