@@ -1109,8 +1109,7 @@ impl Agent {
         if toggled {
             self.apply_keymap();
         }
-        let errors: Vec<_> = change.errors.iter().filter(|e| e.is_error()).collect();
-        if let Some(e) = errors.first() {
+        if let Some(e) = self.settings.first_new_error(&change.errors) {
             self.hud.show(&Feedback::warning("icon.warning", e.message.clone()));
         }
         self.check_conflict_copies();

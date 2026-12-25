@@ -216,10 +216,17 @@ impl std::fmt::Debug for Child {
     }
 }
 
-/// `exe`를 격리해서 띄운다. 표준 입력으로 `stdin`만 물려준다. 인자는 없고 환경 변수는 `SystemRoot`뿐이다.
+/// `exe`를 격리해서 띄운다. 표준 입력으로 `stdin`만 물려준다. 환경 변수는 `SystemRoot`뿐이고,
+/// `arg`는 하는 일을 고르는 고정된 낱말이다.
 ///
 /// 격리의 어느 하나라도 걸 수 없으면 띄우지 않는다.
-pub fn spawn(exe: &Path, stdin: &OwnedHandle, background: bool, level: Level) -> io::Result<Child> {
+pub fn spawn(
+    exe: &Path,
+    stdin: &OwnedHandle,
+    background: bool,
+    level: Level,
+    arg: Option<&'static str>,
+) -> io::Result<Child> {
     let job = job()?;
     let (sid, token) = match level {
         Level::Sealed => (Sid::container()?, None),
@@ -267,7 +274,12 @@ pub fn spawn(exe: &Path, stdin: &OwnedHandle, background: bool, level: Level) ->
         // 콘솔을 만들지 않는다. 콘솔 호스트도 프로세스라 Job의 제한에 걸린다.
         let flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_UNICODE_ENVIRONMENT | DETACHED_PROCESS | priority;
         let app = wide(exe.as_os_str());
-        let mut line = wide(exe.file_name().unwrap_or_default());
+        let mut line = exe.file_name().unwrap_or_default().to_os_string();
+        if let Some(a) = arg {
+            line.push(" ");
+            line.push(a);
+        }
+        let mut line = wide(&line);
         let (app, line, env) = (PCWSTR(app.as_ptr()), Some(PWSTR(line.as_mut_ptr())), Some(env.as_ptr().cast()));
         let (cwd, si) = (PCWSTR(dir.as_ptr()), &si.StartupInfo);
         let mut pi = PROCESS_INFORMATION::default();

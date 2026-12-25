@@ -307,7 +307,7 @@ impl Inner {
                 let _ = t.send(Ev::App);
             }
         }));
-        let mut bus = self.ctx.env.bus.subscribe();
+        let (mut bus, latest) = (self.ctx.env.bus.subscribe(), self.ctx.env.bus.clone());
         self.ctx.tasks.spawn(async move {
             loop {
                 match bus.recv().await {
@@ -318,7 +318,16 @@ impl Inner {
                         let _ = tx.send(Ev::Pro(value.as_bool().unwrap_or(false)));
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
-                    _ => {}
+                    // 밀려서 놓친 신호가 있으면 지금 값을 다시 읽는다. 범위에서 빠진 백엔드가 계속 돌면 안 된다.
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {
+                        if let Some(v) = latest.get(compat::SIGNAL) {
+                            let _ = tx.send(Ev::Compat(v));
+                        }
+                        if let Some(v) = latest.get(x_core::module::SIGNAL_PRO) {
+                            let _ = tx.send(Ev::Pro(v.as_bool().unwrap_or(false)));
+                        }
+                    }
+                    Ok(_) => {}
                 }
             }
         });

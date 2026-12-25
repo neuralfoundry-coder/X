@@ -166,8 +166,8 @@ impl Processes for WinProcesses {
                     app_id: Some(p.name.clone()),
                     essential: essential_process(p.pid as i32, &p.name),
                     name: p.name,
-                    cpu_time_ns: (p.user + p.kernel) * 100,
-                    resident_bytes: p.working_set,
+                    cpu_time_ns: Some((p.user + p.kernel) * 100),
+                    resident_bytes: Some(p.working_set),
                     started_us: filetime_to_unix_us(p.created),
                     owner,
                 }

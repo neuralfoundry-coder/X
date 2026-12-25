@@ -330,7 +330,8 @@ impl CoreHandler for SettingsHandler {
                 });
                 // 오류 줄의 버튼이면 그 오류의 자리로 간다 (FR-SET-066).
                 let issue = inv.args.get("issue").and_then(|v| v.as_i64());
-                let issue = issue.and_then(|n| a.config.issues().into_iter().nth(n as usize));
+                let issue =
+                    issue.and_then(|n| a.config.issues().into_iter().find(|i| crate::settings_ui::issue_id(i) == n));
                 let at = issue.and_then(|i| Some((i.file?, i.line.unwrap_or(1)))).or(at);
                 let (path, line) = at.map_or_else(|| (a.config.file_path(file), None), |(p, l)| (p, Some(l as u32)));
                 if !path.exists() {

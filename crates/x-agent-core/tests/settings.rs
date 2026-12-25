@@ -159,6 +159,8 @@ async fn fr_set_016_import_preview_apply_undo() {
     assert!(one.description.contains("0.80") && one.error.is_some(), "확인하지 못한 버전은 경고한다: {one:?}");
     r.button("import", "read").await;
     let s = r.rec.sheet();
+    let warned = |s: &SheetVm| serde_json::to_string(&s.sections).unwrap().contains("형식은 확인하지 못했습니다");
+    assert!(warned(&s), "앱 고르기를 거치지 않는 경우를 위해 미리보기에도 보인다 (FR-SET-022)");
     assert!(s.text.contains("아직 아무것도"));
     let find = |s: &SheetVm, l: &str| {
         rows(&s.sections).into_iter().find(|r| r.label.contains(l)).cloned().unwrap_or_else(|| panic!("{l}"))
@@ -659,6 +661,73 @@ async fn fr_set_066_error_opens_its_line() {
     let hit = |c: &x_pal_fake::Call| matches!(c, x_pal_fake::Call::EditAt(p, 3) if p.ends_with("config.toml"));
     assert!(r.fake.calls().iter().any(hit) && r.rec.requests.lock().len() == n);
     assert!(r.page("power").await.errors.is_empty(), "다른 화면에는 보이지 않는다");
+    r.a.shutdown();
+}
+
+/// FR-SET-066: 문법 오류는 마지막 정상본으로, 값 오류는 그 키만 기본값으로 돈다. 알림은 오류마다 한 번이고
+/// 사용자의 파일은 고쳐 쓰지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_066_errors_are_shown_and_announced_once() {
+    let r = rig_with("erronce", with_apps(&[]), Some("[window]\ngap = 2\n")).await;
+    let file = r.dirs.config.join("config.toml");
+    let gap = || r.a.config().get("window.gap").and_then(|v| v.as_integer());
+    let huds = || r.rec.huds.lock().iter().filter(|h| h.icon == "icon.warning").count();
+    let start = huds();
+    for (text, line, want) in [("[window]\ngap = 2\nbroken = = \n", "3", 2), ("[window]\ngap = \"넓게\"\n", "2", 0)] {
+        let before = huds();
+        std::fs::write(&file, text).unwrap();
+        for _ in 0..3 {
+            r.run("settings.config.reload", json!({}), Origin::Cli).await.unwrap();
+        }
+        assert_eq!(gap(), Some(want), "{text}");
+        assert_eq!(huds(), before + 1, "세 번 읽어도 한 번만 알린다");
+        let p = r.page("window").await;
+        assert!(p.errors.iter().any(|e| e.contains(&format!("config.toml:{line}"))), "{:?}", p.errors);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), text);
+    }
+    assert_eq!(huds(), start + 2);
+    r.a.shutdown();
+}
+
+/// FR-SET-053: 항목마다 키를 보이고, "설정 파일에서 보기"는 그 값이 있는 줄을 열고, 항목 하나만 되돌린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_053_reveal_and_reset_one_setting() {
+    let cfg = "[window]\n\ngap = 2\n[command]\nactivity_retention_days = 7\n";
+    let r = rig_with("reveal", with_apps(&[]), Some(cfg)).await;
+    let gap = row(&r.page("window").await.sections, "window.gap").clone();
+    assert!(gap.show_key && gap.modified, "{gap:?}");
+    r.intent(json!({"intent": "reveal_key", "key": "window.gap"})).await;
+    let asked = r.rec.requests.lock().last().cloned();
+    let Some(ShellRequest::EditFile { path, line: Some(3) }) = asked else { panic!("{asked:?}") };
+    assert!(path.ends_with("config.toml"));
+    r.intent(json!({"intent": "reset_key", "key": "window.gap"})).await;
+    assert!(!row(&r.settings_vm().page.sections, "window.gap").modified);
+    let text = r.config_text("config.toml");
+    assert!(!text.contains("gap") && text.contains("activity_retention_days = 7"), "{text}");
+    r.a.shutdown();
+}
+
+/// FR-SET-050: 사이드바는 모듈 8개, 자동화·단축키·확장, "일반"의 구획 8개를 모두 가진다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_050_sidebar_has_every_section() {
+    let r = rig_with("nav", with_apps(&[]), None).await;
+    r.page("general").await;
+    let nav = r.settings_vm().nav;
+    let groups: Vec<Vec<&str>> = nav.iter().fold(vec![vec![]], |mut g, n| {
+        if n.group_start {
+            g.push(vec![]);
+        }
+        g.last_mut().unwrap().push(n.id.as_str());
+        g
+    });
+    let modules = ["launcher", "window", "menubar", "archive", "monitor", "power", "input", "capture"];
+    assert_eq!(groups[0].len(), 8, "{groups:?}");
+    assert!(modules.iter().all(|m| groups[0].contains(m)), "{groups:?}");
+    assert_eq!(groups[1], ["automation", "keymap", "extensions"]);
+    for id in ["general", "permissions", "sync", "updates", "license", "storage", "diagnostics", "about"] {
+        assert!(groups[2].contains(&id), "{id}");
+        assert!(!r.page(id).await.sections.is_empty(), "{id} 화면이 비었다");
+    }
     r.a.shutdown();
 }
 

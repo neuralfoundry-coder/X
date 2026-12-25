@@ -60,7 +60,7 @@ fn main() -> Result<()> {
         "check-deps" => check_deps(),
         "trace" => trace::run(&root(), args.iter().any(|a| a == "--check")),
         "schema" => schema::run(&root(), args.iter().any(|a| a == "--check")),
-        "licenses" => licenses(args.iter().any(|a| a == "--check")),
+        "licenses" => licenses(&args),
         "bindings" => bindings(),
         "build-macos" => build_macos(),
         "bundle" => bundle(),
@@ -517,14 +517,20 @@ fn bundle_extension(e: &Extension, swift_bin: &Path, plugins: &Path) -> Result<P
 const NOTICES: &str = "THIRD-PARTY-NOTICES.txt";
 const MACOS_TARGET: &str = "aarch64-apple-darwin";
 
-/// `--check`면 정책만 대조하고, 아니면 고지문도 만들어 보여 준다.
-fn licenses(check: bool) -> Result<()> {
+/// `--check`면 정책만 대조하고, 아니면 고지문도 만든다. 대상 OS는 `--target`, 쓸 파일은 `--out`.
+fn licenses(args: &[String]) -> Result<()> {
     licenses::check(&cargo(), &root())?;
-    if !check {
-        let (text, without) = licenses::notices(&cargo(), &root(), MACOS_TARGET)?;
-        println!("{text}");
-        eprintln!("라이선스 전문이 크레이트에 없는 것 {}개: {}", without.len(), without.join(", "));
+    if args.iter().any(|a| a == "--check") {
+        return Ok(());
     }
+    let after = |name: &str| args.iter().skip_while(|a| *a != name).nth(1);
+    let target = after("--target").map_or(MACOS_TARGET, String::as_str);
+    let (text, without) = licenses::notices(&cargo(), &root(), target)?;
+    match after("--out") {
+        Some(p) => fs::write(p, text)?,
+        None => println!("{text}"),
+    }
+    eprintln!("라이선스 전문이 크레이트에 없는 것 {}개: {}", without.len(), without.join(", "));
     Ok(())
 }
 

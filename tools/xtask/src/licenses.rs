@@ -10,8 +10,16 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-/// 배포 번들에 들어가는 크레이트. `x-ffi`는 셸에, `x-ffi-preview`는 Quick Look 확장에 링크한다.
-const SHIPPED: [&str; 5] = ["x-ffi", "x-ffi-preview", "xctl", "x-worker", "x-exthost"];
+/// 이 OS의 배포물에 들어가는 크레이트. `x-ffi`는 셸에, `x-ffi-preview`는 Quick Look 확장에 링크한다.
+fn shipped(platform: &str) -> &'static [&'static str] {
+    if platform.contains("apple") {
+        &["x-ffi", "x-ffi-preview", "xctl", "x-worker", "x-exthost-bin"]
+    } else if platform.contains("windows") {
+        &["x-ffi", "xctl", "x-worker", "x-exthost-bin"]
+    } else {
+        &["x-shell-linux", "x-inputd", "xctl", "x-worker", "x-exthost-bin"]
+    }
+}
 
 /// 정책이 허용하는 라이선스. 고칠 때는 14 §4.3의 표도 고친다.
 const ALLOWED: [&str; 16] = [
@@ -126,9 +134,10 @@ pub fn notices(cargo: &str, root: &Path, platform: &str) -> Result<(String, Vec<
     let m = metadata(cargo, root, Some(platform))?;
     let by_id: BTreeMap<&str, &Value> = list(&m, "packages").iter().map(|p| (text(p, "id"), p)).collect();
     let nodes: BTreeMap<&str, &Value> = list(&m["resolve"], "nodes").iter().map(|n| (text(n, "id"), n)).collect();
+    let shipped = shipped(platform);
     let mut todo: Vec<&str> =
-        by_id.iter().filter(|(_, p)| SHIPPED.contains(&text(p, "name"))).map(|(id, _)| *id).collect();
-    if todo.len() != SHIPPED.len() {
+        by_id.iter().filter(|(_, p)| shipped.contains(&text(p, "name"))).map(|(id, _)| *id).collect();
+    if todo.len() != shipped.len() {
         bail!("배포 크레이트를 모두 찾지 못함: {todo:?}");
     }
     let mut seen = BTreeSet::new();

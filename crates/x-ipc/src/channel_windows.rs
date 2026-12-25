@@ -190,7 +190,16 @@ impl WorkerProcess {
     pub fn spawn(exe: &Path, background: bool, walks: bool) -> io::Result<(Self, Sender, Receiver)> {
         let (ours, theirs) = win::pair(true)?;
         let level = if walks { Level::ReadsFiles } else { Level::Sealed };
-        let child = win::spawn(exe, &theirs, background, level)?;
+        let child = win::spawn(exe, &theirs, background, level, None)?;
+        let (tx, rx) = make(ours, Some(child.process()?), None);
+        Ok((Self { child }, tx, rx))
+    }
+
+    /// 다른 앱의 설정 파일을 해석하는 워커. 파일이 사용자 폴더에 있어 읽기는 되고 쓰기만 막은 격리를 쓴다.
+    /// 요청과 답은 JSON 문자열 프레임 하나씩이다.
+    pub fn spawn_import(exe: &Path) -> io::Result<(Self, Sender, Receiver)> {
+        let (ours, theirs) = win::pair(true)?;
+        let child = win::spawn(exe, &theirs, false, Level::ReadsFiles, Some("import"))?;
         let (tx, rx) = make(ours, Some(child.process()?), None);
         Ok((Self { child }, tx, rx))
     }

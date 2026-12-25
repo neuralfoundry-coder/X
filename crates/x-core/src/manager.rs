@@ -774,7 +774,8 @@ impl InputService {
     pub fn set_swipe_hotkeys(&self, hotkeys: HashMap<SwipeChord, u32>) -> PalResult<()> {
         {
             let mut c = self.contrib.lock();
-            if *c.swipe_hotkeys == hotkeys {
+            // 앞서 실패했으면 배정이 같아도 다시 건다. 권한을 나중에 허용하는 경우다.
+            if *c.swipe_hotkeys == hotkeys && c.swipe_error.is_none() {
                 return Ok(());
             }
             c.swipe_hotkeys = Arc::new(hotkeys);

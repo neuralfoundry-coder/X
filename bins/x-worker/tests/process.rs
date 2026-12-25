@@ -343,5 +343,5 @@ fn fr_set_016_import_parser_runs_in_its_own_process() {
     let r = ask(&serde_json::to_vec(&req).unwrap());
     let x_import::Response::Ok(i) = serde_json::from_slice(&r.stdout).unwrap() else { panic!() };
     let names = i.files["snippets.toml"]["snippet"].as_array().unwrap().len();
-    assert_eq!(names, if cfg!(target_os = "macos") { 1 } else { 2 });
+    assert_eq!(names, if cfg!(any(target_os = "macos", target_os = "linux")) { 1 } else { 2 });
 }

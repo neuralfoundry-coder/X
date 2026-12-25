@@ -58,6 +58,16 @@
       <File Id="XWorkerExe" Source="$(var.CliDir)\x-worker.exe" KeyPath="yes" />
     </Component>
 
+    <!-- 확장을 실행하는 격리 프로세스. 자리의 조건은 x-worker와 같다. -->
+    <Component Id="ExtHost" Directory="INSTALLFOLDER">
+      <File Id="XExthostExe" Source="$(var.CliDir)\x-exthost.exe" KeyPath="yes" />
+    </Component>
+
+    <!-- 오픈소스 고지. 에이전트가 X.exe 옆에서 찾는다. -->
+    <Component Id="Notices" Directory="INSTALLFOLDER">
+      <File Id="NoticesTxt" Source="$(var.CliDir)\THIRD-PARTY-NOTICES.txt" KeyPath="yes" />
+    </Component>
+
     <!-- 압축 형식 (FR-ARC-080, 081). 기본 앱 목록에 후보로만 올린다. 고르는 것은 사용자다.
          형식 목록은 x-mod-archive의 연결 목록과 같다. RegisteredApplications의 이름 X는 x-pal-windows가 설정을 열 때 쓴다. -->
     <Component Id="Archive" Directory="INSTALLFOLDER">
