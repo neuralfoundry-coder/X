@@ -268,11 +268,12 @@ impl Inner {
         } else {
             if !cfg.enabled {
                 // 충전 관리를 껐다. X가 바꾼 값을 남기지 않는다. 실패하면 되풀이하지 않고 화면에 보인다.
-                if owes && ch.failure.as_ref().is_none_or(|(v, _)| *v != 0) {
-                    if let Back::Unknown = self.give_back(ch).await {
-                        let text = LocalizedText::new("power.charge.kept");
-                        self.notify("kept", "power.charge.kept_title", text).await;
-                    }
+                if owes
+                    && ch.failure.as_ref().is_none_or(|(v, _)| *v != 0)
+                    && let Back::Unknown = self.give_back(ch).await
+                {
+                    let text = LocalizedText::new("power.charge.kept");
+                    self.notify("kept", "power.charge.kept_title", text).await;
                 }
                 if ch.failure.as_ref().is_none_or(|(v, _)| *v != 0) {
                     ch.saved.released = false;

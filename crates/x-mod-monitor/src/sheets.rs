@@ -641,7 +641,7 @@ impl Ctx<'_> {
             v.value = t.tra(
                 "monitor.receipt.os",
                 &[
-                    ("cpu", &p.cpu_time_ns.map(&seconds).unwrap_or_else(|| t.missing())),
+                    ("cpu", &p.cpu_time_ns.map(seconds).unwrap_or_else(|| t.missing())),
                     ("share", &share(p.cpu_percent)),
                     ("memory", &p.resident_bytes.map(|b| t.size(b)).unwrap_or_else(|| t.missing())),
                 ],
