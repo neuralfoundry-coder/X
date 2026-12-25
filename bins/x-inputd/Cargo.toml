@@ -14,7 +14,7 @@ rtrb.workspace = true
 [target.'cfg(target_os = "linux")'.dependencies]
 evdev = "0.13"
 listenfd = "1"
-nix = { version = "0.31", features = ["poll", "socket", "process", "user", "inotify", "fs", "signal"] }
+nix = { version = "0.31", features = ["poll", "socket", "process", "user", "inotify", "fs", "signal", "uio"] }
 
 [dev-dependencies]
 proptest.workspace = true

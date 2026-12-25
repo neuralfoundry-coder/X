@@ -3,9 +3,9 @@
 //! 읽는 파일은 `/dev/input`과 `/dev/uinput`, 그리고 에이전트의 소켓뿐이다. 설정 파일도 네트워크도 쓰지 않는다.
 
 use std::collections::BTreeMap;
-use std::io::{self, ErrorKind, Read};
-use std::os::fd::AsFd;
-use std::os::unix::fs::PermissionsExt;
+use std::io::{self, ErrorKind, IoSliceMut, Read};
+use std::os::fd::{AsFd, AsRawFd};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -14,7 +14,9 @@ use evdev::uinput::VirtualDevice;
 use evdev::{AttributeSet, BusType, Device, EventType, InputEvent, InputId, KeyCode, RelativeAxisCode};
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use nix::sys::inotify::{AddWatchFlags, InitFlags, Inotify};
-use x_ipc::inputd::{FrameBuf, SOCKET, VIRTUAL_NAME, device_id, evdev_to_key, write_frame};
+use nix::sys::socket::{ControlMessageOwned, MsgFlags, UnixCredentials, getsockopt, recvmsg, setsockopt, sockopt};
+use nix::unistd::{getegid, getgid, getuid, setegid};
+use x_ipc::inputd::{FrameBuf, FromDaemon, SOCKET, ToDaemon, VIRTUAL_NAME, device_id, evdev_to_key, write_frame};
 use x_pal::DeviceClass;
 use x_pal::input::{MAX_BUTTONS, monotonic_us};
 
@@ -126,15 +128,118 @@ pub fn bind(path: &Path) -> io::Result<UnixListener> {
     Ok(l)
 }
 
-/// 같은 사용자의 프로세스만 받는다.
-fn allowed(s: &UnixStream) -> bool {
-    nix::sys::socket::getsockopt(s, nix::sys::socket::sockopt::PeerCredentials)
-        .is_ok_and(|c| c.uid() == nix::unistd::geteuid().as_raw())
+/// 연결해도 되는 프로그램 (specs/07 §12). 소켓은 같은 사용자의 모든 프로세스가 열 수 있으므로,
+/// 커널이 알려 주는 상대의 실행 파일이 설치된 에이전트일 때만 받는다.
+#[derive(Clone, Debug)]
+pub struct Trust {
+    agent: PathBuf,
+    /// 사용자가 바꿔 놓을 수 없는 파일이어야 한다.
+    system: bool,
+}
+
+/// setgid로 받은 그룹을 잠깐 내려놓는다. 커널은 그룹이 다른 프로세스의 `/proc/<pid>/exe`를 보여 주지 않는다.
+struct PlainGroup(nix::unistd::Gid);
+
+impl PlainGroup {
+    fn enter() -> Self {
+        let mine = getegid();
+        let _ = setegid(getgid());
+        Self(mine)
+    }
+}
+
+impl Drop for PlainGroup {
+    fn drop(&mut self) {
+        let _ = setegid(self.0);
+    }
+}
+
+impl Trust {
+    /// 이 데몬과 같은 폴더에 설치된 `x-agent`. 환경 변수로는 바꿀 수 없다.
+    pub fn installed() -> io::Result<Self> {
+        Ok(Self { agent: std::env::current_exe()?.with_file_name("x-agent"), system: true })
+    }
+
+    /// 시험용: 이 실행 파일만 받는다.
+    pub fn only(agent: PathBuf) -> Self {
+        Self { agent, system: false }
+    }
+
+    /// 상대를 확인하고 프로세스 번호를 돌려준다.
+    pub fn check(&self, s: &UnixStream) -> Result<i32, &'static str> {
+        let cred = getsockopt(s, sockopt::PeerCredentials).map_err(|_| "unknown peer")?;
+        if cred.uid() != getuid().as_raw() {
+            return Err("another user");
+        }
+        let want = std::fs::metadata(&self.agent).map_err(|_| "agent is not installed")?;
+        let dir = self.agent.parent().and_then(|d| std::fs::metadata(d).ok());
+        let safe = |m: &std::fs::Metadata| m.uid() == 0 && m.mode() & 0o022 == 0;
+        if self.system && !(safe(&want) && dir.is_some_and(|d| safe(&d))) {
+            return Err("agent file is not protected");
+        }
+        let exe = {
+            let _g = PlainGroup::enter();
+            // 링크의 글이 아니라 커널이 가리키는 파일 자체를 견준다.
+            std::fs::metadata(format!("/proc/{}/exe", cred.pid())).map_err(|_| "peer program is hidden")?
+        };
+        if (exe.dev(), exe.ino()) != (want.dev(), want.ino()) {
+            return Err("not the installed agent");
+        }
+        // 읽는 동안 상대가 끝나고 번호가 다시 쓰였으면 다른 프로세스를 본 것이다. 6.5보다 낮은 커널에는
+        // 이 확인이 없지만, 그때도 메시지마다 보낸 쪽의 번호를 본다.
+        if let Ok(fd) = getsockopt(s, sockopt::PeerPidfd) {
+            let mut p = [PollFd::new(fd.as_fd(), PollFlags::POLLIN)];
+            if poll(&mut p, PollTimeout::ZERO) != Ok(0) {
+                return Err("peer has exited");
+            }
+        }
+        Ok(cred.pid())
+    }
+}
+
+fn nonce() -> io::Result<u64> {
+    let mut b = [0u8; 8];
+    std::fs::File::open("/dev/urandom")?.read_exact(&mut b)?;
+    Ok(u64::from_le_bytes(b))
+}
+
+struct Peer {
+    stream: UnixStream,
+    buf: FrameBuf,
+    pid: i32,
+    nonce: u64,
+}
+
+impl Peer {
+    /// 한 조각을 읽는다. 확인한 프로세스가 직접 쓴 것만 받는다. 소켓을 물려받은 다른 프로세스가
+    /// 쓴 것은 커널이 붙인 번호가 다르다.
+    fn read(&mut self) -> io::Result<usize> {
+        let mut chunk = [0u8; 16 << 10];
+        let mut iov = [IoSliceMut::new(&mut chunk)];
+        let mut space = nix::cmsg_space!(UnixCredentials);
+        let r = recvmsg::<()>(
+            self.stream.as_raw_fd(),
+            &mut iov,
+            Some(&mut space),
+            MsgFlags::MSG_DONTWAIT | MsgFlags::MSG_CMSG_CLOEXEC,
+        )?;
+        let n = r.bytes;
+        let sender = r.cmsgs()?.find_map(|c| match c {
+            ControlMessageOwned::ScmCredentials(c) => Some(c.pid()),
+            _ => None,
+        });
+        if n > 0 && sender != Some(self.pid) {
+            return Err(ErrorKind::PermissionDenied.into());
+        }
+        self.buf.push(&chunk[..n]);
+        Ok(n)
+    }
 }
 
 pub struct Server {
     listener: UnixListener,
-    client: Option<(UnixStream, FrameBuf)>,
+    trust: Trust,
+    client: Option<Peer>,
     hw: Hardware,
     engine: Engine,
     watch: Option<Inotify>,
@@ -148,7 +253,7 @@ impl std::fmt::Debug for Server {
 }
 
 impl Server {
-    pub fn new(listener: UnixListener) -> io::Result<Self> {
+    pub fn new(listener: UnixListener, trust: Trust) -> io::Result<Self> {
         listener.set_nonblocking(true)?;
         let virt = virtual_device().ok();
         let watch = Inotify::init(InitFlags::IN_NONBLOCK | InitFlags::IN_CLOEXEC).ok().filter(|i| {
@@ -157,8 +262,15 @@ impl Server {
             i.add_watch("/dev/input", f).is_ok()
         });
         let engine = Engine::new(virt.is_some());
-        let mut s =
-            Self { listener, client: None, hw: Hardware { devs: BTreeMap::new(), virt }, engine, watch, next: 1 };
+        let mut s = Self {
+            listener,
+            trust,
+            client: None,
+            hw: Hardware { devs: BTreeMap::new(), virt },
+            engine,
+            watch,
+            next: 1,
+        };
         s.scan();
         Ok(s)
     }
@@ -194,7 +306,7 @@ impl Server {
         let ready: Vec<bool> = {
             let mut fds = vec![PollFd::new(self.listener.as_fd(), PollFlags::POLLIN)];
             let none = PollFlags::empty();
-            let client = self.client.as_ref().map_or(self.listener.as_fd(), |c| c.0.as_fd());
+            let client = self.client.as_ref().map_or(self.listener.as_fd(), |c| c.stream.as_fd());
             fds.push(PollFd::new(client, if active { PollFlags::POLLIN } else { none }));
             let watch = self.watch.as_ref().map_or(self.listener.as_fd(), |w| w.as_fd());
             fds.push(PollFd::new(watch, if self.watch.is_some() { PollFlags::POLLIN } else { none }));
@@ -231,40 +343,52 @@ impl Server {
     }
 
     fn accept(&mut self) {
-        let Ok((s, _)) = self.listener.accept() else { return };
-        if !allowed(&s) {
+        let Ok((mut s, _)) = self.listener.accept() else { return };
+        // 보내기가 막히면 상대가 멈춘 것이다. 기다리지 않고 끊는다.
+        if s.set_nonblocking(true).is_err() {
             return;
         }
-        // 에이전트가 다시 시작했으면 옛 연결은 죽은 것이다. 새 연결이 이긴다.
-        self.drop_client();
-        // 보내기가 막히면 에이전트가 멈춘 것이다. 기다리지 않고 끊는다.
-        if s.set_nonblocking(true).is_ok() {
-            // 연결이 없는 동안 쌓인 이벤트는 낡았다. 버린다.
-            for (_, d) in self.hw.devs.values_mut() {
-                while d.fetch_events().is_ok_and(|e| e.count() > 0) {}
+        // 이미 연결한 에이전트가 있으면 누구도 밀어낼 수 없다. 에이전트가 끝나면 소켓이 닫혀
+        // 위의 `read_client`가 먼저 자리를 비운다.
+        let ok = if self.client.is_some() { Err("busy") } else { self.trust.check(&s) };
+        let ready = ok.and_then(|pid| {
+            setsockopt(&s, sockopt::PassCred, &true).map_err(|_| "credentials")?;
+            Ok((pid, nonce().map_err(|_| "random")?))
+        });
+        match ready {
+            Ok((pid, nonce)) => {
+                if write_frame(&mut s, &FromDaemon::Challenge { nonce }).is_err() {
+                    return;
+                }
+                // 연결이 없는 동안 쌓인 이벤트는 낡았다. 버린다.
+                for (_, d) in self.hw.devs.values_mut() {
+                    while d.fetch_events().is_ok_and(|e| e.count() > 0) {}
+                }
+                self.client = Some(Peer { stream: s, buf: FrameBuf::default(), pid, nonce });
             }
-            self.client = Some((s, FrameBuf::default()));
+            Err(reason) => {
+                eprintln!("x-inputd: 연결을 거절했다: {reason}");
+                let _ = write_frame(&mut s, &FromDaemon::Refused { reason: reason.into() });
+            }
         }
     }
 
     fn read_client(&mut self) {
         let mut open = true;
-        let mut chunk = [0u8; 16 << 10];
-        while let Some((s, buf)) = &mut self.client {
-            match s.read(&mut chunk) {
+        while let Some(c) = &mut self.client {
+            match c.read() {
                 Ok(0) => open = false,
-                Ok(n) => {
-                    buf.push(&chunk[..n]);
-                    continue;
-                }
+                Ok(_) => continue,
                 Err(e) if e.kind() == ErrorKind::Interrupted => continue,
                 Err(e) if e.kind() == ErrorKind::WouldBlock => {}
                 Err(_) => open = false,
             }
             break;
         }
-        while open && let Some((_, buf)) = &mut self.client {
-            match buf.take() {
+        while open && let Some(c) = &mut self.client {
+            match c.buf.take() {
+                // 확인한 뒤에 준 값을 모르면, 확인받기 전에 써 둔 메시지다.
+                Ok(Some(ToDaemon::Hello { nonce, .. })) if nonce != c.nonce => open = false,
                 Ok(Some(m)) => open = self.engine.message(m, monotonic_us(), &mut self.hw).is_ok(),
                 Ok(None) => break,
                 Err(_) => open = false,
@@ -305,15 +429,15 @@ impl Server {
 
     fn flush(&mut self) {
         let out = self.engine.take_out();
-        let Some((s, _)) = &mut self.client else { return };
-        if out.iter().any(|m| write_frame(s, m).is_err()) {
+        let Some(c) = &mut self.client else { return };
+        if out.iter().any(|m| write_frame(&mut c.stream, m).is_err()) {
             self.drop_client();
         }
     }
 }
 
 pub fn main() -> io::Result<()> {
-    let mut s = Server::new(listener()?)?;
+    let mut s = Server::new(listener()?, Trust::installed()?)?;
     loop {
         s.step(None)?;
     }

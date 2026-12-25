@@ -44,6 +44,10 @@ no_ocr = "Text recognition needs tesseract. Install it with your package manager
 no_ocr_language = "No tesseract data for the chosen languages. Install the language packages"
 no_barcode = "Reading QR codes and barcodes needs the zbar tools (zbarimg)"
 no_record = "Screen recording is not supported on Linux yet"
+no_synth_scroll = "Wayland does not allow scrolling the screen for you. Scroll yourself while capturing"
+no_synth_keys = "Wayland allows key presses only for the buttons you assigned"
+inputd_busy = "Another copy of X is already transforming input. Keep only one running"
+inputd_refused = "The input service could not confirm this X as the installed program. Restart X after an update, or reinstall the package"
 no_open_with = "This app cannot open a file passed to it"
 
 [pal.linux.shortcut]
