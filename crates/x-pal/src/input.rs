@@ -407,7 +407,7 @@ pub enum Decision {
 }
 
 /// 큐로 코어에 넘기는 사본. `Copy`라 넣을 때 할당이 없다.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum HookMsg {
     Hotkey {
         slot: u32,
@@ -743,6 +743,11 @@ impl HookCore {
         &self.shared
     }
 
+    /// 비상 해제 조합. 판정의 일부를 다른 프로세스에 맡기는 PAL이 같은 조합을 넘겨준다.
+    pub fn combo(&self) -> EmergencyCombo {
+        self.combo
+    }
+
     /// 콜백 본체. `synthetic`은 X가 합성한 이벤트 표식이 있는지 (FR-INP-067).
     /// `now_us`는 단조 시계.
     pub fn on_event(&mut self, ev: &RawEvent, synthetic: bool, now_us: u64) -> Decision {
@@ -905,6 +910,15 @@ impl HookCore {
         let d = drag.escape(|m| self.push(HookMsg::Drag(m), now_us));
         self.drag = drag;
         d
+    }
+
+    /// 다른 프로세스나 OS 중개자가 판정한 결과를 큐에 넣는다 (Linux의 `x-inputd`, 단축키 포털).
+    /// 비상 해제는 이 프로세스의 플래그에도 반영한다.
+    pub fn deliver(&mut self, msg: HookMsg, now_us: u64) -> bool {
+        if msg == HookMsg::Bypassed {
+            self.shared.bypass.store(true, Ordering::Release);
+        }
+        self.push(msg, now_us)
     }
 
     /// OS가 훅을 끊었다가 다시 설치했을 때 PAL이 부른다.
@@ -1086,6 +1100,13 @@ pub trait InputHub: Send + Sync {
     /// 훅이 설치돼 있고 OS가 끊지 않았는가. 잠자기에서 깨어난 뒤 한 번 확인한다 (§11).
     fn alive(&self) -> bool {
         self.installed()
+    }
+    /// 판정 테이블, 활성 앱, 일시 정지가 바뀌었다. 훅이 모든 이벤트를 받는 OS는 할 일이 없다.
+    /// 필요한 키만 잡는 X11과 표를 다른 프로세스에 넘기는 `x-inputd`가 쓴다. 블로킹하지 않는다.
+    fn refresh(&self) {}
+    /// 지금 표의 입력 변환을 실제로 할 수 있는가 (FR-INP-081). 단축키만 되는 환경이 있다.
+    fn transform_capabilities(&self) -> Capability {
+        Capability::available()
     }
     /// 포인터가 있는 디스플레이의 한 프레임 (FR-INP-028). 모르면 `None`.
     fn frame_interval_us(&self) -> Option<u64> {

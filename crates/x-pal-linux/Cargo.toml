@@ -1,6 +1,6 @@
 [package]
 name = "x-pal-linux"
-description = "linux PAL 구현 (1차: 미지원 바탕, 서비스별로 채운다)"
+description = "Linux PAL 구현: X11, Wayland, procfs·sysfs, D-Bus 서비스 (08 §5.3)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,6 +8,26 @@ publish.workspace = true
 
 [dependencies]
 x-pal.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x-i18n.workspace = true
+x-ipc.workspace = true
+libc.workspace = true
+notify.workspace = true
+parking_lot.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+x11rb = { version = "0.13", features = ["randr", "xinput", "xtest", "xfixes", "screensaver", "xkb"] }
+zbus = "5"
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging", "unstable"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rtrb.workspace = true
+serde.workspace = true
+tempfile = "3"
 
 [lints]
 workspace = true

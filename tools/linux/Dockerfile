@@ -1,0 +1,21 @@
+# X의 Linux 개발·시험 환경 (이미지 이름: x-linux-dev). 쓰는 법은 run.sh.
+# X11(Xvfb + openbox), Wayland(sway 헤드리스), 모의 시스템 서비스(python-dbusmock)를 담는다.
+FROM debian:trixie-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential pkg-config ca-certificates curl \
+      libgtk-4-dev libgtk4-layer-shell-dev \
+      xvfb openbox xdotool x11-xserver-utils sway \
+      dbus python3-dbusmock \
+      fonts-nanum adwaita-icon-theme-legacy librsvg2-common \
+    && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
+
+ENV RUSTUP_HOME=/opt/rustup PATH=/opt/rustbin/bin:$PATH
+RUN curl -fsSL https://sh.rustup.rs | CARGO_HOME=/opt/rustbin sh -s -- -y --no-modify-path --profile minimal \
+      --default-toolchain 1.99.1 -c clippy -c rustfmt \
+    && useradd -m dev
+
+# rust-toolchain.toml의 다른 OS 타깃까지 내려받지 않게 툴체인을 고정한다.
+ENV CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target RUSTUP_TOOLCHAIN=1.99.1 LANG=C.UTF-8
+USER dev
+WORKDIR /src
