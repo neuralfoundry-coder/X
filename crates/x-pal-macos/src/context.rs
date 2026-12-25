@@ -635,6 +635,43 @@ pub(crate) fn on_main(f: Box<dyn FnOnce() + Send>) {
     unsafe { dispatch_async_f(&raw const _dispatch_main_q, ctx, run_boxed) };
 }
 
+/// 메인 런루프가 돌고 있는가. 셸 밖(시험, 명령줄)에서는 돌지 않아 메인 큐가 비워지지 않는다.
+fn main_loop_running() -> bool {
+    use core_foundation_sys::runloop::{CFRunLoopCopyCurrentMode, CFRunLoopGetMain};
+    // 이벤트를 처리하는 동안에는 모드가 없다. 한 번이라도 돌았으면 계속 도는 것으로 본다.
+    static SEEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    if SEEN.load(std::sync::atomic::Ordering::Relaxed) {
+        return true;
+    }
+    // SAFETY: 메인 런루프는 항상 있고 이 조회는 어느 스레드에서나 할 수 있다. Copy 규칙이라 해제한다.
+    unsafe {
+        let mode = CFRunLoopCopyCurrentMode(CFRunLoopGetMain());
+        if mode.is_null() {
+            return false;
+        }
+        core_foundation_sys::base::CFRelease(mode as *const c_void);
+    }
+    SEEN.store(true, std::sync::atomic::Ordering::Relaxed);
+    true
+}
+
+/// 메인 스레드가 이만큼 답하지 않으면 기다리지 않는다. 메인이 거꾸로 이쪽을 기다릴 때 서로 멈추지 않게 한다.
+const MAIN_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
+
+/// 메인 스레드에서 실행하고 결과를 기다린다. AppKit의 화면·상태 항목은 메인 스레드 전용이다.
+/// 시간 안에 못 받으면 `None`이고, 그때도 `f`는 나중에 실행된다. 메인 런루프가 없으면 여기서 실행한다.
+pub(crate) fn on_main_wait<R: Send + 'static>(f: impl FnOnce() -> R + Send + 'static) -> Option<R> {
+    // SAFETY: 인자 없는 조회.
+    if unsafe { libc::pthread_main_np() } != 0 || !main_loop_running() {
+        return Some(f());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    on_main(Box::new(move || {
+        let _ = tx.send(f());
+    }));
+    rx.recv_timeout(MAIN_WAIT).ok()
+}
+
 static WAITING: Mutex<Vec<Box<dyn FnOnce() + Send>>> = Mutex::new(Vec::new());
 /// NSEvent 감시자의 주소. 메인 스레드에서만 만들고 없앤다.
 static MONITOR: Mutex<usize> = Mutex::new(0);

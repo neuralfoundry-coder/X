@@ -213,8 +213,9 @@ memory = "percent"           # "percent" | "size"
 layout = "combined"          # "combined"(결합 위젯 하나) | "separate"
 order = ["cpu", "memory", "network"]   # 결합 위젯과 패널 안의 지표 순서. 메뉴바에서 X 항목들의 순서는 menubar.own.order
 
+# 위젯은 기본으로 모두 꺼져 있다. 메뉴바에는 X 아이콘 하나만 있고, 사용자가 켠 것만 나온다 (FR-MNB-001, 002)
 [monitor.widgets.cpu]
-enabled = true
+enabled = false
 style = "sparkline"          # "text" | "bar" | "sparkline"
 warn = 70                    # 색을 바꾸는 수준. 0이면 끔
 critical = 90

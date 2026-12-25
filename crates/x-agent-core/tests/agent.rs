@@ -989,10 +989,21 @@ async fn fr_win_045_radial_hotkey_opens_menu() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     let fake = Fake::new(Profile::Macos);
+    // 배터리에서는 주기가 두 배라 아래에서 기다리는 시간보다 길다.
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.on_ac = Some(true);
+    });
     let (a, _) = start(&fake, "collapse").await;
     settle().await;
     let timed = || a.manager().env().accounting.get("monitor").wakeups;
     let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    let cpu = || a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool());
+    run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
+    assert_eq!(cpu(), Some(true));
+    let idle = timed();
+    tokio::time::sleep(std::time::Duration::from_millis(2_600)).await;
+    assert!(timed() > idle, "켠 위젯은 읽는다");
     run("menubar.widgets.toggle", NONE()).await.unwrap();
     settle().await;
     let before = timed();
@@ -1002,7 +1013,7 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     run("monitor.runner.toggle", NONE()).await.unwrap();
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
-    assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(cpu(), Some(false));
     a.shutdown();
 }
 

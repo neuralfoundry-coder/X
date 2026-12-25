@@ -20,7 +20,7 @@ const QUIET: &str =
 type Module = Arc<dyn ModuleInstance>;
 
 async fn start(h: &Harness, cfg: &str) -> Module {
-    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    let m = MonitorModule.start(h.ctx("monitor", &common::with_widgets(cfg))).await.expect("start");
     *h.core.instance.lock() = Some(m.clone());
     m
 }

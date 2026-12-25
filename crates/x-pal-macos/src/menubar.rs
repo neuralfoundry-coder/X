@@ -1,7 +1,7 @@
 //! 메뉴바 항목: 공개 접근성 API (specs/03 §8, ADR-011).
 //!
-//! 할 수 있는 것은 읽기와 누르기뿐이다. macOS 27에서 다른 앱의 항목은 앱 창이 아니라 Window Server가 그리는
-//! 창 하나에 모여 있어, 숨기거나 옮기는 공개 방법이 없다. 그래서 이 백엔드는 메뉴바를 바꾸지 않고
+//! 읽기와 누르기는 모든 버전에서 같다. macOS 26에서는 구분선으로 숨긴다([`crate::menubar_divider`]). macOS 27에서 다른 앱의 항목은 앱 창이 아니라 Window Server가 그리는
+//! 창 하나에 모여 있어, 숨기거나 옮기는 공개 방법이 없다. 그래서 27에서는 메뉴바를 바꾸지 않고
 //! 복원할 상태도 만들지 않는다.
 
 use std::collections::HashMap;
@@ -15,12 +15,13 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use objc2_app_kit::NSWorkspace;
-use objc2_foundation::{NSArray, NSEdgeInsets, NSPoint, NSProcessInfo, NSRect, NSString};
+use objc2_foundation::{NSArray, NSEdgeInsets, NSProcessInfo, NSRect, NSString};
 use parking_lot::Mutex;
 use x_pal::menubar::*;
 use x_pal::{Capability, DisplayId, Displays as _, Listener, PalError, PalResult, Permission, Rect, Remedy};
 
 use crate::ffi::*;
+use crate::menubar_divider;
 use crate::windows::AxElem;
 use crate::ws;
 
@@ -30,6 +31,7 @@ const REORDER: &str = "pal.macos.menubar_reorder";
 const SPACING: &str = "pal.macos.menubar_spacing";
 const IMAGE: &str = "pal.macos.menubar_image";
 const POINTER: &str = "pal.macos.menubar_pointer";
+const POINTER_26: &str = "pal.macos.menubar_pointer_divider";
 const ACCESSIBILITY: &str = "pal.macos.menubar_accessibility";
 const SETTINGS_URL: &str = "x-apple.systempreferences:com.apple.ControlCenter-Settings.extension";
 
@@ -191,46 +193,97 @@ fn collect(apps: &[App]) -> Vec<Vec<Raw>> {
     out.into_iter().map(Mutex::into_inner).collect()
 }
 
-fn read_areas() -> Vec<BarArea> {
+/// NSScreen에서 읽은 화면 하나. AppKit 좌표다.
+#[derive(Clone, Copy)]
+struct Screen {
+    id: u32,
+    frame: NSRect,
+    visible: NSRect,
+    safe_top: f64,
+    left: NSRect,
+    right: NSRect,
+}
+
+/// 메인 스레드에서만 부른다. 첫 번째가 주 화면이다.
+fn read_screens() -> Vec<Screen> {
     autoreleasepool(|_| {
-        // SAFETY: +[NSScreen screens]는 NSArray<NSScreen>, +[NSEvent mouseLocation]은 NSPoint를 돌려준다.
-        let (screens, mouse): (Option<Retained<NSArray<AnyObject>>>, NSPoint) =
-            unsafe { (msg_send![class!(NSScreen), screens], msg_send![class!(NSEvent), mouseLocation]) };
-        let Some(screens) = screens else { return Vec::new() };
-        let Some(first) = screens.firstObject() else { return Vec::new() };
-        // SAFETY: NSScreen.frame은 NSRect.
-        let primary: NSRect = unsafe { msg_send![&*first, frame] };
-        let menu_end = ws::frontmost().and_then(|a| menu_end(a.pid));
+        // SAFETY: +[NSScreen screens]는 NSArray<NSScreen>를 돌려준다.
+        let screens: Option<Retained<NSArray<AnyObject>>> = unsafe { msg_send![class!(NSScreen), screens] };
         let key = NSString::from_str("NSScreenNumber");
-        screens
-            .iter()
-            .filter_map(|s| {
-                // SAFETY: NSScreen 메서드. 반환 타입은 헤더와 같다 (노치 관련은 macOS 12부터).
-                let (f, vf, inset, l, r, desc): (NSRect, NSRect, NSEdgeInsets, NSRect, NSRect, Retained<AnyObject>) = unsafe {
-                    (
-                        msg_send![&*s, frame],
-                        msg_send![&*s, visibleFrame],
-                        msg_send![&*s, safeAreaInsets],
-                        msg_send![&*s, auxiliaryTopLeftArea],
-                        msg_send![&*s, auxiliaryTopRightArea],
-                        msg_send![&*s, deviceDescription],
-                    )
-                };
-                // SAFETY: deviceDescription은 NSDictionary, 값은 NSNumber다.
-                let num: Option<Retained<AnyObject>> = unsafe { msg_send![&*desc, objectForKey: &*key] };
-                // SAFETY: NSNumber.unsignedIntValue.
-                let id: u32 = unsafe { msg_send![&*num?, unsignedIntValue] };
-                let mut a = area(primary.size.height, f, vf, inset.top, l, r);
-                a.display = DisplayId(id.to_string());
-                a.menu_end = menu_end.filter(|x| (a.frame.x..a.frame.x + a.frame.w).contains(x));
-                a.pointer = mouse.x >= f.origin.x
-                    && mouse.x < f.origin.x + f.size.width
-                    && mouse.y >= f.origin.y
-                    && mouse.y <= f.origin.y + f.size.height;
-                Some(a)
-            })
-            .collect()
+        let one = |s: Retained<AnyObject>| {
+            // SAFETY: NSScreen 메서드. 반환 타입은 헤더와 같다 (노치 관련은 macOS 12부터).
+            let (frame, visible, inset, left, right, desc): (
+                NSRect,
+                NSRect,
+                NSEdgeInsets,
+                NSRect,
+                NSRect,
+                Retained<AnyObject>,
+            ) = unsafe {
+                (
+                    msg_send![&*s, frame],
+                    msg_send![&*s, visibleFrame],
+                    msg_send![&*s, safeAreaInsets],
+                    msg_send![&*s, auxiliaryTopLeftArea],
+                    msg_send![&*s, auxiliaryTopRightArea],
+                    msg_send![&*s, deviceDescription],
+                )
+            };
+            // SAFETY: deviceDescription은 NSDictionary, 값은 NSNumber다.
+            let num: Option<Retained<AnyObject>> = unsafe { msg_send![&*desc, objectForKey: &*key] };
+            // SAFETY: NSNumber.unsignedIntValue.
+            let id: u32 = unsafe { msg_send![&*num?, unsignedIntValue] };
+            Some(Screen { id, frame, visible, safe_top: inset.top, left, right })
+        };
+        screens.map(|a| a.iter().filter_map(one).collect()).unwrap_or_default()
     })
+}
+
+/// 메인이 바쁘면 마지막으로 읽은 값을 쓴다.
+fn screens() -> Vec<Screen> {
+    static LAST: Mutex<Vec<Screen>> = Mutex::new(Vec::new());
+    match crate::context::on_main_wait(read_screens) {
+        Some(s) => {
+            *LAST.lock() = s.clone();
+            s
+        }
+        None => LAST.lock().clone(),
+    }
+}
+
+/// 포인터 위치 (전역 왼쪽 위 원점). 어느 스레드에서나 부를 수 있다.
+fn pointer() -> Option<CGPoint> {
+    // SAFETY: NULL 소스는 허용된다. Create 규칙이라 해제한다.
+    unsafe {
+        let e = CGEventCreate(std::ptr::null_mut());
+        if e.is_null() {
+            return None;
+        }
+        let at = CGEventGetLocation(e);
+        core_foundation_sys::base::CFRelease(e);
+        Some(at)
+    }
+}
+
+fn read_areas() -> Vec<BarArea> {
+    let screens = screens();
+    let Some(primary_h) = screens.first().map(|s| s.frame.size.height) else { return Vec::new() };
+    let menu_end = ws::frontmost().and_then(|a| menu_end(a.pid));
+    let mouse = pointer();
+    screens
+        .iter()
+        .map(|s| {
+            let f = s.frame;
+            let mut a = area(primary_h, f, s.visible, s.safe_top, s.left, s.right);
+            a.display = DisplayId(s.id.to_string());
+            a.menu_end = menu_end.filter(|x| (a.frame.x..a.frame.x + a.frame.w).contains(x));
+            let top = primary_h - (f.origin.y + f.size.height);
+            a.pointer = mouse.is_some_and(|m| {
+                (f.origin.x..f.origin.x + f.size.width).contains(&m.x) && (top..top + f.size.height).contains(&m.y)
+            });
+            a
+        })
+        .collect()
 }
 
 /// 화면 하나의 메뉴바 영역. AppKit 좌표(왼쪽 아래 원점)를 전역 왼쪽 위 원점으로 바꾼다.
@@ -308,7 +361,15 @@ fn synth_click(at: &Rect, button: ClickButton) -> PalResult<()> {
 #[derive(Default)]
 pub struct MacMenuBar;
 
+fn divides() -> bool {
+    menubar_divider::supported(os_version().0)
+}
+
 impl MacMenuBar {
+    fn items(&self) -> PalResult<Vec<BarItem>> {
+        Ok(self.read()?.into_iter().map(|(i, _)| i).collect())
+    }
+
     fn read(&self) -> PalResult<Vec<(BarItem, AxElem)>> {
         if !trusted() {
             return Err(PalError::Blocked {
@@ -352,19 +413,24 @@ impl MenuBarItems for MacMenuBar {
         let (os_version, os_build) = os_version();
         let ok = trusted();
         let clicks = vec![ClickButton::Left, ClickButton::Right, ClickButton::AltLeft];
+        let divides = divides();
         Backend {
-            id: ID.into(),
+            id: if divides { menubar_divider::ID } else { ID }.into(),
             os_version,
             os_build,
             caps: BarCaps {
-                hide: Capability::unsupported(HIDE),
+                hide: match (divides, ok) {
+                    (true, true) => Capability::available(),
+                    (true, false) => need_ax(),
+                    _ => Capability::unsupported(HIDE),
+                },
                 enumerate: if ok { Capability::available() } else { need_ax() },
                 reorder: Capability::unsupported(REORDER),
                 activate: if ok { Capability::Available(clicks) } else { need_ax() },
                 image: Capability::unsupported(IMAGE),
                 decorate: Capability::available(),
                 spacing: Capability::unsupported(SPACING),
-                pointer: Capability::unsupported(POINTER),
+                pointer: Capability::unsupported(if divides { POINTER_26 } else { POINTER }),
             },
             volatile: true,
             private_api: false,
@@ -378,17 +444,30 @@ impl MenuBarItems for MacMenuBar {
     }
 
     fn snapshot(&self) -> PalResult<BarSnapshot> {
-        let items = self.read()?.into_iter().map(|(i, _)| i).collect();
-        Ok(BarSnapshot { items, divider: false, always_divider: false })
+        let mut items = self.items()?;
+        if !divides() {
+            return Ok(BarSnapshot { items, divider: false, always_divider: false });
+        }
+        let m = menubar_divider::marks()?;
+        for i in &mut items {
+            i.zone = m.zone(&i.frame);
+        }
+        Ok(BarSnapshot { items, divider: m.divider.is_some(), always_divider: m.always.is_some() })
     }
 
-    fn apply(&self, _: &BarPlan) -> PalResult<()> {
-        Err(PalError::unsupported(HIDE))
+    fn apply(&self, plan: &BarPlan) -> PalResult<()> {
+        if !divides() {
+            return Err(PalError::unsupported(HIDE));
+        }
+        if plan.layout.is_some() {
+            return Err(PalError::unsupported(REORDER));
+        }
+        menubar_divider::apply(plan, || self.items())
     }
 
-    /// 이 백엔드는 메뉴바를 바꾸지 않으므로 되돌릴 것이 없다.
+    /// 27에서는 메뉴바를 바꾸지 않으므로 되돌릴 것이 없다.
     fn restore(&self, _: &BarOriginal) -> PalResult<()> {
-        Ok(())
+        if divides() { menubar_divider::restore() } else { Ok(()) }
     }
 
     fn activate(&self, key: &ItemKey, button: ClickButton) -> PalResult<()> {
@@ -428,8 +507,24 @@ impl MenuBarItems for MacMenuBar {
 
     /// 앱 실행·종료와 공간·화면 변경만 듣는다. 이미 떠 있는 앱이 항목을 더하면 다음 조회 때 보인다
     /// (알려 주는 공개 알림이 없고, 주기 조회는 하지 않는다).
+    ///
+    /// 듣는 쪽은 메뉴바 모듈 하나다. OS 관찰자는 한 번만 붙이고 받는 쪽을 바꿔 끼워, 모듈을 껐다 켜도 쌓이지 않는다.
     fn watch(&self, f: Listener<BarEvent>) {
-        let f: Arc<dyn Fn(BarEvent) + Send + Sync> = Arc::from(f);
+        static CURRENT: Mutex<Option<menubar_divider::Emit>> = Mutex::new(None);
+        static ONCE: std::sync::Once = std::sync::Once::new();
+        *CURRENT.lock() = Some(Arc::from(f));
+        let mut first = false;
+        ONCE.call_once(|| first = true);
+        if !first {
+            return;
+        }
+        let f: menubar_divider::Emit = Arc::new(|e| {
+            let to = CURRENT.lock().clone();
+            if let Some(to) = to {
+                to(e);
+            }
+        });
+        menubar_divider::listen(f.clone());
         for (name, late) in [
             ("NSWorkspaceDidLaunchApplicationNotification", true),
             ("NSWorkspaceDidTerminateApplicationNotification", false),
@@ -458,7 +553,7 @@ impl MenuBarItems for MacMenuBar {
 
 #[cfg(test)]
 mod tests {
-    use objc2_foundation::NSSize;
+    use objc2_foundation::{NSPoint, NSSize};
 
     use super::*;
 
@@ -500,8 +595,11 @@ mod tests {
         let m = MacMenuBar;
         let b = m.backend();
         assert!(b.os_version[0] >= 12 && !b.os_build.is_empty() && !b.private_api);
-        assert!(!b.caps.hide.is_available() && !b.caps.reorder.is_available());
-        assert!(m.apply(&BarPlan::default()).is_err());
+        assert!(!b.caps.reorder.is_available());
+        if !divides() {
+            assert!(!b.caps.hide.is_available());
+            assert!(m.apply(&BarPlan::default()).is_err());
+        }
         let t = std::time::Instant::now();
         match m.snapshot() {
             Ok(s) => {
@@ -534,6 +632,7 @@ mod tests {
             SPACING,
             IMAGE,
             POINTER,
+            POINTER_26,
             ACCESSIBILITY,
             "pal.macos.menubar_locked",
             "pal.macos.menubar_offscreen_click",

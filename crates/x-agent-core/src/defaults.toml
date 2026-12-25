@@ -248,19 +248,19 @@ layout = "combined"           # "combined" | "separate"
 order = ["cpu", "memory", "network"]
 
 [monitor.widgets.cpu]
-enabled = true
+enabled = false
 style = "sparkline"           # "text" | "bar" | "sparkline"
 warn = 70
 critical = 90
 
 [monitor.widgets.memory]
-enabled = true
+enabled = false
 style = "bar"
 warn = 80
 critical = 90
 
 [monitor.widgets.network]
-enabled = true
+enabled = false
 style = "text"
 warn = 0
 critical = 0

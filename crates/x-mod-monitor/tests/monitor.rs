@@ -14,7 +14,7 @@ use x_pal_fake::Call;
 const SEPARATE: &str = "[widgets]\nlayout = \"separate\"\n";
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    let m = MonitorModule.start(h.ctx("monitor", &common::with_widgets(cfg))).await.expect("start");
     *h.core.instance.lock() = Some(m.clone());
     m
 }
@@ -54,7 +54,8 @@ fn manifest_strings_and_load_policy() {
     let quit = m.commands.iter().find(|c| c.id.as_str() == "monitor.process.force-quit").unwrap();
     assert_eq!(quit.risk, x_core::Risk::Confirm);
     let LoadPolicy::EagerIf(f) = m.load else { panic!("EagerIf") };
-    assert!(f(&toml::Value::Table(Default::default())));
+    assert!(!f(&toml::Value::Table(Default::default())), "기본값은 위젯이 모두 꺼져 있다");
+    assert!(f(&toml::from_str(&common::with_widgets("")).unwrap()));
     let off: toml::Value = toml::from_str(NO_WIDGETS).unwrap();
     assert!(!f(&off));
 }
