@@ -23,6 +23,11 @@ pub enum CoreEvent {
         origin: String,
         ok: bool,
     },
+    /// 사용자 쪽 표면(규칙과 코어 내부가 아닌 곳)의 호출이 실제로 실행한 커맨드.
+    /// 프리셋, 매크로, 반복은 풀어서 하나씩 알린다 (FR-CTX-067).
+    UserChanged {
+        command: String,
+    },
     /// 누르고 있는 동안 유지하는 호출(단축키, `mode = "hold"` 버튼)의 키를 뗐다 (FR-INP-052).
     CommandReleased {
         command: String,
