@@ -3,7 +3,7 @@ import Foundation
 
 struct OptionVm: Codable, Hashable { var value: String; var label: String; var detail: [String] }
 
-struct FieldVm: Codable, Hashable, Identifiable {
+struct ArchiveFieldVm: Codable, Hashable, Identifiable {
     var id: String
     var kind: String
     var label: String
@@ -12,7 +12,7 @@ struct FieldVm: Codable, Hashable, Identifiable {
     var live: Bool
 }
 
-struct ButtonVm: Codable, Hashable, Identifiable { var id: String; var label: String; var `default`: Bool; var cancel: Bool }
+struct ArchiveButtonVm: Codable, Hashable, Identifiable { var id: String; var label: String; var `default`: Bool; var cancel: Bool }
 
 struct DialogVm: Codable {
     var id: UInt64
@@ -20,8 +20,8 @@ struct DialogVm: Codable {
     var title: String
     var message: String
     var error: String
-    var fields: [FieldVm]
-    var buttons: [ButtonVm]
+    var fields: [ArchiveFieldVm]
+    var buttons: [ArchiveButtonVm]
 }
 
 struct PickVm: Codable {

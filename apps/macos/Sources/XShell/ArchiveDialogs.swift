@@ -46,7 +46,7 @@ private struct DialogView: View {
     @ObservedObject var model: DialogModel
     let send: (String) -> Void
 
-    private func bind(_ f: FieldVm) -> Binding<String> {
+    private func bind(_ f: ArchiveFieldVm) -> Binding<String> {
         Binding(get: { model.values[f.id] ?? "" }, set: {
             guard model.values[f.id] != $0 else { return }
             model.values[f.id] = $0
@@ -87,7 +87,7 @@ private struct DialogView: View {
         VStack(alignment: .leading, spacing: Tokens.space2) { ForEach(model.vm.fields) { field($0) } }
     }
 
-    @ViewBuilder private func field(_ f: FieldVm) -> some View {
+    @ViewBuilder private func field(_ f: ArchiveFieldVm) -> some View {
         switch f.kind {
         case "secure": LabeledContent(f.label) { SecureField("", text: bind(f)).accessibilityLabel(f.label) }
         case "text": LabeledContent(f.label) { TextField("", text: bind(f)).accessibilityLabel(f.label) }
