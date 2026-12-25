@@ -18,6 +18,8 @@ mod notifications;
 mod peripherals;
 mod selection;
 
+pub use menubar::BarWorld;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -109,6 +111,7 @@ pub struct World {
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
+    pub menubar: BarWorld,
 }
 
 /// 가짜 PAL. `Arc<Fake>`를 그대로 각 트레이트 객체로 쓴다.

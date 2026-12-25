@@ -2605,6 +2605,7 @@ dependencies = [
  "toml",
  "tracing",
  "x-core",
+ "x-hangul",
  "x-i18n",
  "x-pal",
  "x-pal-fake",
