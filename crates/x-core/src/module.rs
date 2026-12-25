@@ -264,10 +264,16 @@ impl Localizer {
     pub fn text(&self, key: &str) -> String {
         self.catalog.text(self.lang(), key)
     }
-    /// 모든 언어로 렌더링 (검색 색인용, FR-CMD/NFR-I18N-005).
+    /// 검색 색인에 넣을 이름: 화면 언어와 기본 두 언어 (NFR-I18N-005). 쓰지 않는 언어까지 넣으면 뜻밖의
+    /// 결과가 끼어들어 순위가 흐트러지고, 그 사전도 모두 읽게 된다.
     pub fn all_langs(&self, t: &LocalizedText) -> Vec<String> {
-        let mut v: Vec<String> = Lang::SUPPORTED.iter().map(|l| self.catalog.render(*l, t)).collect();
-        v.dedup();
+        let mut v: Vec<String> = Vec::new();
+        for l in [Lang::Ko, Lang::En, self.lang()] {
+            let s = self.catalog.render(l, t);
+            if !v.contains(&s) {
+                v.push(s);
+            }
+        }
         v
     }
 }
