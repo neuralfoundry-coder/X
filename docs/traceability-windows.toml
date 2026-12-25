@@ -50,7 +50,7 @@ tests = ["argument_candidates_come_from_signal_fr_lau_007", "command_with_requir
 ["FR-LAU-008"]
 status = "implemented"
 device = false
-tests = ["snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
+tests = ["snippet_view_searches_previews_and_pastes_fr_lau_090_008_009", "fr_lau_008_every_sub_view_opens_by_command"]
 note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-LAU-009"]
@@ -211,10 +211,10 @@ tests = ["providers_are_sources_fr_lau_047_011", "silent_provider_is_dropped_and
 note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-LAU-048"]
-status = "partial"
+status = "implemented"
 device = false
-tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048"]
-note = "공통 부분이 끝나지 않았다. ext.* 소스의 응답 시한과 순서는 구현함. 확장 호스트가 없어 확장의 검색 소스와 목록 뷰는 없다. Windows 쪽은 타입 검사만 했다"
+tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048", "fr_lau_048_extension_list_view_in_the_palette", "fr_lau_048_extension_results_in_root_search", "fr_lau_048_live_extension_view_forwards_queries", "fr_lau_048_abandoned_searches_leave_no_orphans", "fr_lau_048_hidden_characters_never_reach_the_screen"]
+note = "직접 넣은 확장의 커맨드, 검색 소스, 목록·상세 화면이 된다. 폼·격자 화면과 네트워크 등 나머지 능력, 스토어는 docs/10 §1.1대로 아직 없다. Windows에서 실행하지 못했다"
 
 ["FR-LAU-049"]
 status = "implemented"
@@ -3532,10 +3532,10 @@ tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_034_045_control_api"]
 note = "X의 CLI인지는 실행 파일 경로로만 확인하고 서명은 보지 않는다. 타입 검사만 했다"
 
 ["FR-CMD-044"]
-status = "partial"
+status = "implemented"
 device = false
-tests = ["fr_cmd_044_extensions_declare_then_ask"]
-note = "공통 부분이 끝나지 않았다. 선언과 허용 검사는 있다. 부르는 쪽인 확장 호스트가 아직 없다. Windows 쪽은 타입 검사만 했다"
+tests = ["fr_cmd_044_extensions_declare_then_ask", "fr_cmd_044_extension_trust_never_covers_paths_urls_or_risk", "fr_cmd_044_extension_calls_only_what_was_allowed", "fr_cmd_044_risky_commands_ask_and_core_commands_are_closed", "fr_cmd_044_covered_or_stale_prompts_never_allow", "fr_cmd_044_extensions_wait_their_turn_without_blocking_others", "fr_cmd_044_commands_that_touch_files_always_ask", "fr_cmd_044_consent_is_bound_to_the_exact_files", "fr_cmd_044_old_consent_records_need_a_new_consent", "fr_cmd_044_huge_and_repeated_writes_do_not_hang", "fr_cmd_044_only_the_agreed_bytes_run", "fr_cmd_044_memory_limit_covers_every_memory", "fr_cmd_044_a_request_too_large_to_send_fails_at_once", "fr_cmd_044_endless_requests_are_cut_off", "fr_cmd_044_closed_and_failed_instances_free_their_slots", "fr_cmd_044_extensions_run_in_a_sandboxed_process"]
+note = "확장 호스트와 확인 절차는 세 OS가 함께 쓴다. 격리는 이 OS의 수단으로 하고, 격리되지 않으면 확장을 받지 않는다. Windows에서 실행하지 못했다"
 
 ["FR-CMD-050"]
 status = "partial"
