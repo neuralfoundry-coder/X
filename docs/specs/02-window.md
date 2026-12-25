@@ -199,7 +199,7 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 [window]
 gap = 0                          # 창 사이 간격. 정수 0–64 (논리 픽셀)
 gap_outer = 0                    # 화면 가장자리 간격. 0–64. 생략하면 gap과 같다
-ignore = ["com.example.game"]    # 제외할 앱 식별자 목록
+ignore = []                   # 제외할 앱 식별자 목록. 예: ["com.example.game"]
 
 [window.snap]
 cycle = ["1/2", "2/3", "1/3"]    # 순환할 크기. 1/4–3/4 사이 분수, 최대 5개. 빈 배열이면 순환 안 함

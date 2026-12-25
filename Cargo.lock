@@ -4347,6 +4347,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
+ "criterion",
  "parking_lot",
  "proptest",
  "serde",
@@ -4667,6 +4668,7 @@ name = "x-mod-window"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "criterion",
  "parking_lot",
  "proptest",
  "serde",
@@ -4687,6 +4689,7 @@ name = "x-pal"
 version = "0.1.0"
 dependencies = [
  "arc-swap",
+ "criterion",
  "proptest",
  "rtrb",
  "serde",

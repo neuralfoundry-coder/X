@@ -220,7 +220,7 @@ warn = 70                    # 색을 바꾸는 수준. 0이면 끔
 critical = 90
 
 [monitor.network]
-exclude_interfaces = ["utun*"]   # 합계에서 뺄 인터페이스
+exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]   # 합계에서 뺄 인터페이스
 
 [monitor.history]
 enabled = true

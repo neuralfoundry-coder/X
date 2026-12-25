@@ -23,9 +23,14 @@ parking_lot.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+criterion = { version = "0.8", default-features = false }
 x-pal-fake.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
 proptest.workspace = true
+
+[[bench]]
+name = "budget"
+harness = false
 
 [lints]
 workspace = true

@@ -32,6 +32,7 @@ mod rows;
 mod scripts;
 mod settings_ui;
 mod setup;
+pub mod shell_calc;
 mod status;
 
 use std::sync::Arc;
@@ -165,6 +166,38 @@ pub const PROTECTED_KEYS: &[&str] = &[
     "settings.update",
 ];
 
+fn config_store(dirs: Dirs, os_key: &str) -> ConfigStore {
+    ConfigStore::new(dirs, default_config(), os_key)
+        .with_ranges(config_ranges())
+        .with_open_prefixes(&[
+            "input.scheme",
+            "input.scheme_enabled",
+            "input.exceptions",
+            "input.default.buttons",
+            "input.default.gesture",
+            "input.default.scroll.modifier",
+            "input.default.pointer.curve",
+            "window.quirk",
+            "window.zone_set",
+            "window.rule",
+            "monitor.alerts",
+            "settings.diagnostics.module_log_levels",
+            "capture.upload",
+            "power.charge.schedule",
+            "context.settle",
+            "menubar.items",
+            "menubar.appearance.tint",
+            "menubar.appearance.item_spacing",
+        ])
+        .with_protected(PROTECTED_KEYS)
+        .with_choices(settings_ui::choices(&default_config()))
+}
+
+/// 공개하는 설정 JSON Schema (09 §2.3). `cargo xtask schema`가 `docs/config.schema.json`과 대조한다.
+pub fn config_schema() -> serde_json::Value {
+    config_store(Dirs::with_root("/"), "macos").schema_json()
+}
+
 /// 숫자 범위 (각 명세 §6).
 pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
     [
@@ -284,31 +317,7 @@ impl Agent {
         let launch = launch::on_start(&dirs.data, &dirs.safe_mode_marker());
         let os = opts.platform.os;
 
-        let config = Arc::new(
-            ConfigStore::new(dirs.clone(), default_config(), os.config_key())
-                .with_ranges(config_ranges())
-                .with_open_prefixes(&[
-                    "input.scheme",
-                    "input.scheme_enabled",
-                    "input.exceptions",
-                    "input.default.buttons",
-                    "input.default.gesture",
-                    "input.default.scroll.modifier",
-                    "input.default.pointer.curve",
-                    "window.quirk",
-                    "window.zone_set",
-                    "window.rule",
-                    "monitor.alerts",
-                    "settings.diagnostics.module_log_levels",
-                    "capture.upload",
-                    "power.charge.schedule",
-                    "context.settle",
-                    "menubar.items",
-                    "menubar.appearance.tint",
-                    "menubar.appearance.item_spacing",
-                ])
-                .with_protected(PROTECTED_KEYS),
-        );
+        let config = Arc::new(config_store(dirs.clone(), os.config_key()));
         config.reload();
         let lang_setting =
             config.get("settings.language").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();

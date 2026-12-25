@@ -271,9 +271,19 @@ fn table(version: u32, issued_at: i64, max: [u32; 3]) -> x_pal::compat::CompatTa
     t
 }
 
+/// 업데이트 화면의 호환 표 구획: 마지막 확인, 꺼진 기능.
+async fn compat_rows(r: &Rig) -> [String; 2] {
+    let p = r.page("updates").await;
+    let s = p.sections.iter().find(|s| s.title == "호환 표").expect("호환 표 구획");
+    [0, 1].map(|i| match &s.rows[i].control {
+        ControlVm::Info { value } => value.clone(),
+        c => panic!("{c:?}"),
+    })
+}
+
 /// FR-WIN-080, FR-MNB-084, FR-SET-056: 서명된 호환 표만 받아 적용하고, 오래되거나 위조된 표는 버린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn fr_win_080_signed_compat_table_client() {
+async fn fr_win_080_fr_set_090_signed_compat_table_client() {
     let m = MockServer::start(now());
     let fake = Fake::new(Profile::Macos);
     fake.with(|w| w.host.gated = vec![gated("26C1")]);
@@ -282,6 +292,8 @@ async fn fr_win_080_signed_compat_table_client() {
     let allowed = |r: &Rig| r.fake.with(|w| w.host.allowed["macos-thermal"]);
     let quirks = |r: &Rig| r.a.signal("compat.window.quirks").unwrap();
     assert!(!allowed(&r), "내장 표에 없는 OS다");
+    let [checked, off] = compat_rows(&r).await;
+    assert!(checked == "앱에 들어 있는 표를 쓰는 중" && off.starts_with("센서 읽기"), "{checked} {off}");
 
     trust(&r.a, &m);
     r.a.cloud().compat.trust_test_key(m.state.lock().update_key.verifying_key());
@@ -289,6 +301,9 @@ async fn fr_win_080_signed_compat_table_client() {
     r.a.refresh_compat().await;
     assert!(allowed(&r), "새 표가 범위를 넓혔다");
     assert!(quirks(&r)["com.example.slow"].is_array());
+    // FR-SET-090: 업데이트 화면에 마지막 확인과 꺼진 기능이 보인다.
+    let [checked, off] = compat_rows(&r).await;
+    assert!(checked != "앱에 들어 있는 표를 쓰는 중" && off == "없음", "{checked} {off}");
     assert_eq!(r.a.signal("compat.menubar.table").unwrap()["version"], json!(2));
     assert!(m.state.lock().log.iter().all(|(p, b)| p == "/v1/compat" && b.is_empty()), "보내는 것이 없다");
 

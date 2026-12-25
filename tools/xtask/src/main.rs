@@ -15,6 +15,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+mod schema;
 mod trace;
 
 use anyhow::{Context, Result, bail};
@@ -57,6 +58,7 @@ fn main() -> Result<()> {
         "tokens" => tokens(),
         "check-deps" => check_deps(),
         "trace" => trace::run(&root(), args.iter().any(|a| a == "--check")),
+        "schema" => schema::run(&root(), args.iter().any(|a| a == "--check")),
         "bindings" => bindings(),
         "build-macos" => build_macos(),
         "bundle" => bundle(),
@@ -71,7 +73,7 @@ fn main() -> Result<()> {
         }
         _ => {
             eprintln!(
-                "사용법: cargo xtask <tokens|check-deps|trace|bindings|build-macos|bundle|sign|notarize|install|dist>"
+                "사용법: cargo xtask <tokens|check-deps|trace|schema|bindings|build-macos|bundle|sign|notarize|install|dist>"
             );
             Ok(())
         }

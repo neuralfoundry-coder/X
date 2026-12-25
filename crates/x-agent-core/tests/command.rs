@@ -669,7 +669,13 @@ async fn fr_cmd_061_065_tiles_and_automation_line() {
     let has = |vm: &PanelVm| vm.tiles.iter().any(|t| t.id == "power.awake");
     assert!(has(&r.rec.panel_vm()));
     let _ = r.run("window.snap.maximize", json!({}), Origin::Rule("회의".into())).await;
-    settle().await;
+    // 기록은 백그라운드에서 쓴다. 느린 기계에서도 보일 때까지 기다린다.
+    for _ in 0..20 {
+        settle().await;
+        if !r.rec.panel_vm().automation.is_empty() {
+            break;
+        }
+    }
     let line = r.rec.panel_vm().automation;
     assert!(line.contains("최대화"), "{line}");
     r.a.on_shell_intent(json!({"intent": "set_module_enabled", "module": "power", "enabled": false})).await;

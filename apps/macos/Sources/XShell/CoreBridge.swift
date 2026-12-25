@@ -47,5 +47,10 @@ final class CoreBridge {
     func settings(_ intent: [String: Any]) { core?.settingsIntent(json: VM.json(intent)) }
     /// 모듈이 띄운 화면의 입력을 그 모듈에 돌려준다.
     func moduleIntent(_ module: String, surface: String, json: String) { core?.moduleIntent(module: module, surface: surface, json: json) }
+    /// 화면을 그릴 때 바로 필요한 순수 계산. 위치를 정하는 규칙은 코어에만 둔다.
+    static func calc(_ op: String, _ input: [String: Any]) -> [String: Any]? {
+        let out = shellCalc(op: op, json: VM.json(input))
+        return (try? JSONSerialization.jsonObject(with: Data(out.utf8))) as? [String: Any]
+    }
     func panel(visible: Bool) { core?.panel(visible: visible) }
 }

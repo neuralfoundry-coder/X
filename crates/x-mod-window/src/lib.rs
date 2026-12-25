@@ -17,6 +17,7 @@ pub mod commands;
 pub mod config;
 mod drag;
 pub mod geom;
+pub mod grid_edit;
 pub mod layout;
 mod radial;
 mod rules;

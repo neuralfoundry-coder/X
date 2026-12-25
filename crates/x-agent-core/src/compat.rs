@@ -22,6 +22,8 @@ const KEY: &str = "compat:";
 /// 서명된 원문. 꺼낼 때마다 서명을 다시 확인한다.
 const RAW: &str = "compat_raw";
 const ISSUED: &str = "compat_issued";
+/// 마지막으로 서버의 표를 확인한 때.
+const CHECKED: &str = "compat_checked";
 /// 백엔드 → 확인한 OS 빌드.
 const FORCED: &str = "compat_forced";
 const AUTO: &str = "settings.update.compat_table";
@@ -101,6 +103,7 @@ pub async fn refresh(a: &Arc<Agent>) {
     match got {
         Ok(Ok((t, raw))) => {
             a.db.set("settings", ISSUED, json!(t.issued_at));
+            a.db.set("settings", CHECKED, json!(x_core::unix_now()));
             if a.db.get("settings", RAW) != Some(json!(raw)) {
                 a.db.set("settings", RAW, json!(raw));
                 reapply(a).await;
@@ -109,6 +112,24 @@ pub async fn refresh(a: &Arc<Agent>) {
         Ok(Err(e)) => tracing::info!(error = %e.key(), "호환 표를 받지 못함"),
         Err(_) => {}
     }
+}
+
+/// 업데이트 화면의 구획: 표를 마지막으로 확인한 때와 지금 OS 빌드에서 꺼져 있는 백엔드 (FR-SET-090).
+pub fn update_section(a: &Agent) -> SettingSectionVm {
+    let t = |k: &str| a.localizer.text(k);
+    let checked = a.db.get("settings", CHECKED).and_then(|v| v.as_i64());
+    let when = checked.map_or_else(|| t("settings.compat.builtin"), |ts| crate::data::ago(a, ts));
+    let (table, forced) = (table(a), forced(a));
+    let off: Vec<_> = gated(a)
+        .into_iter()
+        .filter(|b| !table.verified(b.id, b.os_version, &b.os_build) && forced.get(b.id) != Some(&b.os_build))
+        .map(|b| t(&format!("settings.compat.{}", b.id)))
+        .collect();
+    let off = if off.is_empty() { t("settings.compat.none_off") } else { off.join(", ") };
+    section(
+        t("settings.compat.table"),
+        vec![info(t("settings.compat.checked"), when), info(t("settings.compat.off"), off)],
+    )
 }
 
 /// 이 모듈의 백엔드 중 확인되지 않은 것 (FR-SET-056). 모두 확인됐으면 구획이 없다.

@@ -515,114 +515,77 @@ final class RadialController {
 
 // ───────────────────────────── 격자 편집기 ─────────────────────────────
 
-/// 칸 단위 영역. 편집 중 상태이고 저장할 때 코어가 검증한다.
-private struct Cells: Equatable {
-    var c: Int, r: Int, w: Int, h: Int
-}
-
+/// 편집 규칙은 코어의 `grid_edit`에 있다. 셸은 마우스 좌표를 넘기고 받은 사각형을 그린다 (FR-WIN-061).
 private final class GridView: NSView {
-    var columns = 1 { didSet { clip() } }
-    var rows = 1 { didSet { clip() } }
-    var gap: CGFloat = 0 { didSet { needsDisplay = true } }
-    var outer: CGFloat = 0 { didSet { needsDisplay = true } }
-    var zones: [Cells] = [] { didSet { needsDisplay = true; onChange?() } }
-    var selected: Int? { didSet { needsDisplay = true; onChange?() } }
+    /// 코어가 준 편집 상태 그대로. 셸은 칸 수와 간격만 바꾼다.
+    private var editor: [String: Any]
+    private var cells: [NSRect] = []
+    private var zoneRects: [NSRect] = []
     var onChange: (() -> Void)?
 
-    private struct Edges { var left = false, right = false, top = false, bottom = false }
-    private enum Drag { case none, new(c: Int, r: Int, at: NSPoint, on: Int?), edge(Int, Edges) }
-    private var drag = Drag.none
+    var zones: [[Int]] { editor["zones"] as? [[Int]] ?? [] }
+    var selected: Int? { editor["selected"] as? Int }
+    var columns: Int { editor["columns"] as? Int ?? 1 }
+    var rows: Int { editor["rows"] as? Int ?? 1 }
+
+    init(frame: NSRect, vm: GridEditorVm) {
+        editor = [
+            "columns": vm.columns, "rows": vm.rows, "gap": vm.gap, "gap_outer": vm.gapOuter,
+            "handle": Double(Tokens.gridEditorHandle), "slop": Double(Tokens.space1), "zones": vm.zones.filter { $0.count == 4 },
+        ]
+        super.init(frame: frame)
+        send("layout")
+    }
+    required init?(coder: NSCoder) { fatalError() }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    override func setFrameSize(_ s: NSSize) {
+        super.setFrameSize(s)
+        send("layout")
+    }
 
-    /// 격자가 줄면 밖으로 나간 부분을 자른다.
-    private func clip() {
-        zones = zones.compactMap { z in
-            guard z.c < columns, z.r < rows else { return nil }
-            return Cells(c: z.c, r: z.r, w: min(z.w, columns - z.c), h: min(z.h, rows - z.r))
+    /// 칸 수(`columns`, `rows`)나 간격(`gap`, `gap_outer`)을 바꾼다.
+    func set(_ key: String, _ v: Int) {
+        editor[key] = v
+        send("layout")
+    }
+
+    private func send(_ event: String, at p: NSPoint = .zero) {
+        editor["width"] = Int(bounds.width)
+        editor["height"] = Int(bounds.height)
+        let input: [String: Any] = ["editor": editor, "event": event, "x": Double(p.x), "y": Double(p.y)]
+        guard let out = CoreBridge.calc("grid", input), let e = out["editor"] as? [String: Any] else { return }
+        editor = e
+        let rects = { (k: String) in
+            (out[k] as? [[Double]] ?? []).filter { $0.count == 4 }.map { NSRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
         }
-        if let s = selected, s >= zones.count { selected = nil }
-    }
-
-    func rect(_ z: (c: Int, r: Int, w: Int, h: Int)) -> NSRect {
-        let a = bounds.insetBy(dx: outer, dy: outer)
-        let cw = (a.width - gap * CGFloat(columns - 1)) / CGFloat(columns)
-        let ch = (a.height - gap * CGFloat(rows - 1)) / CGFloat(rows)
-        return NSRect(x: a.minX + CGFloat(z.c) * (cw + gap), y: a.minY + CGFloat(z.r) * (ch + gap),
-                      width: cw * CGFloat(z.w) + gap * CGFloat(z.w - 1), height: ch * CGFloat(z.h) + gap * CGFloat(z.h - 1))
-    }
-    private func rect(_ z: Cells) -> NSRect { rect((z.c, z.r, z.w, z.h)) }
-
-    private func cell(_ p: NSPoint) -> (Int, Int) {
-        let c = Int(p.x / max(bounds.width, 1) * CGFloat(columns)), r = Int(p.y / max(bounds.height, 1) * CGFloat(rows))
-        return (min(max(c, 0), columns - 1), min(max(r, 0), rows - 1))
-    }
-
-    private func edges(at p: NSPoint) -> (Int, Edges)? {
-        let h = Tokens.gridEditorHandle
-        for (i, z) in zones.enumerated().reversed() {
-            let f = rect(z)
-            guard f.insetBy(dx: -h, dy: -h).contains(p) else { continue }
-            let e = Edges(left: abs(p.x - f.minX) <= h, right: abs(p.x - f.maxX) <= h, top: abs(p.y - f.minY) <= h, bottom: abs(p.y - f.maxY) <= h)
-            if e.left || e.right || e.top || e.bottom { return (i, e) }
-        }
-        return nil
+        cells = rects("cells")
+        zoneRects = rects("zones")
+        needsDisplay = true
+        onChange?()
     }
 
     override func mouseDown(with e: NSEvent) {
         window?.makeFirstResponder(self)
-        let p = convert(e.locationInWindow, from: nil)
-        if let (i, side) = edges(at: p) { selected = i; drag = .edge(i, side); return }
-        let on = zones.lastIndex { rect($0).contains(p) }
-        selected = on
-        let (c, r) = cell(p)
-        drag = .new(c: c, r: r, at: p, on: on)
+        send("press", at: convert(e.locationInWindow, from: nil))
     }
-
-    override func mouseDragged(with e: NSEvent) {
-        let p = convert(e.locationInWindow, from: nil)
-        let (c, r) = cell(p)
-        switch drag {
-        case .none: break
-        case let .new(c0, r0, at, _):
-            // 누르기만 하면 고르기, 끌면 새 영역이다.
-            guard hypot(p.x - at.x, p.y - at.y) >= Tokens.space1 else { return }
-            let z = Cells(c: min(c, c0), r: min(r, r0), w: abs(c - c0) + 1, h: abs(r - r0) + 1)
-            if case .new(_, _, _, nil) = drag, let s = selected, s == zones.count - 1 { zones[s] = z } else {
-                zones.append(z)
-                selected = zones.count - 1
-                drag = .new(c: c0, r: r0, at: at, on: nil)
-            }
-        case let .edge(i, side):
-            guard zones.indices.contains(i) else { return }
-            var z = zones[i]
-            if side.left { let end = z.c + z.w; z.c = min(c, end - 1); z.w = end - z.c } else if side.right { z.w = max(c - z.c + 1, 1) }
-            if side.top { let end = z.r + z.h; z.r = min(r, end - 1); z.h = end - z.r } else if side.bottom { z.h = max(r - z.r + 1, 1) }
-            if z != zones[i] { zones[i] = z }
-        }
-    }
-
-    override func mouseUp(with e: NSEvent) { drag = .none }
+    override func mouseDragged(with e: NSEvent) { send("drag", at: convert(e.locationInWindow, from: nil)) }
+    override func mouseUp(with e: NSEvent) { send("release") }
 
     override func keyDown(with e: NSEvent) {
         if e.keyCode == 51 || e.keyCode == 117 { removeSelected() } else { super.keyDown(with: e) }
     }
 
-    func removeSelected() {
-        guard let s = selected, zones.indices.contains(s) else { return }
-        selected = nil
-        zones.remove(at: s)
-    }
+    func removeSelected() { send("remove") }
 
     override func draw(_ dirty: NSRect) {
         Tokens.colorOverlayDim.setFill()
         bounds.fill()
         NSColor.separatorColor.setStroke()
-        for c in 0..<columns { for r in 0..<rows { NSBezierPath(rect: rect((c, r, 1, 1))).stroke() } }
-        for (i, z) in zones.enumerated() {
-            let f = rect(z)
+        for c in cells { NSBezierPath(rect: c).stroke() }
+        for (i, f) in zoneRects.enumerated() {
             let path = NSBezierPath(roundedRect: f, xRadius: Tokens.overlayRadius, yRadius: Tokens.overlayRadius)
             Tokens.colorOverlayZone.setFill()
             path.fill()
@@ -686,12 +649,7 @@ final class GridEditorController: NSObject, NSTextFieldDelegate {
         p.isReleasedWhenClosed = false
         p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         p.onCancel = { [weak self] in self?.close() }
-        let g = GridView(frame: NSRect(origin: .zero, size: f.size))
-        g.columns = vm.columns
-        g.rows = vm.rows
-        g.gap = CGFloat(vm.gap)
-        g.outer = CGFloat(vm.gapOuter)
-        g.zones = vm.zones.filter { $0.count == 4 }.map { Cells(c: $0[0], r: $0[1], w: $0[2], h: $0[3]) }
+        let g = GridView(frame: NSRect(origin: .zero, size: f.size), vm: vm)
         g.onChange = { [weak self] in self?.refresh() }
         g.setAccessibilityLabel(vm.labels.title)
         g.setAccessibilityHelp(vm.labels.hint)
@@ -715,8 +673,8 @@ final class GridEditorController: NSObject, NSTextFieldDelegate {
         name.setAccessibilityLabel(l.name)
         name.delegate = self
         name.widthAnchor.constraint(equalToConstant: Tokens.gridEditorFieldWidth).isActive = true
-        gapField = StepField(l.gap, vm.gap, 0...vm.maxGap) { g.gap = CGFloat($0) }
-        outerField = StepField(l.gapOuter, vm.gapOuter, 0...vm.maxGap) { g.outer = CGFloat($0) }
+        gapField = StepField(l.gap, vm.gap, 0...vm.maxGap) { g.set("gap", $0) }
+        outerField = StepField(l.gapOuter, vm.gapOuter, 0...vm.maxGap) { g.set("gap_outer", $0) }
         let del = NSButton(title: l.delete, target: self, action: #selector(removeZone))
         let save = NSButton(title: l.save, target: self, action: #selector(saveSet))
         save.keyEquivalent = "\r"
@@ -724,8 +682,8 @@ final class GridEditorController: NSObject, NSTextFieldDelegate {
         saveButton = save
         let row = NSStackView(views: [
             name,
-            StepField(l.columns, vm.columns, 1...vm.maxColumns) { g.columns = $0 },
-            StepField(l.rows, vm.rows, 1...vm.maxRows) { g.rows = $0 },
+            StepField(l.columns, vm.columns, 1...vm.maxColumns) { g.set("columns", $0) },
+            StepField(l.rows, vm.rows, 1...vm.maxRows) { g.set("rows", $0) },
             gapField!, outerField!, del,
             NSButton(title: l.cancel, target: self, action: #selector(cancel)), save,
         ])
@@ -772,7 +730,7 @@ final class GridEditorController: NSObject, NSTextFieldDelegate {
         guard let vm, let g = grid else { return }
         let def: [String: Any] = [
             "name": name.stringValue, "columns": g.columns, "rows": g.rows,
-            "zones": g.zones.map { [$0.c, $0.r, $0.w, $0.h] },
+            "zones": g.zones,
             "gap": gapField?.intValue ?? vm.gap, "gap_outer": outerField?.intValue ?? vm.gapOuter,
         ]
         close()

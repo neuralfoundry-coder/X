@@ -277,6 +277,12 @@ impl ConfigStore {
     }
 
     /// 아무 키나 받는 표 (예: `input.scheme`, `window.quirk`).
+    /// 문자열 값의 선택지 (JSON Schema의 `enum`).
+    pub fn with_choices(self, choices: HashMap<String, Vec<String>>) -> Self {
+        self.schema.write().choices = choices;
+        self
+    }
+
     pub fn with_open_prefixes(self, prefixes: &[&str]) -> Self {
         self.schema.write().open.extend(prefixes.iter().map(|s| s.to_string()));
         self

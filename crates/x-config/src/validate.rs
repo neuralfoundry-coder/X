@@ -15,6 +15,8 @@ pub(crate) struct Schema {
     pub defaults: Table,
     pub ranges: HashMap<String, (f64, f64)>,
     pub open: Vec<String>,
+    /// 문자열 값의 선택지. 공개하는 JSON Schema에만 쓰고, 값의 검증은 읽는 쪽이 한다.
+    pub choices: HashMap<String, Vec<String>>,
     /// 프로필이 덮어쓸 수 없는 접두어 (동의, 보안, 라이선스 …).
     pub protected: Vec<String>,
 }

@@ -150,6 +150,16 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
     })
 }
 
+/// 기본값에 있는 키의 선택지 전부. JSON Schema에 쓴다.
+pub(crate) fn choices(defaults: &toml::Table) -> std::collections::HashMap<String, Vec<String>> {
+    let mut leaves = Vec::new();
+    flatten("", &toml::Value::Table(defaults.clone()), &mut leaves);
+    leaves
+        .into_iter()
+        .filter_map(|(k, _)| options(&k).map(|o| (k.clone(), o.iter().map(|s| s.to_string()).collect())))
+        .collect()
+}
+
 #[derive(Default)]
 pub struct SettingsUi {
     st: Mutex<St>,
@@ -742,6 +752,7 @@ impl SettingsUi {
             let title = a.localizer.render(&LocalizedText::new("update.updated").arg("version", &n.version));
             sections.insert(0, section(title, n.notes.lines().map(|l| info(l, "")).collect()));
         }
+        sections.push(crate::compat::update_section(a));
         sections.extend(Self::config_sections(a, "updates"));
         Self::plain(a, "updates", sections)
     }

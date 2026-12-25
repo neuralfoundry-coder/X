@@ -184,7 +184,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
     private var widths: [ObjectIdentifier: NSLayoutConstraint] = [:]
     private var vm: PaletteVm?
     private var generation: UInt64 = 0
-    private var screen: NSScreen?
+    /// 열릴 때 코어가 정한 디스플레이 번호와 윗변. 닫힐 때까지 지킨다.
+    private var opened: (display: Int, top: Int)?
     private var previousApp: NSRunningApplication?
     private var heightConstraint: NSLayoutConstraint!
 
@@ -341,7 +342,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         // 한 질의 안에서는 창 높이를 줄이지 않는다.
         heightConstraint.isActive = true
         heightConstraint.constant = max(h, panel.isVisible ? heightConstraint.constant : 0)
-        if !panel.isVisible { show() } else { reposition(keepTop: true) }
+        if !panel.isVisible { show() } else { reposition() }
     }
 
     private func makeHeading(_ height: CGFloat) -> NSTextField {
@@ -358,27 +359,34 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
 
     private func show() {
         previousApp = NSWorkspace.shared.frontmostApplication
-        // X가 활성화되기 전의 NSScreen.main은 활성 창이 있는 디스플레이다. 열려 있는 동안 바꾸지 않는다.
-        screen = NSScreen.main
-        if vm?.onPointerDisplay == true, let s = NSScreen.screens.first(where: { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }) {
-            screen = s
-        }
+        opened = nil
         heightConstraint.constant = max(heightConstraint.constant, 120)
-        reposition(keepTop: false)
+        reposition()
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         panel.makeFirstResponder(field)
     }
 
-    /// 활성 창이 있는 디스플레이 가운데, 위에서 1/4 (FR-LAU-002).
-    private func reposition(keepTop: Bool) {
-        guard let screen = screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
-        let size = panel.contentView!.fittingSize
-        let vf = screen.visibleFrame
-        let w = Tokens.paletteWidth
-        let h = max(size.height, heightConstraint.constant)
-        let topY = keepTop ? panel.frame.maxY : vf.maxY - vf.height * Tokens.paletteTopRatio
-        panel.setFrame(NSRect(x: vf.midX - w / 2, y: topY - h, width: w, height: h), display: true)
+    /// 자리는 코어가 정한다 (FR-LAU-002). X가 활성화되기 전의 `NSScreen.main`은 활성 창이 있는 디스플레이다.
+    private func reposition() {
+        let screens = NSScreen.screens
+        let rect = { (r: NSRect) -> [String: Int] in
+            let c = ScreenSpace.toCocoa(r)  // 위아래를 뒤집는 식은 양쪽이 같다.
+            return ["x": Int(c.minX), "y": Int(c.minY), "w": Int(c.width), "h": Int(c.height)]
+        }
+        let p = ScreenSpace.pointer
+        let h = max(panel.contentView!.fittingSize.height, heightConstraint.constant)
+        var input: [String: Any] = [
+            "displays": screens.map { [rect($0.frame), rect($0.visibleFrame)] },
+            "active": screens.firstIndex { $0 == NSScreen.main } ?? 0,
+            "pointer": [Int(p.x), Int(p.y)], "on_pointer_display": vm?.onPointerDisplay == true,
+            "width": Int(Tokens.paletteWidth), "height": Int(h.rounded(.up)), "top": Double(Tokens.paletteTopRatio),
+        ]
+        if let o = opened { input["opened"] = [o.display, o.top] }
+        guard let out = CoreBridge.calc("palette", input), let f = out["frame"] as? [String: Double],
+              let x = f["x"], let y = f["y"], let w = f["w"], let height = f["h"] else { return }
+        if let d = out["display"] as? Int, let t = out["top"] as? Int { opened = (d, t) }
+        panel.setFrame(ScreenSpace.toCocoa(CGRect(x: x, y: y, width: w, height: height)), display: true)
     }
 
     private func hide() {
