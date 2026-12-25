@@ -11,8 +11,8 @@ if [ ! -d "$cache" ]; then
     exit 1
 fi
 free=$(df -g "$cache" 2>/dev/null | awk 'NR==2{print $4}')
-if [ "${free:-99}" -lt 10 ]; then
-    echo "여유 공간이 ${free} GB다. 10 GB 아래에서는 돌리지 않는다." >&2
+if [ "${free:-99}" -lt 8 ]; then
+    echo "여유 공간이 ${free} GB다. 8 GB 아래에서는 돌리지 않는다." >&2
     exit 1
 fi
 if [ "${1:-}" = build-image ]; then

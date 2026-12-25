@@ -1,0 +1,168 @@
+# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
+
+[command.history]
+undo_action = "Annuler l’action"
+
+[command.run]
+cancel = "Annuler"
+
+[module.about]
+title = "À propos"
+
+[module.archive]
+title = "Archives"
+
+[module.automation]
+title = "Automatisation"
+
+[module.capture]
+title = "Capture"
+
+[module.command]
+title = "Commandes"
+
+[module.diagnostics]
+title = "Diagnostic"
+
+[module.extensions]
+title = "Extensions"
+
+[module.general]
+title = "Général"
+
+[module.input]
+title = "Saisie"
+
+[module.keymap]
+title = "Raccourcis"
+
+[module.launcher]
+title = "Lanceur"
+
+[module.license]
+title = "Licence"
+
+[module.menubar]
+title = "Barre des menus"
+
+[module.monitor]
+title = "Moniteur"
+
+[module.permissions]
+title = "Autorisations"
+
+[module.power]
+title = "Énergie"
+
+[module.receipt]
+title = "Relevé des ressources"
+
+[module.settings]
+title = "Réglages"
+
+[module.storage]
+title = "Stockage"
+
+[module.sync]
+title = "Synchronisation et sauvegarde"
+
+[module.updates]
+title = "Mises à jour"
+
+[module.user]
+title = "Mes commandes"
+
+[module.window]
+title = "Gestion des fenêtres"
+
+[palette]
+empty = "Aucune commande trouvée"
+
+[palette.hint]
+run = "Exécuter"
+
+[palette.placeholder]
+commands = "Rechercher une commande"
+
+[palette.source]
+command = "Commande"
+
+[safe_mode]
+title = "X fonctionne en mode sans échec"
+badge = "Mode sans échec"
+reverted = "Modifications système annulées"
+suspect = "Suspect"
+enable_all = "Tout réactiver"
+start = "Démarrer normalement"
+
+[settings]
+open = "Ouvrir"
+
+[settings.badge]
+later = "Bientôt"
+
+[settings.permission]
+accessibility = "Accessibilité"
+input-monitoring = "Surveillance de l’entrée"
+screen-recording = "Enregistrement de l’écran"
+full-disk-access = "Accès complet au disque"
+automation = "Automatisation"
+notifications = "Notifications"
+granted = "Autorisé"
+denied = "Non autorisé. Activez X dans Réglages Système"
+not_determined = "Pas encore demandé"
+unknown = "Inconnu"
+
+[settings.permissions]
+allow = "Autoriser"
+
+[settings.source]
+default = "Par défaut"
+session = "Cette session uniquement"
+
+[settings.status]
+available = "Disponible"
+permission = "Autorisation requise"
+unsupported = "Non pris en charge sur ce système"
+later = "Bientôt disponible"
+blocked = "Indisponible"
+
+[settings.ui]
+window = "Réglages de X"
+search = "Rechercher"
+reset = "Rétablir la valeur par défaut"
+modified = "Modifié"
+copy_key = "Copier la clé du réglage"
+copy_link = "Copier le lien vers cette page"
+reveal = "Afficher dans le fichier de configuration"
+local = "Uniquement sur cet appareil"
+base = "Valeur du fichier principal"
+reset_section = "Réinitialiser cette section"
+shortcut_hint = "Saisissez une combinaison, puis appuyez sur Retour"
+palette = "Palette"
+settings = "Réglages…"
+resume_input = "Reprendre la transformation des entrées"
+quit = "Quitter X"
+edit_tiles = "Modifier les tuiles"
+done = "Terminé"
+add_tile = "Ajouter une tuile"
+remove_tile = "Retirer la tuile"
+
+[setup.conflicts]
+title = "Conflits avec d’autres apps"
+
+[setup.done]
+title = "Tout est prêt"
+autostart = "Démarrer X à l’ouverture de session"
+
+[setup.import]
+title = "Importer depuis vos apps"
+
+[setup.modules]
+title = "Choisir les fonctionnalités"
+
+[setup.permissions]
+title = "Accorder les autorisations"
+
+[setup.welcome]
+title = "Bienvenue dans X"

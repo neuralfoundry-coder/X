@@ -20,6 +20,7 @@ pub mod input_store;
 pub mod manager;
 pub mod metrics;
 pub mod module;
+pub mod progress;
 pub mod sampler;
 pub mod scheduler;
 pub mod signal;
@@ -28,6 +29,7 @@ pub mod tasks;
 
 pub use command::*;
 pub use module::*;
+pub use progress::{Progress, ProgressUpdate};
 
 /// 단조 시계 (µs). 프로세스 시작 기준.
 pub fn monotonic_us() -> u64 {

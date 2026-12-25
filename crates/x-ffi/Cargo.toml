@@ -13,6 +13,7 @@ name = "x_ffi"
 [dependencies]
 x-agent-core.workspace = true
 x-core.workspace = true
+x-config.workspace = true
 x-pal.workspace = true
 x-viewmodel.workspace = true
 serde.workspace = true

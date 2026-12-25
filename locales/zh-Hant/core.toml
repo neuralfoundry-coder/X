@@ -1,0 +1,168 @@
+# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
+
+[command.history]
+undo_action = "復原"
+
+[command.run]
+cancel = "取消"
+
+[module.about]
+title = "關於"
+
+[module.archive]
+title = "封存"
+
+[module.automation]
+title = "自動化"
+
+[module.capture]
+title = "截圖"
+
+[module.command]
+title = "指令"
+
+[module.diagnostics]
+title = "診斷"
+
+[module.extensions]
+title = "擴充功能"
+
+[module.general]
+title = "一般"
+
+[module.input]
+title = "輸入"
+
+[module.keymap]
+title = "快速鍵"
+
+[module.launcher]
+title = "啟動器"
+
+[module.license]
+title = "授權"
+
+[module.menubar]
+title = "選單列"
+
+[module.monitor]
+title = "監視器"
+
+[module.permissions]
+title = "權限"
+
+[module.power]
+title = "電源"
+
+[module.receipt]
+title = "資源使用明細"
+
+[module.settings]
+title = "設定"
+
+[module.storage]
+title = "儲存空間"
+
+[module.sync]
+title = "同步與備份"
+
+[module.updates]
+title = "更新"
+
+[module.user]
+title = "我的指令"
+
+[module.window]
+title = "視窗管理"
+
+[palette]
+empty = "沒有符合的指令"
+
+[palette.hint]
+run = "執行"
+
+[palette.placeholder]
+commands = "搜尋指令"
+
+[palette.source]
+command = "指令"
+
+[safe_mode]
+title = "X 正在安全模式下執行"
+badge = "安全模式"
+reverted = "已復原的系統變更"
+suspect = "可疑"
+enable_all = "全部重新開啟"
+start = "正常啟動"
+
+[settings]
+open = "打開"
+
+[settings.badge]
+later = "即將"
+
+[settings.permission]
+accessibility = "輔助使用"
+input-monitoring = "輸入監控"
+screen-recording = "螢幕錄製"
+full-disk-access = "完全取用磁碟"
+automation = "自動化"
+notifications = "通知"
+granted = "已允許"
+denied = "未允許。請在系統設定中開啟 X"
+not_determined = "尚未要求"
+unknown = "不明"
+
+[settings.permissions]
+allow = "允許"
+
+[settings.source]
+default = "預設"
+session = "僅限此工作階段"
+
+[settings.status]
+available = "可用"
+permission = "需要權限"
+unsupported = "此系統不支援"
+later = "即將推出"
+blocked = "無法使用"
+
+[settings.ui]
+window = "X 設定"
+search = "搜尋"
+reset = "回復預設值"
+modified = "已變更預設值"
+copy_key = "拷貝設定鍵"
+copy_link = "拷貝此頁面的連結"
+reveal = "在設定檔中顯示"
+local = "僅用於此裝置"
+base = "主要設定檔中的值"
+reset_section = "將此區段回復預設值"
+shortcut_hint = "輸入組合鍵並按 Return"
+palette = "指令面板"
+settings = "設定…"
+resume_input = "繼續輸入轉換"
+quit = "結束 X"
+edit_tiles = "編輯磚塊"
+done = "完成"
+add_tile = "加入磚塊"
+remove_tile = "移除磚塊"
+
+[setup.conflicts]
+title = "與其他 App 的衝突"
+
+[setup.done]
+title = "一切就緒"
+autostart = "登入時啟動 X"
+
+[setup.import]
+title = "從現有 App 匯入"
+
+[setup.modules]
+title = "選擇功能"
+
+[setup.permissions]
+title = "允許權限"
+
+[setup.welcome]
+title = "歡迎使用 X"

@@ -4,7 +4,7 @@ use std::sync::{Arc, Weak};
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
-use x_control::{ControlHandler, ControlServer, RpcError};
+use x_control::{ControlHandler, ControlServer, PROGRESS_METHOD, Peer, RpcError};
 use x_core::bus::CoreEvent;
 use x_core::{CommandError, CommandId, Origin, OutcomeStatus};
 
@@ -33,6 +33,16 @@ fn cmd_error(e: &CommandError, a: &Agent) -> RpcError {
         .with_data(json!({ "exit_code": e.exit_code(), "error": serde_json::to_value(e).unwrap_or_else(|_| json!(format!("{e:?}"))) }))
 }
 
+/// `xctl`이 아닌 클라이언트의 실행 파일. 확인하지 못한 상대도 `xctl`로 보지 않는다 (FR-CMD-045).
+fn client_of(a: &Agent, peer: &Peer) -> Option<String> {
+    let host = &a.manager.env().platform.host;
+    match peer.pid.map(|pid| host.identify(pid)) {
+        Some(Ok(i)) if i.own_cli => None,
+        Some(Ok(i)) => Some(i.path),
+        _ => Some(crate::hud::UNKNOWN_SOURCE.into()),
+    }
+}
+
 pub fn app_status(a: &Agent) -> Value {
     json!({
         "version": env!("CARGO_PKG_VERSION"),
@@ -55,7 +65,7 @@ pub fn app_status(a: &Agent) -> Value {
 
 #[async_trait::async_trait]
 impl ControlHandler for Handler {
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    async fn call(&self, peer: &Peer, method: &str, params: Value) -> Result<Value, RpcError> {
         let a = self.0.upgrade().ok_or_else(|| RpcError::internal("shutting down"))?;
         match method {
             "command.run" => {
@@ -65,7 +75,12 @@ impl ControlHandler for Handler {
                     return Ok(Value::Null);
                 }
                 let args = params.get("args").cloned().unwrap_or(json!({}));
-                match a.invoke_async(id, args, Origin::Cli, false).await {
+                let (p, loc) = (peer.clone(), a.localizer.clone());
+                let watch: x_command::RunProgressFn = Arc::new(move |run, u| {
+                    let text = u.text.as_ref().map(|t| loc.render(t));
+                    p.notify(PROGRESS_METHOD, json!({ "run": run, "fraction": u.fraction, "text": text }));
+                });
+                match a.invoke_from(id, args, Origin::Cli, false, client_of(&a, peer), Some(watch)).await {
                     Ok(o) => Ok(json!({
                         "status": match o.status { OutcomeStatus::Done => "done", OutcomeStatus::Failed => "failed", OutcomeStatus::Cancelled => "cancelled" },
                         "result": o.result,
@@ -74,6 +89,10 @@ impl ControlHandler for Handler {
                     })),
                     Err(e) => Err(cmd_error(&e, &a)),
                 }
+            }
+            "command.cancel" => {
+                let run = params["run"].as_u64().ok_or_else(|| RpcError::invalid_params("run"))?;
+                Ok(json!({ "cancelled": a.dispatcher.cancel(run) }))
             }
             "command.list" => {
                 let module = params.get("module").and_then(Value::as_str);
@@ -114,6 +133,8 @@ impl ControlHandler for Handler {
                     "description": a.localizer.render(&e.spec.description),
                     "args": e.spec.args,
                     "risk": e.spec.risk,
+                    "risk_rules": e.spec.risk_rules,
+                    "uses_os_grants": e.spec.uses_os_grants,
                     "tier": e.spec.tier,
                     "undo": e.spec.undo,
                     "available": avail.is_ok(),
@@ -147,6 +168,23 @@ impl ControlHandler for Handler {
                 Ok(json!({ "ok": true }))
             }
             "config.check" => Ok(serde_json::to_value(a.config.check()).unwrap_or(Value::Null)),
+            "config.export" => {
+                let files = params.get("files").and_then(|v| serde_json::from_value::<Vec<String>>(v.clone()).ok());
+                let path = params["path"].as_str().map(Into::into);
+                let r = crate::data::export(&a, path, files);
+                r.map(|d| d.result.unwrap_or_default()).map_err(|e| rpc_failed(&a, &e))
+            }
+            // 무엇이 바뀌는지 돌려준다. 적용은 화면의 미리보기에서만 한다.
+            "config.import" => {
+                let path = params["path"].as_str().ok_or_else(|| RpcError::invalid_params("path"))?;
+                let fail = |reason| rpc_failed(&a, &x_core::CommandError::Failed { reason });
+                crate::import::begin_bundle(&a, std::path::Path::new(path)).await.map_err(fail)?;
+                let list = crate::import::listing(&a);
+                if params["dry_run"].as_bool() != Some(true) {
+                    crate::import::show(&a);
+                }
+                Ok(json!({ "changes": list }))
+            }
             "config.path" => Ok(json!({ "config": a.dirs.config, "data": a.dirs.data })),
             "config.schema" => Ok(a.config.schema_json()),
             "signal.get" => {
@@ -221,6 +259,10 @@ impl ControlHandler for Handler {
         });
         Ok(rx)
     }
+}
+
+fn rpc_failed(a: &Agent, e: &x_core::CommandError) -> RpcError {
+    RpcError::invalid_params(a.localizer.render(&e.message()))
 }
 
 pub fn start(a: &Arc<Agent>) -> anyhow::Result<()> {

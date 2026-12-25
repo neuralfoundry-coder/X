@@ -75,7 +75,7 @@ impl Invoker for Core {
             "settings.preset.bind" => self.presets.lock().push(inv.args),
             other => return Err(CommandError::UnknownCommand(other.into())),
         }
-        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false })
+        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false, undo_token: None })
     }
 }
 

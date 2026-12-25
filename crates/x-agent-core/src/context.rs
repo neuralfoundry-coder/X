@@ -141,6 +141,18 @@ pub fn manifest() -> ModuleManifest {
 
 // ───────────────────────────── 엔진이 바깥에 바라는 것 ─────────────────────────────
 
+/// 디스패처가 맡아 둔 되돌리기 하나. 쓰지 않고 버리면 맡긴 것도 지운다.
+struct HeldUndo {
+    dispatcher: Arc<x_command::Dispatcher>,
+    token: u64,
+}
+
+impl Drop for HeldUndo {
+    fn drop(&mut self) {
+        self.dispatcher.forget_undo(self.token);
+    }
+}
+
 struct AgentHost {
     agent: Weak<Agent>,
     log: mpsc::UnboundedSender<RuleActivity>,
@@ -150,7 +162,13 @@ struct AgentHost {
 impl Host for AgentHost {
     async fn run(&self, inv: Invocation) -> Result<Option<Undo>, CommandError> {
         let d = self.agent.upgrade().ok_or(CommandError::Cancelled)?.dispatcher.clone();
-        d.run_with_undo(inv).await.map(|(_, undo)| undo)
+        let label = LocalizedText::new(format!("cmd.{}.title", inv.command));
+        let out = d.run(inv).await?;
+        // 되돌리기는 디스패처가 맡아 둔다. 사용자가 그 뒤에 손으로 바꾼 값은 덮어쓰지 않는다 (FR-CMD-039).
+        Ok(out.undo_token.map(|token| {
+            let held = Arc::new(HeldUndo { dispatcher: d, token });
+            Undo::new(label, move || async move { held.dispatcher.undo_rule(held.token).await.map(|_| ()) })
+        }))
     }
 
     fn command(&self, id: &str) -> Option<CommandInfo> {

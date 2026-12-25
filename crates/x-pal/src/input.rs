@@ -429,10 +429,26 @@ pub enum HookMsg {
     },
     /// 부드러운 스크롤 취소 조건 (FR-INP-029).
     CancelSmooth,
+    /// 누른 키의 사본 (스니펫 자동 확장, specs/01 §8.6). 이벤트는 그대로 통과한다.
+    /// `context`는 활성 앱이 바뀔 때마다 달라진다.
+    Key {
+        key: Key,
+        mods: Mods,
+        repeat: bool,
+        context: u32,
+    },
+    /// 마우스 버튼을 눌렀다. 입력 위치가 바뀌었을 수 있다.
+    KeyReset,
     /// 비상 해제가 걸렸다 (07 §6.1 규칙 7).
     Bypassed,
     /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
     HookReinstalled,
+    /// 녹화의 키·클릭 시각화용 관찰 (FR-CAP-060). [`HookShared::observe`]가 켜진 동안만 온다.
+    ObservedKey {
+        key: Key,
+        mods: Mods,
+    },
+    ObservedClick,
     /// 가로챈 단축키(키보드·마우스 버튼)를 뗐다.
     HotkeyReleased {
         slot: u32,
@@ -512,6 +528,10 @@ pub struct HookTable {
     pub hotkeys_paused: bool,
     /// 앱 슬롯별 통과시킬 조합 (FR-CMD-024, FR-WIN-012). `None` 조합은 전부.
     pub passthrough: HashSet<(u32, Option<Chord>)>,
+    /// 키 사본을 코어에 넘기는가 (스니펫 자동 확장이 켜졌을 때만).
+    pub key_copy: bool,
+    /// 키 사본을 넘기지 않을 앱 슬롯 (FR-LAU-096).
+    pub key_copy_excluded: HashSet<u32>,
     /// 수식키 + 마우스 버튼 단축키 (FR-INP-057).
     pub mouse_hotkeys: HashMap<MouseChord, u32>,
     /// 입력 모듈의 변환 표. 바꿀 것이 없으면 `None`.
@@ -528,6 +548,7 @@ impl HookTable {
             || !self.mouse_hotkeys.is_empty()
             || self.input.is_some()
             || self.drag.active()
+            || self.key_copy
     }
 }
 
@@ -549,6 +570,8 @@ pub struct HookShared {
     pub table: ArcSwap<HookTable>,
     /// 비상 해제 플래그. 켜지면 모든 이벤트를 그대로 통과시킨다.
     pub bypass: AtomicBool,
+    /// 녹화 중에만 켠다. 키와 클릭을 큐에 복사할 뿐 판정에는 영향이 없다 (FR-CAP-060).
+    pub observe: AtomicBool,
     /// (세대 << 32) | 활성 앱 슬롯. 코어가 활성 앱이 바뀔 때 갱신한다.
     pub context: AtomicU64,
     /// 소비자가 마지막으로 큐를 비운 시각 (µs, 단조 시계).
@@ -596,6 +619,7 @@ impl HookShared {
         Arc::new(Self {
             table: ArcSwap::from_pointee(table),
             bypass: AtomicBool::new(false),
+            observe: AtomicBool::new(false),
             context: AtomicU64::new(0),
             drained_at_us: AtomicU64::new(0),
             oldest_pending_us: AtomicU64::new(0),
@@ -781,6 +805,17 @@ impl HookCore {
             }
             return Decision::Pass;
         }
+        if self.shared.observe.load(Ordering::Relaxed) {
+            match *ev {
+                RawEvent::KeyDown { key, mods, repeat: false } => {
+                    self.push(HookMsg::ObservedKey { key, mods }, now_us);
+                }
+                RawEvent::MouseButton { down: true, .. } => {
+                    self.push(HookMsg::ObservedClick, now_us);
+                }
+                _ => {}
+            }
+        }
         // 누를 때 정한 동작은 소비자가 멈췄거나 표가 바뀌어도 뗄 때까지 끝낸다.
         if let Some(d) = self.finish_held(ev, meta, now_us) {
             return d;
@@ -794,7 +829,20 @@ impl HookCore {
         }
         // (4) 테이블과 문맥 단어를 한 번씩 읽는다.
         let table = self.shared.table.load();
-        let app_slot = (self.shared.context.load(Ordering::Acquire) & 0xFFFF_FFFF) as u32;
+        let context = self.shared.context.load(Ordering::Acquire);
+        let app_slot = (context & 0xFFFF_FFFF) as u32;
+        // 키 사본. 차단하지 않으며 제외 앱에서는 넘기지 않는다 (FR-LAU-096).
+        if table.key_copy && !table.key_copy_excluded.contains(&app_slot) {
+            match *ev {
+                RawEvent::KeyDown { key, mods, repeat } => {
+                    self.push(HookMsg::Key { key, mods, repeat, context: (context >> 32) as u32 }, now_us);
+                }
+                RawEvent::MouseButton { down: true, .. } => {
+                    self.push(HookMsg::KeyReset, now_us);
+                }
+                _ => {}
+            }
+        }
 
         match *ev {
             RawEvent::KeyDown { key, mods, repeat } => {
@@ -902,6 +950,13 @@ impl HookCore {
         let mut drag = self.drag;
         let d = drag.step(&table.drag, app, ev, now_us, |m| self.push(HookMsg::Drag(m), now_us));
         self.drag = drag;
+        // 막은 누름은 `on_event`로 이어지지 않으므로 여기서 관찰한다.
+        if d == Decision::Block
+            && ev.phase == crate::drag::PointerPhase::Down
+            && self.shared.observe.load(Ordering::Relaxed)
+        {
+            self.push(HookMsg::ObservedClick, now_us);
+        }
         d
     }
 
@@ -1148,11 +1203,68 @@ mod tests {
     }
 
     #[test]
+    fn fr_cap_060_observes_only_while_recording() {
+        let (mut core, mut rx, shared) = setup(table_with_hotkey());
+        let click = RawEvent::MouseButton { button: 0, down: true };
+        assert_eq!(core.on_event(&kd(Key::Up, Mods::CTRL), false, 1), Decision::Pass);
+        core.on_event(&click, false, 2);
+        assert!(rx.pop().is_err(), "녹화 중이 아니면 키를 큐에 넣지 않는다");
+        shared.observe.store(true, Ordering::Relaxed);
+        assert_eq!(core.on_event(&kd(Key::Up, Mods::CTRL), false, 3), Decision::Pass);
+        assert_eq!(rx.pop().unwrap(), HookMsg::ObservedKey { key: Key::Up, mods: Mods::CTRL });
+        core.on_event(&click, false, 4);
+        assert_eq!(rx.pop().unwrap(), HookMsg::ObservedClick);
+        // 단축키 판정은 그대로다.
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 5), Decision::Block);
+    }
+
+    /// 창 드래그가 막은 누름도 한 번만 관찰하고, 통과한 누름은 `on_event`가 한 번 관찰한다.
+    #[test]
+    fn fr_cap_060_observes_clicks_taken_by_window_drag() {
+        use crate::drag::{PointerEvent, PointerPhase};
+        let mut t = table_with_hotkey();
+        t.drag.modifier = Some(Mods::CTRL);
+        let (mut core, mut rx, shared) = setup(t);
+        shared.observe.store(true, Ordering::Relaxed);
+        for mods in [Mods::CTRL, Mods::NONE] {
+            let ev = PointerEvent { phase: PointerPhase::Down, button: 0, at: crate::Point { x: 5, y: 5 }, mods };
+            let d = core.on_pointer(&ev, false, 1);
+            assert_eq!(d == Decision::Block, mods == Mods::CTRL);
+            if d == Decision::Pass {
+                core.on_event(&RawEvent::MouseButton { button: 0, down: true }, false, 1);
+            }
+            core.on_pointer(&PointerEvent { phase: PointerPhase::Up, ..ev }, false, 2);
+            let seen = std::iter::from_fn(|| rx.pop().ok()).filter(|m| *m == HookMsg::ObservedClick).count();
+            assert_eq!(seen, 1, "{mods:?}");
+        }
+    }
+
+    #[test]
     fn hotkey_is_blocked_and_enqueued() {
         let (mut core, mut rx, _) = setup(table_with_hotkey());
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 10), Decision::Block);
         assert_eq!(rx.pop().unwrap(), HookMsg::Hotkey { slot: 7, repeat: false });
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL), false, 11), Decision::Pass);
+    }
+
+    /// 스니펫용 키 사본: 켰을 때만, 제외 앱에서는 넘기지 않고, 이벤트는 막지 않는다.
+    #[test]
+    fn fr_lau_096_key_copy_passes_and_respects_exclusion() {
+        let mut t = table_with_hotkey();
+        t.key_copy = true;
+        t.key_copy_excluded.insert(9);
+        let (mut core, mut rx, shared) = setup(t);
+        shared.set_active_app_slot(1);
+        assert_eq!(core.on_event(&kd(Key::A, Mods::NONE), false, 10), Decision::Pass);
+        assert!(matches!(rx.pop().unwrap(), HookMsg::Key { key: Key::A, context: 1, .. }));
+        // X가 합성한 이벤트는 사본도 만들지 않는다.
+        core.on_event(&kd(Key::A, Mods::NONE), true, 11);
+        assert!(rx.pop().is_err());
+        shared.set_active_app_slot(9);
+        assert_eq!(core.on_event(&kd(Key::A, Mods::NONE), false, 12), Decision::Pass);
+        assert!(rx.pop().is_err());
+        assert!(HookTable { key_copy: true, ..Default::default() }.needs_hook());
+        assert!(!HookTable::default().needs_hook());
     }
 
     /// FR-CMD-018: 첫 조합 뒤 다음 키로 실행한다. 시간이 지나거나 다른 키가 오면 취소하고 그 키는 통과시킨다.

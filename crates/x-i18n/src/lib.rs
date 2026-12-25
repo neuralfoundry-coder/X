@@ -47,6 +47,12 @@ impl From<&str> for LocalizedText {
 pub enum Lang {
     Ko,
     En,
+    Ja,
+    ZhHans,
+    ZhHant,
+    De,
+    Fr,
+    Es,
 }
 
 impl Lang {
@@ -54,21 +60,37 @@ impl Lang {
         match self {
             Lang::Ko => "ko",
             Lang::En => "en",
+            Lang::Ja => "ja",
+            Lang::ZhHans => "zh-Hans",
+            Lang::ZhHant => "zh-Hant",
+            Lang::De => "de",
+            Lang::Fr => "fr",
+            Lang::Es => "es",
         }
     }
 
     pub fn from_code(code: &str) -> Option<Self> {
-        let c = code.to_ascii_lowercase();
-        if c.starts_with("ko") {
-            Some(Lang::Ko)
-        } else if c.starts_with("en") {
-            Some(Lang::En)
-        } else {
-            None
-        }
+        let c = code.to_ascii_lowercase().replace('_', "-");
+        let c = c.split(['.', '@']).next().unwrap_or_default();
+        Some(match c.split('-').next().unwrap_or_default() {
+            "ko" => Lang::Ko,
+            "en" => Lang::En,
+            "ja" => Lang::Ja,
+            // 대만·홍콩·마카오는 번체다.
+            "zh" if ["hant", "tw", "hk", "mo"].iter().any(|t| c.split('-').any(|p| p == *t)) => Lang::ZhHant,
+            "zh" => Lang::ZhHans,
+            "de" => Lang::De,
+            "fr" => Lang::Fr,
+            "es" => Lang::Es,
+            _ => return None,
+        })
     }
 
+    /// 모든 문구가 있는 언어.
     pub const ALL: [Lang; 2] = [Lang::Ko, Lang::En];
+    /// 고를 수 있는 언어. 빠진 문구는 영어로 나온다.
+    pub const SUPPORTED: [Lang; 8] =
+        [Lang::Ko, Lang::En, Lang::Ja, Lang::ZhHans, Lang::ZhHant, Lang::De, Lang::Fr, Lang::Es];
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -95,6 +117,19 @@ impl Catalog {
         }
         for part in BUILTIN_EN.split("\n#@@FILE@@\n") {
             c.load(Lang::En, part).expect("내장 en 사전은 유효해야 한다");
+        }
+        // 일부만 옮긴 언어. 빠진 문구는 영어로 나온다 (FR-SET-121, 122).
+        for (lang, src) in [
+            (Lang::Ja, include_str!(concat!(env!("OUT_DIR"), "/ja.toml"))),
+            (Lang::ZhHans, include_str!(concat!(env!("OUT_DIR"), "/zh-Hans.toml"))),
+            (Lang::ZhHant, include_str!(concat!(env!("OUT_DIR"), "/zh-Hant.toml"))),
+            (Lang::De, include_str!(concat!(env!("OUT_DIR"), "/de.toml"))),
+            (Lang::Fr, include_str!(concat!(env!("OUT_DIR"), "/fr.toml"))),
+            (Lang::Es, include_str!(concat!(env!("OUT_DIR"), "/es.toml"))),
+        ] {
+            for part in src.split("\n#@@FILE@@\n") {
+                c.load(lang, part).expect("내장 사전은 유효해야 한다");
+            }
         }
         c
     }
@@ -163,6 +198,24 @@ mod tests {
         let missing_ko: Vec<_> = en.iter().filter(|k| !c.has(Lang::Ko, k)).collect();
         assert!(missing_en.is_empty(), "en에 없는 키: {missing_en:?}");
         assert!(missing_ko.is_empty(), "ko에 없는 키: {missing_ko:?}");
+    }
+
+    /// 추가 언어는 영어에 있는 문구만 옮기고, 자리표시자를 지키며, 빠진 문구는 영어로 보인다.
+    #[test]
+    fn fr_set_121_122_extra_languages_fall_back_to_english() {
+        let c = Catalog::builtin();
+        for lang in Lang::SUPPORTED {
+            assert_ne!(c.text(lang, "settings.ui.search"), "settings.ui.search", "{lang:?}");
+            for k in c.keys(lang) {
+                assert!(c.has(Lang::En, k), "{lang:?}: 영어에 없는 문구 {k}");
+                let slots = |l| c.text(l, k).matches('{').count();
+                assert_eq!(slots(lang), slots(Lang::En), "{lang:?} {k}");
+            }
+            if !Lang::ALL.contains(&lang) {
+                assert_ne!(c.text(lang, "module.settings.title"), c.text(Lang::En, "module.settings.title"));
+                assert_eq!(c.text(lang, "setup.unknown_step"), c.text(Lang::En, "setup.unknown_step"));
+            }
+        }
     }
 
     #[test]

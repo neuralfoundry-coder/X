@@ -19,6 +19,7 @@ struct Recorder {
     panels: Mutex<Vec<PanelVm>>,
     safe_modes: Mutex<Vec<SafeModeVm>>,
     requests: Mutex<Vec<ShellRequest>>,
+    settings: Mutex<Vec<SettingsVm>>,
 }
 
 impl ShellSink for Recorder {
@@ -32,7 +33,9 @@ impl ShellSink for Recorder {
     fn panel(&self, vm: PanelVm) {
         self.panels.lock().push(vm)
     }
-    fn settings(&self, _: SettingsVm) {}
+    fn settings(&self, vm: SettingsVm) {
+        self.settings.lock().push(vm)
+    }
     fn safe_mode(&self, vm: SafeModeVm) {
         self.safe_modes.lock().push(vm)
     }
@@ -480,20 +483,20 @@ async fn fr_win_012_ignored_app_receives_snap_keys() {
     a.shutdown();
 }
 
-/// FR-CMD-021: 아직 구현하지 않은 커맨드는 이유를 알리고 단축키를 가로채지 않는다.
+/// FR-CMD-003, 021: 실행할 수 없는 커맨드(꺼진 모듈)는 이유를 알리고 단축키를 가로채지 않는다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn planned_commands_do_not_take_hotkeys() {
+async fn fr_cmd_003_unavailable_commands_do_not_take_hotkeys() {
     let fake = Fake::new(Profile::Macos);
     let dirs = tmp_dirs("planned");
     dirs.ensure().unwrap();
-    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"command.script.reload\" = \"Ctrl+Alt+Y\"\n")
-        .unwrap();
+    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"monitor.panel.toggle\" = \"Ctrl+Alt+Y\"\n").unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, _) = start_with(&fake, dirs).await;
     let t = x_pal::input::monotonic_us();
     let d = fake.inject(RawEvent::KeyDown { key: Key::Y, mods: Mods::CTRL | Mods::ALT, repeat: false }, t);
     assert_eq!(d, Decision::Pass);
-    let r = a.invoke_async("command.script.reload", NONE(), Origin::Palette, false).await;
-    assert!(matches!(r, Err(x_core::CommandError::Unavailable { .. })), "{r:?}");
+    let r = a.invoke_async("monitor.panel.toggle", NONE(), Origin::Palette, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::ModuleDisabled { .. })), "{r:?}");
     a.shutdown();
 }
 
@@ -657,9 +660,10 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     dirs.ensure().unwrap();
     std::fs::write(
         dirs.config.join("keymap.toml"),
-        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"command.script.reload\" }\n",
+        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"monitor.panel.toggle\" }\n",
     )
     .unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, rec) = start_with(&fake, dirs).await;
     let press = |key, mods| {
         let t = x_pal::input::monotonic_us();
@@ -675,6 +679,87 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
     a.shutdown();
+}
+
+/// FR-SET-103: 다시 켠 모듈이 또 크래시하면 그 모듈만 끄고 안전 모드 창에 적는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_103_blamed_module_is_turned_off() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("blamed");
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.safe_mode_marker(), "1").unwrap();
+    let (a, rec) = start_with(&fake, dirs.clone()).await;
+    let ids: Vec<_> = rec.safe_modes.lock().last().unwrap().buttons.iter().map(|b| b.id.clone()).collect();
+    assert_eq!(ids, ["diagnostics", "all", "start"], "되돌릴 이전 버전이 없으면 버튼도 없다");
+    a.on_shell_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true})).await;
+    // 정상 종료 없이 끝난 것처럼 실행 표식과 기록을 되살린다.
+    let state = std::fs::read(dirs.data.join("launches.json")).unwrap();
+    a.shutdown();
+    drop(a);
+    std::fs::write(dirs.data.join("launches.json"), state).unwrap();
+    std::fs::write(dirs.data.join("running"), "1").unwrap();
+    std::fs::create_dir_all(dirs.data.join("previous/X.app")).unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let vm = rec.safe_modes.lock().last().unwrap().clone();
+    assert!(vm.note.as_deref().is_some_and(|n| n.contains("창")), "{:?}", vm.note);
+    assert!(!a.manager().is_enabled("window") && a.manager().is_enabled("power"));
+    assert!(vm.buttons.iter().any(|b| b.id == "rollback"), "FR-SET-104");
+    // 모듈을 하나씩 올리는 일이라 시간이 아니라 처리가 끝나기를 기다린다.
+    a.on_shell_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"})).await;
+    assert!(a.manager().is_available("power") && !a.manager().is_available("window"));
+}
+
+/// FR-ARC-082: 압축 모듈이 꺼져 있으면 놓은 파일을 조용히 버리지 않고 켜는 버튼을 보인다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_arc_082_drop_on_disabled_module_offers_to_enable() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "archive-off").await;
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "archive"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    rec.huds.lock().clear();
+    a.module_intent("archive", "files", serde_json::json!({"paths": ["/없는/자료.zip"], "action": "drop"}));
+    settle().await;
+    let hud = rec.huds.lock().last().cloned().expect("안내 HUD");
+    let action = hud.action.expect("켜기 버튼");
+    assert_eq!(action.command, "settings.module.enable");
+    a.invoke_async(&action.command, serde_json::from_str(&action.args_json).unwrap(), Origin::Hud, false)
+        .await
+        .unwrap();
+    a.shutdown();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fr_cap_042_capture_loads_on_demand_and_takes_intents() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("capture");
+    let (a, _) = start_with(&fake, dirs.clone()).await;
+    assert!(a.manager().loaded("capture").is_none(), "쓰기 전에는 올리지 않는다");
+    a.module_intent("capture", "pin", serde_json::json!({"id": 1, "action": "close"}));
+    let args = serde_json::json!({"after": "pin"});
+    a.invoke_async("capture.screenshot.screen", args, Origin::Palette, false).await.unwrap();
+    let count = |a: &Agent| a.manager().env().bus.get("capture.pin.count");
+    assert_eq!(count(&a), Some(serde_json::json!(1)));
+    a.shutdown();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    drop(a);
+    // 되살릴 고정 창이 있으면 시작할 때 올린다.
+    let (a, _) = start_with(&fake, dirs).await;
+    for _ in 0..500 {
+        if count(&a) == Some(serde_json::json!(1)) {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    assert_eq!(count(&a), Some(serde_json::json!(1)));
+    a.module_intent("capture", "pin", serde_json::json!({"id": 1, "action": "close"}));
+    for _ in 0..500 {
+        if count(&a) == Some(serde_json::json!(0)) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    panic!("의도가 모듈에 닿지 않았다");
 }
 
 /// FR-PWR-036: 배터리가 없는 기기에서는 충전·배터리 커맨드가 목록에 없고 잠자기 방지는 있다.
@@ -723,6 +808,52 @@ async fn fr_mon_072_confirmation_names_the_process() {
     let hud = rec.huds.lock().last().unwrap().clone();
     assert!(hud.text.starts_with("sample"), "{}", hud.text);
     assert!(hud.action.unwrap().args_json.contains("__confirmed"));
+    a.shutdown();
+}
+
+fn titles(vm: &PaletteVm) -> Vec<String> {
+    vm.sections.iter().flat_map(|s| &s.rows).map(|r| r.title.clone()).collect()
+}
+
+/// 개별 설정을 이름으로 찾아 설정 창의 그 위치를 연다. UI 언어와 관계없이 찾는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn settings_are_searchable_from_palette_fr_lau_049_035() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "lau-settings").await;
+    for q in ["초성 검색", "Initial Consonant", "launcher.search.choseong"] {
+        a.invoke_async("launcher.palette.open", serde_json::json!({ "query": q }), Origin::Hotkey, false)
+            .await
+            .unwrap();
+        settle().await;
+        let vm = rec.palettes.lock().last().cloned().unwrap();
+        assert!(titles(&vm).contains(&"초성 검색".to_string()), "{q}: {:?}", titles(&vm));
+    }
+    let row = "prov:settings:launcher.search.choseong";
+    a.palette_intent(serde_json::json!({ "intent": "activate_row", "id": row }));
+    settle().await;
+    let vm = rec.settings.lock().last().cloned().unwrap();
+    assert!(vm.visible);
+    assert_eq!((vm.page.id.as_str(), vm.page.highlight.as_deref()), ("launcher", Some("launcher.search.choseong")));
+    assert!(vm.page.sections.iter().flat_map(|s| &s.rows).any(|r| r.key == "launcher.search.choseong"));
+    a.shutdown();
+}
+
+/// 설정 폴더의 스니펫 파일을 읽고, 단축키로 팔레트를 여닫는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn launcher_reads_user_files_and_toggles_fr_lau_090_001() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("lau-files");
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    std::fs::write(dirs.config.join("snippets.toml"), "[[snippet]]\nname = \"주소\"\nbody = \"b\"\nkeyword = \";a\"\n")
+        .unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let toggle = || a.invoke_async("launcher.palette.toggle", serde_json::json!({}), Origin::Hotkey, false);
+    toggle().await.unwrap();
+    assert!(rec.palettes.lock().last().unwrap().visible);
+    toggle().await.unwrap();
+    assert!(!rec.palettes.lock().last().unwrap().visible);
+    a.invoke_async("launcher.snippets.show", serde_json::json!({}), Origin::Hotkey, false).await.unwrap();
+    assert_eq!(titles(rec.palettes.lock().last().unwrap()), ["주소"]);
     a.shutdown();
 }
 
@@ -844,5 +975,32 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
     assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    a.shutdown();
+}
+
+/// FR-ARC-081: 압축 설정 화면의 버튼이 형식을 고르는 창을 띄운다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_arc_081_settings_page_has_an_association_button() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "archive-settings").await;
+    a.invoke_async("settings.window.open", serde_json::json!({ "path": "archive" }), Origin::Palette, false)
+        .await
+        .unwrap();
+    settle().await;
+    let vm = rec.settings.lock().last().cloned().unwrap();
+    let buttons: Vec<_> = vm
+        .page
+        .sections
+        .iter()
+        .flat_map(|s| &s.rows)
+        .filter_map(|r| {
+            if let ControlVm::Button { label, command, .. } = &r.control { Some((label, command)) } else { None }
+        })
+        .collect();
+    assert_eq!(buttons.len(), 1);
+    assert_eq!(
+        (buttons[0].0.as_str(), buttons[0].1.as_deref().unwrap_or_default()),
+        ("형식 고르기…", "archive.association.set")
+    );
     a.shutdown();
 }

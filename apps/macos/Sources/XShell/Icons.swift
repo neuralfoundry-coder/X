@@ -63,6 +63,88 @@ enum Icons {
         "icon.launcher.file": "doc",
         "icon.launcher.folder": "folder",
         "icon.launcher.web": "globe",
+        "icon.archive": "doc.zipper",
+        "icon.archive.extract": "arrow.down.doc",
+        "icon.archive.create": "archivebox",
+        "icon.archive.lock": "lock",
+        "icon.archive.link": "arrow.up.right.square",
+        "icon.launcher.actions": "ellipsis.circle",
+        "icon.launcher.app": "app",
+        "icon.launcher.calc": "function",
+        "icon.launcher.clip-image": "photo",
+        "icon.launcher.clip-text": "text.alignleft",
+        "icon.launcher.close": "xmark",
+        "icon.launcher.color": "paintpalette",
+        "icon.launcher.link": "link",
+        "icon.launcher.lock": "lock",
+        "icon.launcher.logout": "rectangle.portrait.and.arrow.right",
+        "icon.launcher.mute": "speaker.slash",
+        "icon.launcher.open": "arrow.up.forward.app",
+        "icon.launcher.palette": "magnifyingglass",
+        "icon.launcher.paste": "doc.on.clipboard.fill",
+        "icon.launcher.pause": "pause.circle",
+        "icon.launcher.power": "power",
+        "icon.launcher.refresh": "arrow.triangle.2.circlepath",
+        "icon.launcher.restart": "arrow.clockwise",
+        "icon.launcher.sleep": "moon",
+        "icon.launcher.snippet": "text.badge.plus",
+        "icon.launcher.trash": "trash",
+        "icon.launcher.window": "macwindow",
+        "icon.module.capture": "camera.viewfinder",
+        "icon.capture": "camera.viewfinder",
+        "icon.capture.area": "rectangle.dashed",
+        "icon.capture.window": "macwindow",
+        "icon.capture.screen": "display",
+        "icon.capture.repeat": "arrow.clockwise.square",
+        "icon.capture.scroll": "arrow.up.and.down.text.horizontal",
+        "icon.capture.record": "record.circle",
+        "icon.capture.pause": "pause.circle",
+        "icon.capture.stop": "stop.circle",
+        "icon.capture.text": "text.viewfinder",
+        "icon.capture.color": "eyedropper",
+        "icon.capture.ruler": "ruler",
+        "icon.capture.pin": "pin",
+        "icon.capture.pin-off": "pin.slash",
+        "icon.capture.click-through": "cursorarrow.slash",
+        "icon.capture.original-size": "1.magnifyingglass",
+        "icon.capture.copy": "doc.on.doc",
+        "icon.capture.edit": "pencil.tip.crop.circle",
+        "icon.capture.save": "square.and.arrow.down",
+        "icon.capture.reveal": "folder",
+        "icon.capture.upload": "icloud.and.arrow.up",
+        "icon.capture.history": "clock.arrow.circlepath",
+        "icon.capture.keep": "star.fill",
+        "icon.capture.close": "xmark",
+        "icon.capture.audio": "speaker.wave.2",
+        "icon.capture.microphone": "mic",
+        "icon.capture.gif": "photo.stack",
+        "icon.capture.webcam": "web.camera",
+        "icon.capture.clicks": "cursorarrow.click",
+        "icon.capture.keys": "keyboard",
+        "icon.capture.fill": "square.fill",
+        "icon.capture.bold": "bold",
+        "icon.capture.redact": "rectangle.fill",
+        "icon.capture.pixelate": "square.grid.3x3.fill",
+        "icon.capture.blur": "drop.halffull",
+        "icon.capture.minus": "minus",
+        "icon.capture.plus": "plus",
+        "icon.capture.alpha": "textformat.abc",
+        "icon.capture.front": "square.3.layers.3d.top.filled",
+        "icon.capture.back": "square.3.layers.3d.bottom.filled",
+        "icon.capture.duplicate": "plus.square.on.square",
+        "icon.capture.redo": "arrow.uturn.forward",
+        "icon.capture.tool.select": "cursorarrow",
+        "icon.capture.tool.arrow": "arrow.up.right",
+        "icon.capture.tool.line": "line.diagonal",
+        "icon.capture.tool.rect": "rectangle",
+        "icon.capture.tool.ellipse": "circle",
+        "icon.capture.tool.text": "textformat",
+        "icon.capture.tool.bubble": "bubble.left",
+        "icon.capture.tool.step": "1.circle",
+        "icon.capture.tool.redact": "eye.slash",
+        "icon.capture.tool.pen": "pencil.tip",
+        "icon.capture.tool.highlighter": "highlighter",
+        "icon.capture.tool.crop": "crop",
         "icon.settings": "gearshape",
         "icon.context": "wand.and.stars",
         "icon.context.profile": "person.crop.rectangle.stack",
@@ -85,7 +167,27 @@ enum Icons {
 
     private static var cache: [String: NSImage] = [:]
 
+    /// `#RRGGBB[AA]`
+    static func color(_ hex: String) -> NSColor? {
+        let h = hex.dropFirst()
+        guard hex.hasPrefix("#"), h.count == 6 || h.count == 8, let v = UInt32(h, radix: 16) else { return nil }
+        let rgba = h.count == 6 ? (v << 8) | 0xFF : v
+        let c = { (shift: UInt32) in CGFloat((rgba >> shift) & 0xFF) / 255 }
+        return NSColor(srgbRed: c(24), green: c(16), blue: c(8), alpha: c(0))
+    }
+
     static func image(_ name: String, size: CGFloat = 16) -> NSImage? {
+        if name.hasPrefix("color:") {
+            guard let color = color(String(name.dropFirst("color:".count))) else { return nil }
+            return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+                let path = NSBezierPath(roundedRect: r.insetBy(dx: 1, dy: 1), xRadius: Tokens.radiusSmall, yRadius: Tokens.radiusSmall)
+                color.setFill()
+                path.fill()
+                NSColor.separatorColor.setStroke()
+                path.stroke()
+                return true
+            }
+        }
         if name.hasPrefix("app:") || name.hasPrefix("file:") {
             let key = "\(name)@\(size)"
             if let c = cache[key] { return c }

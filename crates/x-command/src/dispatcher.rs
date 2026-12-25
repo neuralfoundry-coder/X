@@ -1,8 +1,9 @@
 //! 디스패처 (specs/10 §8.1, 07 §7). 모든 표면의 호출이 여기를 지난다.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
-use std::time::Instant;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use parking_lot::{Mutex, RwLock};
@@ -13,7 +14,7 @@ use x_i18n::LocalizedText;
 use x_pal::{Capability, OsKind, Permission};
 
 use crate::registry::Registry;
-use crate::undo::UndoStack;
+use crate::undo::{RuleUndo, UndoStack};
 use crate::user::{UserCommand, UserCommands, UserIssue};
 
 /// 코어 수준 커맨드 처리기 (`command.*`, `settings.*`처럼 모듈이 아닌 코어가 맡는 것).
@@ -26,7 +27,31 @@ pub trait CoreHandler: Send + Sync {
 pub trait FeedbackSink: Send + Sync {
     fn done(&self, inv: &Invocation, feedback: Option<&Feedback>, undoable: bool);
     fn failed(&self, inv: &Invocation, error: &CommandError);
+    /// 오래 걸리는 커맨드의 진행률 (FR-CMD-034). 너무 자주 부르지 않는다.
+    fn progress(&self, run: u64, inv: &Invocation, update: &ProgressUpdate) {
+        let _ = (run, inv, update);
+    }
 }
+
+/// 진행률을 이 간격보다 자주 알리지 않는다.
+const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
+/// 취소를 부탁한 뒤 핸들러가 스스로 끝내기를 기다리는 시간. 넘으면 실행을 버린다.
+const CANCEL_GRACE: Duration = Duration::from_secs(2);
+
+/// 실행 중인 호출 (진행률·취소).
+#[derive(Clone, Debug)]
+pub struct ActiveRun {
+    pub run: u64,
+    pub command: CommandId,
+    pub origin: Origin,
+    pub progress: Progress,
+}
+
+/// 실행 하나의 진행률을 호출한 쪽에도 돌려준다 (제어 API).
+pub type RunProgressFn = Arc<dyn Fn(u64, &ProgressUpdate) + Send + Sync>;
+
+/// 확장이 이 커맨드를 부르겠다고 매니페스트에 선언했는가: (확장 ID, 커맨드).
+pub type ExtDeclaredFn = Arc<dyn Fn(&str, &CommandId) -> bool + Send + Sync>;
 
 /// 활동 기록 (FR-CMD-037). 커맨드 ID, 표면, 결과만 남긴다. 인자는 남기지 않는다.
 #[derive(Clone, Debug, PartialEq)]
@@ -77,6 +102,9 @@ pub struct Dispatcher {
     policy: RwLock<Policy>,
     user: RwLock<HashMap<CommandId, UserCommand>>,
     trust: RwLock<Option<TrustFn>>,
+    ext_declared: RwLock<Option<ExtDeclaredFn>>,
+    next_run: AtomicU64,
+    active: Mutex<BTreeMap<u64, ActiveRun>>,
     state: Mutex<RunState>,
     last: Mutex<Option<Invocation>>,
     feedback: RwLock<Option<Arc<dyn FeedbackSink>>>,
@@ -101,6 +129,9 @@ impl Dispatcher {
             policy: RwLock::default(),
             user: RwLock::default(),
             trust: RwLock::new(None),
+            ext_declared: RwLock::new(None),
+            next_run: AtomicU64::new(1),
+            active: Mutex::default(),
             state: Mutex::default(),
             last: Mutex::new(None),
             feedback: RwLock::new(None),
@@ -124,6 +155,10 @@ impl Dispatcher {
         *self.activity.write() = Some(f);
     }
 
+    pub fn is_pro(&self) -> bool {
+        self.policy.read().pro
+    }
+
     pub fn set_policy(&self, p: Policy) {
         *self.policy.write() = p;
     }
@@ -141,6 +176,20 @@ impl Dispatcher {
         *self.trust.write() = Some(f);
     }
 
+    pub fn set_ext_declared(&self, f: ExtDeclaredFn) {
+        *self.ext_declared.write() = Some(f);
+    }
+
+    pub fn active_runs(&self) -> Vec<ActiveRun> {
+        self.active.lock().values().cloned().collect()
+    }
+
+    /// 실행을 취소한다. 이미 끝났으면 false.
+    pub fn cancel(&self, run: u64) -> bool {
+        let r = self.active.lock().get(&run).cloned();
+        r.inspect(|r| r.progress.cancel()).is_some()
+    }
+
     /// `commands.toml`의 프리셋·매크로를 다시 읽는다.
     pub fn set_user_commands(&self, file: &toml::Table) -> Vec<UserIssue> {
         let parsed = UserCommands::parse(file, &self.registry.read());
@@ -148,6 +197,11 @@ impl Dispatcher {
         reg.set_user(parsed.items.iter().map(|(s, _)| s.clone()).collect());
         *self.user.write() = parsed.items.into_iter().map(|(s, u)| (s.id, u)).collect();
         parsed.issues
+    }
+
+    /// 스크립트 커맨드를 바꾼다. 실행은 `user`로 등록한 코어 처리기가 맡는다.
+    pub fn set_scripts(&self, specs: Vec<CommandSpec>) {
+        self.registry.write().set_scripts(specs);
     }
 
     /// 실제로 실행될 커맨드들과 그 위험도. 신뢰 기록은 언제나 이 단위로 남긴다.
@@ -190,7 +244,8 @@ impl Dispatcher {
                         // 적은 모양(`"80%"`과 80)이 달라도 같은 값이면 같은 승인이다.
                         let mut a = args;
                         let _ = x_core::args::validate(&e.spec.args, &mut a);
-                        out.push((c, a, e.spec.risk));
+                        let risk = e.spec.effective_risk(&a);
+                        out.push((c, a, risk));
                     }
                 }
             }
@@ -263,35 +318,85 @@ impl Dispatcher {
 
     /// 호출 한 건을 처리한다.
     pub async fn run(self: &Arc<Self>, inv: Invocation) -> Result<Outcome, CommandError> {
-        self.run_with_undo(inv).await.map(|(o, _)| o)
+        self.run_with(inv, None).await
     }
 
-    /// 규칙이 부른 것이면 되돌리기 정보를 스택에 넣지 않고 돌려준다. 컨텍스트 엔진이 보유 표에 둔다.
-    pub async fn run_with_undo(self: &Arc<Self>, mut inv: Invocation) -> Result<(Outcome, Option<Undo>), CommandError> {
+    fn progress_for(self: &Arc<Self>, run: u64, inv: &Invocation, watch: Option<RunProgressFn>) -> Progress {
+        let (me, inv) = (Arc::downgrade(self), inv.clone());
+        let last: Mutex<Option<Instant>> = Mutex::new(None);
+        Progress::new(Box::new(move |u| {
+            {
+                let mut l = last.lock();
+                // 마지막 값(100%)은 항상 전한다.
+                if u.fraction != Some(1.0) && l.is_some_and(|t| t.elapsed() < PROGRESS_INTERVAL) {
+                    return;
+                }
+                *l = Some(Instant::now());
+            }
+            if let Some(w) = &watch {
+                w(run, &u);
+            }
+            if let Some(f) = me.upgrade().and_then(|d| d.feedback.read().clone()) {
+                f.progress(run, &inv, &u);
+            }
+        }))
+    }
+
+    /// 호출 한 건을 처리하고 진행률을 `watch`로도 알린다.
+    pub async fn run_with(
+        self: &Arc<Self>,
+        mut inv: Invocation,
+        watch: Option<RunProgressFn>,
+    ) -> Result<Outcome, CommandError> {
         let start = Instant::now();
-        let r = self.run_inner(&mut inv).await;
+        let run = self.next_run.fetch_add(1, Ordering::Relaxed);
+        let progress = self.progress_for(run, &inv, watch);
+        inv.context.progress = progress.clone();
+        self.active.lock().insert(
+            run,
+            ActiveRun { run, command: inv.command.clone(), origin: inv.origin.clone(), progress: progress.clone() },
+        );
+        struct Active<'a>(&'a Dispatcher, u64);
+        impl Drop for Active<'_> {
+            fn drop(&mut self) {
+                self.0.active.lock().remove(&self.1);
+            }
+        }
+        let active = Active(self, run);
+        let r = tokio::select! {
+            r = self.run_inner(&mut inv) => r,
+            _ = async { progress.cancelled().await; tokio::time::sleep(CANCEL_GRACE).await } => {
+                Err(CommandError::Cancelled)
+            }
+        };
+        drop(active);
+        inv.context.progress = Progress::default();
         let elapsed_us = start.elapsed().as_micros() as u64;
         let fb = self.feedback.read().clone();
         let outcome = match r {
             Ok(done) => {
                 let undoable = done.undo.is_some();
+                let mut undo_token = None;
                 if let Some(f) = &fb {
                     f.done(&inv, done.feedback.as_ref(), undoable);
                 }
-                // 규칙이 실행한 커맨드는 사용자의 되돌리기 스택에 넣지 않는다 (FR-CMD-038).
-                let mut undo = done.undo;
-                if !matches!(inv.origin, Origin::Rule(_))
-                    && let Some(u) = undo.take()
-                {
-                    self.undo.push(inv.command.clone(), u);
+                // 규칙이 실행한 커맨드는 사용자의 되돌리기 스택에 넣지 않고 그 규칙이 쓸 표로 돌려준다 (FR-CMD-038).
+                if let Some(u) = done.undo {
+                    let ran = match inv.command.as_str() {
+                        "command.macro.run" => {
+                            CommandId::new(format!("user.macro.{}", inv.str_arg("name").unwrap_or_default()))
+                        }
+                        _ => inv.command.clone(),
+                    };
+                    undo_token = self.keep_undo(&inv.origin, &ran, u);
                 }
-                let outcome = Outcome {
+                Ok(Outcome {
                     status: OutcomeStatus::Done,
                     result: done.result,
                     message: done.feedback.map(|f| self.manager.env().localizer.render(&f.text)),
                     undoable,
-                };
-                Ok((outcome, undo))
+                    undo_token,
+                })
             }
             Err(e) => {
                 if let Some(f) = &fb {
@@ -322,9 +427,52 @@ impl Dispatcher {
         });
         if ok && !inv.command.as_str().starts_with("command.history.") {
             self.manager.env().bus.set("command.last.id", serde_json::Value::String(inv.command.to_string()));
+            // 암호 같은 민감한 인자를 메모리에 남기지 않는다 (FR-ARC-058). 다시 실행하면 새로 묻는다.
+            if let Some(e) = self.registry.read().get(&inv.command) {
+                x_core::args::strip_sensitive(&e.spec.args, &mut inv.args);
+            }
             *self.last.lock() = Some(inv);
         }
         outcome
+    }
+
+    /// 되돌리기를 주인에게 맡긴다. 규칙이면 표를 돌려준다.
+    fn keep_undo(&self, origin: &Origin, command: &CommandId, undo: Undo) -> Option<u64> {
+        let Origin::Rule(rule) = origin else {
+            self.undo.push(command.clone(), undo);
+            return None;
+        };
+        Some(self.undo.hold(rule, command.clone(), &self.target_specs(command), undo))
+    }
+
+    fn target_specs(&self, id: &CommandId) -> Vec<CommandSpec> {
+        let targets = self.targets(id);
+        let reg = self.registry.read();
+        targets.iter().filter_map(|(c, _)| reg.get(c).map(|e| e.spec.clone())).collect()
+    }
+
+    /// 규칙이 부른 커맨드를 되돌린다. 사용자가 그 뒤에 같은 대상을 바꿨으면 손대지 않고 `Ok(false)` (FR-CMD-039).
+    pub async fn undo_rule(&self, token: u64) -> Result<bool, CommandError> {
+        match self.undo.take(token) {
+            None => Err(CommandError::NothingToUndo),
+            Some(RuleUndo::Superseded) => Ok(false),
+            Some(RuleUndo::Run(e)) => {
+                let r = (e.undo.run)().await;
+                if matches!(r, Err(CommandError::Unavailable { .. })) {
+                    self.undo.put_back(token, &self.target_specs(&e.command), e);
+                }
+                r.map(|()| true)
+            }
+        }
+    }
+
+    pub fn forget_undo(&self, token: u64) {
+        self.undo.take(token);
+    }
+
+    /// 규칙이 맡겨 둔 되돌리기 수 (진단용).
+    pub fn held_undos(&self) -> usize {
+        self.undo.held()
     }
 
     async fn run_inner(self: &Arc<Self>, inv: &mut Invocation) -> CmdResult {
@@ -391,22 +539,27 @@ impl Dispatcher {
                 }
             }
         };
-        match spec.concurrency {
+        let r = match spec.concurrency {
             Concurrency::Ignore => {
-                if !self.state.lock().running.insert(spec.id.clone()) {
-                    return Err(CommandError::Ignored);
-                }
-                let r = exec.await;
-                self.state.lock().running.remove(&spec.id);
-                r
+                let _running = self.mark_running(&spec.id)?;
+                exec.await
             }
             Concurrency::Queue => {
                 let q = self.state.lock().queues.entry(spec.id.clone()).or_default().clone();
                 let _g = q.lock().await;
                 exec.await
             }
+            Concurrency::Parallel => exec.await,
             Concurrency::CancelPrevious => {
                 let handle = tokio::spawn(exec);
+                // 취소로 이 실행을 버릴 때 떼어 낸 태스크도 멈춘다.
+                struct AbortOnDrop(tokio::task::AbortHandle);
+                impl Drop for AbortOnDrop {
+                    fn drop(&mut self) {
+                        self.0.abort();
+                    }
+                }
+                let _abort = AbortOnDrop(handle.abort_handle());
                 if let Some(prev) = self.state.lock().aborts.insert(spec.id.clone(), handle.abort_handle()) {
                     prev.abort();
                 }
@@ -416,7 +569,19 @@ impl Dispatcher {
                     Err(_) => Err(CommandError::ModuleFaulted { module: module.to_string() }),
                 }
             }
+        };
+        if r.is_ok() && !matches!(inv.origin, Origin::Rule(_) | Origin::Internal) {
+            self.undo.user_changed(&spec);
         }
+        r
+    }
+
+    /// 실행 중 표시. 도중에 취소돼도 남지 않는다.
+    fn mark_running<'a>(&'a self, id: &CommandId) -> Result<Running<'a>, CommandError> {
+        if !self.state.lock().running.insert(id.clone()) {
+            return Err(CommandError::Ignored);
+        }
+        Ok(Running(self, id.clone()))
     }
 
     /// 단계를 차례로 실행한다 (FR-CMD-007). 되돌리기는 끝난 단계를 거꾸로 되돌리는 한 단위다.
@@ -438,23 +603,20 @@ impl Dispatcher {
                 }
             }
         }
-        if !self.state.lock().running.insert(spec.id.clone()) {
-            return Err(CommandError::Ignored);
-        }
-        // 도중에 취소돼도 실행 중 표시가 남지 않게 한다.
-        struct Running<'a>(&'a Dispatcher, CommandId);
-        impl Drop for Running<'_> {
-            fn drop(&mut self) {
-                self.0.state.lock().running.remove(&self.1);
-            }
-        }
-        let _running = Running(self, spec.id.clone());
+        let _running = self.mark_running(&spec.id)?;
 
         let total = steps.len();
         let mut undos = Vec::new();
         let mut failed: Option<(usize, CommandError)> = None;
         let mut failures = 0;
         for (i, s) in steps.into_iter().enumerate() {
+            if inv.context.progress.is_cancelled() {
+                failed.get_or_insert((i + 1, CommandError::Cancelled));
+                failures += 1;
+                break;
+            }
+            let title = self.registry.read().get(&s.command).map(|e| e.spec.title.clone());
+            inv.context.progress.report(Some(i as f32 / total as f32), title);
             let mut step = inv.clone();
             step.command = s.command;
             step.args = s.args;
@@ -483,12 +645,18 @@ impl Dispatcher {
         });
         let mut done = Done::ok().result(serde_json::json!({ "steps": total, "failed": failures }));
         match failed {
-            Some((n, e)) if stop_on_error => {
-                // 실패로 끝나도 이미 끝난 단계는 되돌릴 수 있어야 한다.
-                if let Some(u) = undo
-                    && !matches!(inv.origin, Origin::Rule(_))
-                {
-                    self.undo.push(spec.id.clone(), u);
+            Some((n, e)) if stop_on_error || e == CommandError::Cancelled => {
+                if let Some(u) = undo {
+                    if matches!(inv.origin, Origin::Rule(_)) {
+                        // 실패한 실행은 표를 돌려줄 수 없으므로 반쯤 바뀐 상태를 남기지 않고 바로 되돌린다.
+                        let _ = (u.run)().await;
+                    } else {
+                        // 실패로 끝나도 이미 끝난 단계는 되돌릴 수 있어야 한다.
+                        self.undo.push(spec.id.clone(), u);
+                    }
+                }
+                if e == CommandError::Cancelled {
+                    return Err(e);
                 }
                 let reason = self.manager.env().localizer.render(&e.message());
                 return Err(CommandError::Failed {
@@ -515,9 +683,24 @@ impl Dispatcher {
 
     /// 위험도 × 표면 규칙 (specs/10 §4.5 표).
     fn check_risk(&self, spec: &CommandSpec, inv: &Invocation) -> Result<(), CommandError> {
-        match (spec.risk, &inv.origin) {
-            (Risk::Safe, Origin::Extension(_)) => {
-                Err(CommandError::Denied { reason: "error.command.extension".into() })
+        let risk = spec.effective_risk(&inv.args);
+        match (risk, &inv.origin) {
+            // 확장: 매니페스트에 선언한 것만, 사용자가 허용한 뒤에 (FR-CMD-044). 헬퍼 작업은 부를 수 없다.
+            (r, Origin::Extension(ext)) => {
+                let declared = self.ext_declared.read().as_ref().is_some_and(|f| f(ext, &spec.id));
+                if !declared || r == Risk::Privileged {
+                    Err(CommandError::Denied { reason: "error.command.extension".into() })
+                } else if inv.context.confirmed || self.trusted("ext", ext, &spec.id) {
+                    Ok(())
+                } else {
+                    Err(CommandError::NeedsConfirmation)
+                }
+            }
+            // `xctl`이 아닌 제어 API 클라이언트: 위험한 것은 매번, OS 권한을 쓰는 것은 클라이언트별로 (FR-CMD-045).
+            (r, Origin::Cli) if inv.context.client.is_some() => {
+                let client = inv.context.client.as_deref().unwrap_or_default();
+                let free = r == Risk::Safe && (!spec.uses_os_grants || self.trusted("client", client, &spec.id));
+                if free || inv.context.confirmed { Ok(()) } else { Err(CommandError::NeedsConfirmation) }
             }
             (Risk::Safe, Origin::Url(src)) if !inv.context.confirmed && !self.trusted("url", src, &spec.id) => {
                 Err(CommandError::NeedsConfirmation)
@@ -553,7 +736,6 @@ impl Dispatcher {
                     Err(CommandError::Denied { reason: "error.command.rule_not_allowed".into() })
                 }
             }
-            (_, Origin::Extension(_)) => Err(CommandError::Denied { reason: "error.command.extension".into() }),
             _ => Err(CommandError::NeedsConfirmation),
         }
     }
@@ -576,6 +758,15 @@ impl Dispatcher {
     }
 }
 
+/// 실행 중 표시 (중복 실행 "무시" 정책).
+struct Running<'a>(&'a Dispatcher, CommandId);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        self.0.state.lock().running.remove(&self.1);
+    }
+}
+
 /// 늦게 묶이는 Invoker. 모듈 환경을 만들 때는 디스패처가 아직 없으므로 이것을 넣고 나중에 채운다.
 #[derive(Default)]
 pub struct LateInvoker {
@@ -595,6 +786,20 @@ impl Invoker for LateInvoker {
         match d {
             Some(d) => d.run(inv).await,
             None => Err(CommandError::failed("error.command.not_ready")),
+        }
+    }
+
+    async fn undo(&self, token: u64) -> Result<bool, CommandError> {
+        let d = self.inner.read().as_ref().and_then(|w| w.upgrade());
+        match d {
+            Some(d) => d.undo_rule(token).await,
+            None => Err(CommandError::failed("error.command.not_ready")),
+        }
+    }
+
+    fn forget_undo(&self, token: u64) {
+        if let Some(d) = self.inner.read().as_ref().and_then(|w| w.upgrade()) {
+            d.forget_undo(token);
         }
     }
 }

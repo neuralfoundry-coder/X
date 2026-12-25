@@ -103,7 +103,7 @@ pub fn run(root: &Path, strict: bool) -> Result<()> {
     let table: toml::Table = fs::read_to_string(&path).context("docs/traceability.toml")?.parse()?;
     let spec = spec_ids(root)?;
     let mut tests = BTreeSet::new();
-    for d in ["crates", "bins"] {
+    for d in ["crates", "bins", "tools"] {
         collect_tests(&root.join(d), &mut tests)?;
     }
     let mut rows: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();

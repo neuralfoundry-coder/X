@@ -18,12 +18,14 @@ mod server;
 #[cfg(unix)]
 pub use client::{ClientError, ControlClient, Notification};
 #[cfg(unix)]
-pub use server::{ControlHandler, ControlServer};
+pub use server::{ControlHandler, ControlServer, Peer};
 
 /// 구독 메서드 이름.
 pub const SUBSCRIBE_METHOD: &str = "events.subscribe";
 /// 서버가 보내는 알림의 메서드 이름.
 pub const EVENT_METHOD: &str = "event";
+/// 오래 걸리는 커맨드의 진행 알림: `{"run", "fraction", "text"}` (specs/10 §8.8).
+pub const PROGRESS_METHOD: &str = "progress";
 
 /// JSON-RPC 오류 객체.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, thiserror::Error)]

@@ -33,7 +33,16 @@ impl Registry {
 
     /// 사용자 커맨드(프리셋·매크로)를 통째로 바꾼다.
     pub fn set_user(&mut self, specs: Vec<CommandSpec>) {
-        self.entries.retain(|_, e| e.module != crate::USER_MODULE);
+        self.replace_user(specs, |id| !id.starts_with("user.script."));
+    }
+
+    /// 스크립트 커맨드를 통째로 바꾼다.
+    pub fn set_scripts(&mut self, specs: Vec<CommandSpec>) {
+        self.replace_user(specs, |id| id.starts_with("user.script."));
+    }
+
+    fn replace_user(&mut self, specs: Vec<CommandSpec>, old: impl Fn(&str) -> bool) {
+        self.entries.retain(|id, e| e.module != crate::USER_MODULE || !old(id.as_str()));
         for spec in specs {
             self.entries.insert(spec.id.clone(), RegistryEntry { spec, module: crate::USER_MODULE });
         }

@@ -1,0 +1,13 @@
+[package]
+name = "x-pal-sandbox"
+description = "작업 프로세스 격리 (07 §3.3, 11 §5)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true
+
+[lints]
+workspace = true

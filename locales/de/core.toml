@@ -1,0 +1,168 @@
+# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
+
+[command.history]
+undo_action = "Rückgängig"
+
+[command.run]
+cancel = "Abbrechen"
+
+[module.about]
+title = "Über"
+
+[module.archive]
+title = "Archive"
+
+[module.automation]
+title = "Automation"
+
+[module.capture]
+title = "Aufnahme"
+
+[module.command]
+title = "Befehle"
+
+[module.diagnostics]
+title = "Diagnose"
+
+[module.extensions]
+title = "Erweiterungen"
+
+[module.general]
+title = "Allgemein"
+
+[module.input]
+title = "Eingabe"
+
+[module.keymap]
+title = "Kurzbefehle"
+
+[module.launcher]
+title = "Launcher"
+
+[module.license]
+title = "Lizenz"
+
+[module.menubar]
+title = "Menüleiste"
+
+[module.monitor]
+title = "Monitor"
+
+[module.permissions]
+title = "Berechtigungen"
+
+[module.power]
+title = "Energie"
+
+[module.receipt]
+title = "Ressourcenbeleg"
+
+[module.settings]
+title = "Einstellungen"
+
+[module.storage]
+title = "Speicher"
+
+[module.sync]
+title = "Synchronisierung und Backup"
+
+[module.updates]
+title = "Updates"
+
+[module.user]
+title = "Meine Befehle"
+
+[module.window]
+title = "Fensterverwaltung"
+
+[palette]
+empty = "Keine passenden Befehle"
+
+[palette.hint]
+run = "Ausführen"
+
+[palette.placeholder]
+commands = "Befehle suchen"
+
+[palette.source]
+command = "Befehl"
+
+[safe_mode]
+title = "X läuft im abgesicherten Modus"
+badge = "Abgesicherter Modus"
+reverted = "Zurückgenommene Systemänderungen"
+suspect = "Verdächtig"
+enable_all = "Alle wieder einschalten"
+start = "Normal starten"
+
+[settings]
+open = "Öffnen"
+
+[settings.badge]
+later = "Bald"
+
+[settings.permission]
+accessibility = "Bedienungshilfen"
+input-monitoring = "Eingabeüberwachung"
+screen-recording = "Bildschirmaufnahme"
+full-disk-access = "Festplattenvollzugriff"
+automation = "Automation"
+notifications = "Mitteilungen"
+granted = "Erlaubt"
+denied = "Nicht erlaubt. Schalte X in den Systemeinstellungen ein"
+not_determined = "Noch nicht angefragt"
+unknown = "Unbekannt"
+
+[settings.permissions]
+allow = "Erlauben"
+
+[settings.source]
+default = "Standard"
+session = "Nur diese Sitzung"
+
+[settings.status]
+available = "Verfügbar"
+permission = "Berechtigung nötig"
+unsupported = "Auf diesem System nicht unterstützt"
+later = "Demnächst"
+blocked = "Nicht verfügbar"
+
+[settings.ui]
+window = "X-Einstellungen"
+search = "Suchen"
+reset = "Auf Standard zurücksetzen"
+modified = "Vom Standard abweichend"
+copy_key = "Einstellungsschlüssel kopieren"
+copy_link = "Link zu dieser Seite kopieren"
+reveal = "In Konfigurationsdatei zeigen"
+local = "Nur auf diesem Gerät"
+base = "Wert in der Hauptkonfiguration"
+reset_section = "Diesen Bereich zurücksetzen"
+shortcut_hint = "Kombination eingeben und Return drücken"
+palette = "Palette"
+settings = "Einstellungen …"
+resume_input = "Eingabeumwandlung fortsetzen"
+quit = "X beenden"
+edit_tiles = "Kacheln bearbeiten"
+done = "Fertig"
+add_tile = "Kachel hinzufügen"
+remove_tile = "Kachel entfernen"
+
+[setup.conflicts]
+title = "Konflikte mit anderen Apps"
+
+[setup.done]
+title = "Alles bereit"
+autostart = "X bei der Anmeldung starten"
+
+[setup.import]
+title = "Aus deinen Apps importieren"
+
+[setup.modules]
+title = "Funktionen wählen"
+
+[setup.permissions]
+title = "Berechtigungen erteilen"
+
+[setup.welcome]
+title = "Willkommen bei X"

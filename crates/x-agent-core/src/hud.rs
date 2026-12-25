@@ -3,6 +3,7 @@
 use std::sync::{Arc, Weak};
 
 use x_command::{Dispatcher, FeedbackSink};
+use x_core::ProgressUpdate;
 use x_core::{CommandError, Feedback, FeedbackKind, Invocation, Localizer, Origin, Risk};
 use x_i18n::LocalizedText;
 use x_viewmodel::{ActionVm, HudKind, HudVm, ShellSink};
@@ -66,9 +67,46 @@ impl HudRouter {
     }
 }
 
+impl HudRouter {
+    /// 확인하고 실행하는 HUD로 바꾼다. 안전한 커맨드이고 출처를 알면 "항상 허용"도 준다 (§4.5 표).
+    fn ask(&self, vm: &mut HudVm, inv: &Invocation, text: &str, kind: &str, source: &str) {
+        vm.text =
+            self.localizer.render(&LocalizedText::new(text).arg("source", source).arg("command", self.title(inv)));
+        vm.duration_ms = 10_000;
+        let safe =
+            self.dispatcher.upgrade().is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
+        if safe && source != UNKNOWN_SOURCE {
+            let trust = format!("{kind}:{source}");
+            vm.secondary = Some(self.again(inv, "command.trust.always", &[("__trust", trust.into())]));
+        }
+    }
+}
+
 impl FeedbackSink for HudRouter {
+    fn progress(&self, run: u64, inv: &Invocation, u: &ProgressUpdate) {
+        if !shows_hud(&inv.origin) && inv.origin != Origin::Settings {
+            return;
+        }
+        let text = u.text.as_ref().map(|t| self.localizer.render(t)).unwrap_or_else(|| self.title(inv));
+        self.shell.hud(HudVm {
+            kind: HudKind::Progress,
+            icon: "icon.command".into(),
+            text,
+            action: Some(ActionVm {
+                label: self.localizer.text("command.run.cancel"),
+                command: "command.run.cancel".into(),
+                args_json: serde_json::json!({ "run": run }).to_string(),
+            }),
+            secondary: None,
+            // 다음 보고가 없으면 스스로 사라진다.
+            duration_ms: 4000,
+            progress: u.fraction,
+        });
+    }
+
     fn done(&self, inv: &Invocation, feedback: Option<&Feedback>, undoable: bool) {
-        if !shows_hud(&inv.origin) {
+        // 설정 창의 조작은 화면에 바로 보이므로, 되돌릴 수 있는 것만 알린다.
+        if !shows_hud(&inv.origin) && !(inv.origin == Origin::Settings && undoable) {
             return;
         }
         if let Some(f) = feedback {
@@ -80,13 +118,23 @@ impl FeedbackSink for HudRouter {
                 self.shell.hud(vm);
                 return;
             }
-            self.show(&f);
+            let mut vm = self.vm(&f);
+            if undoable && inv.origin != Origin::Hud {
+                // 결과를 보는 버튼이 이미 있으면 되돌리기는 둘째 버튼이다 (FR-ARC-066).
+                vm.secondary = Some(ActionVm {
+                    label: self.localizer.text("command.history.undo_action"),
+                    command: "command.history.undo".into(),
+                    args_json: "{}".into(),
+                });
+            }
+            self.shell.hud(vm);
         }
     }
 
     fn failed(&self, inv: &Invocation, error: &CommandError) {
         // 명령줄 호출은 조용히 거부하지 않고, 사용자가 화면에서 허용할 수 있게 한다.
-        let cli_denied = inv.origin == Origin::Cli && matches!(error, CommandError::Denied { .. });
+        let cli_denied =
+            inv.origin == Origin::Cli && matches!(error, CommandError::Denied { .. } | CommandError::NeedsConfirmation);
         if !shows_hud(&inv.origin) && inv.origin != Origin::Settings && !cli_denied {
             return;
         }
@@ -116,25 +164,14 @@ impl FeedbackSink for HudRouter {
                 }
                 vm.action = Some(self.again(inv, "command.confirm.action", &[("__confirmed", true.into())]));
                 vm.duration_ms = 6000;
-                if let Origin::Url(source) = &inv.origin {
-                    vm.text = self.localizer.render(
-                        &LocalizedText::new("command.confirm.url")
-                            .arg("source", source)
-                            .arg("command", self.title(inv)),
-                    );
-                    vm.duration_ms = 10_000;
-                    // "항상 허용"은 안전한 커맨드에만 있다 (§4.5 표).
-                    let safe = self
-                        .dispatcher
-                        .upgrade()
-                        .is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
-                    if safe && source != UNKNOWN_SOURCE {
-                        let trust = format!("url:{source}");
-                        vm.secondary = Some(self.again(inv, "command.trust.always", &[("__trust", trust.into())]));
-                    }
+                match (&inv.origin, &inv.context.client) {
+                    (Origin::Url(source), _) => self.ask(&mut vm, inv, "command.confirm.url", "url", source),
+                    (Origin::Cli, Some(c)) => self.ask(&mut vm, inv, "command.confirm.client", "client", c),
+                    _ => {}
                 }
             }
-            CommandError::Denied { .. } if cli_denied => {
+            // 허용 단추가 도움이 되는 것은 "먼저 허용해야 한다"는 거부뿐이다.
+            CommandError::Denied { reason } if cli_denied && reason.key == "error.command.cli_not_allowed" => {
                 vm.kind = HudKind::Warning;
                 vm.icon = "icon.warning".into();
                 vm.text =
@@ -166,5 +203,52 @@ impl FeedbackSink for HudRouter {
             _ => {}
         }
         self.shell.hud(vm);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Weak;
+    use x_i18n::{Catalog, Lang};
+    use x_viewmodel::*;
+
+    #[derive(Default)]
+    struct Huds(parking_lot::Mutex<Vec<HudVm>>);
+
+    impl ShellSink for Huds {
+        fn palette(&self, _: PaletteVm) {}
+        fn hud(&self, vm: HudVm) {
+            self.0.lock().push(vm);
+        }
+        fn status_items(&self, _: StatusItemsVm) {}
+        fn panel(&self, _: PanelVm) {}
+        fn settings(&self, _: SettingsVm) {}
+        fn safe_mode(&self, _: SafeModeVm) {}
+        fn request(&self, _: ShellRequest) {}
+    }
+
+    #[test]
+    fn fr_arc_066_result_button_and_undo_are_both_offered() {
+        let shell = Arc::new(Huds::default());
+        let hud = HudRouter {
+            shell: shell.clone(),
+            localizer: Arc::new(Localizer::new(Catalog::builtin(), Lang::Ko)),
+            dispatcher: Weak::new(),
+        };
+        let inv = |o| Invocation::new("archive.extract.smart", o);
+        let plain = Feedback::success("icon.archive", "a");
+        let with = plain.clone().with_action("archive.hud.reveal", "archive.job.reveal");
+        hud.done(&inv(Origin::Panel), Some(&with), true);
+        hud.done(&inv(Origin::Panel), Some(&with), false);
+        hud.done(&inv(Origin::Panel), Some(&plain), true);
+        hud.done(&inv(Origin::Cli), Some(&with), true);
+        let v = shell.0.lock();
+        let cmds = |h: &HudVm| [&h.action, &h.secondary].map(|a| a.as_ref().map(|a| a.command.clone()));
+        let (reveal, undo) = (Some("archive.job.reveal".to_string()), Some("command.history.undo".to_string()));
+        assert_eq!(
+            v.iter().map(cmds).collect::<Vec<_>>(),
+            [[reveal.clone(), undo.clone()], [reveal, None], [undo, None]]
+        );
     }
 }

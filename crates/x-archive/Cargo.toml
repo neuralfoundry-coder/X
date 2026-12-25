@@ -1,0 +1,49 @@
+[package]
+name = "x-archive"
+description = "압축 엔진: 형식 백엔드, 이름 처리, 경로 정책, 작업 루프 (specs/04 §8). x-worker 프로세스에서만 쓴다"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-ipc.workspace = true
+rustix.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+# 이름 인코딩
+encoding_rs = "0.8"
+# 압축 방식
+flate2 = "1"
+deflate64 = "0.1"
+bzip2 = "0.6"
+lzma-rust2 = { version = "0.27", features = ["std", "encoder", "xz"] }
+zstd = { version = "0.13", features = ["zstdmt"] }
+lz4 = "1.28"
+crc32fast = "1"
+# ZIP AES (WinZip AE-2)
+aes = "0.8"
+ctr = "0.9"
+hmac = "0.12"
+sha1 = "0.10"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+getrandom = "0.3"
+# 형식
+sevenz-rust2 = { version = "0.30", features = ["deflate", "zstd", "lz4"] }
+tar = { version = "0.4", default-features = false }
+rar-reader = "0.1"
+unalz = "0.3"
+cab = "0.6"
+delharc = "0.8"
+udif = "0.7"
+hfsplus = "0.6"
+gif = "0.14"
+# 미리보기: 이미지는 워커 안에서만 해석한다
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "tiff", "ico"] }
+
+[dev-dependencies]
+proptest.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

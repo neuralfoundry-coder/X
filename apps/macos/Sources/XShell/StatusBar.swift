@@ -81,6 +81,9 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var order: [String] = []
     private var fallbackAnchor: NSWindow?
 
+    /// 압축 파일을 끌어다 놓는 곳 (FR-ARC-082).
+    var mainButton: NSStatusBarButton? { main.button }
+
     /// X 패널을 붙일 곳. X 아이콘을 감췄으면 위젯, 위젯도 없으면 메뉴바 오른쪽 끝 (FR-MNB-004).
     var panelAnchor: NSView? {
         if main.isVisible { return main.button }
@@ -96,6 +99,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         return w.contentView
     }
 
+    private var labels: [String: String] = [:]
     /// 시트를 붙일 상태 항목.
     func button(for id: String) -> NSStatusBarButton? { widgets[id]?.0.button }
 
@@ -121,12 +125,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func mainClicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            menu.addItem(withTitle: "팔레트", action: #selector(openPalette), keyEquivalent: "").target = self
-            menu.addItem(withTitle: "설정…", action: #selector(openSettings), keyEquivalent: ",").target = self
+            menu.addItem(withTitle: labels["palette"] ?? "Palette", action: #selector(openPalette), keyEquivalent: "").target = self
+            menu.addItem(withTitle: labels["settings"] ?? "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
             menu.addItem(.separator())
-            menu.addItem(withTitle: "입력 변환 다시 켜기", action: #selector(resume), keyEquivalent: "").target = self
+            menu.addItem(withTitle: labels["resume_input"] ?? "Resume", action: #selector(resume), keyEquivalent: "").target = self
             menu.addItem(.separator())
-            menu.addItem(withTitle: "X 종료", action: #selector(quit), keyEquivalent: "q").target = self
+            menu.addItem(withTitle: labels["quit"] ?? "Quit", action: #selector(quit), keyEquivalent: "q").target = self
             main.menu = menu
             main.button?.performClick(nil)
             main.menu = nil
@@ -141,6 +145,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func quit() { bridge.invoke("settings.app.quit", origin: "panel", confirmed: true) }
 
     func apply(_ vm: StatusItemsVm) {
+        labels = vm.labels ?? [:]
         mainIcon = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
         drawMain()
         main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"

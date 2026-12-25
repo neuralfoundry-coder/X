@@ -1,13 +1,22 @@
 {
   "$comment": "컴포넌트 토큰 (05 §3, 06 와이어프레임).",
   "palette": {
-    "width": 720, "max_height": 480, "top_ratio": 0.25,
+    "width": 720, "max_height": 524, "top_ratio": 0.25,
     "row.height": 44, "row.height_two_line": 52, "icon.size": 28,
-    "input.height": 52, "radius": 14, "visible_rows": 8
+    "input.height": 52, "radius": 14, "visible_rows": 9
   },
   "hud": { "radius": 12, "height": 40, "min_width": 180, "bottom_offset": 120, "duration_ms": 1500 },
   "panel": { "width": 340, "tile.size": 76, "tile.gap": 8 },
   "settings": { "width": 820, "height": 580, "sidebar.width": 200 },
+  "archive": {
+    "dialog.width": 420, "jobs.width": 480, "jobs.height": 320,
+    "browser.width": 880, "browser.height": 560, "browser.row_height": 24, "preview.width": 280
+  },
+  "capture": {
+    "button.size": 28, "button.icon": 16, "handle": 8, "swatch": 20, "countdown.size": 120,
+    "thumb.width": 220, "thumb.min_height": 90, "thumb.max_height": 180,
+    "editor.width": 960, "editor.height": 640, "trim.width": 720, "trim.height": 520, "dialog.width": 420
+  },
   "overlay": {
     "radius": 10, "border": 1, "fill_alpha": 0.25, "outline_alpha": 0.1,
     "enter_ms": 120, "move_ms": 100, "exit_ms": 80
@@ -15,5 +24,7 @@
   "radial": { "radius": 132, "item.size": 56, "icon.size": 22 },
   "grid_editor": { "handle": 8, "field.width": 140 },
   "prompt": { "width": 420 },
+  "dialog": { "width": 560, "max_height": 640 },
+  "cheatsheet": { "width": 860, "height": 560, "column.min": 240 },
   "widget": { "sparkline.width": 32, "bar.width": 8 }
 }

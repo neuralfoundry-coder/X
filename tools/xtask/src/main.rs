@@ -221,11 +221,30 @@ fn check_deps() -> Result<()> {
                 }
             }
         }
+        // 압축 파일의 바이트를 해석하는 코드는 작업 프로세스에만 링크한다 (ADR-003, FR-ARC-070).
+        // Quick Look 확장은 App Sandbox 안의 다른 프로세스라 예외다 (FR-ARC-083). 그 크레이트는 확장만 링크한다.
+        if !["x-worker", "x-ffi-preview"].contains(&name) && deps.contains(&"x-archive") {
+            errors.push(format!("{name} → x-archive: 압축 해석은 격리된 프로세스에서만 한다 (ADR-003)"));
+        }
+        if deps.contains(&"x-ffi-preview") {
+            errors.push(format!("{name} → x-ffi-preview: Quick Look 확장만 링크한다 (ADR-003)"));
+        }
         if public.contains(&name) {
             for d in &deps {
                 if d.starts_with("x-") && !public.contains(d) && *d != "x-i18n" {
                     errors.push(format!("{name} → {d}: 공개 대상 크레이트가 비공개 크레이트에 의존한다 (13 §1.2)"));
                 }
+            }
+        }
+    }
+    // 시험용 서명 키와 모의 서버는 제품 바이너리에 들어가면 안 된다 (ADR-009, NFR-SEC-005).
+    for product in ["x-ffi", "xctl"] {
+        let tree = output(
+            Command::new(cargo()).args(["tree", "-p", product, "-e", "normal,build,features"]).current_dir(root()),
+        )?;
+        for f in ["test-key", "mock-server"] {
+            if tree.contains(&format!("feature \"{f}\"")) {
+                errors.push(format!("{product}: 시험용 기능 `{f}`가 켜져 있다"));
             }
         }
     }
@@ -248,7 +267,7 @@ fn target_dir() -> PathBuf {
 
 fn bindings() -> Result<()> {
     let r = root();
-    run(Command::new(cargo()).args(["build", "--release", "-p", "x-ffi", "-p", "uniffi-bindgen"]).current_dir(&r))?;
+    run(release_build(&["x-ffi", "uniffi-bindgen"]).current_dir(&r))?;
     let rel = target_dir().join("release");
     let out = r.join("target/uniffi-swift");
     let _ = fs::remove_dir_all(&out);
@@ -282,6 +301,19 @@ fn bindings() -> Result<()> {
     Ok(())
 }
 
+/// 최소 지원 macOS (ADR-013). `apps/macos/Package.swift`의 `platforms`와 같아야 한다.
+const MACOS_MIN: &str = "26.0";
+
+/// 릴리스 빌드. C 의존성(sqlite 등)도 최소 지원 버전에 맞춰 컴파일한다.
+fn release_build(packages: &[&str]) -> Command {
+    let mut c = Command::new(cargo());
+    c.args(["build", "--release"]).env("MACOSX_DEPLOYMENT_TARGET", MACOS_MIN);
+    for p in packages {
+        c.args(["-p", p]);
+    }
+    c
+}
+
 /// `swift build` 공통 인자. `X_SWIFT_SCRATCH`가 있으면 산출물을 그곳에 둔다(기본값은 `apps/macos/.build`).
 fn swift_build() -> Command {
     let mut c = Command::new("swift");
@@ -296,13 +328,175 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(Command::new(cargo()).args(["build", "--release", "-p", "xctl"]).current_dir(&r))?;
+    run(release_build(&["xctl", "x-worker", "x-ffi-preview"]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
 
 fn app_path() -> PathBuf {
     root().join(format!("dist/{APP_NAME}.app"))
+}
+
+/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`를 찾는다.
+const HELPERS: [&str; 2] = ["xctl", "x-worker"];
+
+/// 두 번 눌러 열 수 있는 압축 형식: 확장자, 시스템에 없을 수 있어 선언하는 형식 이름.
+/// `x-mod-archive`의 `ASSOCIATIONS`와 같아야 한다 (아래 시험이 확인한다).
+const ARCHIVE_TYPES: [(&str, Option<&str>); 17] = [
+    ("zip", None),
+    ("7z", Some("org.7-zip.7-zip-archive")),
+    ("rar", Some("com.rarlab.rar-archive")),
+    ("alz", Some("com.estsoft.alz-archive")),
+    ("tar", None),
+    ("gz", None),
+    ("tgz", None),
+    ("bz2", None),
+    ("tbz", None),
+    ("xz", Some("org.tukaani.xz-archive")),
+    ("txz", Some("org.tukaani.tar-xz-archive")),
+    ("zst", Some("org.facebook.zstandard-archive")),
+    ("lz4", Some("org.lz4.lz4-archive")),
+    ("lzh", Some("public.archive.lha")),
+    ("cab", Some("com.microsoft.cab-archive")),
+    ("cpio", None),
+    ("arj", Some("com.arj.arj-archive")),
+];
+
+/// Finder의 서비스 메뉴 (FR-ARC-080): 셀렉터 이름, [한국어, 영어] 제목, 압축 파일용인가.
+/// 셀렉터는 셸의 `ArchiveServices`에 있다.
+const SERVICES: [(&str, [&str; 2], bool); 6] = [
+    ("archiveSmart", ["X: 알아서 풀기", "X: Smart Extract"], true),
+    ("archiveHere", ["X: 여기에 풀기", "X: Extract Here"], true),
+    ("archiveTo", ["X: 다음 위치에 풀기…", "X: Extract To…"], true),
+    ("archiveBrowse", ["X: 내용 보기", "X: Browse Archive"], true),
+    ("archiveQuick", ["X: 바로 압축", "X: Quick Compress"], false),
+    ("archiveCustom", ["X: 압축 옵션…", "X: Compress with Options…"], false),
+];
+
+/// Info.plist의 문서 형식과 서비스. 기본 앱은 바꾸지 않는다(`Alternate`). 연결은 사용자가 고른다 (FR-ARC-081).
+fn archive_plist() -> String {
+    let exts: String = ARCHIVE_TYPES.iter().map(|(e, _)| format!("<string>{e}</string>")).collect();
+    let types: String = ARCHIVE_TYPES
+        .iter()
+        .filter_map(|(e, t)| t.map(|t| (e, t)))
+        .map(|(e, t)| {
+            format!(
+                "    <dict><key>UTTypeIdentifier</key><string>{t}</string>\
+                 <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>\
+                 <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key>\
+                 <array><string>{e}</string></array></dict></dict>\n"
+            )
+        })
+        .collect();
+    let services: String = SERVICES
+        .iter()
+        .map(|(selector, titles, archive)| {
+            let accepts = if *archive { "public.archive" } else { "public.item" };
+            format!(
+                "    <dict><key>NSMenuItem</key><dict><key>default</key><string>{}</string></dict>\
+                 <key>NSMessage</key><string>{selector}</string><key>NSPortName</key><string>{APP_NAME}</string>\
+                 <key>NSRequiredContext</key><dict/>\
+                 <key>NSSendFileTypes</key><array><string>{accepts}</string></array></dict>\n",
+                titles[1]
+            )
+        })
+        .collect();
+    format!(
+        "  <key>CFBundleDocumentTypes</key>\n  <array><dict>\n    <key>CFBundleTypeName</key><string>Archive</string>\n    \
+         <key>CFBundleTypeRole</key><string>Viewer</string>\n    <key>LSHandlerRank</key><string>Alternate</string>\n    \
+         <key>CFBundleTypeExtensions</key><array>{exts}</array>\n  </dict></array>\n  \
+         <key>UTImportedTypeDeclarations</key>\n  <array>\n{types}  </array>\n  <key>NSServices</key>\n  <array>\n{services}  </array>\n"
+    )
+}
+
+/// 앱에 넣는 확장 (`Contents/PlugIns`).
+struct Extension {
+    /// SwiftPM 산출물의 이름이자 번들 이름. 권한은 `apps/macos/<이름>.entitlements`.
+    name: &'static str,
+    id: &'static str,
+    point: &'static str,
+    /// Swift의 `@objc(이름)`.
+    class: &'static str,
+}
+
+const PREVIEW: Extension =
+    Extension { name: "XPreview", id: "preview", point: "com.apple.quicklook.preview", class: "XPreviewController" };
+const FINDER: Extension =
+    Extension { name: "XFinder", id: "finder", point: "com.apple.FinderSync", class: "XFinderSync" };
+const EXTENSIONS: [Extension; 2] = [PREVIEW, FINDER];
+
+/// 시스템이 선언해 둔 압축 형식. 나머지는 `ARCHIVE_TYPES`가 선언한다.
+const SYSTEM_TYPES: [&str; 8] = [
+    "public.zip-archive",
+    "public.tar-archive",
+    "org.gnu.gnu-zip-archive",
+    "org.gnu.gnu-zip-tar-archive",
+    "public.bzip2-archive",
+    "public.tar-bzip2-archive",
+    "public.cpio-archive",
+    "com.microsoft.cab",
+];
+
+fn extension_plist(e: &Extension) -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    let strings = |v: &mut dyn Iterator<Item = &str>| v.map(|s| format!("<string>{s}</string>")).collect::<String>();
+    let (attributes, extra) = if e.id == PREVIEW.id {
+        let types = strings(&mut SYSTEM_TYPES.into_iter().chain(ARCHIVE_TYPES.iter().filter_map(|(_, t)| *t)));
+        let a = format!(
+            "<key>QLSupportedContentTypes</key><array>{types}</array><key>QLSupportsSearchableItems</key><false/>"
+        );
+        (a, String::new())
+    } else {
+        let types = strings(&mut ARCHIVE_TYPES.iter().map(|(e, _)| *e));
+        let menu: String = SERVICES
+            .iter()
+            .map(|(_, [ko, en], archive)| {
+                format!("<dict><key>ko</key><string>{ko}</string><key>en</key><string>{en}</string><key>archive</key><{archive}/></dict>")
+            })
+            .collect();
+        let x = format!("  <key>XArchiveTypes</key><array>{types}</array>\n  <key>XMenu</key><array>{menu}</array>\n");
+        (String::new(), x)
+    };
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key><string>{BUNDLE_ID}.{id}</string>
+  <key>CFBundleName</key><string>{name}</string>
+  <key>CFBundleDisplayName</key><string>{APP_NAME}</string>
+  <key>CFBundleExecutable</key><string>{name}</string>
+  <key>CFBundlePackageType</key><string>XPC!</string>
+  <key>CFBundleShortVersionString</key><string>{version}</string>
+  <key>CFBundleVersion</key><string>{version}</string>
+  <key>CFBundleDevelopmentRegion</key><string>ko</string>
+  <key>CFBundleLocalizations</key><array><string>ko</string><string>en</string></array>
+  <key>LSMinimumSystemVersion</key><string>{MACOS_MIN}</string>
+  <key>LSUIElement</key><true/>
+  <key>NSExtension</key>
+  <dict>
+    <key>NSExtensionAttributes</key><dict>{attributes}</dict>
+    <key>NSExtensionPointIdentifier</key><string>{point}</string>
+    <key>NSExtensionPrincipalClass</key><string>{class}</string>
+  </dict>
+{extra}</dict>
+</plist>
+"#,
+        id = e.id,
+        name = e.name,
+        point = e.point,
+        class = e.class,
+    )
+}
+
+/// SwiftPM이 만든 실행 파일을 `.appex`로 묶는다. Xcode 없이도 같은 구조가 된다.
+fn bundle_extension(e: &Extension, swift_bin: &Path, plugins: &Path) -> Result<PathBuf> {
+    let appex = plugins.join(format!("{}.appex", e.name));
+    let macos = appex.join("Contents/MacOS");
+    fs::create_dir_all(&macos)?;
+    fs::copy(swift_bin.join(e.name), macos.join(e.name))?;
+    fs::write(appex.join("Contents/Info.plist"), extension_plist(e))?;
+    Ok(appex)
 }
 
 fn bundle() -> Result<()> {
@@ -317,8 +511,14 @@ fn bundle() -> Result<()> {
     let swift_bin = output(swift_build().arg("--show-bin-path"))?;
     let swift_bin = PathBuf::from(swift_bin.trim());
     fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
-    fs::copy(target_dir().join("release/xctl"), macos.join("xctl"))?;
+    for helper in HELPERS {
+        fs::copy(target_dir().join("release").join(helper), macos.join(helper))?;
+    }
+    for e in &EXTENSIONS {
+        bundle_extension(e, &swift_bin, &app.join("Contents/PlugIns"))?;
+    }
     let version = env!("CARGO_PKG_VERSION");
+    let archive = archive_plist();
     let plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -333,10 +533,12 @@ fn bundle() -> Result<()> {
   <key>CFBundleVersion</key><string>{version}</string>
   <key>CFBundleDevelopmentRegion</key><string>ko</string>
   <key>CFBundleLocalizations</key><array><string>ko</string><string>en</string></array>
-  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>LSMinimumSystemVersion</key><string>{MACOS_MIN}</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>잠자기, 재시작, 휴지통 비우기 같은 시스템 동작을 실행합니다.</string>
+  <key>NSMicrophoneUsageDescription</key><string>화면 녹화에 마이크 소리를 함께 담습니다.</string>
+  <key>NSCameraUsageDescription</key><string>화면 녹화에 웹캠 화면을 겹쳐 담습니다.</string>
   <key>NSLocationUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
   <key>NSLocationWhenInUseUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
   <key>CFBundleURLTypes</key>
@@ -344,11 +546,19 @@ fn bundle() -> Result<()> {
     <key>CFBundleURLName</key><string>{BUNDLE_ID}.url</string>
     <key>CFBundleURLSchemes</key><array><string>x</string></array>
   </dict></array>
-</dict>
+{archive}</dict>
 </plist>
 "#
     );
     fs::write(app.join("Contents/Info.plist"), plist)?;
+    // 서비스 메뉴의 제목은 앱 언어를 따른다.
+    for (lang, column) in [("ko", 0), ("en", 1)] {
+        let dir = res.join(format!("{lang}.lproj"));
+        fs::create_dir_all(&dir)?;
+        let lines: String =
+            SERVICES.iter().map(|(_, titles, _)| format!("\"{}\" = \"{}\";\n", titles[1], titles[column])).collect();
+        fs::write(dir.join("ServicesMenu.strings"), lines)?;
+    }
     // 크래시 재시작용 LaunchAgent (07 §3.3: launchd KeepAlive). SMAppService.agent로 등록한다.
     let agent = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -381,9 +591,19 @@ fn sign() -> Result<()> {
     let app = app_path();
     let ent = r.join("apps/macos/X.entitlements");
     let id = identity();
-    run(Command::new("codesign")
-        .args(["--force", "--options", "runtime", "--timestamp", "--sign", &id])
-        .arg(app.join("Contents/MacOS/xctl")))?;
+    for helper in HELPERS {
+        run(Command::new("codesign")
+            .args(["--force", "--options", "runtime", "--timestamp", "--sign", &id])
+            .arg(app.join("Contents/MacOS").join(helper)))?;
+    }
+    // 안쪽부터 서명한다. 확장은 App Sandbox가 없으면 시스템이 띄우지 않는다.
+    for e in &EXTENSIONS {
+        run(Command::new("codesign")
+            .args(["--force", "--options", "runtime", "--timestamp", "--entitlements"])
+            .arg(r.join(format!("apps/macos/{}.entitlements", e.name)))
+            .args(["--sign", &id])
+            .arg(app.join(format!("Contents/PlugIns/{}.appex", e.name))))?;
+    }
     run(Command::new("codesign")
         .args(["--force", "--options", "runtime", "--timestamp", "--entitlements"])
         .arg(&ent)
@@ -436,4 +656,75 @@ fn install() -> Result<()> {
     run(Command::new("ditto").arg(&app).arg(&dest))?;
     eprintln!("설치: {}", dest.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 선언한 문서 형식과 서비스가 모듈·셸과 맞고, plist로 읽힌다.
+    #[test]
+    fn fr_arc_080_081_document_types_and_services() {
+        let module = fs::read_to_string(root().join("crates/x-mod-archive/src/commands.rs")).unwrap();
+        let list = module.split("pub const ASSOCIATIONS").nth(1).unwrap();
+        let list = &list[list.find("= [").unwrap()..list.find("];").unwrap()];
+        let mine: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(mine, ARCHIVE_TYPES.map(|(e, _)| e));
+
+        let shell = fs::read_to_string(root().join("apps/macos/Sources/XShell/ArchiveFiles.swift")).unwrap();
+        for (selector, ..) in SERVICES {
+            assert!(shell.contains(&format!("func {selector}(")), "{selector}");
+        }
+
+        let plist = format!("<plist version=\"1.0\"><dict>{}</dict></plist>", archive_plist());
+        if cfg!(target_os = "macos") {
+            use std::io::Write;
+            let mut p = Command::new("plutil");
+            p.args(["-convert", "json", "-o", "-", "-"]);
+            let mut c = p.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+            c.stdin.take().unwrap().write_all(plist.as_bytes()).unwrap();
+            let v: Value = serde_json::from_slice(&c.wait_with_output().unwrap().stdout).unwrap();
+            assert_eq!(v["NSServices"].as_array().unwrap().len(), SERVICES.len());
+            assert_eq!(v["CFBundleDocumentTypes"][0]["LSHandlerRank"], "Alternate");
+            assert_eq!(v["CFBundleDocumentTypes"][0]["CFBundleTypeExtensions"].as_array().unwrap().len(), 17);
+        }
+    }
+
+    /// 확장 번들의 구조와 Info.plist, 권한. 실제 등록과 실행은 서명한 앱을 설치해야 확인된다.
+    #[test]
+    fn fr_arc_080_083_extension_bundles_are_well_formed() {
+        let t = std::env::temp_dir().join(format!("x-appex-{}", std::process::id()));
+        fs::create_dir_all(&t).unwrap();
+        for e in &EXTENSIONS {
+            fs::write(t.join(e.name), b"binary").unwrap();
+            let appex = bundle_extension(e, &t, &t.join("PlugIns")).unwrap();
+            assert!(appex.join("Contents/MacOS").join(e.name).exists());
+            let src = root().join("apps/macos");
+            let swift: String = fs::read_dir(src.join("Sources").join(e.name))
+                .unwrap()
+                .map(|f| fs::read_to_string(f.unwrap().path()).unwrap())
+                .collect();
+            assert!(swift.contains(&format!("@objc({})", e.class)));
+            if !cfg!(target_os = "macos") {
+                continue;
+            }
+            let json = |p: &Path| -> Value {
+                let o = Command::new("plutil").args(["-convert", "json", "-o", "-"]).arg(p).output().unwrap();
+                serde_json::from_slice(&o.stdout).unwrap()
+            };
+            let v = json(&appex.join("Contents/Info.plist"));
+            assert_eq!(v["CFBundlePackageType"], "XPC!");
+            assert!(v["CFBundleIdentifier"].as_str().unwrap().starts_with(&format!("{BUNDLE_ID}.")));
+            assert_eq!(v["NSExtension"]["NSExtensionPointIdentifier"], e.point);
+            assert_eq!(json(&src.join(format!("{}.entitlements", e.name)))["com.apple.security.app-sandbox"], true);
+            if e.id == FINDER.id {
+                assert_eq!(v["XMenu"].as_array().unwrap().len(), SERVICES.len());
+                assert_eq!(v["XArchiveTypes"].as_array().unwrap().len(), ARCHIVE_TYPES.len());
+            } else {
+                let types = &v["NSExtension"]["NSExtensionAttributes"]["QLSupportedContentTypes"];
+                assert!(types.as_array().unwrap().iter().any(|t| t == "public.zip-archive"));
+            }
+        }
+        fs::remove_dir_all(&t).unwrap();
+    }
 }

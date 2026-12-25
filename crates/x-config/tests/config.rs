@@ -275,6 +275,85 @@ fn watch_reloads_and_ignores_own_writes() {
     assert_eq!(s.get("window.gap"), Some(Value::Integer(5)));
 }
 
+/// FR-SET-021, 067, 068: 계기가 붙은 백업은 전체를 담고, 되돌리면 디렉터리가 바이트 단위로 같아진다.
+#[test]
+fn fr_set_021_068_restore_is_byte_identical() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    let dir = s.dirs().config.clone();
+    let snap = |d: &std::path::Path| x_config::read_set(d).unwrap();
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    std::fs::write(dir.join("config.toml"), "# 주석\n\n[settings]\n").unwrap();
+    std::fs::write(dir.join("scripts/a.sh"), "#!/bin/sh\n").unwrap();
+    s.reload();
+    let before = snap(&dir);
+
+    let item = |file: &str, src: &str| x_config::plan(file, &s.file_table(file), &toml::from_str(src).unwrap());
+    let mut plan = item("snippets.toml", "[[snippet]]\nname = \"인사\"\ntext = \"안녕\"\n");
+    plan.extend(item("keymap.toml", "[bindings]\n\"window.snap.left-half\" = \"Ctrl+Alt+H\"\n"));
+    let (_, undo) = s.apply_plan(&plan, "import").unwrap();
+    assert_eq!(snap(&dir).len(), 4);
+    let p = s.restore_points();
+    assert_eq!((p[0].id.as_str(), p[0].reason.as_deref()), (undo.as_str(), Some("import")));
+    assert!(!s.restore_diff(&undo, None).unwrap().is_empty());
+
+    s.restore(&undo, None).unwrap();
+    assert_eq!(snap(&dir), before);
+    // 되돌리기 자체도 되돌릴 수 있고, 파일 하나만 고를 수도 있다.
+    let redo = s.restore_points().into_iter().find(|p| p.reason.as_deref() == Some("restore")).unwrap();
+    s.restore(&redo.id, Some("snippets.toml")).unwrap();
+    assert!(dir.join("snippets.toml").exists() && !dir.join("keymap.toml").exists());
+    assert!(s.restore("../../etc@import", None).is_err());
+    assert!(s.restore(&redo.id, Some("none.toml")).is_err());
+}
+
+/// FR-SET-067: 계기 백업은 개수 한도에 걸리지 않고 기간으로만 지운다.
+#[test]
+fn fr_set_067_points_survive_count_limit() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path()).with_history(HistoryPolicy { max_count: 1, max_days: 90 });
+    std::fs::create_dir_all(&s.dirs().config).unwrap();
+    std::fs::write(s.dirs().config.join("config.toml"), "schema = 1\n").unwrap();
+    for _ in 0..3 {
+        s.snapshot("reset").unwrap();
+    }
+    let h = s.dirs().config_history();
+    prune(&h, HistoryPolicy { max_count: 1, max_days: 90 }, i64::MAX / 4);
+    assert_eq!(s.restore_points().len(), 3);
+    assert_eq!(x_config::prune_points(&h, 90, i64::MAX / 4), 3);
+}
+
+/// 하나라도 쓸 수 없으면 아무 파일도 바꾸지 않는다. 디렉터리 밖 이름은 거절한다.
+#[test]
+fn apply_plan_is_all_or_nothing() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    std::fs::create_dir_all(&s.dirs().config).unwrap();
+    std::fs::write(s.dirs().config.join("keymap.toml"), "[bindings\n").unwrap();
+    let src: toml::Table = toml::from_str("[bindings]\na = \"b\"\n").unwrap();
+    let mut p = x_config::plan("commands.toml", &toml::Table::new(), &src);
+    p.extend(x_config::plan("keymap.toml", &toml::Table::new(), &src));
+    assert!(s.apply_plan(&p, "import").is_err());
+    assert!(!s.dirs().config.join("commands.toml").exists());
+    let out = x_config::plan("../evil.toml", &toml::Table::new(), &src);
+    assert!(s.apply_plan(&out, "import").is_err());
+}
+
+/// FR-SET-078: 충돌 사본을 찾고, 고른 쪽만 남긴다.
+#[test]
+fn fr_set_078_conflict_copy_is_resolved() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    let d = s.dirs().config.clone();
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("keymap.toml"), "[bindings]\na = \"1\"\n").unwrap();
+    std::fs::write(d.join("keymap 2.toml"), "[bindings]\na = \"2\"\n").unwrap();
+    assert_eq!(s.conflict_copies(), [("keymap 2.toml".to_string(), "keymap.toml".to_string())]);
+    s.resolve_conflict("keymap 2.toml", true).unwrap();
+    assert!(std::fs::read_to_string(d.join("keymap.toml")).unwrap().contains("\"2\""));
+    assert!(s.conflict_copies().is_empty());
+}
+
 fn layer(id: &str, set: &str) -> ProfileLayer {
     ProfileLayer { id: id.into(), name: id.to_uppercase(), set: toml::from_str(set).unwrap() }
 }

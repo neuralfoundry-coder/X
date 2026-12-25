@@ -1,0 +1,24 @@
+[package]
+name = "x-import"
+description = "밖에서 온 설정의 해석: 다른 앱의 설정, .xbundle, 공유 파일 (specs/11 §4.2). 에이전트가 아닌 별도 프로세스에서 돈다"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-i18n.workspace = true
+x-config.workspace = true
+x-mod-input.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+plist = "1"
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tempfile = "3"
+proptest.workspace = true
+
+[lints]
+workspace = true

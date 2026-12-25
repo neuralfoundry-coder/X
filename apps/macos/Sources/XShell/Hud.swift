@@ -8,11 +8,14 @@ final class HudController {
     private let label = NSTextField(labelWithString: "")
     private let button = NSButton(title: "", target: nil, action: nil)
     private let secondButton = NSButton(title: "", target: nil, action: nil)
+    private let bar = NSProgressIndicator()
     private var action: ActionVm?
     private var secondary: ActionVm?
     private var hideWork: DispatchWorkItem?
     private var tracking: NSTrackingArea?
     private var hovering = false
+    /// 진행 중임을 한 번 읽었다. 보고마다 다시 읽지 않는다.
+    private var announced = false
 
     init(bridge: CoreBridge) {
         self.bridge = bridge
@@ -32,13 +35,18 @@ final class HudController {
         fx.layer?.masksToBounds = true
         panel.contentView = fx
         label.font = Tokens.typeBody
+        bar.style = .bar
+        bar.controlSize = .small
+        bar.minValue = 0
+        bar.maxValue = 1
+        bar.widthAnchor.constraint(equalToConstant: Tokens.hudMinWidth / 2).isActive = true
         button.bezelStyle = .inline
         button.target = self
         button.action = #selector(tap)
         secondButton.bezelStyle = .inline
         secondButton.target = self
         secondButton.action = #selector(tapSecond)
-        let row = NSStackView(views: [icon, label, button, secondButton])
+        let row = NSStackView(views: [icon, label, bar, button, secondButton])
         row.spacing = Tokens.space2
         row.edgeInsets = NSEdgeInsets(top: Tokens.space2, left: Tokens.space4, bottom: Tokens.space2, right: Tokens.space4)
         row.translatesAutoresizingMaskIntoConstraints = false
@@ -67,6 +75,11 @@ final class HudController {
         icon.image = Icons.image(vm.icon, size: 18)
         icon.contentTintColor = tint
         label.stringValue = vm.text
+        // 진행률 (FR-CMD-034). 비율을 모르면 도는 막대로 보인다.
+        bar.isHidden = vm.kind != "progress"
+        bar.isIndeterminate = vm.progress == nil
+        if let p = vm.progress { bar.doubleValue = Double(p) }
+        if !bar.isHidden && bar.isIndeterminate { bar.startAnimation(nil) } else { bar.stopAnimation(nil) }
         action = vm.action
         button.isHidden = vm.action == nil
         button.title = vm.action?.label ?? ""
@@ -79,8 +92,9 @@ final class HudController {
         let f = NSRect(x: screen.visibleFrame.midX - w / 2, y: screen.visibleFrame.minY + Tokens.hudBottomOffset, width: w, height: Tokens.hudHeight)
         panel.setFrame(f, display: true)
         panel.orderFrontRegardless()
-        NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [.announcement: vm.text])
-        if vm.kind != "progress" { schedule(Int(vm.durationMs)) }
+        if vm.kind != "progress" || !announced { NSAccessibility.post(element: panel, notification: .announcementRequested, userInfo: [.announcement: vm.text]) }
+        announced = vm.kind == "progress"
+        schedule(Int(vm.durationMs))
     }
 
     private func schedule(_ ms: Int) {

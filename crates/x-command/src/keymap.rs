@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, HashMap};
 
 use x_core::CommandId;
-use x_pal::OsKind;
+use x_i18n::LocalizedText;
 use x_pal::input::{Chord, Key, Mods};
+use x_pal::{KeyLayout, OsKind, SystemShortcut};
 
 /// `Mod`, `Mod2`의 실제 조합 (specs/00 표).
 pub fn mod_mods(os: OsKind) -> Mods {
@@ -16,6 +17,29 @@ pub fn mod_mods(os: OsKind) -> Mods {
 
 pub fn mod2_mods(os: OsKind) -> Mods {
     mod_mods(os) | Mods::SHIFT
+}
+
+/// 마우스 버튼 조합 (FR-CMD-019). 3(가운데)–9만 배정할 수 있고 입력 모듈이 켜져 있을 때만 동작한다.
+pub use x_pal::input::MouseChord;
+
+/// `Mod+Mouse4` 해석.
+pub fn parse_mouse_chord(s: &str, os: OsKind) -> Option<MouseChord> {
+    let (mods, button) = match s.trim().rsplit_once('+') {
+        Some((m, b)) => (m, b),
+        None => ("", s.trim()),
+    };
+    let button = button.trim().to_ascii_lowercase().strip_prefix("mouse")?.parse().ok()?;
+    if !(3..=9).contains(&button) {
+        return None;
+    }
+    // 수식키 해석은 키보드와 같다.
+    let mods = if mods.is_empty() { Mods::NONE } else { parse_chord(&format!("{mods}+A"), os)?.mods };
+    Some(MouseChord { mods, button })
+}
+
+pub fn format_mouse_config(c: &MouseChord) -> String {
+    let k = format_chord_config(&Chord { mods: c.mods, key: Key::A });
+    format!("{}Mouse{}", &k[..k.len() - 1], c.button)
 }
 
 /// `Mod+Left`, `Cmd+Shift+4`, `⌥Space`, `Alt+Space` 해석.
@@ -200,9 +224,22 @@ pub struct Keymap {
     pub bindings: BTreeMap<CommandId, Vec<Chord>>,
     /// 순차 단축키: 첫 조합 → 다음 키 → 커맨드 (FR-CMD-018).
     pub sequences: BTreeMap<Chord, BTreeMap<Key, CommandId>>,
+    /// 마우스 버튼 배정. 입력 모듈이 켜져 있을 때만 유효하다.
+    pub mouse: BTreeMap<CommandId, Vec<MouseChord>>,
     pub aliases: BTreeMap<String, CommandId>,
     pub exceptions: Vec<Exception>,
     pub issues: Vec<KeymapIssue>,
+    /// 문자 기준일 때의 자판 배열. 훅에 넘길 때만 물리 키로 바꾼다.
+    pub layout: KeyLayout,
+}
+
+/// 키나 이름으로 찾은 결과 (FR-CMD-020).
+#[derive(Clone, Debug, PartialEq)]
+pub struct KeymapHit {
+    pub command: CommandId,
+    pub chord: Chord,
+    /// 순차 단축키면 둘째 키.
+    pub then: Option<Key>,
 }
 
 impl Keymap {
@@ -231,9 +268,15 @@ impl Keymap {
             raw.entry(PALETTE_FALLBACK.to_string()).or_default().extend(v);
         }
         let mut by_chord: HashMap<Chord, Vec<String>> = HashMap::new();
+        let mut by_mouse: BTreeMap<MouseChord, Vec<String>> = BTreeMap::new();
         for (cmd, vals) in raw {
             let mut chords = Vec::new();
             for v in vals {
+                if let Some(m) = parse_mouse_chord(&v, os) {
+                    by_mouse.entry(m).or_default().push(cmd.clone());
+                    km.mouse.entry(CommandId::new(&cmd)).or_default().push(m);
+                    continue;
+                }
                 match parse_chord(&v, os) {
                     Some(c) if is_reserved(&c) => {
                         km.issues.push(KeymapIssue::Reserved { command: cmd.clone(), value: v })
@@ -273,6 +316,11 @@ impl Keymap {
         for (chord, cmds) in by_chord {
             if cmds.len() > 1 {
                 km.issues.push(KeymapIssue::Duplicate { chord: format_chord_config(&chord), commands: cmds });
+            }
+        }
+        for (m, cmds) in by_mouse {
+            if cmds.len() > 1 {
+                km.issues.push(KeymapIssue::Duplicate { chord: format_mouse_config(&m), commands: cmds });
             }
         }
         if let Some(toml::Value::Table(a)) = file.get("aliases") {
@@ -321,7 +369,10 @@ impl Keymap {
         self.sequences
             .iter()
             .filter(|(c, _)| !dup.contains(&format_chord_config(c)))
-            .map(|(c, n)| (*c, n.iter().map(|(k, id)| (*k, id.clone())).collect()))
+            .map(|(c, n)| {
+                let key = |k: &Key| crate::layout::physical_key(self.layout, *k);
+                (self.physical(c), n.iter().map(|(k, id)| (key(k), id.clone())).collect())
+            })
             .collect()
     }
 
@@ -335,7 +386,7 @@ impl Keymap {
                 if dup.contains(&format_chord_config(c)) {
                     continue;
                 }
-                map.insert(*c, slots.len() as u32);
+                map.insert(self.physical(c), slots.len() as u32);
                 slots.push(cmd.clone());
             }
         }
@@ -345,7 +396,11 @@ impl Keymap {
     pub fn passthrough(&self) -> Vec<(String, Option<Chord>)> {
         self.exceptions
             .iter()
-            .flat_map(|e| e.apps.iter().flat_map(move |a| e.passthrough.iter().map(move |c| (a.clone(), *c))))
+            .flat_map(|e| {
+                e.apps.iter().flat_map(move |a| {
+                    e.passthrough.iter().map(move |c| (a.clone(), c.as_ref().map(|c| self.physical(c))))
+                })
+            })
             .collect()
     }
 
@@ -353,9 +408,52 @@ impl Keymap {
         self.bindings.get(cmd).and_then(|c| c.first()).map(|c| format_chord_display(c, os))
     }
 
+    fn physical(&self, c: &Chord) -> Chord {
+        Chord { mods: c.mods, key: crate::layout::physical_key(self.layout, c.key) }
+    }
+
+    /// 쓸 수 있는 마우스 배정. 중복은 어느 쪽도 쓰지 않는다. 입력 훅이 이 표로 판정한다.
+    pub fn mouse_map(&self) -> BTreeMap<MouseChord, CommandId> {
+        let dup = self.duplicates();
+        self.mouse
+            .iter()
+            .flat_map(|(id, v)| v.iter().map(move |m| (*m, id.clone())))
+            .filter(|(m, _)| !dup.contains(&format_mouse_config(m)))
+            .collect()
+    }
+
+    /// 이 조합을 쓰는 OS 단축키 (FR-CMD-022).
+    pub fn system_conflict<'a>(c: &Chord, sys: &'a [SystemShortcut]) -> Option<&'a SystemShortcut> {
+        sys.iter().find(|s| s.chord == *c)
+    }
+
+    /// OS 단축키와 겹치는 배정 전부.
+    pub fn system_conflicts(&self, sys: &[SystemShortcut]) -> Vec<(CommandId, Chord, LocalizedText)> {
+        let first = self.sequences.iter().flat_map(|(c, n)| n.values().next().map(|id| (id, c)));
+        self.bindings
+            .iter()
+            .flat_map(|(id, v)| v.iter().map(move |c| (id, c)))
+            .chain(first)
+            .filter_map(|(id, c)| Self::system_conflict(c, sys).map(|s| (id.clone(), *c, s.name.clone())))
+            .collect()
+    }
+
+    /// "키로 찾기": 이 조합을 쓰는 커맨드. 순차 단축키의 첫 조합이면 이어지는 것을 모두 준다.
+    pub fn find_by_chord(&self, c: &Chord) -> Vec<KeymapHit> {
+        let direct = self.bindings.iter().filter(|(_, v)| v.contains(c)).map(|(id, _)| KeymapHit {
+            command: id.clone(),
+            chord: *c,
+            then: None,
+        });
+        let seq = self.sequences.get(c).into_iter().flatten();
+        direct.chain(seq.map(|(k, id)| KeymapHit { command: id.clone(), chord: *c, then: Some(*k) })).collect()
+    }
+
     /// 이 조합을 이미 쓰는 커맨드 (설정 창의 충돌 표시).
     pub fn conflict(&self, chord: &Chord, except: &CommandId) -> Option<CommandId> {
-        self.bindings.iter().find(|(c, v)| *c != except && v.contains(chord)).map(|(c, _)| c.clone())
+        let direct = self.bindings.iter().find(|(c, v)| *c != except && v.contains(chord)).map(|(c, _)| c.clone());
+        // 순차 단축키의 첫 조합도 이미 쓰는 것이다.
+        direct.or_else(|| self.sequences.get(chord).and_then(|n| n.values().next().cloned()))
     }
 }
 
@@ -437,6 +535,72 @@ passthrough = ["Mod+Left", "*"]
             kw.bindings[&CommandId::new("launcher.palette.toggle")][0],
             parse_chord("Ctrl+Space", OsKind::Windows).unwrap()
         );
+    }
+
+    #[test]
+    fn fr_cmd_019_mouse_chords() {
+        let os = OsKind::Macos;
+        assert_eq!(parse_mouse_chord("Mouse4", os), Some(MouseChord { mods: Mods::NONE, button: 4 }));
+        let m = parse_mouse_chord("Mod+Shift+mouse3", os).unwrap();
+        assert_eq!((m.mods, m.button), (Mods::CTRL | Mods::ALT | Mods::SHIFT, 3));
+        assert_eq!(parse_mouse_chord(&format_mouse_config(&m), os), Some(m));
+        for bad in ["Mouse1", "Mouse2", "Mouse10", "Mouse", "Hyper+Mouse4", "Mod+M"] {
+            assert_eq!(parse_mouse_chord(bad, os), None, "{bad}");
+        }
+        let f: toml::Table = r#"
+[bindings]
+"window.snap.left-half" = ["Mod+Left", "Mouse4"]
+"window.snap.right-half" = "Mouse5"
+"power.awake.toggle" = "Mouse5"
+"#
+        .parse()
+        .unwrap();
+        let km = Keymap::build(&f, os, true);
+        let map = km.mouse_map();
+        assert_eq!(map.len(), 1, "겹친 Mouse5는 어느 쪽도 쓰지 않는다");
+        assert_eq!(map[&parse_mouse_chord("Mouse4", os).unwrap()].as_str(), "window.snap.left-half");
+        assert!(km.bindings[&CommandId::new("window.snap.left-half")].len() == 1, "키보드 배정은 그대로");
+        assert!(km.issues.iter().any(|i| matches!(i, KeymapIssue::Duplicate { chord, .. } if chord == "Mouse5")));
+    }
+
+    #[test]
+    fn fr_cmd_022_system_conflicts() {
+        let os = OsKind::Macos;
+        let sys = vec![SystemShortcut { name: "spotlight".into(), chord: parse_chord("Cmd+Space", os).unwrap() }];
+        let f: toml::Table = "[bindings]\n\"power.awake.toggle\" = [\"Mod+A\", \"Cmd+Space\"]\n".parse().unwrap();
+        let km = Keymap::build(&f, os, true);
+        let c = km.system_conflicts(&sys);
+        assert_eq!(c.len(), 1);
+        assert_eq!((c[0].0.as_str(), c[0].2.key.as_str()), ("power.awake.toggle", "spotlight"));
+        assert!(Keymap::build(&toml::Table::new(), os, true).system_conflicts(&sys).is_empty());
+    }
+
+    /// 두 배열에서 같은 문자를 누르면 같은 커맨드가 나온다.
+    #[test]
+    fn character_mode_follows_layout() {
+        let os = OsKind::Macos;
+        let mut km = Keymap::build(&toml::Table::new(), os, true);
+        let (us, slots) = km.hook_map();
+        km.layout = KeyLayout::Dvorak;
+        let (dv, dslots) = km.hook_map();
+        assert_eq!((us.len(), &slots), (dv.len(), &dslots));
+        let undo = |m: &HashMap<Chord, u32>, key| m[&Chord { mods: mod_mods(os), key }];
+        assert_eq!(undo(&us, Key::Z), undo(&dv, Key::Slash), "드보락의 Z는 미국 배열의 / 자리다");
+        assert_eq!(undo(&us, Key::Left), undo(&dv, Key::Left));
+        assert_eq!(km.display_for(&"command.history.undo".into(), os).as_deref(), Some("⌃⌥Z"), "표시는 문자 그대로");
+    }
+
+    #[test]
+    fn fr_cmd_020_find_by_key() {
+        let os = OsKind::Macos;
+        let f: toml::Table = "[chords]\n\"Mod+W\" = { L = \"window.snap.left-half\" }".parse().unwrap();
+        let km = Keymap::build(&f, os, true);
+        let hit = km.find_by_chord(&parse_chord("Mod+Z", os).unwrap());
+        assert_eq!((hit.len(), hit[0].command.as_str()), (1, "command.history.undo"));
+        let w = parse_chord("Mod+W", os).unwrap();
+        assert_eq!(km.find_by_chord(&w)[0].then, Some(Key::L));
+        assert!(km.conflict(&w, &"power.awake.toggle".into()).is_some(), "순차 단축키의 첫 조합도 이미 쓰는 것이다");
+        assert!(km.find_by_chord(&parse_chord("Cmd+Q", os).unwrap()).is_empty());
     }
 
     #[test]
