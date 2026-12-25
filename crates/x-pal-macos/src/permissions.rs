@@ -65,6 +65,7 @@ pub fn settings_url(p: Permission) -> &'static str {
         Permission::Automation => "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
         Permission::Microphone => "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
         Permission::Camera => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
+        Permission::Location => "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
         Permission::Notifications => "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
     }
 }
@@ -79,6 +80,7 @@ impl Permissions for MacPermissions {
             Permission::ScreenRecording => state(unsafe { CGPreflightScreenCaptureAccess() }),
             Permission::Microphone => media_state(MediaKind::Microphone),
             Permission::Camera => media_state(MediaKind::Camera),
+            Permission::Location => crate::context::location_status(),
             _ => PermissionState::Unknown,
         }
     }
@@ -99,6 +101,7 @@ impl Permissions for MacPermissions {
             // 처음이면 시스템이 묻고, 이미 거부했으면 설정에서 켜야 한다.
             Permission::Microphone if ask_media(MediaKind::Microphone) => {}
             Permission::Camera if ask_media(MediaKind::Camera) => {}
+            Permission::Location => crate::context::request_location(),
             other => self.open_settings(other),
         }
     }

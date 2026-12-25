@@ -339,6 +339,8 @@ fn bundle() -> Result<()> {
   <key>NSAppleEventsUsageDescription</key><string>잠자기, 재시작, 휴지통 비우기 같은 시스템 동작을 실행합니다.</string>
   <key>NSMicrophoneUsageDescription</key><string>화면 녹화에 마이크 소리를 함께 담습니다.</string>
   <key>NSCameraUsageDescription</key><string>화면 녹화에 웹캠 화면을 겹쳐 담습니다.</string>
+  <key>NSLocationUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
+  <key>NSLocationWhenInUseUsageDescription</key><string>Wi-Fi 이름을 조건으로 쓰는 자동화 규칙에만 씁니다. 위치는 읽거나 저장하지 않습니다.</string>
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>{BUNDLE_ID}.url</string>

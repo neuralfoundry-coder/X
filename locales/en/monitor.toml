@@ -1,10 +1,10 @@
 [module.monitor]
 title = "Monitor"
 
-[monitor]
-not_in_this_version = "This feature is not available in this version yet"
-
 [monitor.arg]
+sheet = "View"
+id = "Item"
+value = "Value"
 metric = "Metric"
 style = "Style"
 interval = "Interval"
@@ -36,12 +36,20 @@ down = "↓{value}"
 up = "↑{value}"
 
 [monitor.widget.short]
+gpu = "G {value}"
+temperature = "T {value}"
+fan = "F {value}"
+power = "P {value}"
 cpu = "C {value}"
 memory = "M {value}"
 disk = "D {value}"
 battery = "B {value}"
 
 [monitor.widget.tooltip]
+gpu = "GPU {value}"
+temperature = "Temperature {value}"
+fan = "Fan {value} rpm"
+power = "Power {value}"
 cpu = "CPU {value}"
 memory = "Memory {value}"
 disk = "Disk used {value}"
@@ -49,6 +57,12 @@ battery = "Battery {value}"
 network = "Down {down} · Up {up}"
 
 [monitor.feedback]
+runner_on = "Load animation on"
+runner_off = "Load animation off"
+alerts_paused = "Alerts paused"
+alerts_resumed = "Alerts resumed"
+exported = "History exported"
+cleared = "History cleared"
 widget_on = "{metric} widget on"
 widget_off = "{metric} widget off"
 style_set = "Widget style changed"
@@ -62,6 +76,14 @@ force_quit = "Force quit {name}"
 settings = "Undo monitor settings"
 
 [monitor.process]
+title = "Processes"
+search = "Search by name, app, or PID"
+count = "{n} items"
+grouped = "{n} processes"
+loading = "Reading processes"
+no_match = "No matching processes"
+choose = "Several processes match. Choose one from the list"
+still_running = "{name} is still running"
 not_found = "The process has already exited"
 ambiguous = "Several processes have that name. Choose by PID"
 protected = "This process cannot be quit"
@@ -99,10 +121,12 @@ title = "Show Processes"
 desc = "Show top processes by CPU or memory"
 
 [cmd."monitor.process.quit"]
+confirm = "Quit {process}? Unsaved work may be lost"
 title = "Quit Process"
 desc = "Ask a process to quit. Unsaved work may be lost"
 
 [cmd."monitor.process.force-quit"]
+confirm = "Force quit {process}? Unsaved work may be lost"
 title = "Force Quit Process"
 desc = "End a process immediately. Unsaved work may be lost"
 
@@ -115,6 +139,7 @@ title = "Export History"
 desc = "Save history as CSV or JSON"
 
 [cmd."monitor.history.clear"]
+confirm = "Delete all recorded metrics? This cannot be undone"
 title = "Clear History"
 desc = "Delete all stored metric history"
 
@@ -133,3 +158,205 @@ desc = "Animate the X icon with system load"
 [cmd."monitor.receipt.show"]
 title = "Show Resource Receipt"
 desc = "Show CPU time, memory, and wakeups per X module"
+
+[monitor.sensor]
+cpu = "CPU (chip)"
+cpu_n = "CPU (chip) {n}"
+gpu = "GPU"
+gpu_n = "GPU {n}"
+battery = "Battery"
+battery_n = "Battery {n}"
+storage = "Storage"
+storage_n = "Storage {n}"
+other = "Other"
+
+[monitor.series]
+cpu_total = "CPU"
+memory_used = "Memory"
+disk_read = "Read"
+disk_write = "Write"
+network_total_down = "Down"
+network_total_up = "Up"
+gpu_total = "GPU"
+battery_percent = "Charge"
+temperature_cpu = "CPU (chip)"
+temperature_gpu = "GPU"
+temperature_battery = "Battery"
+temperature_storage = "Storage"
+fan_n = "Fan {n}"
+power_system = "Whole system"
+power_battery = "Battery discharge"
+power_adapter = "Adapter input"
+
+[monitor.chart]
+peak = "{name} peak {value}"
+empty = "No history yet"
+
+[monitor.range]
+5m = "5 min"
+1h = "1 hour"
+24h = "24 hours"
+30d = "30 days"
+ago_5m = "5 min ago"
+ago_1h = "1 hour ago"
+ago_24h = "24 hours ago"
+ago_30d = "30 days ago"
+now = "Now"
+
+[monitor.detail]
+top = "Top processes"
+breakdown = "Breakdown"
+cores = "Cores"
+volumes = "Volumes"
+interfaces = "Interfaces"
+
+[monitor.cpu]
+user = "User"
+system = "System"
+idle = "Idle"
+performance = "Performance cores"
+efficiency = "Efficiency cores"
+core = "Core {n}"
+
+[monitor.memory]
+app = "App"
+wired = "Wired"
+compressed = "Compressed"
+cached = "Cached"
+swap = "Swap"
+pressure = "Memory pressure"
+total = "Total"
+
+[monitor.pressure]
+normal = "Normal"
+warning = "Warning"
+critical = "Critical"
+
+[monitor.disk]
+free = "{size} free"
+
+[monitor.network]
+total = "Total ↓{down} ↑{up}"
+excluded = "Not in total"
+
+[monitor.gpu]
+memory = "GPU memory"
+
+[monitor.battery]
+state = "State"
+charging = "Charging"
+plugged = "Plugged in"
+discharging = "On battery"
+unknown = "Unknown"
+duration = "{h}:{m}"
+to_empty = "Time remaining"
+to_full = "Time to full"
+cycles = "Cycle count"
+health = "Maximum capacity"
+condition = "Condition"
+condition_normal = "Normal"
+condition_service = "Service recommended"
+
+[monitor.confirm]
+quit = "Quit {name}?"
+force = "Force quit {name}?"
+unsaved = "Unsaved work may be lost"
+clear = "Clear all history?"
+clear_detail = "Graph history for every metric is deleted. This cannot be undone"
+disable = "Turn off {name}?"
+disable_detail = "You can turn it back on in Settings"
+
+[monitor.action]
+quit = "Quit"
+force = "Force Quit"
+cancel = "Cancel"
+clear_history = "Clear History"
+export = "Export…"
+disable = "Turn Off"
+edit = "Edit"
+remove = "Delete"
+add_alert = "Add Alert"
+pause_alerts = "Pause Alerts"
+resume_alerts = "Resume Alerts"
+
+[monitor.history]
+failed = "History could not be saved, so recording stopped"
+clear_failed = "History could not be cleared"
+path = "Enter a full path"
+exists = "A file with that name already exists"
+write_failed = "The file could not be written"
+
+[monitor.alert]
+title = "Alerts"
+hint = "You are notified when a condition holds for the set time"
+is_paused = "Alerts are paused"
+firing = "Active"
+undecidable = "No value available"
+above = "{metric} at or above {value}"
+below = "{metric} at or below {value}"
+
+[monitor.alert.name]
+cpu-high = "High CPU usage"
+memory-critical = "Memory critically low"
+disk-low = "Low disk space"
+cpu-hot = "CPU running hot"
+
+[monitor.alert.when]
+above = "At or above"
+below = "At or below"
+
+[monitor.alert.field]
+name = "Name"
+metric = "Metric"
+when = "Compare"
+threshold = "Threshold"
+clear = "Clear threshold"
+for = "Hold time"
+cooldown = "Repeat after"
+
+[monitor.alert.metric]
+cpu = "CPU"
+memory = "Memory"
+memory_pressure = "Memory pressure"
+disk_free = "Disk free"
+network_down = "Network down"
+network_up = "Network up"
+gpu = "GPU"
+battery = "Battery level"
+temperature_cpu = "CPU temperature"
+temperature_gpu = "GPU temperature"
+temperature_battery = "Battery temperature"
+temperature_storage = "Storage temperature"
+fan = "Fan speed"
+power = "Power"
+
+[monitor.duration]
+minutes = "{n} min"
+seconds = "{n} s"
+unit = "s"
+
+[monitor.receipt]
+title = "Resource Receipt"
+no_power = "Power is not measured directly"
+session = "This session"
+hour = "Last hour"
+line = "Memory {memory} · {wakeups} wakeups"
+over = "Over budget"
+within = "Within budget"
+modules = "Modules"
+processes = "Processes (reported by the OS)"
+os = "{cpu} · {share} · {memory}"
+sum = "Module total {cpu} · {memory}"
+note = "CPU time and wakeups hint at power use. Module memory is approximate. This view updates every 5 seconds"
+
+[cmd."monitor.view.intent"]
+title = "Monitor View Action"
+desc = "Handle an action from a monitor view"
+
+[monitor.menu]
+hide = "Hide widget"
+hide_metric = "Hide {metric}"
+settings = "Widget settings…"
+style_text = "Text"
+style_bar = "Bar"
+style_sparkline = "Sparkline"

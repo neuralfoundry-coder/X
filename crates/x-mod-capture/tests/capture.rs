@@ -34,7 +34,7 @@ impl Drop for T {
 async fn start_in(dir: PathBuf, fake: Fake, store: Option<Arc<MemoryStore>>, cfg: &str, pro: bool) -> T {
     let te = env(fake.platform(), store, &dir);
     if pro {
-        te.env.bus.set("license.pro", json!(true));
+        te.env.bus.set(x_core::module::SIGNAL_PRO, json!(true));
     }
     let mut c: toml::Table = toml::from_str(cfg).unwrap();
     c.entry("save_dir").or_insert(dir.join("saved").to_string_lossy().into_owned().into());
@@ -998,6 +998,19 @@ async fn fr_cap_060_clicks_and_keys_only_while_recording() {
     assert_eq!(log(&t), ["Key(\"⌘C\")", "Click(Point { x: 300, y: 300 })"]);
     t.cmd("capture.record.toggle").await.unwrap();
     assert!(!t.te.env.input.installed(), "끝나면 관찰도 끝난다");
+    t.intent("record", json!({"id":"discard"})).await;
+    // 창 드래그가 이미 훅을 쓰고 있어도 관찰하고, 끝난 뒤 드래그용 훅은 남는다.
+    // 두 번째 녹화에서 같은 입력이 두 번 그려지지 않는다.
+    let drag = x_core::manager::DragSpec { candidate: true, ..Default::default() };
+    t.te.env.input.set_drag(drag).unwrap();
+    record(&t).await;
+    let before = log(&t).len();
+    t.fake.inject(RawEvent::KeyDown { key: Key::V, mods: Mods::CMD, repeat: false }, 3);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    let seen = log(&t);
+    assert_eq!(seen.iter().filter(|e| e.contains("⌘V")).count(), 1, "{before} {seen:?}");
+    t.cmd("capture.record.toggle").await.unwrap();
+    assert!(t.te.env.input.installed(), "창 드래그는 계속 훅을 쓴다");
 }
 
 // ───────────────────────────── 권한과 외부 호출 ─────────────────────────────

@@ -177,14 +177,15 @@ const DESKTOP_ICON_LEVEL_KEY: i32 = 18;
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
-    fn CGWindowListCopyWindowInfo(option: u32, relative: u32) -> *const c_void;
     fn CGWindowLevelForKey(key: i32) -> i32;
 }
 
 fn window_dicts(option: u32, relative: u32) -> Vec<CFType> {
     // SAFETY: Copy 규칙으로 CFArray<CFDictionary>를 돌려준다. 원소는 retain해서 감싼다.
     unsafe {
-        let Some(list) = cf::owned(CGWindowListCopyWindowInfo(option, relative)) else { return Vec::new() };
+        let Some(list) = cf::owned(crate::ffi::CGWindowListCopyWindowInfo(option, relative) as *const c_void) else {
+            return Vec::new();
+        };
         let arr = list.as_CFTypeRef() as core_foundation_sys::array::CFArrayRef;
         (0..CFArrayGetCount(arr)).filter_map(|i| cf::borrowed(CFArrayGetValueAtIndex(arr, i))).collect()
     }

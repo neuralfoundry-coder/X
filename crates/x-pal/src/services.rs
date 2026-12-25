@@ -3,8 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::capability::{Capability, PalResult, Permission};
-use crate::geom::{Display, Rect, WindowId, WindowInfo};
+use crate::capability::{Capability, PalError, PalResult, Permission};
+use crate::geom::{Display, Point, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
 pub type Listener<E> = Box<dyn Fn(E) + Send + Sync>;
@@ -16,6 +16,62 @@ pub trait Displays: Send + Sync {
     fn displays(&self) -> PalResult<Vec<Display>>;
     /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
     fn watch(&self, listener: Listener<()>);
+    /// 디스플레이마다의 식별 정보. 구성 지문을 만드는 데만 쓴다 (specs/09 §8.6).
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        Ok(self
+            .displays()?
+            .into_iter()
+            .map(|d| DisplayIdentity {
+                vendor: 0,
+                model: 0,
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            })
+            .collect())
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 가장 빠른 디스플레이의 주사율. 창 이동 요청을 프레임에 맞춰 합치는 데 쓴다 (FR-WIN-057).
+    fn refresh_hz(&self) -> f32 {
+        60.0
+    }
+}
+
+/// 디스플레이 한 대의 식별 정보. 일련번호는 저장하거나 로그에 남기지 않는다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayIdentity {
+    pub vendor: u32,
+    pub model: u32,
+    /// 기기가 일련번호를 주지 않으면 `None`.
+    pub serial: Option<u32>,
+    /// 기본 해상도 (픽셀).
+    pub native: (i32, i32),
+    pub frame: Rect,
+    pub primary: bool,
+    pub builtin: bool,
+}
+
+/// 위치와 크기를 쓰는 순서 (specs/02 §8.5 `position-last`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameOrder {
+    /// 백엔드의 기본 순서. 위치를 바꾼 뒤 크기를 한 번 더 맞춘다.
+    #[default]
+    PositionFirst,
+    /// 크기 → 위치.
+    PositionLast,
+}
+
+/// OS 자체의 가장자리 드래그 타일링 (FR-WIN-038).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EdgeTiling {
+    /// `None`이면 읽을 수 없다.
+    pub enabled: Option<bool>,
+    /// 끄는 설정 화면의 URL.
+    pub settings_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,6 +94,28 @@ pub trait Windows: Send + Sync {
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
     fn watch(&self, listener: Listener<WindowEvent>);
+    /// 활성 앱 식별자. 창을 다루는 권한이 없어도 알 수 있는 OS는 따로 구현한다.
+    fn frontmost_app(&self) -> PalResult<Option<String>> {
+        Ok(self.focused()?.map(|w| w.app_id))
+    }
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, _order: FrameOrder) -> PalResult<()> {
+        self.set_frame(id, frame)
+    }
+    /// 이 점에 보이는 가장 위의 창.
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        Ok(self.list()?.into_iter().find(|w| w.frame.contains_point(p)))
+    }
+    /// 지금 화면에 보이는 창인가 (최소화되지 않았고 현재 가상 데스크톱에 있다).
+    fn is_visible(&self, _id: WindowId) -> PalResult<bool> {
+        Ok(true)
+    }
+    /// 이 앱의 창이 다른 가상 데스크톱에 있는가.
+    fn has_windows_elsewhere(&self, _app_id: &str) -> PalResult<bool> {
+        Ok(false)
+    }
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        Ok(EdgeTiling::default())
+    }
 }
 
 // ───────────────────────────── 전원 ─────────────────────────────
@@ -51,6 +129,9 @@ pub struct AwakeKind {
     pub system: bool,
     /// 디스플레이 잠자기 방지.
     pub display: bool,
+    /// 화면 보호기 시작 방지 (FR-PWR-010).
+    #[serde(default)]
+    pub screensaver: bool,
 }
 
 pub trait PowerAssertions: Send + Sync {
@@ -72,12 +153,28 @@ pub struct BatteryState {
     /// 설계 용량 대비 현재 최대 용량.
     pub health_percent: Option<f32>,
     pub temperature_c: Option<f32>,
+    /// 충·방전 전력의 크기.
     pub power_watts: Option<f32>,
+    /// 어댑터 정격 (FR-PWR-032).
+    #[serde(default)]
+    pub adapter_watts: Option<f32>,
+    /// OS가 보고하는 배터리 상태 (FR-PWR-031).
+    #[serde(default)]
+    pub condition: Option<BatteryCondition>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BatteryCondition {
+    Normal,
+    ServiceRecommended,
 }
 
 pub trait Battery: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn read(&self) -> PalResult<BatteryState>;
+    /// 잔량이나 충전 상태가 바뀌면 알린다. 폴링하지 않는다.
+    fn watch(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 센서·프로세스 ─────────────────────────────
@@ -95,6 +192,15 @@ pub struct CpuTicks {
 pub struct CpuSample {
     pub total: CpuTicks,
     pub per_core: Vec<CpuTicks>,
+    /// `per_core`와 같은 순서의 코어 종류. 구분이 없는 하드웨어에서는 비어 있다 (FR-MON-003).
+    pub core_kinds: Vec<CoreKind>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CoreKind {
+    Performance,
+    Efficiency,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,11 +236,40 @@ pub struct DiskIoCounters {
     pub write_bytes: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NetCounters {
     pub interface: String,
     pub rx_bytes: u64,
     pub tx_bytes: u64,
+    /// 로컬 주소 (FR-MON-010). 기록하지 않는다.
+    #[serde(default)]
+    pub addresses: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GpuSample {
+    pub percent: Option<f32>,
+    pub memory_used_bytes: Option<u64>,
+}
+
+/// 온도·팬·전력 센서 하나 (FR-MON-013–015).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SensorKind {
+    /// °C
+    Temperature,
+    /// 분당 회전수
+    Fan,
+    /// W
+    Power,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SensorReading {
+    /// 원시 이름. 읽기 쉬운 이름은 모듈이 붙인다 (FR-MON-017).
+    pub id: String,
+    pub kind: SensorKind,
+    pub value: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -147,6 +282,7 @@ pub enum SensorGroup {
     Gpu,
     Temperature,
     Fan,
+    Power,
 }
 
 pub trait Sensors: Send + Sync {
@@ -156,11 +292,26 @@ pub trait Sensors: Send + Sync {
     fn volumes(&self) -> PalResult<Vec<VolumeSample>>;
     fn disk_io(&self) -> PalResult<DiskIoCounters>;
     fn network(&self) -> PalResult<Vec<NetCounters>>;
-    /// (센서 이름, 섭씨)
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>>;
+    /// GPU마다 하나.
+    fn gpu(&self) -> PalResult<Vec<GpuSample>> {
+        Err(PalError::unsupported("pal.sensors.unsupported"))
+    }
+    /// 온도·팬·전력을 한 번에 읽는다. 기기가 가진 것만 돌려준다.
+    fn thermal(&self) -> PalResult<Vec<SensorReading>> {
+        Err(PalError::unsupported("pal.sensors.unsupported"))
+    }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// 프로세스의 주인 (FR-MON-073).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProcessOwner {
+    #[default]
+    Me,
+    Other,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProcessSample {
     pub pid: i32,
     pub name: String,
@@ -169,12 +320,26 @@ pub struct ProcessSample {
     /// 누적 CPU 시간 (나노초).
     pub cpu_time_ns: u64,
     pub resident_bytes: u64,
+    /// 시작 시각 (유닉스 µs). PID 재사용을 가려낸다 (FR-MON-072).
+    #[serde(default)]
+    pub started_us: u64,
+    #[serde(default)]
+    pub owner: ProcessOwner,
+    /// OS가 돌아가는 데 필요한 프로세스.
+    #[serde(default)]
+    pub essential: bool,
 }
 
 pub trait Processes: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn list(&self) -> PalResult<Vec<ProcessSample>>;
     fn terminate(&self, pid: i32, force: bool) -> PalResult<()>;
+    /// 실행 중인 앱의 식별자.
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 앱이 시작하거나 끝날 때 알린다.
+    fn watch_apps(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 입력 장치·포인터 ─────────────────────────────
@@ -198,6 +363,18 @@ pub struct InputDevice {
     pub product_id: Option<u16>,
     pub name: String,
     pub builtin: bool,
+    pub serial: Option<String>,
+}
+
+impl InputDevice {
+    /// 스킴 조건과 별칭에 쓰는 식별자 `제조사:제품[:일련번호]` (FR-INP-003). 꽂는 자리가 바뀌어도 같다.
+    pub fn key(&self) -> String {
+        let base = format!("{:04x}:{:04x}", self.vendor_id.unwrap_or(0), self.product_id.unwrap_or(0));
+        match self.serial.as_deref().filter(|s| !s.is_empty()) {
+            Some(s) => format!("{base}:{s}"),
+            None => base,
+        }
+    }
 }
 
 pub trait Devices: Send + Sync {
@@ -225,6 +402,32 @@ pub trait PointerSettings: Send + Sync {
     /// OS의 "자연스러운 스크롤" 설정 (FR-INP-023). 그런 설정이 없는 OS는 `None`.
     fn natural_scroll(&self) -> PalResult<Option<bool>> {
         Ok(None)
+    }
+    /// 위 설정이 바뀌면 알린다. 놓칠 수 있으므로 받는 쪽은 값을 다시 읽는다.
+    fn watch_natural_scroll(&self, _listener: Listener<()>) {}
+
+    /// 장치 하나의 포인터 설정을 바꿀 수 있는가 (FR-INP-042). `id`는 [`InputDevice::id`]다.
+    fn device_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.per_device")
+    }
+    fn get_device(&self, _id: &str) -> PalResult<PointerValues> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    fn set_device(&self, _id: &str, _values: PointerValues) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    /// `None`인 항목은 "장치에 값이 없던 상태"다. 장치가 없으면 `NotFound`.
+    fn restore_device(&self, id: &str, original: PointerValues) -> PalResult<()> {
+        self.set_device(id, original)
+    }
+
+    /// 속도 → 배율의 사용자 곡선 (FR-INP-044).
+    fn curve_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.curve")
+    }
+    /// `None`이면 곡선을 거두고 OS의 가속으로 돌아간다.
+    fn set_curve(&self, _points: Option<&[(f64, f64)]>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.curve"))
     }
 }
 
@@ -312,12 +515,18 @@ pub trait SystemActions: Send + Sync {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum SystemEvent {
-    PowerSourceChanged { on_ac: bool },
-    LidChanged { closed: bool },
+    PowerSourceChanged {
+        on_ac: bool,
+    },
+    LidChanged {
+        closed: bool,
+    },
     WillSleep,
     DidWake,
     ScreenLocked(bool),
     DisplaysAsleep(bool),
+    /// OS 저전력 모드.
+    LowPowerMode(bool),
 }
 
 pub trait SystemState: Send + Sync {
@@ -325,7 +534,33 @@ pub trait SystemState: Send + Sync {
     fn idle_seconds(&self) -> PalResult<f64>;
     fn lid_closed(&self) -> PalResult<Option<bool>>;
     fn on_ac_power(&self) -> PalResult<Option<bool>>;
+    /// OS 저전력 모드가 켜져 있는가. 개념이 없는 OS는 `None`.
+    fn low_power_mode(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
+    /// 포인터를 1픽셀 움직였다가 되돌린다 (FR-PWR-019).
+    fn nudge_pointer(&self) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// OS의 "동작 줄이기" (FR-MON-084).
+    fn reduce_motion(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
     fn watch(&self, listener: Listener<SystemEvent>);
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
+    /// OS 집중 모드가 켜져 있는가 (어떤 모드인지는 알 수 없다).
+    fn focus_active(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, _listener: Listener<()>) {}
+    /// 다음 사용자 입력을 한 번만 알린다. 유휴가 끝나는 순간을 주기 확인 없이 알기 위한 것이다.
+    fn on_next_activity(&self, _listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 시스템 시각이나 시간대가 바뀌면 알린다.
+    fn watch_clock(&self, _listener: Listener<()>) {}
 }
 
 pub trait Secrets: Send + Sync {

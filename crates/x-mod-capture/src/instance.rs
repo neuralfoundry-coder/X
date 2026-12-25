@@ -147,6 +147,8 @@ pub(crate) struct HistoryView {
 #[derive(Default)]
 pub(crate) struct State {
     next: u64,
+    /// 입력 관찰 구독은 해제할 수 없어 모듈마다 한 번만 한다.
+    pub observing: bool,
     session: Option<Session>,
     /// 카운트다운: (번호, 커맨드, 취소 신호)
     countdown: Option<(u64, String, oneshot::Sender<()>)>,
@@ -293,7 +295,7 @@ impl Inner {
     }
 
     pub fn pro(&self) -> bool {
-        self.ctx.env.bus.get("license.pro") == Some(json!(true))
+        self.ctx.env.pro()
     }
 
     pub fn renderer(&self) -> Arc<dyn TextRenderer + Send + Sync> {

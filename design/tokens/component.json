@@ -13,5 +13,12 @@
     "thumb.width": 220, "thumb.min_height": 90, "thumb.max_height": 180,
     "editor.width": 960, "editor.height": 640, "trim.width": 720, "trim.height": 520, "dialog.width": 420
   },
+  "overlay": {
+    "radius": 10, "border": 1, "fill_alpha": 0.25, "outline_alpha": 0.1,
+    "enter_ms": 120, "move_ms": 100, "exit_ms": 80
+  },
+  "radial": { "radius": 132, "item.size": 56, "icon.size": 22 },
+  "grid_editor": { "handle": 8, "field.width": 140 },
+  "prompt": { "width": 420 },
   "widget": { "sparkline.width": 32, "bar.width": 8 }
 }

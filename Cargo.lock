@@ -2920,6 +2920,7 @@ dependencies = [
  "tracing-subscriber",
  "x-command",
  "x-config",
+ "x-context",
  "x-control",
  "x-core",
  "x-hangul",
@@ -2927,6 +2928,7 @@ dependencies = [
  "x-mod-capture",
  "x-mod-input",
  "x-mod-launcher",
+ "x-mod-menubar",
  "x-mod-monitor",
  "x-mod-power",
  "x-mod-window",
@@ -2944,6 +2946,7 @@ dependencies = [
  "parking_lot",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "toml",
  "tracing",
@@ -2977,12 +2980,15 @@ name = "x-context"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "parking_lot",
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "toml",
+ "toml_edit",
  "tracing",
  "x-core",
  "x-i18n",
@@ -3179,6 +3185,7 @@ dependencies = [
  "toml",
  "tracing",
  "x-core",
+ "x-hangul",
  "x-i18n",
  "x-pal",
  "x-pal-fake",
@@ -3191,6 +3198,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
@@ -3200,6 +3208,7 @@ dependencies = [
  "x-i18n",
  "x-pal",
  "x-pal-fake",
+ "x-store",
  "x-viewmodel",
 ]
 
@@ -3210,6 +3219,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
@@ -3219,6 +3229,7 @@ dependencies = [
  "x-i18n",
  "x-pal",
  "x-pal-fake",
+ "x-store",
  "x-viewmodel",
 ]
 
@@ -3234,6 +3245,7 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
+ "x-config",
  "x-core",
  "x-i18n",
  "x-pal",

@@ -20,7 +20,7 @@ final class CaptureController {
         case "capture.countdown": if let vm = VM.decode(CountdownVm.self, json) { countdown.apply(vm) }
         case "capture.thumbs": if let vm = VM.decode(ThumbsVm.self, json) { thumbs.apply(vm) }
         case "capture.pins": if let vm = VM.decode(PinsVm.self, json) { pins.apply(vm) }
-        case "capture.editor": if let vm = VM.decode(EditorVm.self, json) { editor.apply(vm) }
+        case "capture.editor": if let vm = VM.decode(CaptureEditorVm.self, json) { editor.apply(vm) }
         case "capture.record": if let vm = VM.decode(RecordVm.self, json) { record.apply(vm) }
         case "capture.scroll": if let vm = VM.decode(ScrollVm.self, json) { scroll.apply(vm) }
         case "capture.permission": if let vm = VM.decode(PermissionVm.self, json) { dialogs.permission(vm) }

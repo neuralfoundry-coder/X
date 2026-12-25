@@ -35,5 +35,9 @@ permission = "단축키와 입력 변환에는 입력 모니터링·접근성 �
 [pal.sensors]
 unsupported = "이 기기에서는 이 센서를 읽을 수 없습니다"
 
+[pal.pointer]
+per_device = "이 운영체제에는 장치별 포인터 설정이 없습니다"
+curve = "이 운영체제에는 사용자 가속 곡선을 넣을 공개 경로가 없습니다"
+
 [pal.common]
 unsupported = "이 운영체제에서는 지원하지 않습니다"

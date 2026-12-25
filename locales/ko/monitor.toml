@@ -1,10 +1,10 @@
 [module.monitor]
 title = "모니터"
 
-[monitor]
-not_in_this_version = "이 버전에서는 아직 쓸 수 없는 기능입니다"
-
 [monitor.arg]
+sheet = "화면"
+id = "항목"
+value = "값"
 metric = "지표"
 style = "형태"
 interval = "주기"
@@ -36,12 +36,20 @@ down = "↓{value}"
 up = "↑{value}"
 
 [monitor.widget.short]
+gpu = "G {value}"
+temperature = "T {value}"
+fan = "F {value}"
+power = "P {value}"
 cpu = "C {value}"
 memory = "M {value}"
 disk = "D {value}"
 battery = "B {value}"
 
 [monitor.widget.tooltip]
+gpu = "GPU {value}"
+temperature = "온도 {value}"
+fan = "팬 {value} rpm"
+power = "전력 {value}"
 cpu = "CPU {value}"
 memory = "메모리 {value}"
 disk = "디스크 사용 {value}"
@@ -49,6 +57,12 @@ battery = "배터리 {value}"
 network = "받기 {down} · 보내기 {up}"
 
 [monitor.feedback]
+runner_on = "부하 애니메이션 켬"
+runner_off = "부하 애니메이션 끔"
+alerts_paused = "알림을 멈췄습니다"
+alerts_resumed = "알림을 다시 켰습니다"
+exported = "기록을 내보냈습니다"
+cleared = "기록을 모두 지웠습니다"
 widget_on = "{metric} 위젯을 켰습니다"
 widget_off = "{metric} 위젯을 껐습니다"
 style_set = "위젯 형태를 바꿨습니다"
@@ -62,6 +76,14 @@ force_quit = "{name}을(를) 강제 종료했습니다"
 settings = "모니터 설정 되돌리기"
 
 [monitor.process]
+title = "프로세스"
+search = "이름, 앱, PID로 찾기"
+count = "{n}개"
+grouped = "프로세스 {n}개"
+loading = "프로세스를 읽는 중입니다"
+no_match = "맞는 프로세스가 없습니다"
+choose = "같은 이름이 여럿입니다. 목록에서 고르세요"
+still_running = "{name}이(가) 아직 실행 중입니다"
 not_found = "프로세스가 이미 종료되었습니다"
 ambiguous = "이름이 같은 프로세스가 여럿입니다. PID로 고르세요"
 protected = "이 프로세스는 종료할 수 없습니다"
@@ -99,10 +121,12 @@ title = "프로세스 목록 보기"
 desc = "CPU 또는 메모리 기준 상위 프로세스를 보입니다"
 
 [cmd."monitor.process.quit"]
+confirm = "{process}을(를) 종료할까요? 저장하지 않은 작업을 잃을 수 있습니다"
 title = "프로세스 종료 요청"
 desc = "프로세스에 종료를 요청합니다. 저장하지 않은 작업을 잃을 수 있습니다"
 
 [cmd."monitor.process.force-quit"]
+confirm = "{process}을(를) 강제로 종료할까요? 저장하지 않은 작업을 잃을 수 있습니다"
 title = "프로세스 강제 종료"
 desc = "프로세스를 즉시 끝냅니다. 저장하지 않은 작업을 잃을 수 있습니다"
 
@@ -115,6 +139,7 @@ title = "기록 내보내기"
 desc = "기록을 CSV 또는 JSON으로 저장합니다"
 
 [cmd."monitor.history.clear"]
+confirm = "저장한 지표 기록을 모두 지울까요? 되돌릴 수 없습니다"
 title = "기록 모두 지우기"
 desc = "저장한 지표 기록을 모두 지웁니다"
 
@@ -133,3 +158,205 @@ desc = "X 아이콘이 부하에 따라 움직입니다"
 [cmd."monitor.receipt.show"]
 title = "리소스 영수증 열기"
 desc = "X 모듈별 CPU 시간, 메모리, 깨어남 횟수를 보입니다"
+
+[monitor.sensor]
+cpu = "CPU(칩)"
+cpu_n = "CPU(칩) {n}"
+gpu = "GPU"
+gpu_n = "GPU {n}"
+battery = "배터리"
+battery_n = "배터리 {n}"
+storage = "저장 장치"
+storage_n = "저장 장치 {n}"
+other = "기타"
+
+[monitor.series]
+cpu_total = "CPU"
+memory_used = "메모리"
+disk_read = "읽기"
+disk_write = "쓰기"
+network_total_down = "받기"
+network_total_up = "보내기"
+gpu_total = "GPU"
+battery_percent = "잔량"
+temperature_cpu = "CPU(칩)"
+temperature_gpu = "GPU"
+temperature_battery = "배터리"
+temperature_storage = "저장 장치"
+fan_n = "팬 {n}"
+power_system = "시스템 전체"
+power_battery = "배터리 방전"
+power_adapter = "어댑터 입력"
+
+[monitor.chart]
+peak = "{name} 최대 {value}"
+empty = "아직 기록이 없습니다"
+
+[monitor.range]
+5m = "5분"
+1h = "1시간"
+24h = "24시간"
+30d = "30일"
+ago_5m = "5분 전"
+ago_1h = "1시간 전"
+ago_24h = "24시간 전"
+ago_30d = "30일 전"
+now = "지금"
+
+[monitor.detail]
+top = "상위 프로세스"
+breakdown = "세부"
+cores = "코어별"
+volumes = "볼륨"
+interfaces = "인터페이스"
+
+[monitor.cpu]
+user = "사용자"
+system = "시스템"
+idle = "유휴"
+performance = "성능 코어"
+efficiency = "효율 코어"
+core = "코어 {n}"
+
+[monitor.memory]
+app = "앱"
+wired = "고정"
+compressed = "압축"
+cached = "캐시"
+swap = "스왑"
+pressure = "메모리 압박"
+total = "전체"
+
+[monitor.pressure]
+normal = "정상"
+warning = "주의"
+critical = "위험"
+
+[monitor.disk]
+free = "{size} 남음"
+
+[monitor.network]
+total = "누적 ↓{down} ↑{up}"
+excluded = "합계에서 제외"
+
+[monitor.gpu]
+memory = "GPU 메모리"
+
+[monitor.battery]
+state = "상태"
+charging = "충전 중"
+plugged = "전원 연결됨"
+discharging = "배터리 사용 중"
+unknown = "알 수 없음"
+duration = "{h}:{m}"
+to_empty = "남은 시간"
+to_full = "완충까지"
+cycles = "충전 사이클"
+health = "최대 용량"
+condition = "배터리 상태"
+condition_normal = "정상"
+condition_service = "점검 권장"
+
+[monitor.confirm]
+quit = "{name}을(를) 종료할까요?"
+force = "{name}을(를) 강제로 종료할까요?"
+unsaved = "저장하지 않은 작업을 잃을 수 있습니다"
+clear = "기록을 모두 지울까요?"
+clear_detail = "모든 지표의 그래프 기록이 사라집니다. 되돌릴 수 없습니다"
+disable = "{name} 모듈을 끌까요?"
+disable_detail = "설정에서 다시 켤 수 있습니다"
+
+[monitor.action]
+quit = "종료"
+force = "강제 종료"
+cancel = "취소"
+clear_history = "기록 지우기"
+export = "내보내기…"
+disable = "모듈 끄기"
+edit = "편집"
+remove = "삭제"
+add_alert = "알림 추가"
+pause_alerts = "알림 멈추기"
+resume_alerts = "알림 다시 켜기"
+
+[monitor.history]
+failed = "기록을 저장할 수 없어 지표 기록을 멈췄습니다"
+clear_failed = "기록을 지우지 못했습니다"
+path = "전체 경로를 입력하세요"
+exists = "같은 이름의 파일이 이미 있습니다"
+write_failed = "파일을 쓰지 못했습니다"
+
+[monitor.alert]
+title = "알림"
+hint = "조건이 정한 시간 동안 이어지면 알립니다"
+is_paused = "알림이 멈춰 있습니다"
+firing = "발동 중"
+undecidable = "값을 얻을 수 없음"
+above = "{metric} {value} 이상"
+below = "{metric} {value} 이하"
+
+[monitor.alert.name]
+cpu-high = "CPU 사용량 높음"
+memory-critical = "메모리 부족"
+disk-low = "저장 공간 부족"
+cpu-hot = "CPU 온도 높음"
+
+[monitor.alert.when]
+above = "이상"
+below = "이하"
+
+[monitor.alert.field]
+name = "이름"
+metric = "지표"
+when = "비교"
+threshold = "임계값"
+clear = "해제 임계값"
+for = "지속 시간"
+cooldown = "다시 알리기까지"
+
+[monitor.alert.metric]
+cpu = "CPU"
+memory = "메모리"
+memory_pressure = "메모리 압박"
+disk_free = "디스크 여유"
+network_down = "네트워크 받기"
+network_up = "네트워크 보내기"
+gpu = "GPU"
+battery = "배터리 잔량"
+temperature_cpu = "CPU 온도"
+temperature_gpu = "GPU 온도"
+temperature_battery = "배터리 온도"
+temperature_storage = "저장 장치 온도"
+fan = "팬 속도"
+power = "전력"
+
+[monitor.duration]
+minutes = "{n}분"
+seconds = "{n}초"
+unit = "초"
+
+[monitor.receipt]
+title = "리소스 영수증"
+no_power = "전력은 직접 측정하지 않습니다"
+session = "이번 세션"
+hour = "최근 1시간"
+line = "메모리 {memory} · 깨어남 {wakeups}회"
+over = "예산 초과"
+within = "예산 안"
+modules = "모듈"
+processes = "프로세스 (OS 보고 값)"
+os = "{cpu} · {share} · {memory}"
+sum = "모듈 합계 {cpu} · {memory}"
+note = "CPU 시간과 깨어남 횟수로 전력 영향을 짐작할 수 있습니다. 모듈 메모리는 근사치입니다. 이 화면은 5초마다 갱신합니다"
+
+[cmd."monitor.view.intent"]
+title = "모니터 화면 조작"
+desc = "모니터 화면에서 보낸 조작을 처리합니다"
+
+[monitor.menu]
+hide = "위젯 숨기기"
+hide_metric = "{metric} 숨기기"
+settings = "위젯 설정…"
+style_text = "글자"
+style_bar = "막대"
+style_sparkline = "작은 그래프"

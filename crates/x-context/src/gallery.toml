@@ -1,0 +1,44 @@
+# 추천 규칙 갤러리. 제목과 설명은 사전의 context.gallery.<id>.title / .desc에 있다.
+
+[[template]]
+id = "desk-awake"
+rule = { kind = "state", while = "env.display.external >= 1 and env.power.source == 'ac'", settle = "5s", do = [{ run = "power.awake.start" }] }
+
+[[template]]
+id = "low-battery"
+slot = [{ id = "profile" }]
+rule = { kind = "state", while = "env.power.source == 'battery' and env.battery.percent <= 20", hysteresis = { "env.battery.percent" = 5 }, do = [{ run = "power.awake.stop", on_exit = "keep" }, { run = "context.profile.activate", args = { name = "{profile}" } }] }
+
+[[template]]
+id = "meeting-awake"
+slot = [{ id = "meeting-app", signal = "env.app.running", alias = true }]
+rule = { kind = "state", while = "env.app.running contains @meeting-app", do = [{ run = "power.awake.start" }] }
+
+[[template]]
+id = "dock-layout"
+slot = [{ id = "dock", signal = "env.usb.devices", alias = true }, { id = "layout" }]
+rule = { kind = "event", on = "env.usb.devices contains @dock", if = "not env.session.locked", cooldown = "1m", notify = true, do = [{ run = "window.layout.apply", args = { name = "{layout}" } }] }
+
+[[template]]
+id = "travel-full-charge"
+slot = [{ id = "home-wifi", signal = "env.wifi.ssid", alias = true }]
+rule = { kind = "state", while = "env.power.source == 'ac' and env.wifi.ssid ?? '' not in ['', @home-wifi]", settle = "2m", priority = 20, do = [{ run = "power.charge.set-limit", args = { limit = "100%" } }] }
+
+[[template]]
+id = "work-hours"
+slot = [{ id = "profile" }]
+rule = { kind = "state", while = "env.time.weekday in ['mon', 'tue', 'wed', 'thu', 'fri'] and env.time.clock in 09:00..18:00", do = [{ run = "context.profile.activate", args = { name = "{profile}" } }] }
+
+[[template]]
+id = "presentation"
+slot = [{ id = "slides", signal = "env.app.frontmost", alias = true }]
+rule = { kind = "state", while = "env.app.frontmost == @slides and env.window.fullscreen", do = [{ run = "power.awake.start", args = { display = true } }, { run = "launcher.clipboard.pause" }] }
+
+[[template]]
+id = "focus-profile"
+slot = [{ id = "profile" }]
+rule = { kind = "state", while = "env.focus.active", do = [{ run = "context.profile.activate", args = { name = "{profile}" } }] }
+
+[[template]]
+id = "idle-release"
+rule = { kind = "event", on = "env.idle.duration >= 30m and env.power.source == 'battery'", do = [{ run = "power.awake.stop" }] }

@@ -37,6 +37,12 @@ final class CoreBridge {
         core?.invoke(command: id, argsJson: argsJson.isEmpty ? "{}" : argsJson, originName: origin, confirmed: false)
     }
 
+    /// 시트에서 한 일을 그 시트의 커맨드로 돌려보낸다.
+    func sheet(_ vm: SheetVm, id: String, value: String = "") {
+        guard !vm.command.isEmpty else { return }
+        invoke(vm.command, args: ["sheet": vm.id, "id": id, "value": value], origin: "panel")
+    }
+
     func palette(_ intent: [String: Any]) { core?.paletteIntent(json: VM.json(intent)) }
     func settings(_ intent: [String: Any]) { core?.settingsIntent(json: VM.json(intent)) }
     /// 모듈이 띄운 화면의 입력을 그 모듈에 돌려준다.

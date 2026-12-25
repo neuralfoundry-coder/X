@@ -17,7 +17,7 @@ pub struct Unsupported;
 pub(crate) fn cap() -> Capability {
     Capability::unsupported(REASON)
 }
-fn err<T>() -> PalResult<T> {
+pub(crate) fn err<T>() -> PalResult<T> {
     Err(PalError::unsupported(REASON))
 }
 
@@ -103,9 +103,6 @@ impl Sensors for Unsupported {
         err()
     }
     fn network(&self) -> PalResult<Vec<NetCounters>> {
-        err()
-    }
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>> {
         err()
     }
 }

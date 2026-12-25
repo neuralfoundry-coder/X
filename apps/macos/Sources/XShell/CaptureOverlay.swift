@@ -117,7 +117,7 @@ private final class OverlayView: NSView {
     }
 
     private func local(_ p: [Double]) -> CGPoint { p.count == 2 ? CGPoint(x: p[0] - origin.x, y: p[1] - origin.y) : .zero }
-    private func local(_ r: RectVm) -> CGRect { r.cg.offsetBy(dx: -origin.x, dy: -origin.y) }
+    private func local(_ r: CaptureRectVm) -> CGRect { r.cg.offsetBy(dx: -origin.x, dy: -origin.y) }
 
     // ───────── 입력 ─────────
 

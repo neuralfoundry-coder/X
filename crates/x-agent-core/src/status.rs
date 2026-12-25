@@ -41,7 +41,14 @@ impl StatusComposer {
         } else {
             ("icon.x".to_string(), String::new())
         };
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge };
+        let own = crate::menubar_host::own(a);
+        bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));
+        // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
+        let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
+        // 부하 애니메이션은 기본 아이콘이 보일 때만 그려진다 (FR-MNB-004, FR-MON-084).
+        bus.set("ui.icon.idle", serde_json::Value::Bool(main_visible && main_icon == "icon.x"));
+        let items = crate::menubar_host::arrange(&own, items);
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {
@@ -74,6 +81,26 @@ impl StatusComposer {
             if let Ok(mut list) = serde_json::from_value::<Vec<TileVm>>(v) {
                 tiles.append(&mut list);
             }
+        }
+        // 켜진 프로필. 누르면 끈다 (FR-CTX-049).
+        for p in a.context.engine().map(|e| e.active_profiles()).unwrap_or_default() {
+            let key = match (&p.hidden_by, p.manual) {
+                (Some(_), _) => "context.profile.state.hidden",
+                (None, true) => "context.profile.state.manual",
+                (None, false) => "context.profile.state.rule",
+            };
+            let state = x_i18n::LocalizedText::new(key).arg("rules", p.rules.join(", "));
+            tiles.push(TileVm {
+                id: format!("context.profile.{}", p.id),
+                title: p.name,
+                subtitle: a.localizer.render(&state),
+                icon: "icon.context.profile".into(),
+                state: if p.hidden_by.is_some() { TileState::Off } else { TileState::On },
+                command: "context.profile.deactivate".into(),
+                args_json: serde_json::json!({ "name": p.id }).to_string(),
+                cols: 1,
+                rows: 1,
+            });
         }
         // 입력 변환 타일은 코어가 만든다 (비상 해제는 입력 모듈이 꺼져 있어도 표시해야 한다).
         let bypassed = a.input.bypassed();

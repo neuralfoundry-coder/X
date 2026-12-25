@@ -39,6 +39,9 @@ let package = Package(
                 .linkedFramework("CoreVideo"),
                 .linkedFramework("CoreText"),
                 .linkedFramework("ImageIO"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("CoreWLAN"),
                 .linkedLibrary("resolv"),
             ]
         ),

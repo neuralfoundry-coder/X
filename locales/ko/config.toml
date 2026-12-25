@@ -7,6 +7,7 @@ type = "{key} 값의 형식이 맞지 않아 기본값을 씁니다 (필요: {ex
 range = "{key} 값이 허용 범위({min}–{max})를 벗어나 기본값을 씁니다"
 unknown = "알 수 없는 설정 키입니다: {key}"
 unknown_suggest = "알 수 없는 설정 키입니다: {key}. 혹시 {suggestion}인가요?"
+protected = "'{profile}' 프로필의 {key}는 프로필로 바꿀 수 없는 설정이라 무시합니다"
 newer_schema = "{file}은(는) 더 새 버전의 {product}가 쓴 파일이라 읽기 전용으로 엽니다"
 
 [config.error]

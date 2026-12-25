@@ -43,7 +43,7 @@ final class CaptureEditorController: NSObject, NSWindowDelegate {
         bridge.capture("editor", ["intent": intent].merging(extra) { a, _ in a })
     }
 
-    func apply(_ vm: EditorVm) {
+    func apply(_ vm: CaptureEditorVm) {
         guard vm.visible else {
             if picking { NSColorPanel.shared.close(); picking = false }
             window?.delegate = nil
@@ -120,7 +120,7 @@ final class CaptureEditorController: NSObject, NSWindowDelegate {
     }
 
     /// 버튼 구성이 바뀔 때만 다시 만든다. 끄는 동안 매번 만들지 않는다.
-    private func rebuild(_ vm: EditorVm) {
+    private func rebuild(_ vm: CaptureEditorVm) {
         width.minValue = vm.widthRange.first ?? 1
         width.maxValue = vm.widthRange.last ?? 1
         width.doubleValue = vm.width
@@ -255,7 +255,7 @@ private final class Swatch: NSButton {
 /// 1 pt = 원본 1픽셀. 배율은 스크롤 뷰가 맡는다.
 private final class EditorCanvas: NSView, NSTextViewDelegate {
     var send: ((String, [String: Any]) -> Void)?
-    private var vm: EditorVm?
+    private var vm: CaptureEditorVm?
     private let slot = FrameSlot()
     private var patches: [UInt64: CGImage] = [:]
     private var input: NSTextView?
@@ -268,7 +268,7 @@ private final class EditorCanvas: NSView, NSTextViewDelegate {
 
     func clear() { input?.removeFromSuperview(); input = nil; token = nil; vm = nil; patches = [:]; slot.set(nil) }
 
-    func apply(_ v: EditorVm) {
+    func apply(_ v: CaptureEditorVm) {
         vm = v
         slot.set(v.image)
         let used = v.prims.compactMap { $0.op == "patch" ? $0.image : nil }
@@ -358,7 +358,7 @@ private final class EditorCanvas: NSView, NSTextViewDelegate {
 
     // ───────── 그리기 ─────────
 
-    private func local(_ r: RectVm) -> CGRect { r.cg.offsetBy(dx: -origin.x, dy: -origin.y) }
+    private func local(_ r: CaptureRectVm) -> CGRect { r.cg.offsetBy(dx: -origin.x, dy: -origin.y) }
 
     /// 내보낼 때 코어가 쓰는 글꼴 고르기와 같다 (x-pal-macos capture/image.rs).
     static func font(_ name: String, _ size: Double, _ bold: Bool) -> NSFont {

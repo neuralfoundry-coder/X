@@ -359,7 +359,7 @@ impl Inner {
             }
         };
         if effects {
-            self.observe_input(s.opt);
+            self.observe_input();
         }
         let timer = self.timer(TICK, true, |i| Box::pin(async move { i.tick().await }));
         self.st.lock().rec = RecState::Active(Active {
@@ -381,25 +381,31 @@ impl Inner {
     }
 
     /// 키와 클릭을 녹화에 넘긴다. 녹화 중에만 관찰하고 어디에도 적지 않는다 (FR-CAP-060).
-    fn observe_input(self: &Arc<Self>, opt: Options) {
-        let weak = self.weak();
-        let os = self.ctx.env.platform.os;
-        self.ctx.env.input.subscribe(Arc::new(move |m| {
-            let effect = match m {
-                HookMsg::ObservedClick if opt.clicks => None,
-                HookMsg::ObservedKey { key, mods } if opt.keys => Some(RecordEffect::Key(key_label(key, mods, os))),
-                _ => return,
-            };
-            let Some(i) = weak.upgrade() else { return };
-            let rec = match &i.st.lock().rec {
-                RecState::Active(a) if !a.paused && a.opt == opt => a.rec.clone(),
-                _ => return,
-            };
-            let effect = effect.or_else(|| i.ctx.env.platform.capture.pointer().ok().map(RecordEffect::Click));
-            if let Some(e) = effect {
-                rec.effect(e);
-            }
-        }));
+    fn observe_input(self: &Arc<Self>) {
+        if !std::mem::replace(&mut self.st.lock().observing, true) {
+            let weak = self.weak();
+            let os = self.ctx.env.platform.os;
+            self.ctx.env.input.subscribe(Arc::new(move |m| {
+                if !matches!(m, HookMsg::ObservedClick | HookMsg::ObservedKey { .. }) {
+                    return;
+                }
+                let Some(i) = weak.upgrade() else { return };
+                let (rec, opt) = match &i.st.lock().rec {
+                    RecState::Active(a) if !a.paused => (a.rec.clone(), a.opt),
+                    _ => return,
+                };
+                let effect = match m {
+                    HookMsg::ObservedClick if opt.clicks => {
+                        i.ctx.env.platform.capture.pointer().ok().map(RecordEffect::Click)
+                    }
+                    HookMsg::ObservedKey { key, mods } if opt.keys => Some(RecordEffect::Key(key_label(key, mods, os))),
+                    _ => None,
+                };
+                if let Some(e) = effect {
+                    rec.effect(e);
+                }
+            }));
+        }
         if self.ctx.env.input.set_observe(true).is_err() {
             self.warn("capture.warn.no_effects");
         }

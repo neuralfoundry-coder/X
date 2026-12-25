@@ -1,7 +1,7 @@
 // 캡처 뷰 모델의 Swift 거울 (x-viewmodel/src/capture*.rs).
 import Foundation
 
-struct RectVm: Codable, Hashable {
+struct CaptureRectVm: Codable, Hashable {
     var x: Double, y: Double, w: Double, h: Double
     var cg: CGRect { CGRect(x: x, y: y, width: w, height: h) }
 }
@@ -17,7 +17,7 @@ struct ButtonVm: Codable, Hashable, Identifiable {
     var disabled: String?
 }
 
-struct OverlayDisplayVm: Codable { var id: String; var frame: RectVm; var image: FrameRef? }
+struct OverlayDisplayVm: Codable { var id: String; var frame: CaptureRectVm; var image: FrameRef? }
 struct OverlayVm: Codable {
     var visible: Bool
     var session: UInt64
@@ -42,8 +42,8 @@ struct RulerVm: Codable { var from: [Double]; var to: [Double]; var label: Strin
 
 struct SelectState: Decodable {
     var mode: String
-    var rect: RectVm?
-    var highlight: RectVm?
+    var rect: CaptureRectVm?
+    var highlight: CaptureRectVm?
     var size: String
     var sizeAt: [Double]
     var handles: [[Double]]
@@ -57,7 +57,7 @@ struct SelectState: Decodable {
     // outcome은 해석하지 않고 원문 그대로 코어에 돌려준다.
 }
 
-struct CountdownVm: Codable { var visible: Bool; var seconds: UInt32; var area: RectVm }
+struct CountdownVm: Codable { var visible: Bool; var seconds: UInt32; var area: CaptureRectVm }
 
 struct ThumbVm: Codable, Identifiable { var id: Int64; var image: FrameRef; var label: String; var buttons: [ButtonVm]; var file: String? }
 struct ThumbsVm: Codable { var corner: String; var items: [ThumbVm] }
@@ -65,7 +65,7 @@ struct ThumbsVm: Codable { var corner: String; var items: [ThumbVm] }
 struct PinVm: Codable, Identifiable {
     var id: Int64
     var image: FrameRef
-    var frame: RectVm
+    var frame: CaptureRectVm
     var opacity: Double
     var clickThrough: Bool
     var label: String
@@ -104,11 +104,11 @@ struct PrimVm: Decodable {
     var size: Double?
     var bold: Bool?
     var color: [UInt8]?
-    var rect: RectVm?
+    var rect: CaptureRectVm?
     var image: FrameRef?
 }
 
-struct SuggestionVm: Codable, Identifiable { var id: UInt32; var rect: RectVm; var label: String }
+struct SuggestionVm: Codable, Identifiable { var id: UInt32; var rect: CaptureRectVm; var label: String }
 struct TextInputVm: Codable {
     var token: UInt64
     var x: Double, y: Double
@@ -119,15 +119,15 @@ struct TextInputVm: Codable {
     var color: [UInt8]
 }
 
-struct EditorVm: Decodable {
+struct CaptureEditorVm: Decodable {
     var visible: Bool
     var title: String
     var image: FrameRef
-    var crop: RectVm
+    var crop: CaptureRectVm
     var prims: [PrimVm]
-    var selection: RectVm?
+    var selection: CaptureRectVm?
     var handles: [[Double]]
-    var cropDraft: RectVm?
+    var cropDraft: CaptureRectVm?
     var tools: [ButtonVm]
     var colors: [[UInt8]]
     var color: [UInt8]
@@ -147,7 +147,7 @@ struct EditorVm: Decodable {
 
 struct RecordVm: Codable {
     var phase: String
-    var area: RectVm
+    var area: CaptureRectVm
     var showBorder: Bool
     var toggles: [ButtonVm]
     var start: String
@@ -162,7 +162,7 @@ struct RecordVm: Codable {
     var rangeLabel: String
 }
 
-struct ScrollVm: Codable { var visible: Bool; var area: RectVm; var text: String; var stop: String }
+struct ScrollVm: Codable { var visible: Bool; var area: CaptureRectVm; var text: String; var stop: String }
 struct PermissionVm: Codable { var visible: Bool; var title: String; var body: String; var buttons: [ButtonVm] }
 struct CodeVm: Codable { var visible: Bool; var text: String; var buttons: [ButtonVm] }
 

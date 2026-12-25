@@ -15,9 +15,16 @@ pub(crate) struct Schema {
     pub defaults: Table,
     pub ranges: HashMap<String, (f64, f64)>,
     pub open: Vec<String>,
+    /// 프로필이 덮어쓸 수 없는 접두어 (동의, 보안, 라이선스 …).
+    pub protected: Vec<String>,
 }
 
 impl Schema {
+    /// 프로필이 덮어쓸 수 없는 키인가.
+    pub fn is_protected(&self, path: &str) -> bool {
+        self.protected.iter().any(|o| path == o || (path.starts_with(o.as_str()) && path[o.len()..].starts_with('.')))
+    }
+
     pub fn is_open(&self, path: &str) -> bool {
         self.open.iter().any(|o| path == o || (path.starts_with(o.as_str()) && path[o.len()..].starts_with('.')))
     }

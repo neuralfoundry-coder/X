@@ -123,11 +123,21 @@ pub struct SmoothState {
     /// 직전 입력 시각 (훅 시계, µs). 증폭 판정용.
     pub last_input_at: Option<u64>,
     pub active: bool,
+    /// 이번 보간에서 아직 내보낸 프레임이 없다 (FR-INP-028).
+    first: bool,
 }
 
 impl SmoothState {
     pub fn new(params: SmoothParams) -> Self {
-        Self { params, x: Axis::default(), y: Axis::default(), t0_us: 0, last_input_at: None, active: false }
+        Self {
+            params,
+            x: Axis::default(),
+            y: Axis::default(),
+            t0_us: 0,
+            last_input_at: None,
+            active: false,
+            first: false,
+        }
     }
 
     fn frac(&self, now_us: u64) -> f64 {
@@ -167,6 +177,7 @@ pub fn add_input(mut s: SmoothState, dx_ticks: f64, dy_ticks: f64, input_at_us: 
         axis.target += amount;
         axis.requested += amount;
     }
+    s.first |= !s.active;
     s.t0_us = now_us;
     s.last_input_at = Some(input_at_us);
     s.active = s.x.target != s.x.pos || s.y.target != s.y.pos;
@@ -184,10 +195,20 @@ pub fn step(mut s: SmoothState, now_us: u64) -> ((f64, f64), SmoothState) {
     for (i, (axis, p)) in [(&mut s.x, px), (&mut s.y, py)].into_iter().enumerate() {
         axis.pos = p;
         // trunc는 단조 함수라 한 보간 안에서 부호가 바뀌지 않는다.
-        let want = p.trunc();
+        let mut want = p.trunc();
+        let dir = (axis.target - axis.start).signum();
+        // 첫 프레임이 1 px에 못 미치면 1 px을 앞당겨 낸다. 느린 설정에서도 첫 움직임이 한 프레임을 넘기지 않는다.
+        if s.first && want == axis.emitted && (axis.target - axis.emitted) * dir >= 1.0 {
+            want = axis.emitted + dir;
+        }
+        // 앞당겨 낸 만큼은 위치가 따라올 때까지 기다린다(되돌아가지 않는다).
+        if (want - axis.emitted) * dir < 0.0 {
+            want = axis.emitted;
+        }
         out[i] = want - axis.emitted;
         axis.emitted = want;
     }
+    s.first = false;
     if done {
         s.active = false;
         s.x.rebase();
@@ -263,6 +284,42 @@ mod tests {
         let s = add_input(s, 0.0, -1.0, 400_000, FRAME_US * 2);
         assert!(s.y.target < s.y.pos);
         assert!((s.y.target - s.y.pos + 40.0).abs() < 1e-9);
+    }
+
+    /// FR-INP-028: 가장 느린 설정에서도 첫 프레임에 움직인다. 합은 그대로다.
+    #[test]
+    fn fr_inp_028_first_frame_always_moves() {
+        let p = SmoothParams { step: 10.0, duration_us: 1_000_000, easing: Easing::Linear, ..Default::default() };
+        for frame in [4_166, 6_944, 8_333, 16_667] {
+            let (first, mut s) = step(add_input(SmoothState::new(p), 0.0, -1.0, 0, 0), frame);
+            assert_eq!(first.1, -1.0, "{frame}");
+            let (mut sum, mut t) = (first.1, frame);
+            while s.active {
+                t += frame;
+                let (d, ns) = step(s, t);
+                assert!(d.1 <= 0.0);
+                sum += d.1;
+                s = ns;
+            }
+            assert_eq!(sum, -10.0);
+        }
+    }
+
+    /// FR-INP-025, 026: 곡선마다 중간 위치가 다르고, 단계·지속이 거리와 끝나는 시각을 정한다.
+    #[test]
+    fn fr_inp_025_026_step_duration_and_easing() {
+        let half = |easing| {
+            let p = SmoothParams { step: 100.0, gain: 1.0, duration_us: 200_000, easing };
+            let s = add_input(SmoothState::new(p), 0.0, 1.0, 0, 0);
+            let (d, s) = step(s, 100_000);
+            assert!(s.active);
+            let (rest, s) = step(s, 200_000);
+            assert!(!s.active);
+            assert_eq!(d.1 + rest.1, 100.0);
+            d.1
+        };
+        let got = [Easing::ExpoOut, Easing::CubicOut, Easing::QuadOut, Easing::Linear].map(half);
+        assert_eq!(got, [96.0, 87.0, 75.0, 50.0]);
     }
 
     #[test]

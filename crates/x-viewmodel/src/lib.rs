@@ -8,7 +8,12 @@
 
 pub mod capture;
 pub mod capture_select;
+mod context;
 pub mod frames;
+pub mod menubar;
+pub mod overlay;
+pub mod sheet;
+pub use context::*;
 
 use serde::{Deserialize, Serialize};
 
@@ -228,6 +233,8 @@ pub struct StatusItemsVm {
     /// X 아이콘의 상태 표시 (깨어 있음, 비상 해제 등).
     pub main_icon: String,
     pub main_badge: String,
+    /// X 아이콘을 메뉴바에 두는가 (FR-MNB-004).
+    pub main_visible: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

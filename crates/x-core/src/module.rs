@@ -74,6 +74,11 @@ impl ModuleManifest {
             enabled_by_default: true,
         }
     }
+
+    /// 선언한 신호의 타입·단위·안정화 값 (FR-CTX-003). 등록부에 없는 ID는 빠진다.
+    pub fn signal_specs(&self) -> Vec<&'static crate::signal::SignalSpec> {
+        self.signals.iter().filter_map(|id| crate::signal::module_signal(id)).collect()
+    }
 }
 
 /// 저전력 힌트 (07 §5.1 `on_power_hint`).
@@ -158,6 +163,23 @@ pub struct ModuleEnv {
     pub runtime: tokio::runtime::Handle,
 }
 
+/// 라이선스 상태 신호 (불리언).
+pub const SIGNAL_PRO: &str = "core.license.pro";
+/// 이 기기에 하드웨어가 없어 숨길 커맨드 ID 목록. 뒤에 모듈 ID를 붙인다 (FR-PWR-036).
+pub const SIGNAL_ABSENT: &str = "command.absent.";
+
+impl ModuleEnv {
+    /// 공유 샘플러 (FR-MON-020). 지표가 필요한 모듈은 PAL을 직접 읽지 말고 이것을 구독한다.
+    pub fn sampler(&self) -> crate::sampler::SharedSampler {
+        self.scheduler.sampler(&self.platform, &self.runtime)
+    }
+
+    /// Pro 기능을 쓸 수 있는가. 라이선스를 아는 쪽이 [`SIGNAL_PRO`]를 올린다. 없으면 Free다.
+    pub fn pro(&self) -> bool {
+        self.bus.get(SIGNAL_PRO) == Some(serde_json::Value::Bool(true))
+    }
+}
+
 impl std::fmt::Debug for ModuleEnv {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ModuleEnv").field("data_dir", &self.data_dir).finish_non_exhaustive()
@@ -189,7 +211,8 @@ impl ModuleContext {
     {
         self.account.pal_call();
         let p = self.env.platform.clone();
-        tokio::task::spawn_blocking(move || f(&p)).await.expect("블로킹 작업이 패닉했다")
+        let a = self.account.clone();
+        tokio::task::spawn_blocking(move || a.measure(|| f(&p))).await.expect("블로킹 작업이 패닉했다")
     }
 }
 

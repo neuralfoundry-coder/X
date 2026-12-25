@@ -8,11 +8,15 @@
 //! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
 #![forbid(unsafe_code)]
 
+mod context;
+mod context_ui;
 mod control;
 mod core_cmds;
 mod hud;
+mod input_page;
 pub mod launch;
 pub mod manifests;
+mod menubar_host;
 mod palette;
 mod settings_ui;
 mod status;
@@ -27,6 +31,7 @@ use x_config::{ConfigStore, Dirs};
 use x_core::accounting::Accounting;
 use x_core::bus::{CoreEvent, SignalBus};
 use x_core::manager::{InputService, ModuleManager};
+use x_core::module::SIGNAL_ABSENT;
 use x_core::scheduler::Scheduler;
 use x_core::*;
 use x_i18n::{Catalog, Lang, LocalizedText};
@@ -35,6 +40,7 @@ use x_pal::{Permissions, Platform};
 use x_store::StateDb;
 use x_viewmodel::ShellSink;
 
+pub use context::manifest as context_manifest;
 pub use x_viewmodel;
 
 /// 셸이 넘기는 시작 옵션.
@@ -76,6 +82,7 @@ pub struct Agent {
     pub(crate) palette: palette::MinimalPalette,
     pub(crate) status: status::StatusComposer,
     pub(crate) settings: settings_ui::SettingsUi,
+    pub(crate) context: context::ContextHub,
     pub(crate) safe_mode: AtomicBool,
     pub(crate) launch: Mutex<launch::LaunchInfo>,
     pub(crate) system_lang: String,
@@ -103,12 +110,28 @@ pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
         Arc::new(x_mod_capture::CaptureModule),
+        Arc::new(x_mod_menubar::MenubarModule),
     ]
 }
 
 pub fn default_config() -> toml::Table {
     toml::from_str(include_str!("defaults.toml")).expect("내장 기본값은 유효해야 한다")
 }
+
+/// 프로필이 덮어쓸 수 없는 설정 (FR-CTX-046): 동의·보안·라이선스·헬퍼와 엔진 자신.
+pub const PROTECTED_KEYS: &[&str] = &[
+    "schema",
+    "context",
+    "input.safety",
+    "settings.backup",
+    "settings.diagnostics",
+    "settings.helper",
+    "settings.license",
+    "settings.security",
+    "settings.sync",
+    "settings.telemetry",
+    "settings.update",
+];
 
 /// 숫자 범위 (각 명세 §6).
 pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
@@ -123,8 +146,16 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("launcher.calculator.decimal_places", (0.0, 12.0)),
         ("window.gap", (0.0, 64.0)),
         ("window.gap_outer", (0.0, 64.0)),
+        ("window.drag.edge", (2.0, 40.0)),
+        ("window.drag.corner", (32.0, 256.0)),
+        ("window.animation.duration_ms", (60.0, 300.0)),
+        ("window.radial.dead_zone", (12.0, 64.0)),
+        ("window.layout.launch_timeout_s", (3.0, 60.0)),
         ("power.awake.end_below_battery", (0.0, 100.0)),
-        ("power.charge.limit", (80.0, 100.0)),
+        ("power.charge.limit", (50.0, 100.0)),
+        ("power.charge.overshoot_margin", (2.0, 10.0)),
+        ("power.charge.heat.pause_above", (35.0, 45.0)),
+        ("power.charge.heat.resume_margin", (1.0, 10.0)),
         ("input.safety.trip_count", (2.0, 10.0)),
         ("input.safety.trip_window_s", (10.0, 600.0)),
         ("input.default.pointer.speed", (0.0, 1.0)),
@@ -141,6 +172,12 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("capture.record.webcam_size", (10.0, 50.0)),
         ("capture.history.retention_days", (0.0, 3650.0)),
         ("capture.history.max_size_mb", (64.0, 65536.0)),
+        ("monitor.runner.max_fps", (4.0, 20.0)),
+        ("context.log_retention_days", (1.0, 365.0)),
+        ("context.limits.chain_depth", (2.0, 8.0)),
+        ("menubar.reveal.hover_delay_ms", (0.0, 2000.0)),
+        ("menubar.appearance.opacity", (0.0, 1.0)),
+        ("menubar.appearance.border.width", (0.0, 3.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
@@ -194,12 +231,24 @@ impl Agent {
                 .with_ranges(config_ranges())
                 .with_open_prefixes(&[
                     "input.scheme",
+                    "input.scheme_enabled",
+                    "input.exceptions",
+                    "input.default.buttons",
+                    "input.default.gesture",
+                    "input.default.scroll.modifier",
+                    "input.default.pointer.curve",
                     "window.quirk",
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
                     "capture.upload",
-                ]),
+                    "power.charge.schedule",
+                    "context.settle",
+                    "menubar.items",
+                    "menubar.appearance.tint",
+                    "menubar.appearance.item_spacing",
+                ])
+                .with_protected(PROTECTED_KEYS),
         );
         config.reload();
         let lang_setting =
@@ -219,6 +268,8 @@ impl Agent {
         );
 
         let bus = SignalBus::new();
+        // 설정 옆에 자기 파일을 두는 모듈이 읽는다 (`layouts.toml`).
+        bus.set("config.dir", serde_json::json!(dirs.config));
         let scheduler = Scheduler::start(&handle);
         let late = Arc::new(LateInvoker::default());
         let catalog = Arc::new(status::LateCatalog::default());
@@ -245,6 +296,7 @@ impl Agent {
         let mut manifests = manager.manifests();
         manifests.push(manifests::command_manifest());
         manifests.push(manifests::settings_manifest());
+        manifests.push(context::manifest());
         let registry = Registry::from_manifests(&manifests);
         let dispatcher = Dispatcher::new(os, registry, manager.clone());
         late.bind(&dispatcher);
@@ -293,6 +345,7 @@ impl Agent {
             palette: palette::MinimalPalette::default(),
             status: status::StatusComposer::default(),
             settings: settings_ui::SettingsUi::default(),
+            context: context::ContextHub::default(),
             safe_mode: AtomicBool::new(launch.safe_mode),
             launch: Mutex::new(launch),
             system_lang: opts.system_lang,
@@ -314,16 +367,15 @@ impl Agent {
         agent.handle.spawn(async move {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
-                a.settings.intent(&a, json).await;
+                a.on_shell_intent(json).await;
             }
         });
         let me = Arc::downgrade(&agent);
         agent.handle.spawn(async move {
             while let Some((module, surface, json)) = module_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
-                // 화면을 띄운 모듈만 의도를 받는다. 의도가 모듈을 올리지는 않는다.
-                if a.manager.loaded(&module).is_some() {
-                    let _ = a.manager.intent(&module, &surface, json).await;
+                if let Err(e) = a.manager.intent(&module, &surface, json).await {
+                    a.hud.show(&Feedback::warning("icon.warning", e.message()));
                 }
             }
         });
@@ -334,7 +386,14 @@ impl Agent {
         let commands = Arc::new(core_cmds::CommandHandler::new(Arc::downgrade(&a)));
         d.register_core("command", commands.clone());
         d.register_fallback("input.transform.resume", commands);
+        for c in menubar_host::FALLBACKS {
+            d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
+        }
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
+
+        d.register_core("context", Arc::new(context::ContextHandler(Arc::downgrade(&a))));
+        let safe = agent.safe_mode.load(Ordering::SeqCst);
+        context::build(&agent, safe);
 
         if opts.control_api {
             control::start(&agent)?;
@@ -364,7 +423,13 @@ impl Agent {
         // 훅 메시지 → 단축키 실행, 비상 해제
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HookMsg>();
         self.input.subscribe(Arc::new(move |m| {
-            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } | HookMsg::Bypassed) {
+            if matches!(
+                m,
+                HookMsg::Hotkey { .. }
+                    | HookMsg::HotkeyReleased { .. }
+                    | HookMsg::SequenceStart { .. }
+                    | HookMsg::Bypassed
+            ) {
                 let _ = tx.send(m);
             }
         }));
@@ -374,6 +439,7 @@ impl Agent {
                 let Some(a) = me.upgrade() else { break };
                 match m {
                     HookMsg::Hotkey { slot, repeat } => a.on_hotkey(slot, repeat),
+                    HookMsg::HotkeyReleased { slot } => a.on_hotkey_released(slot),
                     HookMsg::SequenceStart { prefix } => a.on_sequence(prefix),
                     HookMsg::Bypassed => a.on_bypassed(),
                     _ => {}
@@ -393,6 +459,7 @@ impl Agent {
                 self.input.set_active_app(&w.app_id);
             }
         }
+        self.watch_os_events();
         self.apply_core_settings();
         self.apply_user_commands();
         self.apply_keymap();
@@ -409,6 +476,13 @@ impl Agent {
             }),
         );
         self.manager.start_eager().await;
+        // 화면에서 켠 알림은 설정이 아니라 상태에 있어 로드 조건이 보지 못한다 (specs/05 로드 방식).
+        if x_core::store::StateStore::get(self.db.as_ref(), "monitor", "overlay").is_some()
+            && self.manager.is_available("monitor")
+        {
+            let _ = self.manager.ensure_loaded("monitor").await;
+        }
+        context::start(&self);
         // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
         let m = self.manager.clone();
         self.handle.spawn(async move {
@@ -445,6 +519,13 @@ impl Agent {
             inv.context.repeat = repeat;
             let _ = me.dispatcher.run(inv).await;
         });
+    }
+
+    /// 누르고 있는 동안 동작하는 커맨드에 끝을 알린다 (FR-CMD-019).
+    fn on_hotkey_released(&self, slot: u32) {
+        if let Some(cmd) = self.hotkey_slots.read().get(slot as usize) {
+            self.manager.env().bus.emit(bus::CoreEvent::CommandReleased { command: cmd.to_string() });
+        }
     }
 
     fn sequence_timeout_ms(&self) -> u64 {
@@ -498,7 +579,9 @@ impl Agent {
         let reg = self.dispatcher.registry();
         map.retain(|_, slot| {
             let id = &slots[*slot as usize];
-            reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
+            reg.get(id).is_some()
+                && self.dispatcher.availability(id).is_ok()
+                && menubar_host::hotkey_usable(self, id.as_str())
         });
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
@@ -603,6 +686,34 @@ impl Agent {
         use x_store::ActivityLog;
         let days = self.config.get("command.activity_retention_days").and_then(|v| v.as_integer()).unwrap_or(30);
         self.db.purge_older_than(days as u32);
+        let days = self.config.get("context.log_retention_days").and_then(|v| v.as_integer()).unwrap_or(30);
+        self.db.rule_activity_purge(days as u32);
+    }
+
+    /// 알림 클릭과 저전력 모드. 어느 모듈에도 속하지 않는다.
+    fn watch_os_events(self: &Arc<Self>) {
+        let p = &self.manager.env().platform;
+        let me = Arc::downgrade(self);
+        p.notifications.watch(Box::new(move |click| {
+            let Some(a) = me.upgrade().filter(|_| !click.command.is_empty()) else { return };
+            let args = serde_json::from_str(&click.args_json).unwrap_or_else(|_| serde_json::json!({}));
+            let h = a.handle.clone();
+            h.spawn(async move {
+                let _ = a.invoke_async(&click.command, args, Origin::Panel, false).await;
+            });
+        }));
+        let me = Arc::downgrade(self);
+        p.system_state.watch(Box::new(move |ev| {
+            let hint = match ev {
+                x_pal::SystemEvent::LowPowerMode(true) => x_core::PowerHint::LowPower,
+                x_pal::SystemEvent::LowPowerMode(false) => x_core::PowerHint::Normal,
+                _ => return,
+            };
+            if let Some(a) = me.upgrade() {
+                let h = a.handle.clone();
+                h.spawn(async move { a.manager.power_hint(hint).await });
+            }
+        }));
     }
 
     fn watch_bus(self: &Arc<Self>) {
@@ -617,10 +728,29 @@ impl Agent {
                 };
                 let Some(a) = me.upgrade() else { break };
                 match ev {
+                    CoreEvent::Signal { id, .. } if id == x_mod_menubar::STATE_SIGNAL => {
+                        a.apply_keymap();
+                        a.settings.refresh(&a);
+                    }
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
                     CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
+                    CoreEvent::Signal { id, value } if id.starts_with(SIGNAL_ABSENT) => {
+                        let ids: Vec<String> = serde_json::from_value(value).unwrap_or_default();
+                        let ids = ids.into_iter().map(x_core::CommandId::new).collect();
+                        a.dispatcher.set_absent(id.trim_start_matches(SIGNAL_ABSENT), ids);
+                    }
+                    // 규칙이 쓰는 신호를 내는 모듈은 떠 있어야 한다.
+                    CoreEvent::Signal { id, value } if id == "context.signals.wanted" => {
+                        let ids: Vec<String> = serde_json::from_value(value).unwrap_or_default();
+                        for m in ["monitor", "power"] {
+                            if ids.iter().any(|i| i.split('.').next() == Some(m)) && a.manager.is_available(m) {
+                                let _ = a.manager.ensure_loaded(m).await;
+                            }
+                        }
+                    }
+                    CoreEvent::Signal { id, .. } if id.starts_with("env.") => a.context.ui.refresh(&a),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
@@ -663,7 +793,13 @@ impl Agent {
                 x_config::COMMANDS_SECTION => {
                     self.apply_user_commands();
                     self.apply_keymap();
+                    if let Some(e) = self.context.engine() {
+                        e.recheck();
+                    }
                 }
+                x_config::RULES_SECTION => context::reload_rules(self),
+                x_config::PROFILES_SECTION => context::reload_profiles(self),
+                "context" => context::apply_settings(self),
                 "settings" => {
                     let l = self
                         .config
@@ -687,6 +823,11 @@ impl Agent {
                     );
                     toggled |= self.manager.config_changed(s).await;
                 }
+                "menubar" => {
+                    toggled |= self.manager.config_changed(s).await;
+                    // `[menubar.own]`은 상태 항목 호스트의 것이라 모듈이 꺼져 있어도 반영한다.
+                    self.status.publish(self);
+                }
                 other => toggled |= self.manager.config_changed(other).await,
             }
         }
@@ -698,6 +839,7 @@ impl Agent {
             self.hud.show(&Feedback::warning("icon.warning", e.message.clone()));
         }
         self.settings.refresh(self);
+        self.context.ui.refresh(self);
     }
 
     // ───────────────────────────── 셸 의도 ─────────────────────────────
@@ -774,11 +916,21 @@ impl Agent {
         self.palette.intent(self, json).await;
     }
 
+    /// 설정 창과 컨텍스트 화면의 의도. 모듈 화면은 [`Self::module_intent`]로 온다.
+    async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+        let text = |k: &str| json[k].as_str().unwrap_or_default();
+        match text("intent") {
+            "context" => self.context.ui.intent(self, json).await,
+            "status_icon" => menubar_host::on_icon_visibility(self, json["visible"].as_bool().unwrap_or(true)),
+            _ => self.settings.intent(self, json).await,
+        }
+    }
+
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
         let _ = self.settings_tx.send(json);
     }
 
-    /// 모듈이 띄운 화면의 의도. 보낸 순서대로 전한다.
+    /// 모듈이 띄운 화면의 의도. 보낸 순서대로 전한다. 설정 의도와 큐를 나눠 서로 막지 않는다.
     pub fn module_intent(&self, module: &str, surface: &str, json: serde_json::Value) {
         let _ = self.module_tx.send((module.into(), surface.into(), json));
     }
@@ -822,6 +974,9 @@ impl Agent {
     pub fn shutdown(&self) {
         let m = self.manager.clone();
         let input = self.input.clone();
+        if let Some(e) = self.context.engine() {
+            e.stop();
+        }
         let fut = async move {
             m.shutdown().await;
             input.emergency_uninstall();

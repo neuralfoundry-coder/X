@@ -84,6 +84,8 @@ pub enum Permission {
     Notifications,
     Microphone,
     Camera,
+    /// Wi-Fi 이름을 읽는 데 필요하다 (specs/09 §4.2).
+    Location,
 }
 
 impl Permission {
@@ -97,6 +99,7 @@ impl Permission {
             Permission::Notifications => "notifications",
             Permission::Microphone => "microphone",
             Permission::Camera => "camera",
+            Permission::Location => "location",
         }
     }
 }
