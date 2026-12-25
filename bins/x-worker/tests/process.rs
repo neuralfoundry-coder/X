@@ -1,11 +1,11 @@
 //! 진짜 프로세스로 돌리는 종단 시험과 샌드박스 시험 (FR-ARC-070, 071).
 
 use std::fs::File;
-use std::io::{Read, Write};
-use std::os::fd::{AsFd, OwnedFd};
+use std::io::Write;
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::time::Duration;
 
 use x_ipc::archive::*;
@@ -36,8 +36,8 @@ fn start(
     let job = Job { kind, sources: names, staging: staging.is_some() };
     tx.send_with(&ToWorker::Start(Box::new(job)), &fds).unwrap();
     let FromWorker::Ready { sandbox } = rx.recv().unwrap() else { panic!() };
-    // macOS에서는 격리되지 않은 채로 일을 시작하지 않는다.
-    assert_eq!(sandbox.is_some(), cfg!(target_os = "macos"));
+    // 격리되지 않은 채로 일을 시작하지 않는다.
+    assert_eq!(sandbox.is_some(), cfg!(any(target_os = "macos", target_os = "linux")));
     (p, tx, rx)
 }
 
@@ -138,9 +138,13 @@ fn bad_hello_is_refused() {
 }
 
 /// 격리된 프로세스에서 금지된 일을 직접 해 본다. 시험 실행 파일을 다시 띄워 그 안에서 격리에 들어간다.
+/// Linux에서 같은 것은 `x-pal-sandbox/tests/linux.rs`가 본다.
 #[cfg(target_os = "macos")]
 #[test]
 fn fr_arc_071_sandbox_denies_everything_else() {
+    use std::io::Read;
+    use std::os::fd::OwnedFd;
+    use std::process::Stdio;
     let t = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(t.path()).unwrap();
     std::fs::create_dir_all(root.join("staging")).unwrap();
@@ -171,6 +175,7 @@ fn fr_arc_071_sandbox_denies_everything_else() {
 #[test]
 #[ignore = "위 시험이 자식 프로세스로 띄운다"]
 fn sandbox_probe() {
+    use std::io::Read;
     use x_pal_sandbox::{Access, Isolation, enter};
     let Ok(root) = std::env::var("X_PROBE_ROOT") else { return };
     let root = PathBuf::from(root);
