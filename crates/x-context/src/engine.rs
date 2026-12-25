@@ -758,7 +758,8 @@ impl Engine {
             let wait = self.advance(&mut c, mail, &mut fx);
             let more = {
                 let i = self.inbox.lock();
-                c.recheck || i.recheck || !i.groups.is_empty() || !i.signals.is_empty()
+                // 동결 중에 미룬 재검사로는 다시 돌지 않는다. 깨어날 때 한다.
+                (c.recheck && c.frozen.is_none()) || i.recheck || !i.groups.is_empty() || !i.signals.is_empty()
             };
             drop(c);
             if !more {

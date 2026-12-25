@@ -485,7 +485,7 @@ async fn failure_is_shown_in_the_palette_fr_cmd_031() {
     let vm = h.query("awake 3h").await;
     assert!(vm.message.is_none(), "고치면 사라진다");
 
-    *h.invoker.fail.lock() = Some(CommandError::ProRequired);
+    *h.invoker.fail.lock() = Some(CommandError::NeedsConfirmation);
     h.intent(PaletteIntent::Activate { secondary: false }).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
     assert!(!h.sink.last().visible);

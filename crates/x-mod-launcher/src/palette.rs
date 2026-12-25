@@ -169,6 +169,7 @@ impl Default for PaletteState {
             query_at: Instant::now(),
             closed_at: None,
             message: None,
+            failure: None,
             file_hits: None,
             scan: None,
             clips: None,
