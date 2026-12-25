@@ -19,6 +19,7 @@ use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
 
 use crate::capability::{Capability, PalResult};
+use crate::drag::{DragMsg, DragTable, DragTracker, PointerEvent};
 use crate::services::DeviceClass;
 
 // ───────────────────────────── 키와 조합 ─────────────────────────────
@@ -413,6 +414,8 @@ pub enum HookMsg {
     Bypassed,
     /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
     HookReinstalled,
+    /// 창 드래그 (specs/02 §8.2).
+    Drag(DragMsg),
 }
 
 /// 스크롤 방향 설정. 값은 "최종 방향"이다 (FR-INP-023).
@@ -486,12 +489,14 @@ pub struct HookTable {
     pub scroll_default: ScrollRule,
     /// 앱 슬롯별 스크롤 규칙. 예외 앱은 항등 규칙으로 들어간다.
     pub scroll_by_app: HashMap<u32, ScrollRule>,
+    /// 창 드래그 구독 (창 모듈).
+    pub drag: DragTable,
 }
 
 impl HookTable {
     /// 이벤트를 바꾸거나 막는 구독이 하나라도 있는가. 없으면 훅을 제거한다(07 §6.1 규칙 6).
     pub fn needs_hook(&self) -> bool {
-        !self.hotkeys.is_empty() || !self.sequences.is_empty() || self.scroll_enabled
+        !self.hotkeys.is_empty() || !self.sequences.is_empty() || self.scroll_enabled || self.drag.active()
     }
 }
 
@@ -612,6 +617,7 @@ pub struct HookCore {
     esc_index: usize,
     /// 순차 단축키의 다음 키를 기다리는 중: (앞 번호, 첫 조합, 마감 시각).
     pending: Option<(u32, Chord, u64)>,
+    drag: DragTracker,
     waker: Option<std::thread::Thread>,
 }
 
@@ -643,6 +649,7 @@ impl HookCore {
             esc_presses: [0; 5],
             esc_index: 0,
             pending: None,
+            drag: DragTracker::default(),
             waker: None,
         }
     }
@@ -692,6 +699,11 @@ impl HookCore {
 
         match *ev {
             RawEvent::KeyDown { key, mods, repeat } => {
+                if key == Key::Escape
+                    && let Some(d) = self.drag_escape(now_us)
+                {
+                    return d;
+                }
                 if table.hotkeys_paused {
                     self.pending = None;
                     return Decision::Pass;
@@ -762,6 +774,39 @@ impl HookCore {
             }
             _ => Decision::Pass,
         }
+    }
+
+    /// 위치가 있는 버튼 이벤트. PAL은 드래그 구독이 있을 때 [`Self::on_event`]보다 먼저 부르고,
+    /// `Pass`일 때만 이어서 `on_event`를 부른다. 할당과 락이 없다.
+    pub fn on_pointer(&mut self, ev: &PointerEvent, synthetic: bool, now_us: u64) -> Decision {
+        let oldest = self.shared.oldest_pending_us.load(Ordering::Acquire);
+        let stalled = oldest != 0 && now_us.saturating_sub(oldest) > STALL_US;
+        if synthetic {
+            return Decision::Pass;
+        }
+        if stalled || self.shared.bypass.load(Ordering::Acquire) {
+            if !self.drag.idle() {
+                self.drag.reset();
+                self.push(HookMsg::Drag(DragMsg::Cancel), now_us);
+            }
+            return Decision::Pass;
+        }
+        let table = self.shared.table.load();
+        if !table.drag.active() && self.drag.idle() {
+            return Decision::Pass;
+        }
+        let app = (self.shared.context.load(Ordering::Acquire) & 0xFFFF_FFFF) as u32;
+        let mut drag = self.drag;
+        let d = drag.step(&table.drag, app, ev, now_us, |m| self.push(HookMsg::Drag(m), now_us));
+        self.drag = drag;
+        d
+    }
+
+    fn drag_escape(&mut self, now_us: u64) -> Option<Decision> {
+        let mut drag = self.drag;
+        let d = drag.escape(|m| self.push(HookMsg::Drag(m), now_us));
+        self.drag = drag;
+        d
     }
 
     /// OS가 훅을 끊었다가 다시 설치했을 때 PAL이 부른다.

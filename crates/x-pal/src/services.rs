@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::capability::{Capability, PalResult, Permission};
-use crate::geom::{Display, Rect, WindowId, WindowInfo};
+use crate::geom::{Display, Point, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
 pub type Listener<E> = Box<dyn Fn(E) + Send + Sync>;
@@ -16,6 +16,29 @@ pub trait Displays: Send + Sync {
     fn displays(&self) -> PalResult<Vec<Display>>;
     /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
     fn watch(&self, listener: Listener<()>);
+    /// 가장 빠른 디스플레이의 주사율. 창 이동 요청을 프레임에 맞춰 합치는 데 쓴다 (FR-WIN-057).
+    fn refresh_hz(&self) -> f32 {
+        60.0
+    }
+}
+
+/// 위치와 크기를 쓰는 순서 (specs/02 §8.5 `position-last`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameOrder {
+    /// 위치 → 크기 → 위치.
+    #[default]
+    PositionFirst,
+    /// 크기 → 위치.
+    PositionLast,
+}
+
+/// OS 자체의 가장자리 드래그 타일링 (FR-WIN-038).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EdgeTiling {
+    /// `None`이면 읽을 수 없다.
+    pub enabled: Option<bool>,
+    /// 끄는 설정 화면의 URL.
+    pub settings_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,6 +61,24 @@ pub trait Windows: Send + Sync {
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
     fn watch(&self, listener: Listener<WindowEvent>);
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, _order: FrameOrder) -> PalResult<()> {
+        self.set_frame(id, frame)
+    }
+    /// 이 점에 보이는 가장 위의 창.
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        Ok(self.list()?.into_iter().find(|w| w.frame.contains_point(p)))
+    }
+    /// 지금 화면에 보이는 창인가 (최소화되지 않았고 현재 가상 데스크톱에 있다).
+    fn is_visible(&self, _id: WindowId) -> PalResult<bool> {
+        Ok(true)
+    }
+    /// 이 앱의 창이 다른 가상 데스크톱에 있는가.
+    fn has_windows_elsewhere(&self, _app_id: &str) -> PalResult<bool> {
+        Ok(false)
+    }
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        Ok(EdgeTiling::default())
+    }
 }
 
 // ───────────────────────────── 전원 ─────────────────────────────

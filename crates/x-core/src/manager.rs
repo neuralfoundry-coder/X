@@ -523,6 +523,18 @@ struct Contrib {
     scroll_enabled: bool,
     scroll_default: ScrollRule,
     scroll_by_app: HashMap<String, ScrollRule>,
+    drag: DragSpec,
+}
+
+/// 창 드래그 구독 (창 모듈, specs/02 §8.2).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DragSpec {
+    /// 왼쪽 버튼 드래그 후보를 알린다.
+    pub candidate: bool,
+    /// 수식키 드래그의 조합.
+    pub modifier: Option<x_pal::input::Mods>,
+    pub modifier_ignore: Vec<String>,
+    pub min_move_us: u64,
 }
 
 /// 순차 단축키 표 (FR-CMD-018).
@@ -624,6 +636,19 @@ impl InputService {
         self.apply()
     }
 
+    /// 창 드래그 구독 (창 모듈). 드래그 이벤트는 구독이 있을 때만 OS에서 받으므로,
+    /// 구독이 생기거나 없어지면 훅을 다시 설치한다.
+    pub fn set_drag(&self, drag: DragSpec) -> PalResult<()> {
+        let was = self.shared.table.load().drag.active();
+        self.contrib.lock().drag = drag;
+        let installed = self.hub.installed();
+        self.apply()?;
+        if installed && self.hub.installed() && was != self.shared.table.load().drag.active() {
+            self.reinstall()?;
+        }
+        Ok(())
+    }
+
     /// 활성 앱이 바뀜. 콜백은 OS에 묻지 않고 이 슬롯만 본다.
     pub fn set_active_app(&self, app_id: &str) {
         let slot = self.slot(app_id);
@@ -676,7 +701,14 @@ impl InputService {
         };
         let passthrough = c.passthrough.clone();
         let by_app = c.scroll_by_app.clone();
+        let drag = c.drag.clone();
         drop(c);
+        t.drag = x_pal::drag::DragTable {
+            candidate: drag.candidate,
+            modifier: drag.modifier,
+            modifier_ignore: drag.modifier_ignore.iter().map(|a| self.slot(a)).collect(),
+            min_move_us: drag.min_move_us,
+        };
         for (app, chord) in passthrough {
             t.passthrough.insert((self.slot(&app), chord));
         }

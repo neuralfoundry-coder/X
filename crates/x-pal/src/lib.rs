@@ -9,6 +9,7 @@
 pub mod capability;
 pub mod capture;
 pub mod charge;
+pub mod drag;
 pub mod file_ops;
 pub mod geom;
 pub mod input;
