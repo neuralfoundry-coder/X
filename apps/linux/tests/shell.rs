@@ -760,7 +760,7 @@ fn fr_cap_006_countdown_is_cancelled_by_escape_without_focus() {
 }
 
 #[test]
-fn fr_cap_015_016_color_and_ruler_read_the_screen() {
+fn fr_cap_069_070_color_and_ruler_read_the_screen() {
     let s = Session::with(true, &format!("{CONFIG}[capture]\nenabled = true\n"), None);
     s.app_window();
     s.move_to(450, 500);
