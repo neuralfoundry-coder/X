@@ -282,15 +282,22 @@ fn bindings() -> Result<()> {
     Ok(())
 }
 
+/// `swift build` 공통 인자. `X_SWIFT_SCRATCH`가 있으면 산출물을 그곳에 둔다(기본값은 `apps/macos/.build`).
+fn swift_build() -> Command {
+    let mut c = Command::new("swift");
+    c.args(["build", "-c", "release", "--package-path"]).arg(root().join("apps/macos"));
+    if let Some(dir) = std::env::var_os("X_SWIFT_SCRATCH") {
+        c.arg("--scratch-path").arg(dir);
+    }
+    c
+}
+
 fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
     run(Command::new(cargo()).args(["build", "--release", "-p", "xctl"]).current_dir(&r))?;
-    run(Command::new("swift")
-        .args(["build", "-c", "release", "--package-path"])
-        .arg(r.join("apps/macos"))
-        .env("X_RUST_LIB_DIR", target_dir().join("release")))?;
+    run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
 
@@ -308,11 +315,7 @@ fn bundle() -> Result<()> {
     fs::create_dir_all(&macos)?;
     fs::create_dir_all(&res)?;
     fs::create_dir_all(&agents)?;
-    let swift_bin = output(
-        Command::new("swift")
-            .args(["build", "-c", "release", "--show-bin-path", "--package-path"])
-            .arg(r.join("apps/macos")),
-    )?;
+    let swift_bin = output(swift_build().arg("--show-bin-path"))?;
     let swift_bin = PathBuf::from(swift_bin.trim());
     fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
     fs::copy(target_dir().join("release/xctl"), macos.join("xctl"))?;
