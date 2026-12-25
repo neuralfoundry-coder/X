@@ -82,6 +82,26 @@ impl StatusComposer {
                 tiles.append(&mut list);
             }
         }
+        // 켜진 프로필. 누르면 끈다 (FR-CTX-049).
+        for p in a.context.engine().map(|e| e.active_profiles()).unwrap_or_default() {
+            let key = match (&p.hidden_by, p.manual) {
+                (Some(_), _) => "context.profile.state.hidden",
+                (None, true) => "context.profile.state.manual",
+                (None, false) => "context.profile.state.rule",
+            };
+            let state = x_i18n::LocalizedText::new(key).arg("rules", p.rules.join(", "));
+            tiles.push(TileVm {
+                id: format!("context.profile.{}", p.id),
+                title: p.name,
+                subtitle: a.localizer.render(&state),
+                icon: "icon.context.profile".into(),
+                state: if p.hidden_by.is_some() { TileState::Off } else { TileState::On },
+                command: "context.profile.deactivate".into(),
+                args_json: serde_json::json!({ "name": p.id }).to_string(),
+                cols: 1,
+                rows: 1,
+            });
+        }
         // 입력 변환 타일은 코어가 만든다 (비상 해제는 입력 모듈이 꺼져 있어도 표시해야 한다).
         let bypassed = a.input.bypassed();
         tiles.push(TileVm {

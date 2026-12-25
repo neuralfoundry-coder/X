@@ -208,6 +208,14 @@ fn adapter_watts() -> Option<f32> {
     cf::dict_i64(cf::as_dict_ref(&d)?, "Watts").filter(|w| *w > 0).map(|w| w as f32)
 }
 
+static BATTERY: Mutex<Vec<Listener<()>>> = Mutex::new(Vec::new());
+
+unsafe extern "C" fn battery_changed(_: *mut c_void) {
+    for l in BATTERY.lock().iter() {
+        l(());
+    }
+}
+
 impl Battery for MacBattery {
     fn capabilities(&self) -> Capability {
         Capability::available()
@@ -215,6 +223,25 @@ impl Battery for MacBattery {
 
     fn read(&self) -> PalResult<BatteryState> {
         Ok(read_battery())
+    }
+
+    fn watch(&self, listener: Listener<()>) {
+        BATTERY.lock().push(listener);
+        static START: std::sync::Once = std::sync::Once::new();
+        START.call_once(|| {
+            spawn_forever("x-battery-watch", |rl| {
+                // SAFETY: 정적 콜백이고 문맥은 쓰지 않는다. 소스는 런루프에 붙인 채 둔다.
+                unsafe {
+                    let src = IOPSNotificationCreateRunLoopSource(battery_changed, std::ptr::null_mut());
+                    if src.is_null() {
+                        return Err("IOPSNotificationCreateRunLoopSource".into());
+                    }
+                    CFRunLoopAddSource(rl, src, kCFRunLoopDefaultMode);
+                }
+                let t: Teardown = Box::new(|| {});
+                Ok(t)
+            });
+        });
     }
 }
 
@@ -328,6 +355,22 @@ impl SystemState for MacSystemState {
         Ok(())
     }
 
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(crate::context::screen_locked())
+    }
+
+    fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        crate::context::on_next_activity(listener);
+        Ok(())
+    }
+
+    fn watch_clock(&self, listener: Listener<()>) {
+        let l = Arc::new(listener);
+        let on = l.clone();
+        ws::observe_default("NSSystemClockDidChangeNotification", move |_| on(()));
+        ws::observe_distributed("NSSystemTimeZoneDidChangeDistributedNotification", move |_| l(()));
+    }
+
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.listeners.lock().push(listener);
         if self.watching.swap(true, Ordering::AcqRel) {
@@ -368,6 +411,8 @@ impl SystemState for MacSystemState {
             let t: Teardown = Box::new(|| {});
             Ok(t)
         });
+        let ls = self.listeners.clone();
+        crate::context::watch_lid(Box::new(move |closed| emit(&ls, SystemEvent::LidChanged { closed })));
         // 잠자기·깨어남·화면 잠금 (메인 런루프가 돌아야 온다, 확인 필요).
         let pairs: [(&str, SystemEvent, bool); 6] = [
             ("NSWorkspaceWillSleepNotification", SystemEvent::WillSleep, false),

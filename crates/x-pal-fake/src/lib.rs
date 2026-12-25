@@ -11,6 +11,7 @@
 
 mod capture;
 mod charge;
+mod context;
 mod file_ops;
 pub mod input;
 mod menubar;
@@ -26,6 +27,10 @@ pub use sensors::FakeSensors;
 mod window;
 
 pub use menubar::BarWorld;
+
+pub use context::ContextWorld;
+pub use network::NetworkWorld;
+pub use peripherals::PeripheralWorld;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -129,6 +134,9 @@ pub struct World {
     pub reduce_motion: bool,
     pub nudges: u32,
     pub low_power: bool,
+    pub net: NetworkWorld,
+    pub peripherals: PeripheralWorld,
+    pub context: ContextWorld,
     pub window_extra: WindowExtra,
     pub menubar: BarWorld,
 }
@@ -381,6 +389,25 @@ impl Displays for Fake {
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().display_listeners.push(listener);
     }
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        self.check("displays")?;
+        let w = self.world.lock();
+        Ok(w.context.identities.clone().unwrap_or_else(|| {
+            let id = |d: &Display| DisplayIdentity {
+                vendor: 1,
+                model: d.id.0.bytes().map(u32::from).sum(),
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            };
+            w.displays.iter().map(id).collect()
+        }))
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Ok(self.world.lock().context.mirrored)
+    }
     fn refresh_hz(&self) -> f32 {
         self.world.lock().window_extra.refresh_hz
     }
@@ -494,6 +521,9 @@ impl Battery for Fake {
         self.check("battery")?;
         Ok(self.world.lock().battery.clone())
     }
+    fn watch(&self, listener: Listener<()>) {
+        self.world.lock().context.battery_listeners.push(listener);
+    }
 }
 
 impl Sensors for Fake {
@@ -542,6 +572,13 @@ impl Processes for Fake {
         self.check("terminate")?;
         self.log(Call::Terminate(pid, force));
         Ok(())
+    }
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        self.check("processes")?;
+        Ok(self.world.lock().context.running.clone())
+    }
+    fn watch_apps(&self, listener: Listener<()>) {
+        self.world.lock().context.app_run_listeners.push(listener);
     }
 }
 
@@ -660,6 +697,22 @@ impl SystemState for Fake {
     }
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.world.lock().system_listeners.push(listener);
+    }
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(self.world.lock().context.locked)
+    }
+    fn focus_active(&self) -> PalResult<bool> {
+        self.world.lock().context.focus.ok_or_else(|| PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, listener: Listener<()>) {
+        self.world.lock().context.focus_listeners.push(listener);
+    }
+    fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        self.world.lock().context.activity.push(listener);
+        Ok(())
+    }
+    fn watch_clock(&self, listener: Listener<()>) {
+        self.world.lock().context.clock_listeners.push(listener);
     }
 }
 

@@ -31,6 +31,9 @@ let package = Package(
                 .linkedFramework("ServiceManagement"),
                 .linkedFramework("SystemConfiguration"),
                 .linkedFramework("CoreServices"),
+                .linkedFramework("CoreAudio"),
+                .linkedFramework("CoreLocation"),
+                .linkedFramework("CoreWLAN"),
                 .linkedLibrary("resolv"),
             ]
         ),

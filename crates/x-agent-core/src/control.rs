@@ -12,6 +12,22 @@ use crate::Agent;
 
 struct Handler(Weak<Agent>);
 
+/// 살아 있는 동안 엔진이 모든 환경 신호를 본다.
+struct EnvWatch(Arc<x_context::engine::Engine>);
+
+impl EnvWatch {
+    fn new(e: Arc<x_context::engine::Engine>) -> Self {
+        e.observe_all(true);
+        Self(e)
+    }
+}
+
+impl Drop for EnvWatch {
+    fn drop(&mut self) {
+        self.0.observe_all(false);
+    }
+}
+
 fn cmd_error(e: &CommandError, a: &Agent) -> RpcError {
     RpcError::new(RpcError::COMMAND_FAILED, a.localizer.render(&e.message()))
         .with_data(json!({ "exit_code": e.exit_code(), "error": serde_json::to_value(e).unwrap_or_else(|_| json!(format!("{e:?}"))) }))
@@ -135,13 +151,24 @@ impl ControlHandler for Handler {
             "config.schema" => Ok(a.config.schema_json()),
             "signal.get" => {
                 let id = params["id"].as_str().ok_or_else(|| RpcError::invalid_params("id"))?;
-                Ok(a.manager.env().bus.get(id).unwrap_or(Value::Null))
+                Ok(crate::context::signal(&a, id).or_else(|| a.manager.env().bus.get(id)).unwrap_or(Value::Null))
             }
             "signal.list" => {
                 let prefix = params.get("prefix").and_then(Value::as_str).unwrap_or("");
-                Ok(Value::Object(
-                    a.manager.env().bus.list(prefix).into_iter().filter(|(k, _)| !k.starts_with("ui.")).collect(),
-                ))
+                let mut all: serde_json::Map<_, _> =
+                    a.manager.env().bus.list(prefix).into_iter().filter(|(k, _)| !k.starts_with("ui.")).collect();
+                for s in x_context::catalog::all().filter(|s| s.id.starts_with(prefix)) {
+                    if let Some(v) = crate::context::signal(&a, s.id) {
+                        all.insert(s.id.to_string(), v);
+                    }
+                }
+                Ok(Value::Object(all))
+            }
+            "rule.list" => Ok(crate::context::rule_list(&a)),
+            "rule.log" => {
+                let text = |k: &str| params.get(k).and_then(Value::as_str);
+                let limit = params.get("limit").and_then(Value::as_u64).unwrap_or(50) as usize;
+                Ok(crate::context::rule_log(&a, text("rule"), text("event"), limit))
             }
             "app.status" => Ok(app_status(&a)),
             "app.recover" => {
@@ -157,9 +184,17 @@ impl ControlHandler for Handler {
         let a = self.0.upgrade().ok_or_else(|| RpcError::internal("shutting down"))?;
         let (tx, rx) = broadcast::channel(128);
         let mut src = a.manager.env().bus.subscribe();
+        // 환경 신호는 누가 볼 때만 구독한다. 이 구독이 끝나면 놓는다.
+        let env = topics.iter().any(|t| t.starts_with("env."));
+        let watch = a.context.engine().filter(|_| env).map(|e| EnvWatch::new(e.clone()));
         a.handle.spawn(async move {
+            let _watch = watch;
             loop {
-                let ev = match src.recv().await {
+                let ev = tokio::select! {
+                    ev = src.recv() => ev,
+                    _ = tx.closed() => break,
+                };
+                let ev = match ev {
                     Ok(e) => e,
                     Err(broadcast::error::RecvError::Lagged(_)) => continue,
                     Err(_) => break,

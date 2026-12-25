@@ -1031,6 +1031,18 @@ impl Inner {
         id
     }
 
+    /// 요청을 넣고 OS가 받아들였는지 확인한다. 거절하면 요청을 거두고 실패를 돌려준다:
+    /// 켜지지 않은 것을 켜졌다고 알리지 않는다 (FR-PWR-012).
+    async fn insert_checked(self: &Arc<Self>, st: &mut Awake, req: Request) -> Result<u64, CommandError> {
+        let id = self.insert(st, req).await;
+        let held = st.battery_low && st.requests.get(&id).is_some_and(|r| !r.is_user());
+        if st.assertion.is_none() && !held && st.requests.contains_key(&id) {
+            self.end(st, &[id], None).await;
+            return Err(CommandError::failed("power.awake.refused"));
+        }
+        Ok(id)
+    }
+
     fn started_feedback(&self, req: &Request, now: i64, notes: &[LocalizedText]) -> Feedback {
         let mut text = LocalizedText::new("power.awake.on").arg("detail", self.render(&describe(req, now)));
         if let Some(n) = notes.first() {
@@ -1053,7 +1065,7 @@ impl Inner {
             "closed_lid": req.closed_lid,
             "notes": notes.iter().map(|n| n.key.clone()).collect::<Vec<_>>(),
         });
-        let id = self.insert(&mut st, req).await;
+        let id = self.insert_checked(&mut st, req).await?;
         let me = self.clone();
         Ok(Done::ok().result(result).feedback(fb).undo(Undo::new(
             LocalizedText::new("power.undo.start"),
@@ -1083,7 +1095,7 @@ impl Inner {
         let mut notes = Vec::new();
         let req = self.build_request(&start, &st, &mut notes).await?;
         let fb = self.started_feedback(&req, self.clock.now(), &notes);
-        self.insert(&mut st, req).await;
+        self.insert_checked(&mut st, req).await?;
         Ok(Done::ok().result(json!({ "active": true })).feedback(fb))
     }
 

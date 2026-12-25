@@ -154,6 +154,13 @@ impl Displays for MacDisplays {
         read_displays()
     }
 
+    fn identities(&self) -> PalResult<Vec<x_pal::DisplayIdentity>> {
+        crate::context::display_identities()
+    }
+
+    fn mirrored(&self) -> PalResult<bool> {
+        crate::context::mirrored()
+    }
     fn refresh_hz(&self) -> f32 {
         max_refresh()
     }

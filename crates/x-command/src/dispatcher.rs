@@ -50,6 +50,15 @@ pub struct Policy {
 /// 사용자가 미리 허용한 호출인가: (종류 `url`·`cli`·`rule`, 출처, 커맨드). 기록은 기기별 `state.db`에 있다.
 pub type TrustFn = Arc<dyn Fn(&str, &str, &CommandId) -> bool + Send + Sync>;
 
+/// 규칙 승인의 출처 이름. 승인은 (규칙, 커맨드, 인자)에 묶이므로 인자의 지문을 붙인다 (FR-CTX-024).
+/// 인자는 검증을 거친 정규형이어야 한다.
+pub fn rule_trust_source(rule: &str, args: &ArgValues) -> String {
+    use sha2::{Digest, Sha256};
+    let json = serde_json::to_string(args).unwrap_or_default();
+    let hash: String = Sha256::digest(json.as_bytes()).iter().take(16).map(|b| format!("{b:02x}")).collect();
+    format!("{rule}#{hash}")
+}
+
 #[derive(Default)]
 struct RunState {
     queues: HashMap<CommandId, Arc<tokio::sync::Mutex<()>>>,
@@ -119,6 +128,15 @@ impl Dispatcher {
         *self.policy.write() = p;
     }
 
+    /// 커맨드를 거치지 않고 한 사용자 동작의 되돌리기를 쌓는다.
+    pub fn push_undo(&self, command: CommandId, u: Undo) {
+        self.undo.push(command, u);
+    }
+
+    pub fn policy(&self) -> Policy {
+        self.policy.read().clone()
+    }
+
     pub fn set_trust(&self, f: TrustFn) {
         *self.trust.write() = Some(f);
     }
@@ -145,6 +163,39 @@ impl Dispatcher {
         }
         let reg = self.registry.read();
         out.into_iter().filter_map(|c| reg.get(&c).map(|e| (c, e.spec.risk))).collect()
+    }
+
+    /// 이 호출이 실제로 실행할 커맨드와 인자. 프리셋과 매크로를 끝까지 푼다.
+    pub fn targets_with_args(&self, id: &CommandId, args: &ArgValues) -> Vec<(CommandId, ArgValues, Risk)> {
+        let mut out = Vec::new();
+        let mut todo = vec![(id.clone(), args.clone())];
+        while let Some((c, args)) = todo.pop() {
+            if c.as_str() == "command.macro.run" {
+                let name = args.get("name").and_then(ArgValue::as_str).unwrap_or_default();
+                todo.push((CommandId::new(format!("user.macro.{name}")), ArgValues::new()));
+                continue;
+            }
+            match self.user.read().get(&c) {
+                Some(UserCommand::Preset(s)) => {
+                    let mut a = args;
+                    a.extend(s.args.clone());
+                    todo.push((s.command.clone(), a));
+                }
+                Some(UserCommand::Macro { steps, .. }) => {
+                    todo.extend(steps.iter().rev().map(|s| (s.command.clone(), s.args.clone())));
+                }
+                None => {
+                    let reg = self.registry.read();
+                    if let Some(e) = reg.get(&c) {
+                        // 적은 모양(`"80%"`과 80)이 달라도 같은 값이면 같은 승인이다.
+                        let mut a = args;
+                        let _ = x_core::args::validate(&e.spec.args, &mut a);
+                        out.push((c, a, e.spec.risk));
+                    }
+                }
+            }
+        }
+        out
     }
 
     pub fn registry(&self) -> parking_lot::RwLockReadGuard<'_, Registry> {
@@ -211,7 +262,12 @@ impl Dispatcher {
     }
 
     /// 호출 한 건을 처리한다.
-    pub async fn run(self: &Arc<Self>, mut inv: Invocation) -> Result<Outcome, CommandError> {
+    pub async fn run(self: &Arc<Self>, inv: Invocation) -> Result<Outcome, CommandError> {
+        self.run_with_undo(inv).await.map(|(o, _)| o)
+    }
+
+    /// 규칙이 부른 것이면 되돌리기 정보를 스택에 넣지 않고 돌려준다. 컨텍스트 엔진이 보유 표에 둔다.
+    pub async fn run_with_undo(self: &Arc<Self>, mut inv: Invocation) -> Result<(Outcome, Option<Undo>), CommandError> {
         let start = Instant::now();
         let r = self.run_inner(&mut inv).await;
         let elapsed_us = start.elapsed().as_micros() as u64;
@@ -223,17 +279,19 @@ impl Dispatcher {
                     f.done(&inv, done.feedback.as_ref(), undoable);
                 }
                 // 규칙이 실행한 커맨드는 사용자의 되돌리기 스택에 넣지 않는다 (FR-CMD-038).
-                if let Some(u) = done.undo
-                    && !matches!(inv.origin, Origin::Rule(_))
+                let mut undo = done.undo;
+                if !matches!(inv.origin, Origin::Rule(_))
+                    && let Some(u) = undo.take()
                 {
                     self.undo.push(inv.command.clone(), u);
                 }
-                Ok(Outcome {
+                let outcome = Outcome {
                     status: OutcomeStatus::Done,
                     result: done.result,
                     message: done.feedback.map(|f| self.manager.env().localizer.render(&f.text)),
                     undoable,
-                })
+                };
+                Ok((outcome, undo))
             }
             Err(e) => {
                 if let Some(f) = &fb {
@@ -371,10 +429,12 @@ impl Dispatcher {
     ) -> CmdResult {
         // 반쯤 실행한 뒤 확인을 요구하지 않도록 허용 여부를 먼저 모두 본다.
         for s in &steps {
-            for (id, _) in self.targets(&s.command) {
+            for (id, args, _) in self.targets_with_args(&s.command, &s.args) {
                 let target = self.registry.read().get(&id).map(|e| e.spec.clone());
                 if let Some(t) = target {
-                    self.check_risk(&t, inv)?;
+                    let mut step = inv.clone();
+                    step.args = args;
+                    self.check_risk(&t, &step)?;
                 }
             }
         }
@@ -487,7 +547,7 @@ impl Dispatcher {
             (Risk::Privileged, o) if o.is_user_surface() => Ok(()),
             (_, Origin::Internal) => Ok(()),
             (_, Origin::Rule(rule)) => {
-                if self.trusted("rule", rule, &spec.id) {
+                if self.trusted("rule", &rule_trust_source(rule, &inv.args), &spec.id) {
                     Ok(())
                 } else {
                     Err(CommandError::Denied { reason: "error.command.rule_not_allowed".into() })

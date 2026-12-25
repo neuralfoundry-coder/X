@@ -389,6 +389,18 @@ impl Processes for MacProcesses {
         Capability::available()
     }
 
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        Ok(crate::ws::running_apps().into_iter().filter(|a| a.regular).filter_map(|a| a.bundle_id).collect())
+    }
+
+    fn watch_apps(&self, listener: x_pal::Listener<()>) {
+        let l = std::sync::Arc::new(listener);
+        for name in ["NSWorkspaceDidLaunchApplicationNotification", "NSWorkspaceDidTerminateApplicationNotification"] {
+            let l = l.clone();
+            crate::ws::observe_workspace(name, move |_| l(()));
+        }
+    }
+
     fn list(&self) -> PalResult<Vec<ProcessSample>> {
         // SAFETY: 개수 조회.
         let n = unsafe { libc::proc_listallpids(std::ptr::null_mut(), 0) };

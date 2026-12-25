@@ -1,0 +1,535 @@
+# 컨텍스트 엔진 문자열 (specs/09).
+
+[context.expr]
+empty = "조건이 비어 있습니다"
+trailing = "식이 끝난 뒤에 남은 글자가 있습니다"
+expected_value = "여기에 신호나 값이 있어야 합니다"
+unclosed_string = "따옴표가 닫히지 않았습니다"
+missing_paren = "닫는 괄호가 없습니다"
+missing_bracket = "닫는 대괄호가 없습니다"
+bad_signal = "신호 이름은 모듈.대상.값처럼 세 마디입니다"
+bad_alias = "별칭은 영문 소문자로 시작하고 소문자, 숫자, 하이픈만 씁니다"
+bad_number = "숫자를 읽을 수 없습니다"
+bad_enum = "이 신호에 없는 값입니다: {value} (가능한 값: {allowed})"
+unknown_signal = "없는 신호입니다: {id}"
+unknown_alias = "정의되지 않은 별칭입니다: @{name}"
+alias_no_value = "이 별칭에는 이 OS에서 쓸 값이 없습니다"
+type_mismatch = "양쪽 값의 종류가 달라 비교할 수 없습니다"
+not_bool = "이 신호는 참·거짓이 아니므로 비교가 필요합니다"
+not_ordered = "크기를 비교할 수 없는 값입니다"
+not_set = "contains는 목록 신호에만 씁니다"
+not_string = "matches는 글자 신호에만 씁니다"
+set_needs_contains = "목록 신호는 contains로 확인합니다"
+needs_constant = "여기에는 신호가 아니라 값을 적어야 합니다"
+empty_range = "범위의 시작과 끝이 같거나 뒤집혔습니다"
+expected_in = "not 뒤에는 in이 와야 합니다"
+expected_string = "따옴표로 감싼 글자가 있어야 합니다"
+expected_range = "범위는 시작..끝으로 적습니다"
+expected_literal = "여기에 값을 적어야 합니다"
+unexpected = "여기에 올 수 없는 글자입니다"
+too_long = "조건이 너무 깁니다. 규칙을 나누세요"
+too_deep = "괄호가 너무 깊습니다. 규칙을 나누세요"
+
+[context.rule]
+not_found = "규칙 \"{name}\"을(를) 찾을 수 없습니다"
+off_in_file = "\"{name}\"은(는) 사용자가 꺼 둔 규칙이라 다른 규칙이 켤 수 없습니다"
+run_by_rule = "규칙은 다른 규칙을 직접 실행할 수 없습니다"
+enabled = "\"{name}\" 규칙을 켰습니다"
+disabled = "\"{name}\" 규칙을 껐습니다"
+
+[context.rule.issue]
+type = "값의 종류가 맞지 않습니다"
+missing = "꼭 있어야 하는 키가 없습니다"
+bad_id = "ID는 소문자, 숫자, 하이픈으로만 적습니다"
+duplicate_id = "같은 ID의 규칙이 이미 있습니다"
+bad_kind = "종류는 state나 event입니다"
+wrong_kind = "이 종류의 규칙에서는 쓰지 않는 키입니다"
+one_trigger = "on과 on_change 가운데 하나만 적습니다"
+continuous = "계속 바뀌는 신호라 변화를 트리거로 쓸 수 없습니다. 조건으로 비교하세요"
+hysteresis = "수치 신호에 0 이상의 값으로 적습니다"
+on_exit = "on_exit는 revert나 keep입니다"
+too_many_actions = "액션이 너무 많습니다. 매크로로 묶으세요"
+unknown_command = "없는 커맨드입니다 ({command})"
+
+[context.profile]
+not_found = "프로필 \"{name}\"을(를) 찾을 수 없습니다"
+not_active = "\"{name}\" 프로필은 켜져 있지 않습니다"
+none_active = "직접 켠 프로필이 없습니다"
+activated = "\"{name}\" 프로필을 켰습니다"
+deactivated = "\"{name}\" 프로필을 껐습니다"
+
+[context.profile.state]
+off = "꺼짐"
+manual = "직접 켬"
+rule = "규칙이 켬: {rules}"
+hidden = "같은 그룹의 다른 프로필에 가려짐"
+
+[context.profile.note]
+protected = "프로필로 바꿀 수 없는 설정이라 무시합니다"
+pro = "Pro에서 적용됩니다"
+
+[context.profile.issue]
+type = "값의 종류가 맞지 않습니다"
+missing = "ID가 없습니다"
+bad_id = "ID는 소문자, 숫자, 하이픈으로만 적습니다"
+duplicate_id = "같은 ID의 프로필이 이미 있습니다"
+
+[context.engine]
+paused = "모든 규칙이 일시 정지되어 있습니다"
+resumed = "규칙을 다시 시작했습니다"
+
+[context.signal]
+read_failed = "신호 값을 읽지 못했습니다"
+no_battery = "배터리가 없는 기기입니다"
+no_lid = "덮개가 없는 기기입니다"
+unknown_lock = "화면 잠금 상태를 아직 알 수 없습니다"
+unknown = "없는 신호입니다"
+module_off = "이 신호를 내는 모듈이 꺼져 있습니다"
+
+[context.signal.name]
+env_power_source = "전원"
+env_battery_present = "배터리 있음"
+env_battery_percent = "배터리 잔량"
+env_battery_charging = "충전 중"
+env_display_count = "디스플레이 수"
+env_display_external = "외장 디스플레이"
+env_display_layout = "디스플레이 구성"
+env_display_mirrored = "화면 미러링"
+env_lid_closed = "덮개 닫힘"
+env_app_frontmost = "활성 앱"
+env_app_running = "실행 중인 앱"
+env_window_fullscreen = "전체 화면"
+env_idle_duration = "입력 없는 시간"
+env_session_locked = "화면 잠금"
+env_wifi_ssid = "Wi-Fi 이름"
+env_network_kind = "네트워크 종류"
+env_usb_devices = "USB 장치"
+env_bluetooth_devices = "블루투스 장치"
+env_audio_output = "소리 출력 장치"
+env_time_clock = "시각"
+env_time_weekday = "요일"
+env_focus_active = "집중 모드"
+power_awake_active = "잠자기 방지 중"
+power_awake_display = "화면 켜 둠"
+power_awake_closed-lid = "덮개 닫고 사용"
+power_charge_limit = "충전 상한"
+power_charge_status = "충전 상태"
+power_charge_top-up = "지금 완충 중"
+power_charge_overshoot = "충전 상한 초과"
+power_battery_temperature = "배터리 온도"
+command_last_id = "마지막 커맨드"
+command_secure-input_active = "보안 입력"
+monitor_cpu_percent = "CPU 사용률"
+monitor_memory_percent = "메모리 사용률"
+monitor_memory_pressure = "메모리 압력"
+monitor_disk_free-percent = "디스크 여유"
+monitor_network_down-rate = "내려받는 속도"
+monitor_network_up-rate = "올리는 속도"
+monitor_gpu_percent = "GPU 사용률"
+monitor_temp_cpu = "CPU 온도"
+monitor_temp_gpu = "GPU 온도"
+monitor_fan_rpm = "팬 속도"
+monitor_power_watts = "소비 전력"
+monitor_alert_active = "모니터 경고"
+window_layout_active = "적용한 창 레이아웃"
+window_drag_active = "창 끄는 중"
+menubar_backend_state = "메뉴바 관리 상태"
+menubar_hidden_revealed = "숨긴 항목 펼침"
+menubar_items_clipped = "메뉴바 항목 잘림"
+menubar_own_collapsed = "X 항목 접힘"
+menubar_items_count = "메뉴바 항목 수"
+menubar_items_hidden-count = "숨긴 항목 수"
+input_transform_state = "입력 변환 상태"
+input_mouse_connected = "마우스 연결"
+archive_job_active = "압축 작업 중"
+archive_job_count = "압축 작업 수"
+capture_record_active = "화면 기록 중"
+capture_selection_active = "캡처 영역 고르는 중"
+capture_pin_count = "고정한 캡처 수"
+launcher_palette_visible = "팔레트 열림"
+launcher_clipboard_paused = "클립보드 기록 멈춤"
+launcher_snippets_paused = "스니펫 멈춤"
+settings_safe-mode_active = "안전 모드"
+settings_update_available = "업데이트 있음"
+settings_permissions_blocked = "막힌 권한 수"
+settings_sync_state = "동기화 상태"
+context_profile_active = "켜진 프로필"
+context_engine_paused = "규칙 일시 정지"
+
+[context.value]
+true = "참"
+false = "거짓"
+unknown = "모름"
+none = "없음"
+ac = "어댑터"
+battery = "배터리"
+wifi = "Wi-Fi"
+ethernet = "이더넷"
+other = "기타"
+mon = "월"
+tue = "화"
+wed = "수"
+thu = "목"
+fri = "금"
+sat = "토"
+sun = "일"
+charging = "충전 중"
+holding = "상한에서 유지"
+discharging = "방전 중"
+full = "완충"
+normal = "보통"
+warning = "경고"
+critical = "위험"
+active = "동작 중"
+limited = "제한됨"
+unverified = "확인 안 됨"
+paused = "멈춤"
+off = "꺼짐"
+on = "켜짐"
+bypassed = "비상 해제"
+tripped = "안전장치 작동"
+blocked = "막힘"
+idle = "대기"
+syncing = "동기화 중"
+conflict = "충돌"
+error = "오류"
+
+[context.block]
+loop = "규칙이 서로를 계속 실행시켜 멈췄습니다: {rules}"
+limit = "무료 버전에서는 규칙을 5개까지 켤 수 있습니다. Pro에서는 제한이 없습니다"
+module_off = "{module} 모듈이 꺼져 있습니다"
+pro_signal = "Pro 신호를 쓰는 규칙입니다"
+pro_command = "Pro 커맨드를 쓰는 규칙입니다"
+approval = "시스템을 바꾸는 커맨드가 있어 승인이 필요합니다"
+
+[context.skip]
+blocked = "규칙이 비활성이라 실행하지 않음"
+engine_paused = "모든 규칙이 일시 정지되어 실행하지 않음"
+cooldown = "최소 실행 간격이 지나지 않아 실행하지 않음"
+loop_depth = "규칙이 서로를 실행시켜 멈춤: {rules}"
+loop_rate = "짧은 시간에 너무 자주 실행되어 멈춤: {rules}"
+yielded = "사용자가 직접 바꿔 양보함 ({command})"
+failed = "규칙의 액션이 실패했습니다"
+
+[context.exit]
+edited = "규칙이 바뀌어 끝냄"
+off = "규칙이 꺼져 끝냄"
+condition = "조건이 거짓이 되어 끝냄"
+loop = "루프 보호로 끝냄"
+
+[context.action]
+crashed = "액션이 비정상 종료했습니다"
+timeout = "액션이 시한 안에 끝나지 않았습니다"
+
+[context.edit]
+shape = "파일의 모양이 달라 고칠 수 없습니다. 파일을 직접 확인하세요"
+value = "쓸 수 없는 값입니다"
+not_found = "파일에서 항목을 찾을 수 없습니다"
+not_toml = "규칙이나 프로필이 담긴 TOML이 아닙니다"
+nothing_to_import = "가져올 규칙이나 프로필이 없습니다"
+io = "파일을 읽거나 쓰지 못했습니다 ({detail})"
+copied = "TOML로 복사했습니다"
+exported = "규칙과 프로필을 파일로 내보냈습니다"
+imported = "규칙 {rules}개를 꺼진 채로, 프로필 {profiles}개를 가져왔습니다"
+imported_kept = "규칙 {rules}개를 꺼진 채로, 프로필 {profiles}개를 가져왔습니다. 이미 있는 별칭은 그대로 두었습니다: {aliases}"
+
+[context.tab]
+rules = "규칙"
+profiles = "프로필"
+log = "기록"
+simulator = "시뮬레이터"
+gallery = "추천 규칙"
+
+[context.button]
+add = "추가"
+cancel = "취소"
+copy = "TOML로 복사"
+delete = "삭제"
+edit = "편집"
+export = "파일로 내보내기"
+import = "파일에서 가져오기"
+log = "기록 보기"
+new_profile = "새 프로필"
+new_rule = "새 규칙"
+paste = "붙여넣기"
+pause = "모두 일시 정지"
+resume = "다시 시작"
+profile_on = "켜기"
+profile_set = "설정 바꾸기"
+profile_off = "끄기"
+run = "지금 실행"
+save = "저장"
+show = "보기"
+sim_reset = "가상 값 지우기"
+
+[context.confirm]
+delete_rule = "이 규칙을 삭제할까요? 적용 중이면 먼저 되돌립니다"
+delete_profile = "이 프로필을 삭제할까요?"
+
+[context.prompt]
+new_profile = "프로필 이름"
+profile_set = "설정 키 = 값 (값을 비우면 뺍니다)"
+ed_name_layout = "이 구성의 이름 (영문 소문자, 숫자, 하이픈)"
+
+[context.banner]
+dry_run = "드라이런 — 규칙이 커맨드를 실행하지 않고 기록만 남깁니다"
+safe_mode = "안전 모드에서는 규칙을 실행하지 않습니다"
+virtual = "가상 값 — 실제로 실행되지 않습니다"
+
+[context.empty]
+rules = "규칙이 없습니다. 추천 규칙에서 골라 시작할 수 있습니다"
+profiles = "프로필이 없습니다. 프로필은 이름을 붙인 설정 묶음입니다"
+log = "아직 기록이 없습니다"
+
+[context.fix]
+approve = "승인"
+module = "모듈 켜기"
+permission = "권한 허용"
+resume = "다시 켜기"
+upgrade = "Pro 알아보기"
+
+[context.state]
+idle = "대기"
+applied = "적용 중"
+off = "꺼짐"
+needs_approval = "승인 대기"
+signal_unavailable = "신호 사용 불가"
+module_off = "모듈 꺼짐"
+tier_limit = "티어 제한"
+loop_paused = "일시 정지 (루프 보호)"
+error = "오류"
+
+[context.kind]
+state = "상태 규칙"
+event = "이벤트 규칙"
+
+[context.cond]
+changes = "{signal} 값이 바뀔 때"
+
+[context.join]
+and = "그리고"
+or = "또는"
+
+[context.op]
+is = "참임"
+negate = "아님"
+in = "다음 중 하나"
+not_in = "다음이 아님"
+contains = "다음을 포함"
+matches = "다음 모양과 같음"
+
+[context.editor]
+title = "규칙 편집"
+new = "새 규칙"
+name = "이름"
+id = "ID"
+kind = "종류"
+settle = "유지 시간"
+cooldown = "최소 실행 간격"
+priority = "우선순위"
+notify = "실행할 때 알림"
+dry_run = "드라이런 (실행하지 않고 기록만)"
+at_startup = "시작할 때도 실행"
+on_error = "액션이 실패하면"
+on_error_stop = "멈춤"
+on_error_continue = "계속"
+on_change = "트리거"
+on_condition = "조건이 참이 될 때"
+on = "조건"
+while = "동안"
+if = "단, 그 순간에"
+do = "실행"
+exit = "종료할 때 추가로 실행"
+as_text = "텍스트로 편집"
+as_cards = "카드로 편집"
+add_condition = "조건 추가"
+add_action = "액션 추가"
+name_layout = "현재 디스플레이 구성에 이름 붙이기"
+now = "지금: {value}"
+error_at = "{pos}번째 글자: {why}"
+revert = "종료 시 되돌림"
+keep = "종료 시 그대로 둠"
+not_reverted = "종료 시 되돌려지지 않음"
+needs_approval = "저장한 뒤 승인 필요"
+approved = "승인됨"
+cycle = "서로를 다시 실행시킬 수 있는 규칙입니다: {rules}"
+
+[context.arg]
+duration = "예: 30m"
+time = "예: 07:00"
+percent = "예: 80%"
+text = "값"
+
+[context.event]
+fired = "실행"
+entered = "진입"
+exited = "종료"
+manual = "직접 실행"
+skipped = "실행하지 않음"
+yielded = "양보"
+loop_paused = "루프 보호"
+failed = "실패"
+
+[context.result]
+done = "완료"
+would_run = "실행했을 것"
+failed = "실패"
+waiting = "우선순위가 높은 규칙을 기다림"
+reverted = "되돌림"
+revert_failed = "되돌리지 못함"
+kept = "그대로 둠"
+changed = "그 뒤에 바뀌어 되돌리지 않음"
+yielded = "양보함"
+skipped = "앞 액션이 실패해 건너뜀"
+
+[context.log]
+all = "전체"
+cause = "원인: {signal} {from} → {to}"
+startup = "원인: 시작할 때의 평가"
+dry_run = "드라이런"
+
+[context.sim]
+all = "모두 참"
+any = "하나라도 참"
+not = "아님"
+runs = "실행됨: {commands}"
+no_run = "실행되지 않음"
+
+[context.notice]
+ran = "\"{rule}\" 규칙을 실행했습니다"
+failed = "\"{rule}\" 규칙의 액션이 실패했습니다: {reason}"
+loop = "규칙이 서로를 계속 실행시켜 멈췄습니다: {rules}"
+approval = "\"{rule}\" 규칙이 승인을 기다립니다"
+permission = "\"{rule}\" 규칙에 {permission} 권한이 필요합니다"
+
+[context.override]
+title = "\"{profile}\" 프로필이 정한 값입니다"
+message = "바꾼 값을 어디에 적용할까요?"
+profile = "\"{profile}\" 프로필의 값 바꾸기"
+session = "지금만 바꾸기"
+config = "기본 설정 바꾸기"
+
+[context.settings]
+summary = "규칙 {count}개"
+open = "규칙 관리"
+
+[context.gallery]
+added = "\"{rule}\" 규칙을 추가했습니다"
+fill_first = "먼저 채워 주세요: {slot}"
+
+[context.gallery.slot]
+profile = "프로필"
+meeting-app = "회의 앱"
+dock = "독의 USB 장치"
+layout = "창 레이아웃 이름"
+home-wifi = "집 Wi-Fi 이름"
+slides = "발표 앱"
+item = "메뉴바 항목"
+app = "앱"
+percent = "배터리 (%)"
+
+[context.gallery.desk-awake]
+title = "책상에서는 잠자지 않기"
+desc = "외장 디스플레이와 어댑터가 연결된 동안 잠자기를 막습니다"
+
+[context.gallery.low-battery]
+title = "배터리가 부족하면 절약"
+desc = "배터리가 20% 이하이면 잠자기 방지를 끝내고 절약 프로필을 켭니다"
+
+[context.gallery.meeting-awake]
+title = "회의 중에는 잠자지 않기"
+desc = "회의 앱이 실행 중인 동안 잠자기를 막습니다"
+
+[context.gallery.dock-layout]
+title = "독에 연결하면 창 정리"
+desc = "독을 연결하는 순간 창 레이아웃을 적용합니다"
+
+[context.gallery.travel-full-charge]
+title = "밖에서는 완충"
+desc = "집 밖의 Wi-Fi에서 충전하면 100%까지 채웁니다"
+
+[context.gallery.work-hours]
+title = "근무 시간 프로필"
+desc = "평일 9시부터 18시까지 프로필을 켭니다"
+
+[context.gallery.presentation]
+title = "발표 중 준비"
+desc = "발표 앱이 전체 화면이면 화면을 켜 두고 클립보드 기록을 멈춥니다"
+
+[context.gallery.focus-profile]
+title = "집중 모드 프로필"
+desc = "집중 모드가 켜져 있는 동안 프로필을 켭니다"
+
+[context.gallery.idle-release]
+title = "자리를 비우면 잠자기 허용"
+desc = "배터리로 30분 동안 입력이 없으면 잠자기 방지를 끝냅니다"
+
+[cmd."context.profile.activate"]
+title = "프로필 켜기"
+desc = "이름을 붙인 설정 묶음을 켭니다"
+
+[cmd."context.profile.deactivate"]
+title = "프로필 끄기"
+desc = "켜진 프로필을 끕니다. 이름이 없으면 직접 켠 것을 모두 끕니다"
+
+[cmd."context.profile.toggle"]
+title = "프로필 켜기/끄기"
+desc = "프로필을 켜거나 끕니다"
+
+[cmd."context.rule.enable"]
+title = "규칙 켜기"
+desc = "규칙을 켜고 일시 정지를 풉니다"
+
+[cmd."context.rule.disable"]
+title = "규칙 끄기"
+desc = "규칙을 끕니다. 기간을 주면 그 뒤 다시 켜집니다"
+
+[cmd."context.rule.run"]
+title = "규칙 지금 실행"
+desc = "조건과 무관하게 규칙의 액션을 한 번 실행합니다"
+
+[cmd."context.rule.edit"]
+title = "자동화 규칙 편집"
+desc = "규칙 목록과 편집기를 엽니다"
+
+[cmd."context.engine.pause"]
+title = "모든 규칙 일시 정지/재개"
+desc = "모든 자동화 규칙을 멈추거나 다시 시작합니다"
+
+[cmd."context.log.show"]
+title = "규칙 활동 기록 보기"
+desc = "규칙이 언제 왜 실행됐는지 봅니다"
+
+[cmd."context.simulator.show"]
+title = "규칙 시뮬레이터 열기"
+desc = "지금 상황이나 가상의 상황에서 어떤 규칙이 실행되는지 봅니다"
+
+[cmd."context.gallery.show"]
+title = "추천 규칙 열기"
+desc = "미리 만든 규칙을 골라 추가합니다"
+
+[settings.key.context]
+dry_run = "전체 드라이런"
+startup_settle = "시작할 때 첫 값을 기다리는 시간"
+wake_settle = "깨어난 뒤 평가를 미루는 시간"
+action_timeout = "액션 시한"
+log_retention_days = "규칙 기록 보관 일수"
+
+[settings.key.context.limits]
+chain_depth = "규칙이 이어질 수 있는 깊이"
+rate_count = "기준 시간 안의 최대 실행 횟수"
+rate_window = "실행 횟수를 세는 기준 시간"
+causal_window = "규칙이 원인이라고 보는 시간"
+
+[settings.section.context]
+limits = "루프 보호"
+
+[arg]
+id = "ID"
+rule = "규칙"
+
+[pal.focus]
+unsupported = "집중 모드 상태를 읽으려면 Apple이 주는 별도 자격이 필요해 이 버전에서는 지원하지 않습니다"
+
+[pal.network]
+location = "Wi-Fi 이름을 읽으려면 위치 권한이 필요합니다"

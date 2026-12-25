@@ -627,3 +627,22 @@ async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
     assert_eq!(te.env.bus.get("power.awake.active"), Some(json!(false)));
     assert_eq!(te.env.bus.get("ui.tiles.power"), Some(json!([])));
 }
+
+/// OS가 거절하면 켜졌다고 하지 않는다. 다음 시도는 정상 동작한다 (FR-PWR-012).
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_012_refused_assertion_is_an_error() {
+    let fake = Fake::new(Profile::Macos);
+    let (inst, te) = start(&fake, "").await;
+    for cmd in ["power.awake.start", "power.awake.toggle"] {
+        fake.fail_next("power", x_pal::PalError::Os("시험".into()));
+        let r = run(&inst, inv(cmd)).await;
+        assert!(matches!(r, Err(CommandError::Failed { .. })), "{cmd}");
+        settle().await;
+        assert!(!active(&te), "{cmd}");
+        run(&inst, inv(cmd)).await.unwrap();
+        settle().await;
+        assert!(active(&te), "{cmd}");
+        run(&inst, inv("power.awake.stop")).await.unwrap();
+        settle().await;
+    }
+}
