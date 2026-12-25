@@ -119,6 +119,7 @@ pub struct World {
     pub notes: FakeNotifications,
     pub charge: FakeCharge,
     pub reduce_motion: bool,
+    pub nudges: u32,
     pub low_power: bool,
 }
 
@@ -664,6 +665,11 @@ impl SystemState for Fake {
     }
     fn on_ac_power(&self) -> PalResult<Option<bool>> {
         Ok(self.world.lock().on_ac)
+    }
+    fn nudge_pointer(&self) -> PalResult<()> {
+        self.check("nudge")?;
+        self.world.lock().nudges += 1;
+        Ok(())
     }
     fn low_power_mode(&self) -> PalResult<Option<bool>> {
         Ok(Some(self.world.lock().low_power))

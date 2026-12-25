@@ -414,6 +414,10 @@ pub trait SystemState: Send + Sync {
     fn low_power_mode(&self) -> PalResult<Option<bool>> {
         Ok(None)
     }
+    /// 포인터를 1픽셀 움직였다가 되돌린다 (FR-PWR-019).
+    fn nudge_pointer(&self) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// OS의 "동작 줄이기" (FR-MON-084).
     fn reduce_motion(&self) -> PalResult<Option<bool>> {
         Ok(None)

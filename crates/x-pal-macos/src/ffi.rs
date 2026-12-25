@@ -136,6 +136,9 @@ unsafe extern "C" {
         wheel2: i32,
         wheel3: i32,
     ) -> CGEventRef;
+    pub fn CGEventCreate(source: CGEventSourceRef) -> CGEventRef;
+    pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
+    pub fn CGEventCreateMouseEvent(source: CGEventSourceRef, ty: u32, at: CGPoint, button: u32) -> CGEventRef;
     pub fn CGEventPost(tap: u32, event: CGEventRef);
     pub fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
 
@@ -192,6 +195,9 @@ pub type IOHIDDeviceCallback =
     unsafe extern "C" fn(context: *mut c_void, result: i32, sender: *mut c_void, device: IOHIDDeviceRef);
 pub type IOPowerSourceCallbackType = unsafe extern "C" fn(context: *mut c_void);
 
+pub type IOServiceInterestCallback =
+    unsafe extern "C" fn(context: *mut c_void, service: IoObject, message: u32, argument: *mut c_void);
+
 pub const kIOMainPortDefault: u32 = 0;
 pub const kIOPMAssertionLevelOn: u32 = 255;
 
@@ -217,6 +223,17 @@ unsafe extern "C" {
     pub fn IOPSCopyPowerSourcesList(blob: CFTypeRef) -> CFArrayRef;
     pub fn IOPSGetPowerSourceDescription(blob: CFTypeRef, ps: CFTypeRef) -> CFDictionaryRef;
     pub fn IOPSGetProvidingPowerSourceType(snapshot: CFTypeRef) -> CFStringRef;
+    pub fn IOPSCopyExternalPowerAdapterDetails() -> CFDictionaryRef;
+    pub fn IONotificationPortCreate(main_port: u32) -> *mut c_void;
+    pub fn IONotificationPortGetRunLoopSource(port: *mut c_void) -> CFRunLoopSourceRef;
+    pub fn IOServiceAddInterestNotification(
+        port: *mut c_void,
+        service: IoObject,
+        interest: *const c_char,
+        callback: IOServiceInterestCallback,
+        context: *mut c_void,
+        notification: *mut IoObject,
+    ) -> i32;
     pub fn IOPSNotificationCreateRunLoopSource(
         callback: IOPowerSourceCallbackType,
         context: *mut c_void,
