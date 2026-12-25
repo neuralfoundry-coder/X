@@ -302,6 +302,25 @@ impl Grid {
     }
 }
 
+// ───────────── 패널 타일 ─────────────
+
+/// 타일 크기 `(칸, 줄)`를 왼쪽 위부터 빈칸에 채운다 (FR-CMD-061). `(열, 행, 칸, 줄)`.
+pub fn place_tiles(sizes: &[(u8, u8)], columns: usize) -> Vec<(usize, usize, usize, usize)> {
+    let mut used = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for (w, h) in sizes {
+        let (w, h) = (usize::from(*w).clamp(1, columns), usize::from(*h).max(1));
+        let cells = |c: usize, r: usize| (r..r + h).flat_map(move |y| (c..c + w).map(move |x| (x, y)));
+        let at = (0..)
+            .map(|i| (i % columns, i / columns))
+            .find(|(c, r)| c + w <= columns && cells(*c, *r).all(|k| !used.contains(&k)));
+        let (c, r) = at.unwrap_or_default();
+        used.extend(cells(c, r));
+        out.push((c, r, w, h));
+    }
+    out
+}
+
 // ───────────── URL ─────────────
 
 /// `x://`로 온 요청.
@@ -457,7 +476,40 @@ const ICONS: &[(&str, &[&str])] = &[
     ("icon.context.profile", &["avatar-default-symbolic"]),
     ("icon.context.log", &["view-list-symbolic"]),
     ("icon.capture", &["camera-photo-symbolic"]),
+    ("icon.capture.area", &["edit-select-symbolic", "selection-mode-symbolic"]),
+    ("icon.capture.screen", &["video-display-symbolic"]),
+    ("icon.capture.window", &["focus-windows-symbolic"]),
+    ("icon.capture.scroll", &["view-continuous-symbolic"]),
+    ("icon.capture.record", &["media-record-symbolic"]),
+    ("icon.capture.pause", &["media-playback-pause-symbolic"]),
+    ("icon.capture.stop", &["media-playback-stop-symbolic"]),
+    ("icon.capture.color", &["color-select-symbolic"]),
+    ("icon.capture.ruler", &["document-page-setup-symbolic"]),
+    ("icon.capture.text", &["insert-text-symbolic"]),
+    ("icon.capture.copy", &["edit-copy-symbolic"]),
+    ("icon.capture.save", &["document-save-symbolic"]),
+    ("icon.capture.edit", &["document-edit-symbolic"]),
+    ("icon.capture.pin", &["view-pin-symbolic"]),
+    ("icon.capture.pin-off", &["view-conceal-symbolic"]),
+    ("icon.capture.close", &["window-close-symbolic"]),
+    ("icon.capture.upload", &["document-send-symbolic"]),
+    ("icon.capture.reveal", &["folder-open-symbolic", "folder-symbolic"]),
+    ("icon.capture.history", &["document-open-recent-symbolic"]),
+    ("icon.capture.keep", &["bookmark-new-symbolic"]),
+    ("icon.capture.repeat", &["view-refresh-symbolic"]),
+    ("icon.capture.redo", &["edit-redo-symbolic"]),
+    ("icon.capture.undo", &["edit-undo-symbolic"]),
+    ("icon.capture.plus", &["zoom-in-symbolic"]),
+    ("icon.capture.minus", &["zoom-out-symbolic"]),
+    ("icon.capture.bold", &["format-text-bold-symbolic"]),
+    ("icon.capture.fill", &["media-playback-stop-symbolic"]),
+    ("icon.capture.front", &["go-top-symbolic"]),
+    ("icon.capture.back", &["go-bottom-symbolic"]),
+    ("icon.capture.duplicate", &["edit-copy-symbolic"]),
+    ("icon.capture.redact", &["edit-find-replace-symbolic"]),
     ("icon.archive", &["package-x-generic-symbolic"]),
+    ("icon.archive.lock", &["system-lock-screen-symbolic"]),
+    ("icon.archive.link", &["insert-link-symbolic"]),
     ("icon.system", &["computer-symbolic"]),
     ("icon.system.lock", &["system-lock-screen-symbolic"]),
     ("icon.system.sleep", &["weather-clear-night-symbolic"]),
@@ -475,6 +527,12 @@ const ICONS: &[(&str, &[&str])] = &[
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fr_cmd_061_tiles_fill_the_first_gap() {
+        let p = place_tiles(&[(2, 1), (2, 2), (1, 1), (1, 1), (9, 0)], 3);
+        assert_eq!(p, [(0, 0, 2, 1), (0, 1, 2, 2), (2, 0, 1, 1), (2, 1, 1, 1), (0, 3, 3, 1)]);
+    }
 
     fn r(x: i32, y: i32, w: i32, h: i32) -> RectVm {
         RectVm { x, y, w, h }

@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use x_pal::*;
 use x11rb::connection::Connection as _;
@@ -15,6 +16,8 @@ use crate::util::run;
 pub struct X11Windows {
     x: Arc<X11>,
     apps: Arc<AppIndex>,
+    /// 마지막으로 활성이던 창.
+    last: Arc<AtomicU32>,
 }
 
 /// 창 관리자가 붙인 테두리와, 앱이 스스로 그린 그림자 (왼쪽, 오른쪽, 위, 아래).
@@ -87,7 +90,18 @@ fn resizable(x: &X11, w: Window) -> bool {
 
 impl X11Windows {
     pub fn new(x: Arc<X11>, apps: Arc<AppIndex>) -> Self {
-        Self { x, apps }
+        let last = Arc::new(AtomicU32::new(active(&x).unwrap_or(0)));
+        Self { x, apps, last }
+    }
+
+    /// 활성 창. X의 팔레트처럼 창 관리자를 거치지 않는 창이 키를 받는 동안과 돌려준 직후에는 창 관리자가
+    /// 활성 창이 없다고 적는다. 그때는 직전 창이 아직 보이면 그것이 사용자가 쓰던 창이다 (FR-LAU-003, FR-WIN-011).
+    fn current(&self) -> Option<Window> {
+        if let Some(w) = active(&self.x) {
+            self.last.store(w, Ordering::Relaxed);
+            return Some(w);
+        }
+        Some(self.last.load(Ordering::Relaxed)).filter(|w| *w != 0 && self.shown(*w).unwrap_or(false))
     }
 
     /// 배치할 수 있는 창인가: 일반 창과 대화상자. 도크·바탕·알림은 아니다.
@@ -201,7 +215,7 @@ impl Windows for X11Windows {
     }
 
     fn focused(&self) -> PalResult<Option<WindowInfo>> {
-        match active(&self.x) {
+        match self.current() {
             Some(w) if self.ordinary(w) => match self.info(w) {
                 Err(PalError::NotFound) => Ok(None),
                 r => r.map(Some),
@@ -264,7 +278,7 @@ impl Windows for X11Windows {
 
     fn watch(&self, listener: Listener<WindowEvent>) {
         let Ok(x) = self.x.another() else { return };
-        let me = X11Windows::new(x.clone(), self.apps.clone());
+        let me = X11Windows { x: x.clone(), apps: self.apps.clone(), last: self.last.clone() };
         let on = ChangeWindowAttributesAux::new().event_mask(EventMask::PROPERTY_CHANGE);
         if x.conn.change_window_attributes(x.root, &on).is_err() || x.flush().is_err() {
             return;
@@ -306,6 +320,7 @@ impl Windows for X11Windows {
                         }
                         last = now;
                         let Some(w) = now else { continue };
+                        me.last.store(w, Ordering::Relaxed);
                         listener(WindowEvent::Focused(WindowId(w.into())));
                         let app = app_id(&x, &me.apps, w);
                         if last_app.as_ref() != Some(&app) {
@@ -341,7 +356,7 @@ impl Windows for X11Windows {
     }
 
     fn frontmost_app(&self) -> PalResult<Option<String>> {
-        Ok(active(&self.x).map(|w| app_id(&self.x, &self.apps, w)))
+        Ok(self.current().map(|w| app_id(&self.x, &self.apps, w)))
     }
 
     fn is_visible(&self, id: WindowId) -> PalResult<bool> {

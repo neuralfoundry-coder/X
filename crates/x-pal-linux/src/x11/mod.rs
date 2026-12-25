@@ -258,8 +258,8 @@ impl X11 {
         let raw = self.prop_bytes(self.root, self.atoms._XKB_RULES_NAMES).ok()?;
         let f: Vec<String> = raw.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect();
         let _ = self.conn.xkb_use_extension(1, 0).ok()?.reply().ok()?;
-        let group = self.conn.xkb_get_state(ID::USE_CORE_KBD.into()).ok()?.reply().map_or(0, |s| s.group.into());
-        let nth = |i: usize| f.get(i).and_then(|s| s.split(',').nth(usize::from(u8::from(group)))).unwrap_or("");
+        let group = self.conn.xkb_get_state(ID::USE_CORE_KBD.into()).ok()?.reply().map_or(0, |s| u8::from(s.group));
+        let nth = |i: usize| f.get(i).and_then(|s| s.split(',').nth(usize::from(group))).unwrap_or("");
         Some((nth(2).to_string(), nth(3).to_string())).filter(|l| !l.0.is_empty())
     }
 

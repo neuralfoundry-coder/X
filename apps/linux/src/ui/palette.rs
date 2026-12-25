@@ -4,7 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 
-use gtk::{gdk, glib, prelude::*};
+use gtk::{gdk, gio, glib, prelude::*};
 use serde_json::json;
 use x_core::Origin;
 use x_pal::Display;
@@ -167,7 +167,8 @@ impl Palette {
             // 후보 창이 쓸 수 있는 키는 입력기에 맡긴다.
             Key::Up | Key::Down | Key::Tab | Key::ISO_Left_Tab | Key::Escape if composing => return false,
             Key::Up | Key::ISO_Left_Tab => PaletteIntent::Move { delta: -1 },
-            Key::Down | Key::Tab => PaletteIntent::Move { delta: 1 },
+            Key::Down => PaletteIntent::Move { delta: 1 },
+            Key::Tab => PaletteIntent::Complete,
             Key::Page_Down => PaletteIntent::Move { delta: token::PALETTE_VISIBLE_ROWS as i32 },
             Key::Page_Up => PaletteIntent::Move { delta: -token::PALETTE_VISIBLE_ROWS as i32 },
             Key::Escape => PaletteIntent::Back,
@@ -194,6 +195,9 @@ impl Palette {
         }
         self.generation.set(vm.generation);
         if !vm.visible {
+            if vm.handoff {
+                self.host.hand_off();
+            }
             *self.vm.borrow_mut() = Some(vm);
             self.sent.borrow_mut().clear();
             self.preedit.borrow_mut().clear();
@@ -311,6 +315,18 @@ impl Palette {
             i.set_size_request(-1, 160);
             self.preview.append(&i);
         }
+        if let Some(f) = &p.thumbnail_path {
+            self.preview.append(&thumbnail(f));
+        }
+        if let Some(c) = p.swatch.as_ref().and_then(|c| gdk::RGBA::parse(c).ok()) {
+            let a = gtk::DrawingArea::builder().height_request(64).build();
+            a.set_draw_func(move |_, cr, w, h| {
+                cr.set_source_rgba(c.red().into(), c.green().into(), c.blue().into(), c.alpha().into());
+                cr.rectangle(0.0, 0.0, w.into(), h.into());
+                let _ = cr.fill();
+            });
+            self.preview.append(&a);
+        }
         if !p.body.is_empty() {
             let l = label(&p.body, &["x-mono"]);
             l.set_lines(18);
@@ -369,4 +385,24 @@ fn highlighted(title: &str, at: &[(u32, u32)]) -> String {
         }
     }
     out.replace("</b><b>", "")
+}
+
+/// 파일 관리자가 이미 만들어 둔 섬네일(freedesktop 섬네일 폴더)이 있으면 그것을, 없으면 형식 아이콘을 쓴다.
+/// 원본 파일은 여기서 해석하지 않는다 (FR-LAU-009).
+fn thumbnail(path: &str) -> gtk::Widget {
+    let f = gio::File::for_path(path);
+    let (keys, flags) = ("thumbnail::path,thumbnail::is-valid", gio::FileQueryInfoFlags::NONE);
+    let made = f
+        .query_info(keys, flags, None::<&gio::Cancellable>)
+        .ok()
+        .filter(|i| i.boolean("thumbnail::is-valid"))
+        .and_then(|i| i.attribute_byte_string("thumbnail::path"));
+    match made {
+        Some(p) => {
+            let i = gtk::Picture::for_filename(p.as_str());
+            i.set_size_request(-1, 160);
+            i.upcast()
+        }
+        None => icon(&format!("file:{path}"), 96.0).upcast(),
+    }
 }

@@ -1,5 +1,8 @@
 //! GTK 화면. 모든 것이 UI 스레드 하나에서 돈다.
 
+mod archive;
+mod capture;
+mod dialog;
 mod host;
 mod hud;
 mod overlay;
@@ -24,6 +27,7 @@ use tracing_subscriber::EnvFilter;
 use x_agent_core::{Agent, AgentOptions, LogLevelFn};
 use x_core::Origin;
 use x_viewmodel::ShellRequest;
+use x_viewmodel::core_views::{VIEW_CHEATSHEET, VIEW_SHEET};
 use x_viewmodel::sheet::{ACTIONS_KIND, RUNNER_KIND, SHEET_KIND};
 
 use crate::core::{Core, Msg, Sink};
@@ -41,6 +45,10 @@ struct Shell {
     safe_mode: settings::SafeMode,
     overlay: Rc<overlay::Overlay>,
     status: Rc<status::Status>,
+    dialog: Rc<dialog::Dialog>,
+    cheatsheet: Rc<dialog::Cheatsheet>,
+    archive: Rc<archive::Archive>,
+    capture: capture::Capture,
     restart: Cell<bool>,
 }
 
@@ -92,7 +100,10 @@ pub fn run() -> ExitCode {
     let s = shell.clone();
     app.connect_open(move |_, files, _| {
         if let Some(x) = &*s.borrow() {
-            files.iter().for_each(|f| x.open(&f.uri()));
+            let (files, links): (Vec<_>, Vec<_>) = files.iter().cloned().partition(|f| f.is_native());
+            links.iter().for_each(|f| x.open(&f.uri()));
+            // 파일 관리자에서 두 번 눌러 연 압축 파일 (FR-ARC-081).
+            archive::files(&x.core, &dialog::local_paths(&files), "open", false);
         }
     });
     let code = app.run();
@@ -140,6 +151,10 @@ impl Shell {
             safe_mode: settings::SafeMode::new(core.clone()),
             overlay: overlay::Overlay::new(core.clone(), &host),
             status: status::Status::new(core.clone(), Tray::start(tx), &panel),
+            dialog: dialog::Dialog::new(core.clone()),
+            cheatsheet: dialog::Cheatsheet::new(core.clone(), &host),
+            archive: archive::Archive::new(core.clone(), &host),
+            capture: capture::Capture::new(core.clone(), &host),
             panel,
             core,
             restart: Cell::new(false),
@@ -207,6 +222,10 @@ impl Shell {
                         };
                         serde_json::from_value(v).map_or_else(bad, show);
                     }
+                    VIEW_SHEET => serde_json::from_value(v).map_or_else(bad, |v| self.dialog.apply(v)),
+                    VIEW_CHEATSHEET => serde_json::from_value(v).map_or_else(bad, |v| self.cheatsheet.apply(&v)),
+                    k if k.starts_with("archive_") => self.archive.apply(k, v),
+                    k if k.starts_with("capture.") => self.capture.apply(k, v),
                     k if k.starts_with("overlay.") => self.overlay.apply(k, v),
                     k => tracing::debug!(kind = k, "Linux 셸에 아직 없는 화면"),
                 }
@@ -227,6 +246,16 @@ impl Shell {
                         }
                     },
                 );
+            }
+            // 줄로 바로 가는 공통 방법이 없어 파일만 연다.
+            ShellRequest::EditFile { path, .. } => {
+                let kind = gio::content_type_guess(Some(&path), None::<&[u8]>).0;
+                let app = gio::AppInfo::default_for_type(&kind, false)
+                    .or_else(|| gio::AppInfo::default_for_type("text/plain", false));
+                let f = gio::File::for_path(&path);
+                if app.is_none_or(|a| a.launch(&[f], None::<&gio::AppLaunchContext>).is_err()) {
+                    tracing::warn!("편집기를 열지 못했다");
+                }
             }
             ShellRequest::RevealFile { path } => {
                 let f = gtk::FileLauncher::new(Some(&gio::File::for_path(path)));

@@ -283,7 +283,7 @@ pub struct TileVm {
 }
 
 /// X 패널 (specs/10 §4.7).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct PanelVm {
     pub visible: bool,
     pub tiles: Vec<TileVm>,

@@ -107,6 +107,13 @@ impl Core {
         }
     }
 
+    /// 모듈 화면의 의도 (압축, 캡처).
+    pub fn module(&self, module: &str, surface: &str, v: Value) {
+        if let Some(a) = self.0.get() {
+            a.module_intent(module, surface, v);
+        }
+    }
+
     pub fn panel(&self, visible: bool) {
         if let Some(a) = self.0.get() {
             a.panel(visible);

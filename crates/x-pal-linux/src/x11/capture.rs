@@ -4,8 +4,9 @@
 //! 부분의 내용이 서버에 없으므로, 창 그림을 따로 두게 한 뒤 앱이 다시 그릴 시간을 준다.
 
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
+use parking_lot::Mutex;
 use x_pal::*;
 use x_pal::{Point, Rect};
 use x11rb::connection::Connection as _;
@@ -21,6 +22,8 @@ const REPAINT: Duration = Duration::from_millis(150);
 pub struct X11Capture {
     /// 큰 그림을 받는 동안 다른 요청을 막지 않게 따로 쓴다.
     x: Arc<X11>,
+    /// 마지막으로 화면을 읽은 때.
+    last: Mutex<Option<Instant>>,
 }
 
 fn overlap(a: Rect, b: Rect) -> Option<Rect> {
@@ -69,7 +72,7 @@ impl X11Capture {
         let x = x.another()?;
         x.conn.composite_query_version(0, 4).map_err(err)?.reply().map_err(err)?;
         x.conn.xfixes_query_version(5, 0).map_err(err)?.reply().map_err(err)?;
-        Ok(Self { x })
+        Ok(Self { x, last: Mutex::new(None) })
     }
 
     /// 그림의 일부를 RGBA로. 깊이 24는 불투명하고, 32는 알파를 곱한 값이다.
@@ -166,8 +169,15 @@ impl X11Capture {
     /// 화면의 사각형. X의 창(`keep` 제외)은 빼고, 있던 자리는 그 아래의 창으로 채운다.
     pub fn area(&self, r: Rect, keep: &[u32]) -> PalResult<PixelImage> {
         let r = overlap(r, self.screen()?).ok_or(PalError::NotFound)?;
-        let mut out = self.read(self.x.root, r)?;
+        // 합성 관리자가 없으면, 방금 닫힌 선택 화면의 그림이 아래 창이 다시 그릴 때까지 화면에 남아 있다.
+        // 스크롤 캡처처럼 잇달아 찍을 때는 처음에만 기다린다.
+        let fresh = self.last.lock().replace(Instant::now()).is_none_or(|t| t.elapsed() > Duration::from_secs(1));
+        if fresh && !self.composited() {
+            std::thread::sleep(REPAINT);
+        }
+        // 창을 먼저 센다. 거꾸로 하면 읽은 뒤에 닫힌 X의 창이 그림에 남는다.
         let tops = self.tops(keep)?;
+        let mut out = self.read(self.x.root, r)?;
         let holes: Vec<Rect> = tops.iter().filter(|t| t.own).filter_map(|t| overlap(t.r, r)).collect();
         if holes.is_empty() {
             return Ok(out);

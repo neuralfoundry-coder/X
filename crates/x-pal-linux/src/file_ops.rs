@@ -239,7 +239,7 @@ pub fn volume(dir: &Path) -> PalResult<VolumeInfo> {
     let windows =
         matches!(f.f_type as u32, 0x4d44 | 0x2011_BAB0 | 0x5346_544E | 0x7366_746E | 0xFE53_4D42 | 0xFF53_4D42);
     Ok(VolumeInfo {
-        free_bytes: (v.f_bavail as u64).saturating_mul(v.f_frsize as u64),
+        free_bytes: v.f_bavail.saturating_mul(v.f_frsize),
         // 폴더마다 대소문자를 가리지 않게 할 수 있지만(casefold) 드물다.
         case_sensitive: !windows,
         windows_names: windows,

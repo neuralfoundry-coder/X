@@ -23,6 +23,8 @@ pub enum Keys {
     None,
     /// 뜨면 키를 받고, 닫으면 돌려준다.
     Take,
+    /// 떠도 키를 받지 않고, 누르면 받는다 ([`Host::focus`]). 닫으면 돌려준다.
+    OnClick,
 }
 
 struct X {
@@ -75,7 +77,11 @@ impl Host {
             w.init_layer_shell();
             w.set_namespace(Some(name));
             w.set_layer(Layer::Overlay);
-            w.set_keyboard_mode(if keys == Keys::Take { KeyboardMode::Exclusive } else { KeyboardMode::None });
+            w.set_keyboard_mode(match keys {
+                Keys::None => KeyboardMode::None,
+                Keys::Take => KeyboardMode::Exclusive,
+                Keys::OnClick => KeyboardMode::OnDemand,
+            });
         }
         if self.x.is_some() {
             let me = Rc::downgrade(self);
@@ -95,6 +101,8 @@ impl Host {
                     }
                 });
             });
+        }
+        if keys != Keys::None {
             let me = Rc::downgrade(self);
             w.connect_unmap(move |w| {
                 if let Some(me) = me.upgrade() {
@@ -111,6 +119,16 @@ impl Host {
         let a = ChangeWindowAttributesAux::new().override_redirect(1);
         let _ = x.conn.change_window_attributes(id, &a);
         let _ = x.conn.sync();
+    }
+
+    /// 누른 창에 키를 준다.
+    pub fn focus(&self, w: &gtk::Window) {
+        self.take_focus(w);
+    }
+
+    /// X11의 창 번호. 캡처가 X의 창 중 남길 것을 고를 때 쓴다.
+    pub fn number(&self, w: &gtk::Window) -> Option<u32> {
+        self.x.as_ref().and(xid(w))
     }
 
     fn take_focus(&self, w: &gtk::Window) {
@@ -135,6 +153,20 @@ impl Host {
             let _ = x.conn.set_input_focus(InputFocus::PARENT, prev, x11rb::CURRENT_TIME);
             let _ = x.conn.flush();
         }
+    }
+
+    /// 닫으면서 다른 창이 앞으로 온다. 이전 창에 돌려주지 않되, 아무도 받지 않았으면 그때 돌려준다 (FR-LAU-003).
+    pub fn hand_off(self: &Rc<Self>) {
+        let Some(prev) = self.previous.take() else { return };
+        let me = self.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_secs(1), move || {
+            let Some(x) = &me.x else { return };
+            let now = x.conn.get_input_focus().ok().and_then(|c| c.reply().ok()).map(|r| r.focus);
+            if me.previous.get().is_none() && now.is_none_or(|f| f <= 1 || f == x.root) {
+                let _ = x.conn.set_input_focus(InputFocus::PARENT, prev, x11rb::CURRENT_TIME);
+                let _ = x.conn.flush();
+            }
+        });
     }
 
     /// 뜰 때 포커스를 가져가지 않는 평범한 창으로 만든다. 하던 일을 끊지 않는다.
@@ -177,6 +209,13 @@ impl Host {
             WidgetExt::display(w).sync();
             let _ = x.conn.configure_window(id, &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE));
             let _ = x.conn.flush();
+        }
+    }
+
+    /// 클릭을 다시 받는다.
+    pub fn take_clicks(&self, w: &gtk::Window) {
+        if let Some(s) = w.surface() {
+            s.set_input_region(None);
         }
     }
 
@@ -265,4 +304,46 @@ fn monitor(d: &Display) -> Option<gdk::Monitor> {
             (g.x(), g.y()) == (d.frame.x, d.frame.y)
         }
     })
+}
+
+/// 살아 있는 동안만 Esc를 전역으로 받는다 (FR-CAP-006). 포커스를 옮기지 않아 열린 메뉴가 닫히지 않는다.
+/// Wayland에는 방법이 없어 누르는 것으로만 취소한다.
+pub struct EscapeKey(Option<glib::SourceId>);
+
+impl EscapeKey {
+    pub fn new(host: &Host, run: impl Fn() + 'static) -> Self {
+        Self(host.x.as_ref().and_then(|_| Self::grab(run)))
+    }
+
+    /// 이벤트를 기다리는 연결은 따로 둔다. 연결을 닫으면 그랩도 풀린다.
+    fn grab(run: impl Fn() + 'static) -> Option<glib::SourceId> {
+        const ESCAPE: u32 = 0xff1b;
+        let (conn, n) = x11rb::connect(None).ok()?;
+        let s = conn.setup();
+        let (root, lo, count) = (s.roots[n].root, s.min_keycode, s.max_keycode - s.min_keycode + 1);
+        let m = conn.get_keyboard_mapping(lo, count).ok()?.reply().ok()?;
+        let at = m.keysyms.chunks(m.keysyms_per_keycode.max(1).into()).position(|k| k.contains(&ESCAPE))?;
+        let (any, mode) = (ModMask::ANY, GrabMode::ASYNC);
+        conn.grab_key(false, root, any, lo + at as u8, mode, mode).ok()?.check().ok()?;
+        conn.flush().ok()?;
+        let fd = std::os::fd::AsRawFd::as_raw_fd(conn.stream());
+        Some(glib_unix::unix_fd_add_local(fd, glib::IOCondition::IN, move |_, _| {
+            loop {
+                match conn.poll_for_event() {
+                    Ok(Some(x11rb::protocol::Event::KeyPress(_))) => run(),
+                    Ok(Some(_)) => {}
+                    Ok(None) => return glib::ControlFlow::Continue,
+                    Err(_) => return glib::ControlFlow::Break,
+                }
+            }
+        }))
+    }
+}
+
+impl Drop for EscapeKey {
+    fn drop(&mut self) {
+        if let Some(s) = self.0.take() {
+            s.remove();
+        }
+    }
 }

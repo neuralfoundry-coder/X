@@ -21,5 +21,7 @@ ENV CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target RUSTUP_TOOLCHAIN=1.99
 # 글자 인식과 바코드 (있을 때만 쓰는 외부 도구).
 RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor zbar-tools \
     && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
+# 네트워크 요청(ureq의 native-tls)이 시스템 OpenSSL을 쓴다.
+RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev && rm -rf /var/lib/apt/lists/*
 USER dev
 WORKDIR /src

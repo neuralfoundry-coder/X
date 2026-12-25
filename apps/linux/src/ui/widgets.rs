@@ -122,6 +122,8 @@ pub enum Input {
     Choice(String),
     Text(String),
     List(String),
+    /// 버튼. 커맨드가 있으면 (커맨드, 인자 JSON).
+    Press(Option<(String, String)>),
 }
 
 /// 다시 그려도 되는 자리. 사용자가 글을 고치는 동안에는 미뤄 두었다가 끝나면 그린다.
@@ -244,6 +246,16 @@ impl Body {
             ControlVm::List { values } => {
                 named(self.entry(id, &values.join(", "), 24, Rc::new(move |s| set(Input::List(s)))).upcast())
             }
+            ControlVm::Button { label, command, args_json, destructive } => {
+                let act = command.clone().map(|c| (c, args_json.clone()));
+                let b = button(label, move || set(Input::Press(act.clone())));
+                b.set_widget_name(id);
+                if *destructive {
+                    b.add_css_class("destructive-action");
+                }
+                b.set_valign(gtk::Align::Center);
+                b.upcast()
+            }
             ControlVm::Info { value } => label(value, &["x-dim"]).upcast(),
         }
     }
@@ -343,4 +355,12 @@ pub fn announce(w: &impl IsA<gtk::Accessible>, text: &str) {
     if w.as_ref().at_context().type_().name() == "GtkAtSpiContext" {
         w.as_ref().announce(text, gtk::AccessibleAnnouncementPriority::Medium);
     }
+}
+
+/// 알파를 곱하지 않은 RGBA 픽셀.
+pub fn texture(w: u32, h: u32, rgba: glib::Bytes) -> Option<gdk::Texture> {
+    let stride = w as usize * 4;
+    let ok = w > 0 && h > 0 && rgba.len() == stride * h as usize;
+    let f = gdk::MemoryFormat::R8g8b8a8;
+    ok.then(|| gdk::MemoryTexture::new(w as i32, h as i32, f, &rgba, stride).upcast())
 }

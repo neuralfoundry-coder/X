@@ -33,12 +33,23 @@ const RULES: &str = "
   border: none; box-shadow: none; }
 .x-tile.x-on { background: alpha(var(--x-color-brand), 0.25); }
 .x-tile.x-attention { background: alpha(var(--x-color-status-warning), 0.25); }
+.x-tile.x-focus { box-shadow: inset 0 0 0 2px var(--x-color-brand); }
 .x-tab { padding: 2px var(--x-space-2); min-height: 0; font-size: var(--x-type-caption-size); }
 .x-tab.x-on { background: alpha(var(--x-color-brand), 0.3); }
 .x-ok { color: var(--x-color-status-ok); }
 .x-warning { color: var(--x-color-status-warning); }
 .x-critical, .x-error { color: var(--x-color-status-critical); }
 .x-value { font-size: var(--x-type-title-size); font-weight: 600; }
+.x-arrow { min-width: 16px; min-height: 16px; padding: 0; }
+.x-highlight { background: alpha(var(--x-color-brand), 0.15); border-radius: var(--x-radius-small); }
+.x-bar { border-radius: var(--x-radius-medium); border: 1px solid alpha(currentColor, 0.15);
+  padding: var(--x-space-1) var(--x-space-2); }
+.x-tool { min-width: 24px; min-height: 24px; padding: 2px 4px; font-size: var(--x-type-caption-size); }
+.x-tool.x-on { background: alpha(var(--x-color-brand), 0.35); }
+.x-card { background: rgba(0,0,0,0.6); border-radius: var(--x-radius-medium); border: 1px solid rgba(255,255,255,0.4); }
+.x-pin { border: 1px solid alpha(currentColor, 0.3); }
+.x-countdown { background: rgba(0,0,0,0.75); color: white; border-radius: 9999px; font-weight: 600;
+  font-size: calc(var(--x-capture-countdown-size) / 2); }
 .x-modified { color: var(--x-color-brand); }
 ";
 

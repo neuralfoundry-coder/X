@@ -240,6 +240,30 @@ fn fr_win_move_resize_focus_and_list_with_a_real_window_manager() {
     });
 }
 
+/// X의 팔레트는 창 관리자를 거치지 않고 키를 받는다. 그동안에도 사용자가 쓰던 창이 활성 창이다.
+#[test]
+fn fr_win_011_the_active_window_survives_our_unmanaged_windows() {
+    let (s, d) = (XServer::start(true), dirs());
+    let p = pal(&s, &d);
+    let app = App::open(&s, "app", Rect::new(100, 100, 300, 200)).focused(&p);
+    let (c, w) = (&app.c, app.c.generate_id().unwrap());
+    let on = CreateWindowAux::new().override_redirect(1);
+    c.create_window(0, w, app.root, 0, 0, 50, 50, 0, WindowClass::INPUT_OUTPUT, 0, &on).unwrap();
+    c.map_window(w).unwrap();
+    c.set_input_focus(InputFocus::PARENT, w, x11rb::CURRENT_TIME).unwrap();
+    c.sync().unwrap();
+    let active = || {
+        let a = app.atom("_NET_ACTIVE_WINDOW");
+        c.get_property(false, app.root, a, AtomEnum::ANY, 0, 1).unwrap().reply().unwrap().value32()?.next()
+    };
+    until("창 관리자가 활성 창을 지운다", || (active().unwrap_or(0) == 0).then_some(()));
+    assert_eq!(p.windows.focused().unwrap().map(|w| w.id), Some(app.id()));
+    // 그 창이 닫히면 아무것도 남지 않는다.
+    c.destroy_window(app.id().0 as u32).unwrap();
+    c.sync().unwrap();
+    until("없다", || p.windows.focused().unwrap().is_none().then_some(()));
+}
+
 #[test]
 fn windows_without_a_manager_are_unsupported() {
     let (s, d) = (XServer::start(false), dirs());

@@ -1,4 +1,4 @@
-//! 요구사항 추적 (15 §11): `docs/traceability.toml`을 명세 표, 테스트 코드와 대조한다.
+//! 요구사항 추적 (15 §11): 추적표를 명세 표, 테스트 코드와 대조한다. macOS와 Linux의 표가 따로 있다.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -98,33 +98,39 @@ fn check(table: &toml::Table, spec: &BTreeMap<String, String>, tests: &BTreeSet<
     errors
 }
 
+/// OS별 추적표.
+const TABLES: [(&str, &str); 2] = [("macOS", "docs/traceability.toml"), ("Linux", "docs/traceability-linux.toml")];
+
 pub fn run(root: &Path, strict: bool) -> Result<()> {
-    let path = root.join("docs/traceability.toml");
-    let table: toml::Table = fs::read_to_string(&path).context("docs/traceability.toml")?.parse()?;
     let spec = spec_ids(root)?;
     let mut tests = BTreeSet::new();
-    for d in ["crates", "bins", "tools"] {
+    for d in ["crates", "bins", "apps", "tools"] {
         collect_tests(&root.join(d), &mut tests)?;
     }
-    let mut rows: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
-    for (id, v) in &table {
-        let status = v.get("status").and_then(|s| s.as_str()).unwrap_or("?").to_string();
-        for key in [id.get(3..6).unwrap_or("?"), "합계"] {
-            *rows.entry(key.to_string()).or_default().entry(status.clone()).or_default() += 1;
+    let mut failed = 0;
+    for (os, file) in TABLES {
+        let table: toml::Table = fs::read_to_string(root.join(file)).context(file)?.parse().context(file)?;
+        let mut rows: BTreeMap<String, BTreeMap<String, usize>> = BTreeMap::new();
+        for (id, v) in &table {
+            let status = v.get("status").and_then(|s| s.as_str()).unwrap_or("?").to_string();
+            for key in [id.get(3..6).unwrap_or("?"), "합계"] {
+                *rows.entry(key.to_string()).or_default().entry(status.clone()).or_default() += 1;
+            }
         }
+        println!("{os:<5} {}", STATUSES.map(|s| format!("{s:>12}")).join(""));
+        for (m, c) in &rows {
+            println!("{m:<5} {}", STATUSES.map(|s| format!("{:>12}", c.get(s).copied().unwrap_or(0))).join(""));
+        }
+        let errors = check(&table, &spec, &tests);
+        for e in &errors {
+            eprintln!("✗ {file}: {e}");
+        }
+        eprintln!("{os} 추적표: 요구사항 {}개, 오류 {}건", spec.len(), errors.len());
+        failed += errors.len();
     }
-    println!("모듈  {}", STATUSES.map(|s| format!("{s:>12}")).join(""));
-    for (m, c) in &rows {
-        println!("{m:<5} {}", STATUSES.map(|s| format!("{:>12}", c.get(s).copied().unwrap_or(0))).join(""));
+    if strict && failed > 0 {
+        bail!("추적표 오류 {failed}건");
     }
-    let errors = check(&table, &spec, &tests);
-    for e in &errors {
-        eprintln!("✗ {e}");
-    }
-    if strict && !errors.is_empty() {
-        bail!("추적표 오류 {}건", errors.len());
-    }
-    eprintln!("추적표: 요구사항 {}개, 오류 {}건", spec.len(), errors.len());
     Ok(())
 }
 

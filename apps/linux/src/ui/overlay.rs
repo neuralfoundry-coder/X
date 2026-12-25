@@ -23,7 +23,7 @@ fn now_ms() -> u64 {
     (glib::monotonic_time() / 1000) as u64
 }
 
-fn rounded(cr: &gtk::cairo::Context, [x, y, w, h]: Box4, r: f64) {
+pub fn rounded(cr: &gtk::cairo::Context, [x, y, w, h]: Box4, r: f64) {
     use std::f64::consts::PI;
     let r = r.min(w / 2.0).min(h / 2.0).max(0.0);
     cr.new_sub_path();

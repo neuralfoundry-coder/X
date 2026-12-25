@@ -21,6 +21,7 @@ pub fn spawn(c: &mut Command) -> Proc {
 }
 
 /// 조건이 될 때까지 기다린다.
+#[track_caller]
 pub fn until<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
     let end = Instant::now() + Duration::from_secs(10);
     loop {

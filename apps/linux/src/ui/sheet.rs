@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk::{glib, prelude::*};
+use x_core::Origin;
 use x_viewmodel::sheet::*;
 
 use super::panel::Panel;
@@ -210,6 +211,8 @@ impl SheetView {
                 match i {
                     Input::Toggle(on) => me.act(&id, if on { "true" } else { "false" }),
                     Input::Number(s) | Input::Choice(s) | Input::Text(s) | Input::List(s) => me.act(&id, &s),
+                    Input::Press(None) => me.act(&id, "true"),
+                    Input::Press(Some((c, args))) => me.core.invoke_json(&c, &args, Origin::Panel),
                 }
             });
             b.append(&self.body.control(&r.id, &r.title, c, set));

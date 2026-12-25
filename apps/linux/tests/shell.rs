@@ -58,6 +58,18 @@ native = \"x\"
 enabled = true
 ";
 
+/// 시험이 쓰는 단축키: Ctrl+Alt+Shift+숫자. 화면을 읽거나 창을 옮기는 커맨드는 제어 소켓으로 부르면
+/// 사용자에게 확인을 받으므로(FR-CMD-045), 사용자처럼 키를 눌러 부른다.
+const KEYS: [&str; 7] = [
+    "window.radial.show",
+    "capture.screenshot.area",
+    "capture.pin.area",
+    "capture.screenshot.screen",
+    "capture.color.pick",
+    "capture.ruler.show",
+    "user.preset.later",
+];
+
 impl Session {
     fn start(host: bool) -> Self {
         Self::with(host, CONFIG, None)
@@ -69,6 +81,12 @@ impl Session {
         std::fs::create_dir_all(home.path().join("run")).unwrap();
         std::fs::create_dir_all(home.path().join(".config/x")).unwrap();
         std::fs::write(home.path().join(".config/x/config.toml"), config).unwrap();
+        let keys = KEYS.iter().enumerate().map(|(i, id)| format!("\"{id}\" = \"Mod2+{}\"\n", i + 1));
+        let keymap = format!("schema = 1\n[bindings]\n{}", keys.collect::<String>());
+        std::fs::write(home.path().join(".config/x/keymap.toml"), keymap).unwrap();
+        let later = "schema = 1\n[[preset]]\nname = \"later\"\ntitle = \"나중에\"\n\
+                     command = \"capture.screenshot.screen\"\nargs = { delay = \"5s\" }\n";
+        std::fs::write(home.path().join(".config/x/commands.toml"), later).unwrap();
         let items = Arc::new(Mutex::new(Vec::new()));
         let tray = bus.connect();
         if host {
@@ -91,7 +109,28 @@ impl Session {
         let mut me = Self { conn, root, agent: None, tray, items, home, bus, x };
         me.agent = Some(spawn(&mut me.command(&[])));
         until("제어 소켓", || ControlClient::connect(me.socket()).ok());
+        // 처음 뜨면 온보딩이 뜬다. 기본 버튼으로 마친다 (FR-SET-001).
+        let w = until("온보딩 창", || {
+            // openbox는 시작하는 동안 읽어 둔 요청을 다음 이벤트가 올 때에야 처리한다. 창을 하나 만들어 깨운다.
+            let (c, w) = (&me.conn, me.conn.generate_id().unwrap());
+            c.create_window(0, w, me.root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &Default::default()).unwrap();
+            c.destroy_window(w).unwrap();
+            c.flush().unwrap();
+            me.managed()
+        });
+        me.focused(w);
+        me.shot("onboarding");
+        me.key(ENTER);
+        until("온보딩이 끝난다", || me.managed().is_none().then_some(()));
         me
+    }
+
+    fn press(&self, id: &str) {
+        let n = KEYS.iter().position(|k| *k == id).unwrap() as u32;
+        let held = [CTRL, ALT, SHIFT].map(|k| self.code(k));
+        held.iter().for_each(|k| self.fake(KEY_PRESS_EVENT, *k, (0, 0)));
+        self.key('1' as u32 + n);
+        held.iter().rev().for_each(|k| self.fake(KEY_RELEASE_EVENT, *k, (0, 0)));
     }
 
     fn socket(&self) -> std::path::PathBuf {
@@ -136,10 +175,12 @@ impl Session {
         None
     }
 
+    #[track_caller]
     fn shown(&self, title: &str) -> Window {
         until(&format!("{title}이 뜬다"), || self.window(title))
     }
 
+    #[track_caller]
     fn gone(&self, title: &str) {
         until(&format!("{title}이 닫힌다"), || self.window(title).is_none().then_some(()));
     }
@@ -155,8 +196,14 @@ impl Session {
         self.conn.get_input_focus().unwrap().reply().unwrap().focus
     }
 
+    #[track_caller]
     fn focused(&self, w: Window) {
-        until("포커스", || (self.focus() == w).then_some(()));
+        // GTK는 평범한 창의 포커스를 안쪽의 보이지 않는 창에 둔다.
+        until("포커스", || {
+            let f = self.focus();
+            let inside = || Some(self.conn.query_tree(f).ok()?.reply().ok()?.parent == w);
+            (f == w || inside() == Some(true)).then_some(())
+        });
     }
 
     fn fake(&self, kind: u8, detail: u8, at: (i32, i32)) {
@@ -216,6 +263,7 @@ impl Session {
         std::fs::File::create(Path::new(&dir).join(format!("{name}.ppm"))).unwrap().write_all(&out).unwrap();
     }
 
+    #[track_caller]
     fn item(&self, i: usize) -> String {
         until("상태 항목 등록", || self.items.lock().unwrap().get(i).cloned())
     }
@@ -430,7 +478,7 @@ fn radial_menu_follows_the_pointer_and_places_the_window() {
     let s = Session::start(true);
     let app = s.app_window();
     s.move_to(800, 450);
-    s.run("window.radial.show", json!({}));
+    s.press("window.radial.show");
     let r = s.shown("x-radial");
     assert_eq!(s.frame(r), (800 - 132, 450 - 132, 264, 264));
     s.focused(r);
@@ -443,4 +491,286 @@ fn radial_menu_follows_the_pointer_and_places_the_window() {
     s.gone("x-radial");
     until("창이 옮겨진다", || (s.frame(app) != before).then_some(()));
     s.gone("x-overlay");
+}
+
+// ───────────── 대화상자·압축·캡처 화면 ─────────────
+
+impl Session {
+    /// 창 안 비율 자리를 누른다.
+    fn click_in(&self, w: Window, dx: i32, dy: i32) {
+        let (x, y, ww, h) = self.frame(w);
+        self.click(if dx < 0 { x + ww + dx } else { x + dx }, if dy < 0 { y + h + dy } else { y + dy });
+    }
+
+    /// 창 관리자가 다루는 X의 창 (대화상자, 탐색 창, 편집기).
+    fn managed(&self) -> Option<Window> {
+        let list = self.conn.intern_atom(false, b"_NET_CLIENT_LIST").ok()?.reply().ok()?.atom;
+        let p = self.conn.get_property(false, self.root, list, AtomEnum::WINDOW, 0, 64).ok()?.reply().ok()?;
+        p.value32()?.find(|w| self.text(*w, "WM_NAME").is_some_and(|n| n != "app"))
+    }
+
+    fn drag(&self, from: (i32, i32), to: (i32, i32)) {
+        self.move_to(from.0, from.1);
+        std::thread::sleep(Duration::from_millis(50));
+        self.fake(BUTTON_PRESS_EVENT, 1, from);
+        for i in 1..=10 {
+            self.move_to(from.0 + (to.0 - from.0) * i / 10, from.1 + (to.1 - from.1) * i / 10);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        self.fake(BUTTON_RELEASE_EVENT, 1, to);
+    }
+
+    fn chord(&self, modifier: u32, sym: u32) {
+        let m = self.code(modifier);
+        self.fake(KEY_PRESS_EVENT, m, (0, 0));
+        self.key(sym);
+        self.fake(KEY_RELEASE_EVENT, m, (0, 0));
+    }
+
+    fn pixel(&self, x: i32, y: i32) -> [u8; 3] {
+        let f = ImageFormat::Z_PIXMAP;
+        let i = self.conn.get_image(f, self.root, x as i16, y as i16, 1, 1, !0).unwrap().reply().unwrap();
+        [i.data[2], i.data[1], i.data[0]]
+    }
+
+    /// 작업 프로세스는 실행 파일 옆에 있어야 한다.
+    fn worker() {
+        let p = Path::new(env!("CARGO_BIN_EXE_x-agent")).with_file_name("x-worker");
+        assert!(p.exists(), "먼저 `cargo build -p x-worker`로 작업 프로세스를 만들어야 한다");
+    }
+
+    fn zip(&self, name: &str) -> std::path::PathBuf {
+        let p = self.home.path().join(name);
+        let code = "import sys,zipfile\nz=zipfile.ZipFile(sys.argv[1],'w')\n\
+                    z.writestr('문서/메모.txt','안녕하세요\\n')\nz.writestr('문서/표.csv','a,b\\n1,2\\n')\n\
+                    z.writestr('read.me','x'*5000)\n";
+        assert!(Command::new("python3").args(["-c", code]).arg(&p).status().unwrap().success());
+        p
+    }
+
+    /// 파일 관리자가 두 번 누른 파일을 넘기는 것과 같다.
+    fn open_file(&self, p: &Path) {
+        assert!(self.command(&[p.to_str().unwrap()]).stderr(Stdio::inherit()).status().unwrap().success());
+    }
+}
+
+const SPACE: u32 = 0x20;
+const RIGHT: u32 = 0xff53;
+const CTRL: u32 = 0xffe3;
+const ALT: u32 = 0xffe9;
+const SHIFT: u32 = 0xffe1;
+
+#[test]
+fn fr_set_001_009_onboarding_can_be_opened_again_and_closed() {
+    let s = Session::start(true);
+    s.run("settings.onboarding.start", json!({}));
+    let first = until("온보딩 창", || s.managed());
+    s.focused(first);
+    s.key(ESC);
+    until("온보딩이 닫힌다", || s.managed().is_none().then_some(()));
+}
+
+#[test]
+fn fr_cmd_026_cheatsheet_lists_shortcuts_and_searches() {
+    let s = Session::start(true);
+    let app = s.app_window();
+    s.run("command.keymap.show", json!({}));
+    let w = s.shown("x-cheatsheet");
+    s.focused(w);
+    let (x, y, ww, h) = s.frame(w);
+    assert!((x + ww / 2 - 800).abs() <= 1 && (y + h / 2 - 450).abs() <= 1, "{x} {y} {ww} {h}");
+    s.shot("cheatsheet");
+    s.type_text("half");
+    std::thread::sleep(Duration::from_millis(500));
+    s.shot("cheatsheet-search");
+    s.key(ESC);
+    s.gone("x-cheatsheet");
+    s.focused(app);
+}
+
+#[test]
+fn fr_arc_030_081_opened_archive_is_browsed_and_extracted() {
+    Session::worker();
+    let s = Session::with(true, &format!("{CONFIG}[archive]\nenabled = true\nopen_action = \"browse\"\n"), None);
+    let p = s.zip("묶음.zip");
+    s.open_file(&p);
+    let w = until("탐색 창", || s.managed());
+    s.focused(w);
+    std::thread::sleep(Duration::from_millis(700));
+    s.shot("archive-browser");
+    // 폴더를 펼치고, 안의 글을 미리 본다.
+    s.key(DOWN);
+    s.key(RIGHT);
+    std::thread::sleep(Duration::from_millis(400));
+    s.key(DOWN);
+    s.key(SPACE);
+    std::thread::sleep(Duration::from_millis(900));
+    s.shot("archive-preview");
+    // 고른 것만 푼다. 풀 위치를 묻고, 처음 자리는 압축 파일의 폴더다.
+    s.key(ENTER);
+    let pick = until("풀 위치 선택", || {
+        let f = s.focus();
+        let top = s.conn.query_tree(f).ok()?.reply().ok()?.parent;
+        [f, top].into_iter().find(|v| *v != w && s.text(*v, "_NET_WM_NAME").is_some_and(|n| n == "풀 위치 선택"))
+    });
+    std::thread::sleep(Duration::from_millis(700));
+    s.shot("archive-pick");
+    s.click_in(pick, -37, -28);
+    until("고른 파일만 풀린다", || {
+        let mut all = vec![s.home.path().to_path_buf()];
+        while let Some(d) = all.pop() {
+            for e in std::fs::read_dir(d).ok()?.flatten() {
+                if e.file_name() == "메모.txt" {
+                    return Some(());
+                }
+                if e.path().is_dir() {
+                    all.push(e.path());
+                }
+            }
+        }
+        None
+    });
+    assert!(!s.home.path().join("read.me").exists());
+    s.shot("archive-done");
+    s.click_in(w, 200, 200);
+    s.key(ESC);
+}
+
+#[test]
+fn fr_cap_001_010_020_an_area_is_selected_and_becomes_a_thumbnail() {
+    let s = Session::with(true, &format!("{CONFIG}[capture]\nenabled = true\n"), None);
+    let app = s.app_window();
+    s.move_to(400, 400);
+    s.press("capture.screenshot.area");
+    let o = s.shown("x-capture");
+    s.focused(o);
+    assert_eq!(s.frame(o), (0, 0, 1600, 900));
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-overlay");
+    // Esc는 취소하고 포커스를 돌려준다.
+    s.key(ESC);
+    s.gone("x-capture");
+    s.focused(app);
+    assert!(s.window("x-thumbs").is_none());
+
+    s.press("capture.screenshot.area");
+    s.focused(s.shown("x-capture"));
+    std::thread::sleep(Duration::from_millis(200));
+    s.drag((600, 300), (920, 540));
+    s.gone("x-capture");
+    let t = until("섬네일", || s.window("x-thumbs"));
+    let (x, y, w, h) = s.frame(t);
+    assert_eq!((x + w, y + h, w), (1600 - 16, 900 - 16, 222), "오른쪽 아래. 테두리 포함");
+    assert_eq!(h, 167, "320×240의 비율");
+    // 창 안을 찍었으므로 창의 색이 보인다.
+    until("찍은 그림", || (s.pixel(x + w / 2, y + 30) == [0x33, 0x55, 0x77]).then_some(()));
+    s.move_to(x + w / 2, y + h / 2);
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-thumb");
+    // 올려 둔 동안에는 사라지지 않는다. 두 번 누르면 편집기가 열린다.
+    s.click(x + w / 2, y + 30);
+    s.click(x + w / 2, y + 30);
+    let e = until("편집기", || s.managed());
+    s.focused(e);
+    std::thread::sleep(Duration::from_millis(500));
+    s.shot("capture-editor");
+    // 도구를 고르고 그린다. 그린 자리의 색이 바뀐다.
+    let (x, y, w, h) = s.frame(e);
+    let mid = (x + w / 2, y + h / 2);
+    s.key('r' as u32);
+    s.drag((mid.0 - 80, mid.1 - 60), (mid.0 + 80, mid.1 + 60));
+    until("사각형", || (s.pixel(mid.0, mid.1 - 60) != [0x33, 0x55, 0x77]).then_some(()));
+    // 글을 넣는다.
+    s.key(ESC);
+    s.key('t' as u32);
+    s.click(mid.0 - 40, mid.1);
+    std::thread::sleep(Duration::from_millis(300));
+    s.type_text("hello");
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-editor-text");
+    s.key(ESC);
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-editor-done");
+    s.chord(CTRL, 'z' as u32);
+    s.chord(CTRL, 'z' as u32);
+    until("되돌리면 사각형이 사라진다", || {
+        (s.pixel(mid.0, mid.1 - 60) == [0x33, 0x55, 0x77]).then_some(())
+    });
+}
+
+#[test]
+fn fr_cap_040_a_pinned_capture_moves_and_closes() {
+    let s = Session::with(true, &format!("{CONFIG}[capture]\nenabled = true\n"), None);
+    let app = s.app_window();
+    s.move_to(5, 5);
+    s.press("capture.pin.area");
+    s.focused(s.shown("x-capture"));
+    std::thread::sleep(Duration::from_millis(200));
+    s.drag((300, 350), (500, 500));
+    let p = s.shown("x-pin");
+    let (x, y, w, h) = until("자리", || Some(s.frame(p)).filter(|f| f.2 == 200));
+    assert_eq!((w, h), (200, 150));
+    // 선택 화면의 테두리가 찍히지 않았다. 고른 곳은 바탕뿐이라 모두 검정이다.
+    std::thread::sleep(Duration::from_millis(300));
+    for (dx, dy) in (2..198).map(|dx| (dx, 75)).chain((2..148).map(|dy| (100, dy))) {
+        assert_eq!(s.pixel(x + dx, y + dy), [0, 0, 0], "({dx}, {dy})");
+    }
+    s.focused(app);
+    s.drag((x + 100, y + 75), (x + 400, y + 175));
+    until("옮긴다", || (s.frame(p) == (x + 300, y + 100, 200, 150)).then_some(()));
+    s.focused(p);
+    // 남은 사건까지 처리하고 나서 다시 잡는다.
+    std::thread::sleep(Duration::from_millis(200));
+    // 오른쪽 아래 모서리를 끌면 비율대로 커진다.
+    s.drag((x + 498, y + 248), (x + 698, y + 398));
+    let f = until("커진다", || Some(s.frame(p)).filter(|f| f.2 > 390));
+    assert!((f.2 * 3 / 4 - f.3).abs() <= 1 && (f.0, f.1) == (x + 300, y + 100), "{f:?}");
+    s.shot("pin");
+    s.move_to(f.0 + 50, f.1 + 50);
+    s.fake(BUTTON_PRESS_EVENT, 3, (f.0 + 50, f.1 + 50));
+    s.fake(BUTTON_RELEASE_EVENT, 3, (f.0 + 50, f.1 + 50));
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("pin-menu");
+    // 메뉴를 닫고, 한 번 더 눌러 고정 창을 닫는다.
+    s.key(ESC);
+    std::thread::sleep(Duration::from_millis(300));
+    assert!(s.window("x-pin").is_some(), "메뉴만 닫힌다");
+    s.key(ESC);
+    s.gone("x-pin");
+}
+
+#[test]
+fn fr_cap_006_countdown_is_cancelled_by_escape_without_focus() {
+    let s = Session::with(true, &format!("{CONFIG}[capture]\nenabled = true\n"), None);
+    let app = s.app_window();
+    s.press("user.preset.later");
+    let w = s.shown("x-countdown");
+    s.focused(app);
+    s.shot("countdown");
+    assert_eq!(s.frame(w).2, 120);
+    s.key(ESC);
+    s.gone("x-countdown");
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(s.window("x-thumbs").is_none(), "찍지 않는다");
+}
+
+#[test]
+fn fr_cap_015_016_color_and_ruler_read_the_screen() {
+    let s = Session::with(true, &format!("{CONFIG}[capture]\nenabled = true\n"), None);
+    s.app_window();
+    s.move_to(450, 500);
+    s.press("capture.color.pick");
+    s.shown("x-capture");
+    s.move_to(451, 501);
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-color");
+    s.click(451, 501);
+    s.gone("x-capture");
+    s.press("capture.ruler.show");
+    s.shown("x-capture");
+    s.drag((300, 400), (500, 400));
+    std::thread::sleep(Duration::from_millis(300));
+    s.shot("capture-ruler");
+    s.key(ESC);
+    s.gone("x-capture");
 }
