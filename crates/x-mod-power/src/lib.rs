@@ -1,29 +1,35 @@
-//! 전원 모듈 (specs/06). M1 범위: 잠자기 방지 세션 전체(P0)와 배터리 정보.
-//! 충전 정책 커맨드는 선언만 하고 헬퍼(SP-03)가 준비될 때까지 `Unavailable`을 돌려준다.
+//! 전원 모듈 (specs/06): 잠자기 방지 세션, 배터리 정보, 충전 정책.
 //!
 //! 세션 관리자 (§8.1):
 //! - 요청 = 사용자 세션 1개 + 규칙 소유 요청(규칙당 1개). 유효 상태는 합집합이다 (FR-PWR-013).
 //! - 합집합을 PAL 전원 어서션 **하나**로 반영한다. 요청이 없으면 어서션도 타이머도 없다.
 //! - 만료는 스케줄러의 일회성 타이머 하나로 본다. 시각은 벽시계 기준이라 잠든 시간도 경과로 친다.
 //!
-//! 복구: 전원 어서션은 프로세스가 끝나면 OS가 놓으므로 복구 장부에 적지 않는다.
-//! `stop()`이 어서션을 놓고, `recover()`는 모듈을 끄거나 지울 때 저장된 세션만 지운다.
-//! 덮개 닫힘 모드(헬퍼가 시스템 설정을 바꾸는 경로)가 생기면 그때 장부 기록이 필요하다.
+//! 배터리는 공유 샘플러의 표본만 본다(`FR-PWR-033`). 충전 정책은 `policy.rs`(계산)와 `charge.rs`(반영)에 있다.
+//!
+//! 복구: 전원 어서션은 프로세스가 끝나면 OS가 놓으므로 장부에 적지 않는다. 충전 상한과 덮개 닫힘 모드는
+//! 시스템 설정이라 바꾸기 전에 원래 값을 장부에 적고, 모듈을 끄거나 지울 때 `recover()`가 되돌린다.
 #![forbid(unsafe_code)]
 // `CommandError`(x-core)의 `Unavailable`이 `Capability`를 그대로 담아 커서 생기는 경고다.
 // 코어 타입을 바꾸기 전까지 이 크레이트에서는 허용한다.
 #![allow(clippy::result_large_err)]
 
+mod charge;
 pub mod config;
+pub mod policy;
 pub mod session;
+mod view;
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use serde_json::json;
+use x_core::metrics::HealthPoint;
+use x_core::module::{SIGNAL_ABSENT, SIGNAL_PRO};
+use x_core::sampler::{Demand, Group, SharedSampler, SubscriptionId};
 use x_core::scheduler::TimerId;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, Availability, CmdResult, CommandError, CommandSpec, Done, Feedback, Grade, Invocation,
@@ -31,19 +37,43 @@ use x_core::{
     RecoveryReason, Risk, Tier, Undo,
 };
 use x_i18n::LocalizedText;
-use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Companion, Remedy, SystemEvent};
+use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Notification, SystemEvent};
 use x_viewmodel::{HudKind, HudVm, Level, StatusItemVm, TileState, TileVm, WidgetStyle};
 
+pub use crate::charge::{CHARGE_KEY, CONSENT_KEY, LEDGER_LIMIT};
+use crate::charge::{Charge, ChargeView};
 use crate::config::PowerConfig;
-use crate::session::{Owner, Request, app_matches, describe, duration_text, next_local_time, reason_detail};
+use crate::session::{
+    Owner, Request, app_matches, conditions, describe, duration_text, next_local_time, reason_detail,
+};
+use crate::view::{Draft, Open};
 
 pub const MODULE_ID: &str = "power";
+/// 내보내는 신호 (§9).
+pub const SIGNALS: [&str; 8] = [
+    "power.awake.active",
+    "power.awake.display",
+    "power.awake.closed-lid",
+    "power.charge.limit",
+    "power.charge.status",
+    "power.charge.top-up",
+    "power.charge.overshoot",
+    "power.battery.temperature",
+];
+const SIGNAL_PANEL: &str = "ui.panel.visible";
+/// 규칙이 구독한 신호 ID 목록 (컨텍스트 엔진이 올린다).
+const SIGNAL_WANTED: &str = "context.signals.wanted";
 /// 상태 저장소 키: 진행 중인 사용자 세션 (FR-PWR-018).
 pub const SESSION_KEY: &str = "session";
 /// 앱 세션 확인 주기.
 pub const APP_CHECK: Duration = Duration::from_secs(10);
-/// 배터리 하한 확인 주기 (배터리 전원일 때만).
-pub const BATTERY_CHECK: Duration = Duration::from_secs(60);
+/// 배터리 표본 요청 주기 (FR-PWR-034): 평상시, 충전 감시 중, 배터리 화면이 보이는 동안.
+pub const BATTERY_IDLE: Duration = Duration::from_secs(60);
+pub const BATTERY_CHARGING: Duration = Duration::from_secs(30);
+pub const BATTERY_SCREEN: Duration = Duration::from_secs(5);
+/// 복구 장부 종류: 덮개 닫힘 모드.
+pub const LEDGER_LID: &str = "lid_awake";
+const DAY: Duration = Duration::from_secs(86_400);
 
 /// 전원 모듈 팩토리.
 #[derive(Debug, Default, Clone, Copy)]
@@ -123,7 +153,18 @@ fn commands() -> Vec<CommandSpec> {
             "health",
             "cycle",
         ]),
+        CommandSpec::new(view::INTENT, "icon.module.power")
+            .arg(ArgSpec::new("sheet", ArgKind::String))
+            .arg(ArgSpec::new("id", ArgKind::String).required())
+            .arg(ArgSpec::new("value", ArgKind::String))
+            .hidden(),
     ]
+}
+
+/// 배터리가 없는 기기에서 숨길 커맨드 (FR-PWR-036).
+pub fn battery_commands() -> Vec<String> {
+    let ids = commands().into_iter().map(|c| c.id.0);
+    ids.filter(|c| c.starts_with("power.charge.") || c.starts_with("power.battery.")).collect()
 }
 
 #[async_trait]
@@ -131,7 +172,7 @@ impl ModuleFactory for PowerModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.power");
         m.commands = commands();
-        m.signals = vec!["power.awake.active", "power.awake.display", "power.awake.closed-lid"];
+        m.signals = SIGNALS.to_vec();
         // 저장된 세션을 시작 시 복구해야 하므로 즉시 로드한다 (FR-PWR-018).
         // 요청이 없으면 타이머·어서션이 없어 유휴 비용은 0이다.
         m.load = LoadPolicy::Eager;
@@ -141,29 +182,68 @@ impl ModuleFactory for PowerModule {
     async fn start(&self, ctx: ModuleContext) -> Result<Arc<dyn ModuleInstance>, ModuleError> {
         let cfg = PowerConfig::from_toml(&ctx.config);
         let on_ac = ctx.blocking(|p| p.system_state.on_ac_power().ok().flatten()).await;
+        let sampler = ctx.env.sampler();
+        let first = sampler.read_once([Group::Battery].into()).await;
+        let battery = first.battery.as_ref().and_then(|b| b.as_ref().ok()).cloned();
+        let present = battery.as_ref().is_some_and(|b| b.present);
+        let bus = ctx.env.bus.clone();
+        bus.set(&format!("{SIGNAL_ABSENT}{MODULE_ID}"), json!(if present { Vec::new() } else { battery_commands() }));
+        let view = View {
+            battery,
+            ac: on_ac,
+            panel: bus.get("ui.panel.visible") == Some(json!(true)),
+            wanted: bus.get(SIGNAL_WANTED).is_some_and(|v| wants_battery(&v)),
+            ..Default::default()
+        };
         let inner = Arc::new(Inner {
             cfg: RwLock::new(cfg),
             clock: Clock::new(),
             st: tokio::sync::Mutex::new(Awake { on_ac, next_id: 1, ..Default::default() }),
+            ch: tokio::sync::Mutex::default(),
+            view: Mutex::new(view),
+            sampler,
+            sub: Mutex::new(None),
+            health_timer: Mutex::new(None),
             ctx,
         });
         let weak = Arc::downgrade(&inner);
-        let tasks = inner.ctx.tasks.clone();
+        let id = inner.sampler.subscribe(
+            inner.ctx.tasks.clone(),
+            inner.ctx.account.clone(),
+            Arc::new(move |b| {
+                if let Some(i) = weak.upgrade()
+                    && let Some(Ok(b)) = &b.battery
+                {
+                    i.view.lock().battery = Some(b.clone());
+                    let tasks = i.ctx.tasks.clone();
+                    tasks.spawn(async move { i.on_battery().await });
+                }
+            }),
+        );
+        *inner.sub.lock() = Some(id);
+        // OS 알림은 받은 순서대로 하나씩 처리한다.
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         inner.ctx.env.platform.system_state.watch(Box::new(move |ev| {
-            if let Some(i) = weak.upgrade() {
-                tasks.spawn(async move { i.on_system(ev).await });
-            }
+            let _ = tx.send(ev);
         }));
-        let mut bus = inner.ctx.env.bus.subscribe();
+        let weak = Arc::downgrade(&inner);
+        inner.ctx.tasks.spawn(async move {
+            while let Some(ev) = rx.recv().await {
+                let Some(i) = weak.upgrade() else { break };
+                i.on_system(ev).await;
+            }
+        });
+        let mut sub = bus.subscribe();
         let weak = Arc::downgrade(&inner);
         inner.ctx.tasks.spawn(async move {
             loop {
-                match bus.recv().await {
-                    Ok(x_core::bus::CoreEvent::Signal { id, value }) if id == "ui.panel.visible" => {
+                match sub.recv().await {
+                    Ok(x_core::bus::CoreEvent::Signal { id, value }) => {
+                        if ![SIGNAL_PANEL, SIGNAL_WANTED, SIGNAL_PRO].contains(&id.as_str()) {
+                            continue;
+                        }
                         let Some(i) = weak.upgrade() else { break };
-                        let mut st = i.st.lock().await;
-                        st.panel = value == json!(true);
-                        i.reconcile(&mut st).await;
+                        i.on_signal(&id, &value).await;
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                     _ => {}
@@ -171,6 +251,19 @@ impl ModuleFactory for PowerModule {
             }
         });
         inner.restore().await;
+        inner.publish_actions();
+        inner.load_charge().await;
+        let owes = !inner.ctx.env.ledger.entries(MODULE_ID).is_empty();
+        if inner.cfg.read().charge.enabled || owes {
+            // OS 도구를 부르므로 시작을 붙잡지 않는다.
+            let i = inner.clone();
+            inner.ctx.tasks.spawn(async move {
+                i.scan_tools().await;
+                i.tick_charge(true).await;
+            });
+        }
+        inner.note_health().await;
+        inner.arm_health();
         Ok(Arc::new(PowerInstance(inner)))
     }
 
@@ -178,6 +271,15 @@ impl ModuleFactory for PowerModule {
         // 어서션은 OS가 프로세스 종료 시 놓는다. 끄거나 지우는 경우에만 저장된 세션을 버린다.
         if matches!(reason, RecoveryReason::Disabled | RecoveryReason::Uninstall | RecoveryReason::SafeMode) {
             ctx.state.remove(MODULE_ID, SESSION_KEY);
+        }
+        if ctx.ledger.entries(MODULE_ID).iter().any(|e| e.kind == LEDGER_LID) {
+            ctx.platform.charge.set_lid_awake(false).map_err(|e| ModuleError::Other(e.to_string()))?;
+            ctx.ledger.clear(MODULE_ID, LEDGER_LID);
+        }
+        // 비정상 종료 뒤에는 곧 다시 떠서 정책을 이어 간다. 상한을 풀었다 다시 거는 쓰기를 만들지 않는다.
+        if reason != RecoveryReason::CrashRestart {
+            let r = tokio::task::spawn_blocking(move || charge::recover_limit(&ctx)).await;
+            r.map_err(|e| ModuleError::Other(e.to_string()))?.map_err(ModuleError::Other)?;
         }
         Ok(())
     }
@@ -230,34 +332,75 @@ struct Awake {
     assertion: Option<(AssertionId, AwakeKind, String)>,
     /// 만료 타이머와 그 마감.
     expiry: Option<(TimerId, i64)>,
-    /// 조건 확인 주기 타이머와 주기.
-    watch: Option<(TimerId, Duration)>,
+    /// 앱 세션 확인 타이머.
+    watch: Option<TimerId>,
+    /// 포인터 미세 이동 타이머와 주기 (FR-PWR-019).
+    nudge: Option<(TimerId, u64)>,
+    /// 덮개 닫힘 모드를 적용해 두었는가.
+    lid: bool,
     /// 남은 시간 글자를 갱신하는 타이머. 보이는 동안만 돈다 (§10).
     refresh: Option<TimerId>,
-    panel: bool,
     on_ac: Option<bool>,
     /// 배터리 하한 미만이라 규칙 소유 요청을 보류 중 (FR-PWR-006).
     battery_low: bool,
 }
 
+/// 화면과 수요 계산이 보는 최신 값. 짧게만 잡는다.
+#[derive(Default)]
+struct View {
+    battery: Option<BatteryState>,
+    ac: Option<bool>,
+    panel: bool,
+    displays_asleep: bool,
+    /// 규칙이 배터리 신호를 구독했다.
+    wanted: bool,
+    /// 배터리 하한을 지켜봐야 하는 세션이 있다.
+    session: bool,
+    charge: ChargeView,
+    open: Option<Open>,
+    draft: Draft,
+    health: Vec<HealthPoint>,
+    health_day: Option<i64>,
+}
+
+impl View {
+    fn on_ac(&self) -> bool {
+        self.ac.or(self.battery.as_ref().and_then(|b| b.on_ac)) == Some(true)
+    }
+    fn sheet_battery(&self) -> bool {
+        self.open == Some(Open::Battery)
+    }
+    fn status(&self) -> &'static str {
+        self.battery.as_ref().map_or("unknown", |b| policy::status(b, self.charge.limit()))
+    }
+}
+
+/// 잠금 순서: `ch`를 잡은 채 `st`를 잡을 수 있지만 거꾸로는 안 된다.
 struct Inner {
     ctx: ModuleContext,
     cfg: RwLock<PowerConfig>,
     clock: Clock,
     st: tokio::sync::Mutex<Awake>,
+    ch: tokio::sync::Mutex<Charge>,
+    view: Mutex<View>,
+    sampler: SharedSampler,
+    sub: Mutex<Option<SubscriptionId>>,
+    health_timer: Mutex<Option<TimerId>>,
 }
 
 struct PowerInstance(Arc<Inner>);
 
-fn charge_pending() -> CommandError {
-    let reason = LocalizedText::new("power.charge.pending");
+fn no_battery() -> CommandError {
     CommandError::Unavailable {
-        capability: Capability::Blocked {
-            reason: reason.clone(),
-            remedy: Remedy::InstallCompanion(Companion::PrivilegedHelper),
-        },
-        reason,
+        reason: LocalizedText::new("power.battery.none"),
+        capability: Capability::unsupported("power.battery.none"),
     }
+}
+
+fn wants_battery(v: &serde_json::Value) -> bool {
+    v.as_array().is_some_and(|a| {
+        a.iter().filter_map(|s| s.as_str()).any(|s| s.starts_with("power.charge.") || s.starts_with("power.battery."))
+    })
 }
 
 impl Inner {
@@ -294,7 +437,10 @@ impl Inner {
         let desired = if effective.is_empty() {
             None
         } else {
-            let kind = AwakeKind { system: true, display: effective.iter().any(|r| r.display), screensaver: false };
+            let display = effective.iter().any(|r| r.display);
+            // 화면 보호기는 디스플레이를 켜 두는 동안에만 뜻이 있다 (FR-PWR-010).
+            let screensaver = display && self.cfg.read().awake.prevent_screensaver;
+            let kind = AwakeKind { system: true, display, screensaver };
             let primary = effective.iter().find(|r| r.is_user()).copied().unwrap_or(effective[0]);
             let reason =
                 self.render(&LocalizedText::new("power.reason").arg("detail", self.render(&reason_detail(primary))));
@@ -323,6 +469,14 @@ impl Inner {
             }
         }
 
+        let cfg = self.cfg.read().awake.clone();
+        let want_lid = cfg.closed_lid_allowed
+            && (st.on_ac != Some(false) || cfg.closed_lid_on_battery)
+            && st.requests.values().any(|r| r.closed_lid && (r.is_user() || !st.battery_low));
+        if want_lid != st.lid {
+            self.set_lid(st, want_lid).await;
+        }
+
         // 만료 타이머: 가장 이른 마감 하나.
         let earliest = st.requests.values().filter_map(|r| r.deadline).min();
         if st.expiry.map(|(_, d)| d) != earliest {
@@ -337,28 +491,42 @@ impl Inner {
             }
         }
 
-        // 조건 확인 타이머: 앱 세션이 있으면 10초, 배터리 전원에서 하한이 있으면 60초. 없으면 끈다.
+        // 앱 세션이 있을 때만 앱 목록을 확인한다. 배터리 하한은 공유 샘플러의 표본으로 본다 (FR-PWR-033).
         let apps = st.requests.values().any(|r| !r.while_apps.is_empty());
-        let battery = st.on_ac != Some(true) && st.requests.values().any(|r| r.min_battery > 0);
-        let want = if apps {
-            Some(APP_CHECK)
-        } else if battery {
-            Some(BATTERY_CHECK)
-        } else {
-            None
-        };
-        if st.watch.map(|(_, p)| p) != want {
-            if let Some((t, _)) = st.watch.take() {
+        if apps != st.watch.is_some() {
+            if let Some(t) = st.watch.take() {
                 self.ctx.env.scheduler.cancel(t);
             }
-            if let Some(p) = want {
-                let f = self.timer_fn(|i| Box::pin(async move { i.check_conditions().await }));
-                let id = self.ctx.env.scheduler.every(p, Some(self.ctx.account.clone()), f);
-                st.watch = Some((id, p));
+            if apps {
+                let f = self.timer_fn(|i| {
+                    Box::pin(async move {
+                        let mut st = i.st.lock().await;
+                        i.check_apps(&mut st).await;
+                    })
+                });
+                st.watch = Some(self.ctx.env.scheduler.every(APP_CHECK, Some(self.ctx.account.clone()), f));
             }
         }
+        let nudge = (cfg.keep_active && st.assertion.is_some()).then_some(cfg.keep_active_s);
+        if st.nudge.map(|(_, p)| p) != nudge {
+            if let Some((t, _)) = st.nudge.take() {
+                self.ctx.env.scheduler.cancel(t);
+            }
+            if let Some(p) = nudge {
+                let f = self.timer_fn(|i| Box::pin(async move { i.keep_active().await }));
+                let period = Duration::from_secs(p);
+                st.nudge = Some((self.ctx.env.scheduler.every(period, Some(self.ctx.account.clone()), f), p));
+            }
+        }
+        let session = st.on_ac != Some(true) && st.requests.values().any(|r| r.min_battery > 0);
+        self.view.lock().session = session;
+        self.resample().await;
 
-        let ticking = st.expiry.is_some() && (st.panel || self.cfg.read().awake.show_remaining);
+        let shown = {
+            let v = self.view.lock();
+            !v.displays_asleep && (v.panel || cfg.show_remaining || v.open == Some(Open::Awake))
+        };
+        let ticking = st.expiry.is_some() && shown;
         if ticking != st.refresh.is_some() {
             if let Some(t) = st.refresh.take() {
                 self.ctx.env.scheduler.cancel(t);
@@ -366,8 +534,8 @@ impl Inner {
             if ticking {
                 let f = self.timer_fn(|i| {
                     Box::pin(async move {
-                        let st = i.st.lock().await;
-                        i.publish(&st, i.clock.now()).await;
+                        i.republish().await;
+                        i.redraw();
                     })
                 });
                 let period = Duration::from_secs(60);
@@ -380,28 +548,183 @@ impl Inner {
             Some(r) => self.ctx.env.state.set(MODULE_ID, SESSION_KEY, json!(r)),
             None => self.ctx.env.state.remove(MODULE_ID, SESSION_KEY),
         }
-        self.publish(st, now).await;
+        self.publish(st, now);
+        self.redraw();
+    }
+
+    async fn set_lid(&self, st: &mut Awake, on: bool) {
+        if on && let Err(e) = self.ctx.env.ledger.record(MODULE_ID, LEDGER_LID, json!(false)) {
+            tracing::warn!(error = %e, "덮개 설정의 원래 값을 적지 못해 바꾸지 않는다");
+            return;
+        }
+        match self.ctx.blocking(move |p| p.charge.set_lid_awake(on)).await {
+            Ok(()) => st.lid = on,
+            Err(e) => tracing::warn!(error = %e, "덮개 닫힘 모드를 바꾸지 못했다"),
+        }
+        if !st.lid {
+            self.ctx.env.ledger.clear(MODULE_ID, LEDGER_LID);
+        }
+    }
+
+    /// 사용자가 쉬고 있을 때만 포인터를 1픽셀 움직였다 되돌린다 (FR-PWR-019).
+    async fn keep_active(self: Arc<Self>) {
+        // 합성한 이동도 유휴 시간을 되돌리므로 간격의 절반을 기준으로 본다.
+        let quiet = self.cfg.read().awake.keep_active_s as f64 / 2.0;
+        let r = self
+            .ctx
+            .blocking(move |p| {
+                if p.system_state.idle_seconds()? < quiet {
+                    return Ok(());
+                }
+                p.system_state.nudge_pointer()
+            })
+            .await;
+        if let Err(e) = r {
+            tracing::debug!(error = %e, "포인터를 움직이지 못했다");
+        }
+    }
+
+    // ───────────── 배터리 표본 ─────────────
+
+    /// 공유 샘플러에 요청할 주기 (FR-PWR-034). 볼 이유가 없으면 요청하지 않는다.
+    fn demand(&self) -> Demand {
+        let enabled = self.cfg.read().charge.enabled;
+        let v = self.view.lock();
+        if !v.battery.as_ref().is_some_and(|b| b.present) {
+            return Demand::new();
+        }
+        let screen = !v.displays_asleep;
+        let managed = enabled && v.charge.cap.as_ref().is_some_and(|c| c.is_available());
+        [
+            (v.session || v.wanted || managed || (v.panel && screen)).then_some(BATTERY_IDLE),
+            (managed && v.on_ac()).then_some(BATTERY_CHARGING),
+            (v.sheet_battery() && screen).then_some(BATTERY_SCREEN),
+        ]
+        .into_iter()
+        .flatten()
+        .min()
+        .map(|p| (Group::Battery, p))
+        .into_iter()
+        .collect()
+    }
+
+    /// 수요를 맞춘다. 곧바로 읽은 표본은 다음 계산이 쓰도록 둔다.
+    async fn resample(&self) {
+        let Some(id) = *self.sub.lock() else { return };
+        if let Some(b) = self.sampler.set_demand(id, self.demand()).await
+            && let Some(Ok(b)) = &b.battery
+        {
+            self.view.lock().battery = Some(b.clone());
+        }
+    }
+
+    async fn on_battery(self: Arc<Self>) {
+        {
+            let mut st = self.st.lock().await;
+            self.check_battery(&mut st).await;
+        }
+        self.note_health().await;
+        self.tick_charge(false).await;
+    }
+
+    /// 하루 한 번 최대 용량과 사이클 수를 남긴다 (FR-PWR-035, Pro).
+    async fn note_health(&self) {
+        let day = self.clock.now().div_euclid(86_400);
+        let point = {
+            let v = self.view.lock();
+            let Some(b) = v.battery.as_ref().filter(|b| b.present) else { return };
+            let Some(percent) = b.health_percent.filter(|_| v.health_day != Some(day)) else { return };
+            HealthPoint { day, percent: f64::from(percent), cycles: b.cycle_count }
+        };
+        if !self.ctx.env.pro() {
+            return;
+        }
+        let db = self.ctx.env.state.clone();
+        let r = self.ctx.blocking(move |_| db.metrics().map(|m| m.add_health(point))).await;
+        match r {
+            Some(Err(e)) => tracing::warn!(error = %e, "배터리 건강을 기록하지 못했다"),
+            _ => self.view.lock().health_day = Some(day),
+        }
+    }
+
+    /// 계속 켜 두는 기기에서도 하루 한 번은 읽는다.
+    fn arm_health(self: &Arc<Self>) {
+        let want = self.ctx.env.pro() && self.view.lock().battery.as_ref().is_some_and(|b| b.present);
+        let mut t = self.health_timer.lock();
+        if want == t.is_some() {
+            return;
+        }
+        if let Some(id) = t.take() {
+            self.ctx.env.scheduler.cancel(id);
+        }
+        if want {
+            let f = self.timer_fn(|i| {
+                Box::pin(async move {
+                    let b = i.sampler.read_once([Group::Battery].into()).await;
+                    if let Some(Ok(b)) = &b.battery {
+                        i.view.lock().battery = Some(b.clone());
+                    }
+                    i.note_health().await;
+                })
+            });
+            *t = Some(self.ctx.env.scheduler.every(DAY, Some(self.ctx.account.clone()), f));
+        }
+    }
+
+    async fn on_signal(self: &Arc<Self>, id: &str, value: &serde_json::Value) {
+        match id {
+            SIGNAL_PANEL => {
+                let open = *value == json!(true);
+                self.view.lock().panel = open;
+                if !open {
+                    // 패널 안에 펼친 시트도 함께 닫힌다.
+                    self.close_sheet(None);
+                }
+                let mut st = self.st.lock().await;
+                self.reconcile(&mut st).await;
+            }
+            SIGNAL_WANTED => {
+                self.view.lock().wanted = wants_battery(value);
+                self.tick_charge(false).await;
+            }
+            _ => {
+                self.arm_health();
+                self.note_health().await;
+                self.tick_charge(false).await;
+            }
+        }
+    }
+
+    pub(crate) async fn republish(&self) {
+        let st = self.st.lock().await;
+        self.publish(&st, self.clock.now());
     }
 
     /// 신호, 패널 타일, 상태 항목 (FR-PWR-016, §9).
-    async fn publish(&self, st: &Awake, now: i64) {
+    fn publish(&self, st: &Awake, now: i64) {
         let bus = &self.ctx.env.bus;
         let active = st.assertion.is_some();
         bus.set("power.awake.active", json!(active));
         bus.set("power.awake.display", json!(st.assertion.as_ref().is_some_and(|(_, k, _)| k.display)));
-        bus.set("power.awake.closed-lid", json!(false));
+        bus.set("power.awake.closed-lid", json!(st.lid));
+        self.publish_charge();
 
         let user = st.requests.values().find(|r| r.is_user());
-        let subtitle = match (user, st.requests.values().next()) {
+        let main = match (user, st.requests.values().next()) {
             (Some(u), _) => describe(u, now),
             (None, Some(r)) if active => describe(r, now),
             (None, Some(_)) => LocalizedText::new("power.awake.held"),
             (None, None) => LocalizedText::new("power.awake.off_state"),
         };
+        // 종류·남은 시간 뒤에 나머지 종료 조건을 붙인다.
+        let shown = user.or_else(|| st.requests.values().next()).filter(|_| active);
+        let mut parts = vec![self.render(&main)];
+        parts.extend(shown.map(|r| conditions(r, now)).unwrap_or_default().iter().map(|t| self.render(t)));
+        let subtitle = parts.join(" · ");
         let mut tiles = vec![TileVm {
             id: "power.awake".into(),
             title: self.render(&LocalizedText::new("power.tile.awake")),
-            subtitle: self.render(&subtitle),
+            subtitle: subtitle.clone(),
             icon: if active { "icon.power.awake".into() } else { "icon.power.awake-off".into() },
             state: if active { TileState::On } else { TileState::Off },
             command: "power.awake.toggle".into(),
@@ -409,20 +732,7 @@ impl Inner {
             cols: 2,
             rows: 1,
         }];
-        let battery = self.ctx.blocking(|p| p.battery.read().ok()).await;
-        if let Some(b) = battery.filter(|b| b.present) {
-            tiles.push(TileVm {
-                id: "power.battery".into(),
-                title: self.render(&LocalizedText::new("power.tile.battery")),
-                subtitle: self.render(&battery_summary(&b)),
-                icon: "icon.power.battery".into(),
-                state: TileState::On,
-                command: "power.battery.show".into(),
-                args_json: String::new(),
-                cols: 1,
-                rows: 1,
-            });
-        }
+        tiles.extend(self.battery_tile());
         bus.set("ui.tiles.power", serde_json::to_value(&tiles).unwrap_or_default());
 
         let mut items = Vec::new();
@@ -440,7 +750,7 @@ impl Inner {
                 fraction: None,
                 series: Vec::new(),
                 level: Level::Normal,
-                tooltip: self.render(&LocalizedText::new("power.status.tooltip").arg("detail", self.render(&subtitle))),
+                tooltip: self.render(&LocalizedText::new("power.status.tooltip").arg("detail", subtitle)),
                 command: "power.awake.toggle".into(),
                 args_json: String::new(),
             });
@@ -448,16 +758,34 @@ impl Inner {
         bus.set("ui.status.power", serde_json::to_value(&items).unwrap_or_default());
     }
 
-    fn hud(&self, reason: &EndReason) {
+    pub(crate) fn hud_text(&self, kind: HudKind, icon: &str, text: String) {
         self.ctx.env.shell.hud(HudVm {
-            kind: HudKind::Info,
-            icon: "icon.power.awake-off".into(),
-            text: self.render(&reason.text()),
+            kind,
+            icon: icon.into(),
+            text,
             action: None,
             secondary: None,
             duration_ms: 4000,
             progress: None,
         });
+    }
+
+    /// 끝난 사유를 알린다. 화면이 꺼져 있었으면 나중에 볼 수 있게 알림 센터로 보낸다 (FR-PWR-017).
+    async fn announce(&self, reason: &EndReason) {
+        let text = self.render(&reason.text());
+        if self.view.lock().displays_asleep {
+            let n = Notification {
+                id: "power.awake.ended".into(),
+                title: self.render(&LocalizedText::new("power.tile.awake")),
+                body: text.clone(),
+                command: String::new(),
+                args_json: String::new(),
+            };
+            if self.ctx.blocking(move |p| p.notifications.post(&n)).await.is_ok() {
+                return;
+            }
+        }
+        self.hud_text(HudKind::Info, "icon.power.awake-off", text);
     }
 
     /// 요청을 끝낸다. 사유가 있으면 알린다 (FR-PWR-017).
@@ -471,7 +799,7 @@ impl Inner {
         }
         self.reconcile(st).await;
         if let Some(r) = reason {
-            self.hud(&r);
+            self.announce(&r).await;
         }
     }
 
@@ -505,12 +833,6 @@ impl Inner {
         }
     }
 
-    async fn check_conditions(self: Arc<Self>) {
-        let mut st = self.st.lock().await;
-        self.check_apps(&mut st).await;
-        self.check_battery(&mut st).await;
-    }
-
     async fn check_apps(self: &Arc<Self>, st: &mut Awake) {
         if !st.requests.values().any(|r| !r.while_apps.is_empty()) {
             return;
@@ -529,9 +851,7 @@ impl Inner {
     }
 
     async fn check_battery(self: &Arc<Self>, st: &mut Awake) {
-        let Some(b) = self.ctx.blocking(|p| p.battery.read().ok()).await else {
-            return;
-        };
+        let Some(b) = self.view.lock().battery.clone() else { return };
         let on_battery = st.on_ac == Some(false) || (st.on_ac.is_none() && b.on_ac == Some(false));
         let pct = match b.percent {
             Some(p) if b.present && on_battery => p,
@@ -555,32 +875,58 @@ impl Inner {
         }
     }
 
-    async fn on_system(self: Arc<Self>, ev: SystemEvent) {
-        let mut st = self.st.lock().await;
+    async fn on_system(self: &Arc<Self>, ev: SystemEvent) {
         let cfg = self.cfg.read().awake.clone();
         match ev {
             SystemEvent::PowerSourceChanged { on_ac } => {
-                st.on_ac = Some(on_ac);
-                if !on_ac {
-                    let unplugged: Vec<u64> = st.requests.values().filter(|r| r.while_charging).map(|r| r.id).collect();
-                    self.end(&mut st, &unplugged, Some(EndReason::Unplugged)).await;
-                    if cfg.end_on_battery {
-                        let all: Vec<u64> = st.requests.keys().copied().collect();
-                        self.end(&mut st, &all, Some(EndReason::OnBattery)).await;
+                {
+                    let mut v = self.view.lock();
+                    v.ac = Some(on_ac);
+                    if let Some(b) = v.battery.as_mut() {
+                        b.on_ac = Some(on_ac);
+                        b.charging = if on_ac { b.charging } else { Some(false) };
                     }
                 }
-                self.check_battery(&mut st).await;
-                self.reconcile(&mut st).await;
+                {
+                    let mut st = self.st.lock().await;
+                    st.on_ac = Some(on_ac);
+                    if !on_ac {
+                        let unplugged: Vec<u64> =
+                            st.requests.values().filter(|r| r.while_charging).map(|r| r.id).collect();
+                        self.end(&mut st, &unplugged, Some(EndReason::Unplugged)).await;
+                        if cfg.end_on_battery {
+                            let all: Vec<u64> = st.requests.keys().copied().collect();
+                            self.end(&mut st, &all, Some(EndReason::OnBattery)).await;
+                        }
+                    }
+                    self.check_battery(&mut st).await;
+                    self.reconcile(&mut st).await;
+                }
+                self.tick_charge(true).await;
+                // 주기를 기다리지 않고 새 충·방전 값을 받는다 (FR-PWR-034).
+                self.sampler.refresh(Group::Battery).await;
             }
             SystemEvent::LidChanged { closed: true } if cfg.end_on_lid_close => {
-                // 덮개 닫힘 모드는 M1에 없으므로 모든 요청이 대상이다 (FR-PWR-008).
-                let all: Vec<u64> = st.requests.keys().copied().collect();
-                self.end(&mut st, &all, Some(EndReason::LidClosed)).await;
+                let mut st = self.st.lock().await;
+                let lid = st.lid;
+                let ids: Vec<u64> = st.requests.values().filter(|r| !(lid && r.closed_lid)).map(|r| r.id).collect();
+                self.end(&mut st, &ids, Some(EndReason::LidClosed)).await;
             }
+            SystemEvent::DisplaysAsleep(v) => {
+                self.view.lock().displays_asleep = v;
+                let mut st = self.st.lock().await;
+                self.reconcile(&mut st).await;
+            }
+            SystemEvent::WillSleep => self.before_sleep().await,
             SystemEvent::DidWake => {
-                self.recheck_deadlines(&mut st).await;
-                self.check_apps(&mut st).await;
-                self.check_battery(&mut st).await;
+                {
+                    let mut st = self.st.lock().await;
+                    self.recheck_deadlines(&mut st).await;
+                    self.check_apps(&mut st).await;
+                    self.check_battery(&mut st).await;
+                }
+                self.sampler.refresh(Group::Battery).await;
+                self.tick_charge(true).await;
             }
             _ => {}
         }
@@ -642,13 +988,20 @@ impl Inner {
         if while_charging && st.on_ac == Some(false) {
             return Err(CommandError::failed("power.awake.not_charging"));
         }
-        if inv.bool_arg("closed-lid") == Some(true) {
-            // 덮개 닫힘 모드는 헬퍼가 필요하다. 그 옵션 없이 시작하고 결과에 적는다 (§5).
-            notes.push(LocalizedText::new(if cfg.closed_lid_allowed {
-                "power.awake.closed_lid_unavailable"
+        let mut closed_lid = inv.bool_arg("closed-lid") == Some(true);
+        if closed_lid {
+            // 쓸 수 없으면 그 옵션 없이 시작하고 결과에 적는다 (§5).
+            let note = if !cfg.closed_lid_allowed {
+                Some(LocalizedText::new("power.awake.closed_lid_not_allowed"))
             } else {
-                "power.awake.closed_lid_not_allowed"
-            }));
+                match self.ctx.blocking(|p| p.charge.lid_capabilities()).await {
+                    Capability::Available(()) => None,
+                    Capability::Blocked { .. } => Some(LocalizedText::new("power.awake.closed_lid_unavailable")),
+                    Capability::Unsupported { reason } => Some(reason),
+                }
+            };
+            closed_lid = note.is_none();
+            notes.extend(note);
         }
         let min_battery = inv.i64_arg("min-battery").map(|v| v.clamp(0, 100) as u8).unwrap_or(cfg.end_below_battery);
         Ok(Request {
@@ -661,6 +1014,7 @@ impl Inner {
             while_charging,
             display: inv.bool_arg("display").unwrap_or(!cfg.allow_display_sleep),
             min_battery,
+            closed_lid,
         })
     }
 
@@ -696,7 +1050,7 @@ impl Inner {
         let result = json!({
             "deadline": req.deadline,
             "display": req.display,
-            "closed_lid": false,
+            "closed_lid": req.closed_lid,
             "notes": notes.iter().map(|n| n.key.clone()).collect::<Vec<_>>(),
         });
         let id = self.insert(&mut st, req).await;
@@ -784,17 +1138,27 @@ impl Inner {
         Ok(Done::ok().result(json!({ "deadline": new_deadline })).feedback(fb).undo(undo))
     }
 
-    async fn battery_cmd(self: &Arc<Self>) -> CmdResult {
-        let b = self.ctx.blocking(|p| p.battery.read()).await?;
-        if !b.present {
-            return Err(CommandError::Unavailable {
-                reason: LocalizedText::new("power.battery.none"),
-                capability: Capability::unsupported("power.battery.none"),
-            });
-        }
+    async fn battery_cmd(self: &Arc<Self>, inv: &Invocation) -> CmdResult {
+        let batch = self.sampler.read_once([Group::Battery].into()).await;
+        let b = match batch.battery.clone() {
+            Some(Ok(b)) if b.present => b,
+            Some(Err(e)) => return Err(e.into()),
+            _ => return Err(no_battery()),
+        };
+        self.view.lock().battery = Some(b.clone());
+        let done = if inv.origin.is_user_surface() {
+            self.open_sheet(Open::Battery).await;
+            Done::ok()
+        } else {
+            Done::ok().feedback(Feedback::info("icon.power.battery", self.battery_summary()))
+        };
         let mut v = serde_json::to_value(&b).unwrap_or_default();
-        v["status"] = json!(battery_status(&b));
-        Ok(Done::ok().result(v).feedback(Feedback::info("icon.power.battery", battery_summary(&b))))
+        {
+            let view = self.view.lock();
+            v["status"] = json!(view.status());
+            v["limit"] = json!(view.charge.limit());
+        }
+        Ok(done.result(v))
     }
 
     /// 저장된 사용자 세션을 남은 조건 그대로 복구한다 (FR-PWR-018).
@@ -831,8 +1195,15 @@ impl Inner {
         if let Some((t, _)) = st.expiry.take() {
             self.ctx.env.scheduler.cancel(t);
         }
-        if let Some((t, _)) = st.watch.take() {
+        let timers = [st.watch.take(), st.nudge.take().map(|n| n.0), self.health_timer.lock().take()];
+        for t in timers.into_iter().flatten() {
             self.ctx.env.scheduler.cancel(t);
+        }
+        if let Some(id) = self.sub.lock().take() {
+            self.sampler.unsubscribe(id);
+        }
+        if st.lid {
+            self.set_lid(&mut st, false).await;
         }
         if let Some(t) = st.refresh.take() {
             self.ctx.env.scheduler.cancel(t);
@@ -845,24 +1216,13 @@ impl Inner {
         // 모듈이 내려간 뒤 메뉴바와 규칙이 "깨어 있음"으로 남지 않게 한다.
         let bus = &self.ctx.env.bus;
         bus.set("power.awake.active", json!(false));
+        bus.set("power.awake.closed-lid", json!(false));
         bus.set("ui.status.power", json!([]));
         bus.set("ui.tiles.power", json!([]));
+        drop(st);
+        self.stop_charge().await;
+        self.close_sheet(None);
     }
-}
-
-fn battery_status(b: &BatteryState) -> &'static str {
-    match (b.charging, b.on_ac, b.percent) {
-        (Some(true), _, _) => "charging",
-        (_, Some(true), Some(p)) if p >= 99.5 => "full",
-        (_, Some(true), _) => "ac",
-        (_, Some(false), _) => "discharging",
-        _ => "unknown",
-    }
-}
-
-fn battery_summary(b: &BatteryState) -> LocalizedText {
-    let pct = b.percent.map(|p| format!("{}", p.round() as i64)).unwrap_or_else(|| "—".into());
-    LocalizedText::new(format!("power.battery.summary.{}", battery_status(b))).arg("percent", pct)
 }
 
 /// 아주 작은 박스 퓨처 별칭 (외부 크레이트 없이).
@@ -880,16 +1240,30 @@ impl ModuleInstance for PowerInstance {
             "power.awake.start" => i.start_cmd(&inv).await,
             "power.awake.stop" => i.stop_cmd().await,
             "power.awake.extend" => i.extend_cmd(&inv).await,
-            "power.battery.show" => i.battery_cmd().await,
-            c if c.starts_with("power.charge.") => Err(charge_pending()),
+            "power.battery.show" => i.battery_cmd(&inv).await,
+            view::INTENT => i.intent(&inv).await,
+            "power.charge.set-limit" => i.set_limit_cmd(&inv).await,
+            "power.charge.top-up" => i.top_up_cmd().await,
+            "power.charge.resume-limit" => i.resume_cmd().await,
+            "power.charge.restore-default" => i.restore_cmd().await,
+            // 어느 macOS에서도 만들지 않는다 (ADR-012).
+            "power.charge.discharge" | "power.charge.calibrate" => Err(CommandError::Unavailable {
+                reason: LocalizedText::new("power.charge.no_discharge"),
+                capability: Capability::unsupported("power.charge.no_discharge"),
+            }),
             c => Err(CommandError::UnknownCommand(c.to_string())),
         }
     }
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {
         *self.0.cfg.write() = PowerConfig::from_toml(config);
-        let mut st = self.0.st.lock().await;
-        self.0.reconcile(&mut st).await;
+        {
+            let mut st = self.0.st.lock().await;
+            self.0.reconcile(&mut st).await;
+        }
+        self.0.publish_actions();
+        self.0.scan_tools().await;
+        self.0.tick_charge(true).await;
         Ok(())
     }
 
@@ -903,7 +1277,7 @@ impl ModuleInstance for PowerInstance {
                 "requests": st.requests.len(),
                 "user_session": st.requests.values().any(|r| r.is_user()),
                 "assertion": st.assertion.is_some(),
-                "timers": st.expiry.is_some() as u8 + st.watch.is_some() as u8,
+                "timers": st.expiry.is_some() as u8 + st.watch.is_some() as u8 + st.nudge.is_some() as u8,
             }),
             Err(_) => json!({ "busy": true }),
         }

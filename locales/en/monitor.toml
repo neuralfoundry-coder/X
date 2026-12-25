@@ -121,10 +121,12 @@ title = "Show Processes"
 desc = "Show top processes by CPU or memory"
 
 [cmd."monitor.process.quit"]
+confirm = "Quit {process}? Unsaved work may be lost"
 title = "Quit Process"
 desc = "Ask a process to quit. Unsaved work may be lost"
 
 [cmd."monitor.process.force-quit"]
+confirm = "Force quit {process}? Unsaved work may be lost"
 title = "Force Quit Process"
 desc = "End a process immediately. Unsaved work may be lost"
 
@@ -137,6 +139,7 @@ title = "Export History"
 desc = "Save history as CSV or JSON"
 
 [cmd."monitor.history.clear"]
+confirm = "Delete all recorded metrics? This cannot be undone"
 title = "Clear History"
 desc = "Delete all stored metric history"
 

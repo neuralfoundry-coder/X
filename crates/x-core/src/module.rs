@@ -160,6 +160,8 @@ pub struct ModuleEnv {
 
 /// 라이선스 상태 신호 (불리언).
 pub const SIGNAL_PRO: &str = "core.license.pro";
+/// 이 기기에 하드웨어가 없어 숨길 커맨드 ID 목록. 뒤에 모듈 ID를 붙인다 (FR-PWR-036).
+pub const SIGNAL_ABSENT: &str = "command.absent.";
 
 impl ModuleEnv {
     /// 공유 샘플러 (FR-MON-020). 지표가 필요한 모듈은 PAL을 직접 읽지 말고 이것을 구독한다.

@@ -27,6 +27,7 @@ use x_config::{ConfigStore, Dirs};
 use x_core::accounting::Accounting;
 use x_core::bus::{CoreEvent, SignalBus};
 use x_core::manager::{InputService, ModuleManager};
+use x_core::module::SIGNAL_ABSENT;
 use x_core::scheduler::Scheduler;
 use x_core::*;
 use x_i18n::{Catalog, Lang, LocalizedText};
@@ -121,7 +122,10 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("window.gap", (0.0, 64.0)),
         ("window.gap_outer", (0.0, 64.0)),
         ("power.awake.end_below_battery", (0.0, 100.0)),
-        ("power.charge.limit", (80.0, 100.0)),
+        ("power.charge.limit", (50.0, 100.0)),
+        ("power.charge.overshoot_margin", (2.0, 10.0)),
+        ("power.charge.heat.pause_above", (35.0, 45.0)),
+        ("power.charge.heat.resume_margin", (1.0, 10.0)),
         ("input.safety.trip_count", (2.0, 10.0)),
         ("input.safety.trip_window_s", (10.0, 600.0)),
         ("input.default.pointer.speed", (0.0, 1.0)),
@@ -189,6 +193,7 @@ impl Agent {
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
+                    "power.charge.schedule",
                 ]),
         );
         config.reload();
@@ -371,6 +376,7 @@ impl Agent {
                 self.input.set_active_app(&w.app_id);
             }
         }
+        self.watch_os_events();
         self.apply_core_settings();
         self.apply_user_commands();
         self.apply_keymap();
@@ -387,6 +393,12 @@ impl Agent {
             }),
         );
         self.manager.start_eager().await;
+        // 커맨드로 켠 위젯·알림은 설정이 아니라 상태에 있어 로드 조건이 보지 못한다 (specs/05 로드 방식).
+        if x_core::store::StateStore::get(self.db.as_ref(), "monitor", "overlay").is_some()
+            && self.manager.is_available("monitor")
+        {
+            let _ = self.manager.ensure_loaded("monitor").await;
+        }
         // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
         let m = self.manager.clone();
         self.handle.spawn(async move {
@@ -573,6 +585,32 @@ impl Agent {
         self.db.purge_older_than(days as u32);
     }
 
+    /// 알림 클릭과 저전력 모드. 어느 모듈에도 속하지 않는다.
+    fn watch_os_events(self: &Arc<Self>) {
+        let p = &self.manager.env().platform;
+        let me = Arc::downgrade(self);
+        p.notifications.watch(Box::new(move |click| {
+            let Some(a) = me.upgrade().filter(|_| !click.command.is_empty()) else { return };
+            let args = serde_json::from_str(&click.args_json).unwrap_or_else(|_| serde_json::json!({}));
+            let h = a.handle.clone();
+            h.spawn(async move {
+                let _ = a.invoke_async(&click.command, args, Origin::Panel, false).await;
+            });
+        }));
+        let me = Arc::downgrade(self);
+        p.system_state.watch(Box::new(move |ev| {
+            let hint = match ev {
+                x_pal::SystemEvent::LowPowerMode(true) => x_core::PowerHint::LowPower,
+                x_pal::SystemEvent::LowPowerMode(false) => x_core::PowerHint::Normal,
+                _ => return,
+            };
+            if let Some(a) = me.upgrade() {
+                let h = a.handle.clone();
+                h.spawn(async move { a.manager.power_hint(hint).await });
+            }
+        }));
+    }
+
     fn watch_bus(self: &Arc<Self>) {
         let mut rx = self.manager.env().bus.subscribe();
         let me = Arc::downgrade(self);
@@ -589,6 +627,20 @@ impl Agent {
                         a.status.publish(&a)
                     }
                     CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
+                    CoreEvent::Signal { id, value } if id.starts_with(SIGNAL_ABSENT) => {
+                        let ids: Vec<String> = serde_json::from_value(value).unwrap_or_default();
+                        let ids = ids.into_iter().map(x_core::CommandId::new).collect();
+                        a.dispatcher.set_absent(id.trim_start_matches(SIGNAL_ABSENT), ids);
+                    }
+                    // 규칙이 쓰는 신호를 내는 모듈은 떠 있어야 한다.
+                    CoreEvent::Signal { id, value } if id == "context.signals.wanted" => {
+                        let ids: Vec<String> = serde_json::from_value(value).unwrap_or_default();
+                        for m in ["monitor", "power"] {
+                            if ids.iter().any(|i| i.split('.').next() == Some(m)) && a.manager.is_available(m) {
+                                let _ = a.manager.ensure_loaded(m).await;
+                            }
+                        }
+                    }
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);

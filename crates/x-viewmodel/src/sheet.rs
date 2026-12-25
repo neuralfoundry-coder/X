@@ -169,3 +169,22 @@ pub struct RunnerVm {
 }
 
 pub const RUNNER_KIND: &str = "runner";
+
+/// 상태 항목의 보조 클릭 메뉴와 패널 타일 아래 빠른 선택. 경로 이름은 `actions`.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionsVm {
+    /// 상태 항목 ID 또는 타일 ID.
+    pub target: String,
+    pub items: Vec<ActionVm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionVm {
+    pub label: String,
+    pub command: String,
+    /// 커맨드 인자(JSON 객체). 비어 있으면 인자 없음.
+    pub args_json: String,
+    pub selected: bool,
+}
+
+pub const ACTIONS_KIND: &str = "actions";

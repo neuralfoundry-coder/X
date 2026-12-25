@@ -2638,6 +2638,7 @@ dependencies = [
  "async-trait",
  "chrono",
  "parking_lot",
+ "proptest",
  "serde",
  "serde_json",
  "tokio",
@@ -2647,6 +2648,7 @@ dependencies = [
  "x-i18n",
  "x-pal",
  "x-pal-fake",
+ "x-store",
  "x-viewmodel",
 ]
 

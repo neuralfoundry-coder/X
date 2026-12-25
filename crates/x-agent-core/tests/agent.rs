@@ -673,3 +673,52 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
     a.shutdown();
 }
+
+/// FR-PWR-036: 배터리가 없는 기기에서는 충전·배터리 커맨드가 목록에 없고 잠자기 방지는 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_pwr_036_battery_commands_are_not_listed_without_a_battery() {
+    for present in [true, false] {
+        let fake = Fake::new(Profile::Macos);
+        fake.with(|w| w.battery.present = present);
+        let (a, _) = start(&fake, &format!("nobattery-{present}")).await;
+        settle().await;
+        let listed =
+            |id: &str| a.dispatcher().registry().visible(x_pal::OsKind::Macos).any(|e| e.spec.id.as_str() == id);
+        assert_eq!(listed("power.battery.show"), present);
+        assert_eq!(listed("power.charge.set-limit"), present);
+        assert!(listed("power.awake.toggle"));
+        assert!(!listed("power.charge.discharge"), "macOS 등급 X");
+        a.shutdown();
+    }
+}
+
+/// FR-MON-062: 알림을 누르면 담긴 커맨드가 실행된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_062_notification_click_runs_its_command() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "notify").await;
+    let mut n = x_pal::Notification { id: "t".into(), command: "power.awake.toggle".into(), ..Default::default() };
+    fake.platform().notifications.post(&n).unwrap();
+    fake.click_last_notification();
+    settle().await;
+    assert_eq!(fake.active_assertions().len(), 1);
+    n.command.clear();
+    fake.platform().notifications.post(&n).unwrap();
+    fake.click_last_notification();
+    settle().await;
+    assert_eq!(fake.active_assertions().len(), 1, "커맨드가 없으면 아무 일도 없다");
+    a.shutdown();
+}
+
+/// FR-MON-072: 확인 문구가 무엇을 끝낼지 말한다. 확인 전에는 아무것도 끝내지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_names_the_process() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "confirm").await;
+    let args = serde_json::json!({ "process": "sample" });
+    assert!(a.invoke_async("monitor.process.quit", args, Origin::Palette, false).await.is_err());
+    let hud = rec.huds.lock().last().unwrap().clone();
+    assert!(hud.text.starts_with("sample"), "{}", hud.text);
+    assert!(hud.action.unwrap().args_json.contains("__confirmed"));
+    a.shutdown();
+}

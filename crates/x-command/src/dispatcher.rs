@@ -151,6 +151,10 @@ impl Dispatcher {
         self.registry.read()
     }
 
+    pub fn set_absent(&self, module: &str, ids: Vec<CommandId>) {
+        self.registry.write().set_absent(module, ids);
+    }
+
     pub fn manager(&self) -> &Arc<ModuleManager> {
         &self.manager
     }

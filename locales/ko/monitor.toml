@@ -121,10 +121,12 @@ title = "프로세스 목록 보기"
 desc = "CPU 또는 메모리 기준 상위 프로세스를 보입니다"
 
 [cmd."monitor.process.quit"]
+confirm = "{process}을(를) 종료할까요? 저장하지 않은 작업을 잃을 수 있습니다"
 title = "프로세스 종료 요청"
 desc = "프로세스에 종료를 요청합니다. 저장하지 않은 작업을 잃을 수 있습니다"
 
 [cmd."monitor.process.force-quit"]
+confirm = "{process}을(를) 강제로 종료할까요? 저장하지 않은 작업을 잃을 수 있습니다"
 title = "프로세스 강제 종료"
 desc = "프로세스를 즉시 끝냅니다. 저장하지 않은 작업을 잃을 수 있습니다"
 
@@ -137,6 +139,7 @@ title = "기록 내보내기"
 desc = "기록을 CSV 또는 JSON으로 저장합니다"
 
 [cmd."monitor.history.clear"]
+confirm = "저장한 지표 기록을 모두 지울까요? 되돌릴 수 없습니다"
 title = "기록 모두 지우기"
 desc = "저장한 지표 기록을 모두 지웁니다"
 

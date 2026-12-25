@@ -48,8 +48,10 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "input.default.scroll.easing" => &["expo-out", "linear"],
         "input.default.pointer.acceleration" => &["system", "on", "off"],
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
-        "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
+        "monitor.panel_interval" => &["1s", "2s"],
+        "monitor.runner.character" => &["default", "tumble", "hopper", "orbit"],
+        "monitor.runner.source" => &["cpu", "gpu", "memory"],
         k if k.starts_with("monitor.widgets.") && k.ends_with(".style") => &["text", "bar", "sparkline"],
         _ => return None,
     })

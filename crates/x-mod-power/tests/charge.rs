@@ -1,0 +1,531 @@
+//! 충전 정책 (specs/06 §4.3–4.5). 가짜 백엔드에만 쓴다.
+#![allow(clippy::result_large_err)]
+mod common;
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+use x_core::metrics::HealthPoint;
+use x_core::sampler::Group;
+use x_core::store::{Ledger, MemoryStore, StateStore};
+use x_core::{
+    ArgValue, CmdResult, CommandError, Invocation, ModuleFactory, ModuleInstance, Origin, RecoveryContext,
+    RecoveryReason,
+};
+use x_mod_power::{CHARGE_KEY, CONSENT_KEY, LEDGER_LIMIT, PowerModule};
+use x_pal::{AppEntry, Capability, PalError, SystemEvent};
+use x_pal_fake::{Fake, Profile};
+
+const ON: &str = "[charge]\nenabled = true\n";
+type Module = Arc<dyn ModuleInstance>;
+
+struct Rig {
+    fake: Fake,
+    m: Module,
+    te: common::TestEnv,
+}
+
+/// 어댑터에 꽂힌 채 70%에서 충전 중인 기기.
+fn plugged(percent: f32, limit: u8) -> Fake {
+    let fake = Fake::new(Profile::Macos);
+    fake.enable_charge(limit);
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.on_ac = Some(true);
+        w.battery.charging = Some(true);
+        w.battery.percent = Some(percent);
+        w.battery.temperature_c = Some(30.0);
+    });
+    fake
+}
+
+async fn boot(fake: Fake, cfg: &str, store: Option<Arc<MemoryStore>>, pro: bool) -> Rig {
+    let te = common::env(fake.platform(), store);
+    te.env.bus.set("core.license.pro", json!(pro));
+    let m = PowerModule.start(common::ctx("power", &te.env, toml::from_str(cfg).unwrap())).await.unwrap();
+    settle().await;
+    Rig { fake, m, te }
+}
+
+async fn settle() {
+    for _ in 0..5 {
+        for _ in 0..50 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+}
+
+impl Rig {
+    async fn run(&self, id: &str, origin: Origin) -> CmdResult {
+        let r = self.m.handle(Invocation::new(id, origin)).await;
+        settle().await;
+        r
+    }
+    async fn limit(&self, v: i64, origin: Origin) -> CmdResult {
+        let r =
+            self.m.handle(Invocation::new("power.charge.set-limit", origin).with_arg("limit", ArgValue::Int(v))).await;
+        settle().await;
+        r
+    }
+    async fn wait(&self, s: u64) {
+        tokio::time::sleep(Duration::from_secs(s)).await;
+        settle().await;
+    }
+    async fn plug(&self, on: bool) {
+        self.fake.with(|w| {
+            w.on_ac = Some(on);
+            w.battery.on_ac = Some(on);
+            w.battery.charging = Some(on);
+        });
+        self.fake.emit_system(SystemEvent::PowerSourceChanged { on_ac: on });
+        settle().await;
+    }
+    fn os(&self) -> u8 {
+        self.fake.with(|w| w.charge.limit.unwrap())
+    }
+    fn writes(&self) -> Vec<u8> {
+        self.fake.with(|w| w.charge.writes.clone())
+    }
+    fn percent(&self, p: f32) {
+        self.fake.with(|w| w.battery.percent = Some(p));
+    }
+    fn signal(&self, id: &str) -> Value {
+        self.te.env.bus.get(id).unwrap_or(Value::Null)
+    }
+    fn titles(&self) -> Vec<String> {
+        self.fake.notifications().into_iter().map(|n| n.title).collect()
+    }
+    async fn row(&self, id: &str) -> Option<Value> {
+        self.run("power.battery.show", Origin::Panel).await.unwrap();
+        let vm = self.te.sink.last("sheet").unwrap();
+        let rows = vm["sections"].as_array().unwrap().iter().flat_map(|s| s["rows"].as_array().unwrap());
+        rows.clone().find(|r| r["id"] == id).cloned()
+    }
+}
+
+fn key(r: CmdResult) -> String {
+    match r {
+        Err(CommandError::Failed { reason }) | Err(CommandError::Unavailable { reason, .. }) => reason.key,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// FR-PWR-040: 꺼져 있으면 무엇을 해도 쓰지 않는다. 켜면 원래 값을 적고 쓰고, 끄면 되돌린다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_040_off_means_read_only() {
+    let r = boot(plugged(70.0, 100), "", None, true).await;
+    assert_eq!(key(r.limit(85, Origin::Palette).await), "power.charge.disabled");
+    assert_eq!(key(r.run("power.charge.top-up", Origin::Panel).await), "power.charge.disabled");
+    r.run("power.charge.restore-default", Origin::Panel).await.unwrap();
+    assert_eq!(r.row("limit_now").await.unwrap()["value"], json!("100%"), "읽기는 한다");
+    r.wait(600).await;
+    assert!(r.writes().is_empty());
+    assert_eq!(r.signal("power.charge.limit"), Value::Null);
+
+    r.m.on_config_changed(&toml::from_str(ON).unwrap()).await.unwrap();
+    settle().await;
+    assert_eq!((r.os(), r.writes()), (80, vec![80]));
+    let e = r.te.store.entries("power");
+    assert_eq!((e[0].kind.as_str(), &e[0].original), (LEDGER_LIMIT, &json!(100)));
+    r.m.on_config_changed(&toml::from_str("").unwrap()).await.unwrap();
+    settle().await;
+    assert_eq!(r.os(), 100);
+    assert!(r.te.store.entries("power").is_empty());
+}
+
+/// FR-PWR-041: 지원하지 않는 값은 가장 가까운 값으로 맞추고 알린다. 되돌리기가 된다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_041_limit_snaps_to_supported_value() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let d = r.limit(88, Origin::Palette).await.unwrap();
+    assert_eq!(d.feedback.as_ref().unwrap().text.key, "power.charge.snapped");
+    assert_eq!(d.result.as_ref().unwrap()["limit"], json!(90));
+    assert_eq!(r.os(), 90);
+    (d.undo.unwrap().run)().await.unwrap();
+    assert_eq!(r.os(), 80);
+    let d = r.limit(85, Origin::Palette).await.unwrap();
+    assert_eq!(d.feedback.unwrap().text.key, "power.charge.set");
+    // 화면의 선택지는 백엔드가 보고한 값뿐이다.
+    let c = r.row("limit").await.unwrap()["control"].clone();
+    assert_eq!((c["options"].as_array().unwrap().len(), &c["value"]), (5, &json!("85")));
+    assert!(matches!(r.limit(500, Origin::Cli).await, Err(CommandError::InvalidArg { .. })));
+}
+
+/// FR-PWR-042, 056: 80% 미만은 설정만으로 켜지지 않는다. 백엔드가 꺼지면 80% 이상으로 올라간다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_042_below_80_needs_consent_and_backend() {
+    let fake = plugged(55.0, 100);
+    fake.with(|w| w.charge.caps.as_mut().unwrap().extended = vec![60, 70]);
+    let r = boot(fake, "[charge]\nenabled = true\nallow_below_80 = true\nlimit = 60\n", None, false).await;
+    assert_eq!(r.os(), 80, "동의 전에는 공식 범위만 쓴다");
+    r.run("power.battery.show", Origin::Panel).await.unwrap();
+    let id = Invocation::new("power.view.intent", Origin::Panel).with_arg("id", ArgValue::Str("consent".into()));
+    r.m.handle(id).await.unwrap();
+    settle().await;
+    assert_eq!(r.te.store.get("power", CONSENT_KEY), Some(json!(true)));
+    assert_eq!(r.os(), 60);
+    r.fake.with(|w| w.charge.caps.as_mut().unwrap().extended.clear());
+    r.wait(150).await;
+    assert_eq!(r.os(), 80);
+}
+
+/// FR-PWR-043: 지금 완충은 100% 도달, 전원 분리, 시간 초과에서 각각 원래 상한으로 돌아간다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_043_top_up_ends_three_ways() {
+    for how in ["full", "unplug", "timeout", "undo", "resume"] {
+        let r = boot(plugged(70.0, 100), ON, None, false).await;
+        let d = r.run("power.charge.top-up", Origin::Panel).await.unwrap();
+        assert_eq!(r.os(), 100, "{how}");
+        assert_eq!(r.signal("power.charge.top-up"), json!(true));
+        match how {
+            "full" => {
+                r.percent(100.0);
+                r.wait(31).await;
+            }
+            "unplug" => r.plug(false).await,
+            "timeout" => {
+                r.wait(12 * 3600 - 60).await;
+                assert_eq!(r.os(), 100);
+                r.wait(120).await;
+            }
+            "undo" => (d.undo.unwrap().run)().await.unwrap(),
+            _ => {
+                r.run("power.charge.resume-limit", Origin::Panel).await.unwrap();
+            }
+        }
+        assert_eq!(r.os(), 80, "{how}");
+        assert_eq!(r.signal("power.charge.top-up"), json!(false));
+    }
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    r.plug(false).await;
+    assert_eq!(key(r.run("power.charge.top-up", Origin::Panel).await), "power.charge.not_plugged");
+}
+
+/// §11: 지금 완충 중 재시작하면 이어 가고, 이미 끝날 때가 지났으면 바로 되돌린다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_043_top_up_survives_restart() {
+    let store = Arc::new(MemoryStore::default());
+    let r = boot(plugged(70.0, 100), ON, Some(store.clone()), false).await;
+    r.run("power.charge.top-up", Origin::Panel).await.unwrap();
+    r.m.stop().await;
+    let r = boot(r.fake.clone(), ON, Some(store.clone()), false).await;
+    assert_eq!(r.os(), 100);
+    r.m.stop().await;
+    let mut saved = store.get("power", CHARGE_KEY).unwrap();
+    saved["top_up"] = json!(10);
+    store.set("power", CHARGE_KEY, saved);
+    let r = boot(r.fake.clone(), ON, Some(store), false).await;
+    assert_eq!(r.os(), 80);
+}
+
+/// FR-PWR-044: 예약 완충은 예상 충전 시간만큼 앞서 시작하고 유지 시간 뒤 되돌린다. Free에서는 돌지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_044_schedule_raises_before_target() {
+    use chrono::{Local, TimeZone, Timelike};
+    // 5시간 뒤가 목표: 관측값이 없으면 3시간 + 15분 앞서 시작한다.
+    let t = Local.timestamp_opt(x_core::unix_now() + 5 * 3600, 0).unwrap();
+    let cfg = format!(
+        "{ON}[[charge.schedule]]\ndays = [\"mon\",\"tue\",\"wed\",\"thu\",\"fri\",\"sat\",\"sun\"]\nready_by = \"{:02}:{:02}\"\nhold = \"1h\"\n",
+        t.hour(),
+        t.minute()
+    );
+    let r = boot(plugged(70.0, 100), &cfg, None, true).await;
+    assert_eq!(r.os(), 80);
+    r.wait(3600).await;
+    assert_eq!(r.os(), 80);
+    r.wait(3600).await;
+    assert_eq!(r.os(), 100);
+    assert_eq!(r.signal("power.charge.top-up"), json!(true));
+    r.wait(4 * 3600 + 120).await;
+    assert_eq!(r.os(), 80, "목표 + 유지 시간이 지났다");
+
+    let free = boot(plugged(70.0, 100), &cfg, None, false).await;
+    free.wait(3 * 3600).await;
+    assert_eq!(free.os(), 80);
+
+    // 잠들기 전에 시작 시각이 12시간 안이면 미리 건다. 전원을 뽑으면 풀린다.
+    let r = boot(plugged(70.0, 100), &cfg, None, true).await;
+    r.fake.emit_system(SystemEvent::WillSleep);
+    settle().await;
+    assert_eq!(r.os(), 100);
+    r.plug(false).await;
+    assert_eq!(r.os(), 80);
+}
+
+/// FR-PWR-045, 046: 규칙 소유 상한은 그 규칙이 끝나면 사라지고, 사용자가 바꾸면 물러난다. 정한 주체를 보인다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_045_rule_limit_is_owned() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let rule = r.limit(90, Origin::Rule("desk".into())).await.unwrap();
+    assert_eq!(r.os(), 90);
+    let now = r.row("limit_now").await.unwrap();
+    assert_eq!((&now["value"], &now["subtitle"]), (&json!("90%"), &json!("규칙 desk")));
+    assert_eq!(r.row("limit").await.unwrap()["control"]["value"], json!("80"), "기본 상한은 그대로다");
+    let other = r.limit(95, Origin::Rule("trip".into())).await.unwrap();
+    assert_eq!(r.os(), 95);
+    (other.undo.unwrap().run)().await.unwrap();
+    assert_eq!(r.os(), 90, "다른 규칙의 것은 남는다");
+    r.limit(85, Origin::Settings).await.unwrap();
+    assert_eq!(r.os(), 85);
+    (rule.undo.unwrap().run)().await.unwrap();
+    assert_eq!(r.os(), 85);
+    assert_eq!(r.row("limit_now").await.unwrap()["subtitle"], json!("기본 설정"));
+}
+
+/// FR-PWR-047: 밖에서 바뀐 값은 기본 상한이 되고 알린다. X가 되돌리지 않는다. 재시작 사이의 변화도 같다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_047_external_change_is_adopted() {
+    let store = Arc::new(MemoryStore::default());
+    let r = boot(plugged(70.0, 100), ON, Some(store.clone()), false).await;
+    r.fake.with(|w| w.charge.limit = Some(95));
+    r.wait(150).await;
+    assert_eq!((r.os(), r.writes()), (95, vec![80]));
+    assert_eq!(r.titles(), ["충전 상한이 밖에서 바뀜"]);
+    assert_eq!(r.row("limit").await.unwrap()["control"]["value"], json!("95"));
+    r.m.stop().await;
+    r.fake.with(|w| w.charge.limit = Some(90));
+    let r = boot(r.fake.clone(), ON, Some(store), false).await;
+    assert_eq!((r.os(), r.writes()), (90, vec![80]));
+}
+
+/// FR-PWR-055: 10분 안에 두 번 바뀌면 충돌로 보고 멈춘다. 사용자가 고르면 다시 시작한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_055_conflict_stops_reapplying() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    for v in [95, 85] {
+        r.fake.with(|w| w.charge.limit = Some(v));
+        r.wait(150).await;
+    }
+    assert_eq!(r.row("trouble").await.unwrap()["level"], json!("warning"));
+    r.limit(90, Origin::Rule("x".into())).await.unwrap();
+    assert_eq!(r.writes(), vec![80], "충돌 중에는 쓰지 않는다");
+    r.limit(80, Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 80);
+    assert!(r.row("trouble").await.is_none());
+}
+
+/// FR-PWR-055: 알려진 도구가 돌고 있으면 한 번 경고한다. 끌 수 있다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_055_known_tool_is_reported() {
+    for (cfg, want) in [(ON.to_string(), 1), (format!("{ON}warn_conflicts = false\n"), 0)] {
+        let fake = plugged(70.0, 100);
+        fake.with(|w| {
+            w.apps = vec![AppEntry {
+                id: "x".into(),
+                name: "AlDente".into(),
+                localized_names: vec![],
+                path: String::new().into(),
+                running: true,
+            }]
+        });
+        let r = boot(fake, &cfg, None, false).await;
+        assert_eq!(r.titles().len(), want);
+        assert_eq!(r.row("tools").await.is_some(), want == 1);
+        r.run("power.battery.show", Origin::Panel).await.unwrap();
+        assert_eq!(r.titles().len(), want, "같은 도구를 다시 알리지 않는다");
+    }
+}
+
+/// FR-PWR-048: 상한에서 멈춘 상태를 충전 중·완충과 구분한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_048_status_signal_and_tile() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    assert_eq!(r.signal("power.charge.status"), json!("charging"));
+    r.fake.with(|w| {
+        w.battery.charging = Some(false);
+        w.battery.percent = Some(79.0);
+    });
+    r.wait(31).await;
+    assert_eq!(r.signal("power.charge.status"), json!("holding"));
+    let tile = r.signal("ui.tiles.power")[1].clone();
+    assert_eq!(tile["subtitle"], json!("배터리 79% · 상한 80%에서 보류 중"));
+    r.plug(false).await;
+    assert_eq!(r.signal("power.charge.status"), json!("discharging"));
+    assert_eq!(r.signal("power.charge.limit"), json!(80));
+    assert_eq!(r.signal("power.battery.temperature"), json!(30.0));
+}
+
+/// FR-PWR-050: 쓴 값이 먹지 않으면 한 번만 다시 쓰고 "적용되지 않음"과 실제 값을 보인다. 되풀이하지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_050_ignored_write_is_reported() {
+    let fake = plugged(70.0, 100);
+    fake.with(|w| w.charge.ignore_writes = true);
+    let r = boot(fake, ON, None, false).await;
+    assert_eq!(r.writes(), vec![80, 80]);
+    assert_eq!(r.titles(), ["충전 상한 적용 실패"]);
+    let t = r.row("trouble").await.unwrap();
+    assert_eq!(t["title"], json!("충전 상한이 적용되지 않았습니다. 현재 OS 설정: 100%"));
+    assert_eq!(r.signal("power.charge.limit"), json!(100), "실제 값을 낸다");
+    r.wait(1200).await;
+    assert_eq!(r.writes().len(), 2);
+    // 사용자가 다시 시키면 다시 해 보고, 되면 경고가 사라진다.
+    r.fake.with(|w| w.charge.ignore_writes = false);
+    r.limit(80, Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 80);
+    assert!(r.row("trouble").await.is_none());
+    r.fake.with(|w| w.fail_next.insert("charge", PalError::Timeout));
+    assert_eq!(key(r.limit(90, Origin::Panel).await), "power.charge.not_applied");
+}
+
+/// 되돌릴 값을 백엔드가 받지 못하면 처음부터 바꾸지 않는다.
+#[tokio::test(start_paused = true)]
+async fn no_write_without_a_way_back() {
+    let fake = plugged(70.0, 100);
+    fake.with(|w| w.charge.caps.as_mut().unwrap().limits = vec![80]);
+    let r = boot(fake, ON, None, false).await;
+    assert!(r.writes().is_empty() && r.te.store.entries("power").is_empty());
+    assert_eq!(key(r.limit(80, Origin::Panel).await), "power.charge.no_way_back");
+    assert_eq!(key(r.run("power.charge.top-up", Origin::Panel).await), "power.charge.no_full");
+}
+
+/// FR-PWR-051: +4%p면 경고하고 한 번 다시 적용한다. +3%p, 완충 중, 방금 낮춘 상한은 아니다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_051_overshoot() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    r.percent(83.0);
+    r.wait(31).await;
+    assert_eq!(r.signal("power.charge.overshoot"), json!(false));
+    r.percent(84.0);
+    r.wait(31).await;
+    assert_eq!(r.signal("power.charge.overshoot"), json!(true), "두 주기 안에 알아챈다");
+    assert_eq!(r.writes(), vec![80, 80]);
+    r.wait(300).await;
+    assert_eq!((r.writes().len(), r.titles().len()), (2, 1), "한 번만");
+
+    let r = boot(plugged(90.0, 100), ON, None, false).await;
+    r.wait(120).await;
+    assert_eq!(r.signal("power.charge.overshoot"), json!(false), "상한을 낮출 때 이미 위에 있었다");
+    r.run("power.charge.top-up", Origin::Panel).await.unwrap();
+    r.wait(120).await;
+    assert_eq!(r.signal("power.charge.overshoot"), json!(false));
+}
+
+/// FR-PWR-062: 뜨거우면 잔량 수준으로 낮추고 3°C 식으면 되돌린다. Pro에서만 돈다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_062_heat_protection() {
+    let cfg = "[charge]\nenabled = true\nlimit = 95\n[charge.heat]\nenabled = true\n";
+    let r = boot(plugged(87.0, 100), cfg, None, true).await;
+    assert_eq!(r.os(), 95);
+    for (t, want) in [(41.0, 85), (38.0, 85), (37.0, 95)] {
+        r.fake.with(|w| w.battery.temperature_c = Some(t));
+        r.wait(31).await;
+        assert_eq!(r.os(), want, "{t}°C");
+    }
+    let free = boot(plugged(87.0, 100), cfg, None, false).await;
+    free.fake.with(|w| w.battery.temperature_c = Some(45.0));
+    free.wait(31).await;
+    assert_eq!(free.os(), 95);
+}
+
+/// FR-PWR-053, 054의 앱 쪽: 끄거나 지우면 장부의 원래 값으로 돌린다. 크래시 재시작은 건드리지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_053_recover_restores_original_limit() {
+    let store = Arc::new(MemoryStore::default());
+    let r = boot(plugged(70.0, 90), ON, Some(store.clone()), false).await;
+    r.m.stop().await;
+    let rc = || RecoveryContext {
+        module: "power",
+        platform: r.fake.platform(),
+        ledger: store.clone(),
+        state: store.clone(),
+    };
+    PowerModule.recover(rc(), RecoveryReason::CrashRestart).await.unwrap();
+    assert_eq!(r.os(), 80);
+    r.fake.with(|w| w.fail_next.insert("charge", PalError::Timeout));
+    assert!(PowerModule.recover(rc(), RecoveryReason::Uninstall).await.is_err());
+    assert_eq!(store.entries("power").len(), 1, "못 되돌렸으면 기록을 남긴다");
+    PowerModule.recover(rc(), RecoveryReason::Uninstall).await.unwrap();
+    assert_eq!(r.os(), 90);
+    assert!(store.entries("power").is_empty());
+}
+
+/// `restore-default`는 원래 값으로 돌리고, 다시 정할 때까지 쓰지 않는다.
+#[tokio::test(start_paused = true)]
+async fn restore_default_stays_released() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let d = r.run("power.charge.restore-default", Origin::Panel).await.unwrap();
+    assert_eq!(d.feedback.unwrap().text.key, "power.charge.restored");
+    r.wait(600).await;
+    assert_eq!((r.os(), r.signal("power.charge.limit")), (100, Value::Null));
+    r.run("power.charge.resume-limit", Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 80);
+}
+
+/// FR-PWR-070: 경로가 없으면 이유와 방법을 돌려주고, 화면에서 OS 설정을 연다. 잠자기 방지는 그대로다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_070_blocked_backend_explains_itself() {
+    let fake = plugged(70.0, 100);
+    fake.with(|w| w.charge.caps = None);
+    let r = boot(fake, ON, None, false).await;
+    match r.limit(80, Origin::Palette).await {
+        Err(CommandError::Unavailable { reason, capability: Capability::Blocked { .. } }) => {
+            assert_eq!(reason.key, "pal.charge.shortcuts_missing")
+        }
+        other => panic!("{other:?}"),
+    }
+    let row = r.row("limit_now").await.unwrap();
+    assert!(!row["subtitle"].as_str().unwrap().is_empty());
+    assert!(!r.te.sink.last("sheet").unwrap()["note"].as_str().unwrap().is_empty());
+    let open = Invocation::new("power.view.intent", Origin::Panel).with_arg("id", ArgValue::Str("os-settings".into()));
+    r.m.handle(open).await.unwrap();
+    assert_eq!(r.te.sink.requests.lock().len(), 1);
+    r.run("power.awake.toggle", Origin::Hotkey).await.unwrap();
+    assert_eq!(r.fake.active_assertions().len(), 1);
+    for c in ["power.charge.discharge", "power.charge.calibrate"] {
+        assert_eq!(key(r.run(c, Origin::Cli).await), "power.charge.no_discharge");
+    }
+}
+
+/// FR-PWR-034: 충전 감시 중 30초, 배터리로 돌면 60초.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_034_charge_watch_period() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let rate = || r.te.env.sampler().effective()[&Group::Battery].as_secs();
+    assert_eq!(rate(), 30);
+    r.plug(false).await;
+    assert_eq!(rate(), 60);
+}
+
+/// FR-PWR-035: 하루 한 번만 기록하고 그래프로 보인다. Free에서는 기록하지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_035_health_is_recorded_daily() {
+    for pro in [true, false] {
+        let fake = plugged(70.0, 100);
+        let db = Arc::new(x_store::StateDb::open_in_memory().unwrap());
+        let mut te = common::env(fake.platform(), None);
+        te.env.state = db.clone();
+        te.env.bus.set("core.license.pro", json!(pro));
+        let m = db.metrics().unwrap();
+        let today = x_core::unix_now() / 86_400;
+        m.add_health(HealthPoint { day: today - 100, percent: 97.0, cycles: Some(40) }).unwrap();
+        let cfg = toml::from_str("").unwrap();
+        let inst = PowerModule.start(common::ctx("power", &te.env, cfg)).await.unwrap();
+        settle().await;
+        let h = m.health().unwrap();
+        assert_eq!(h.len(), if pro { 2 } else { 1 });
+        tokio::time::sleep(Duration::from_secs(2 * 86_400 + 60)).await;
+        settle().await;
+        assert_eq!(m.health().unwrap().len(), if pro { 4 } else { 1 });
+        inst.handle(Invocation::new("power.battery.show", Origin::Panel)).await.unwrap();
+        settle().await;
+        let vm = te.sink.last("sheet").unwrap();
+        assert_eq!(vm["chart"].is_object(), pro);
+        inst.stop().await;
+        assert_eq!(te.env.scheduler.active(), 0);
+    }
+}
+
+/// FR-PWR-030, 044: 관측한 충전 속도를 남기고 상한까지 남은 시간에 쓴다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_030_time_to_limit_uses_observed_rate() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    for p in [71.0, 72.0, 73.0] {
+        r.percent(p);
+        r.wait(60).await;
+    }
+    // 1%당 60초, 80%까지 7%.
+    let row = r.row("time_to_limit").await.unwrap();
+    assert_eq!(row["value"], json!("7분"));
+}
