@@ -348,7 +348,7 @@ impl ModuleManager {
         let instance = self.ensure_loaded(&module).await?;
         let account = self.env.accounting.account(&module);
         let start = Instant::now();
-        let r = AssertUnwindSafe(instance.handle(inv)).catch_unwind().await;
+        let r = AssertUnwindSafe(account.meter(instance.handle(inv))).catch_unwind().await;
         account.invocation(start.elapsed().as_nanos() as u64);
         match r {
             Ok(r) => r,

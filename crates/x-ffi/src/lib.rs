@@ -9,6 +9,8 @@
 //! 뷰 모델은 UniFFI 레코드 대신 JSON으로 넘긴다. 프레임당 한두 번 수준의 큰 단위 호출이라
 //! 직렬화 비용이 예산 안이고, 세 셸이 같은 형식을 쓴다. (ADR-004 결정과의 차이는 문서에 기록)
 
+mod alloc;
+
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
@@ -118,6 +120,7 @@ impl XCore {
     #[uniffi::constructor]
     pub fn new(callbacks: Box<dyn ShellCallbacks>, lang: String) -> Arc<Self> {
         let log_level = init_logging();
+        x_core::accounting::enable_memory_tracking();
         let r = catch_unwind(AssertUnwindSafe(|| {
             let (platform, permissions) = platform();
             Agent::start(AgentOptions {

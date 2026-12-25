@@ -5,6 +5,8 @@
 //! 사용 빈도(frecency) 같은 학습 데이터는 모듈이 `module_state`에 둔다.
 #![forbid(unsafe_code)]
 
+mod monitor;
+
 use std::path::{Path, PathBuf};
 
 use parking_lot::Mutex;
@@ -335,6 +337,22 @@ impl Ledger for StateDb {
 }
 
 impl StateStore for StateDb {
+    fn log_activity(&self, what: &str, origin: &str, status: &str, message: Option<&str>) {
+        let _ = ActivityLog::record(
+            self,
+            ActivityRecord {
+                ts: now(),
+                command: what.into(),
+                origin: origin.into(),
+                status: status.into(),
+                message: message.map(String::from),
+            },
+        );
+    }
+    fn metrics(&self) -> Option<&dyn x_core::metrics::MetricStore> {
+        Some(self)
+    }
+
     fn get(&self, module: &str, key: &str) -> Option<Value> {
         let s: Option<String> = self
             .conn

@@ -16,6 +16,7 @@ pub mod args;
 pub mod bus;
 pub mod command;
 pub mod manager;
+pub mod metrics;
 pub mod module;
 pub mod sampler;
 pub mod scheduler;
