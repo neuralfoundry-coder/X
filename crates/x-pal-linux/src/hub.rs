@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 
 use parking_lot::Mutex;
-use x_ipc::inputd::{Synth, ToDaemon};
+use x_ipc::inputd::{ALIVE_US, Synth, ToDaemon};
 use x_pal::input::*;
 use x_pal::*;
 
@@ -95,6 +95,9 @@ struct Loop {
     binding: bool,
     /// 데몬에 마지막으로 연결해 본 시각.
     tried_at: u64,
+    /// 끊긴 연결을 다시 시도할 시각. 한 번만 스스로 시도한다.
+    retry_at: Option<u64>,
+    lost: bool,
 }
 
 impl Loop {
@@ -104,8 +107,10 @@ impl Loop {
         loop {
             let shared = self.core.shared().clone();
             let oldest = shared.oldest_pending_us.load(Ordering::Acquire);
+            // 비상 해제는 이 스레드 안에서 켜진다. 데몬에도 바로 알린다.
+            self.daemon.sync(&shared);
             let healthy = oldest == 0 || monotonic_us().saturating_sub(oldest) <= STALL_US;
-            let next = [self.daemon.beat(healthy), self.engine.as_ref().and_then(Engine::deadline)];
+            let next = [self.daemon.beat(healthy), self.engine.as_ref().and_then(Engine::deadline), self.retry_at];
             let wait = next
                 .into_iter()
                 .flatten()
@@ -132,11 +137,19 @@ impl Loop {
                     }
                 }
             }
+            if self.retry_at.is_some_and(|t| monotonic_us() >= t) {
+                self.retry_at = None;
+                self.tried_at = 0;
+                self.refresh()?;
+            }
             if let Some(e) = &mut self.engine {
                 e.pump(&mut self.core)?;
             }
             if daemon.is_some() && !self.daemon.pump(&mut self.core) {
                 tracing::warn!("x-inputd 연결이 끊겼다. 마우스 변환을 멈춘다");
+                // 서비스 관리자가 다시 띄운다. 끊김은 훅이 끊긴 것으로 센다 (FR-INP-063).
+                self.lost = true;
+                self.retry_at = Some(monotonic_us() + ALIVE_US);
             }
         }
     }
@@ -153,7 +166,13 @@ impl Loop {
             self.tried_at = now;
             let _ = self.daemon.connect(self.core.combo());
         }
-        self.daemon.sync(&s.table.load(), s.context.load(Ordering::Acquire), s.suspended.load(Ordering::Acquire));
+        if self.daemon.connected() {
+            self.retry_at = None;
+            if std::mem::take(&mut self.lost) {
+                self.core.on_reinstalled(now);
+            }
+        }
+        self.daemon.sync(&s);
         if let Some(e) = &mut self.engine {
             e.refresh(&self.core)?;
         }
@@ -262,6 +281,8 @@ impl InputHub for LinuxInput {
             portal: None,
             binding: false,
             tried_at: 0,
+            retry_at: None,
+            lost: false,
         };
         let dead2 = dead.clone();
         let thread = std::thread::Builder::new()
@@ -335,11 +356,11 @@ impl InputHub for LinuxInput {
             return Ok(());
         }
         if hi_res {
-            return self.daemon.send(&ToDaemon::Synth(vec![Synth::Wheel { x, y }]));
+            return self.daemon.send(&ToDaemon::Synth(vec![Synth::Wheel { x: -x, y }]));
         }
         let Some(c) = &self.x11 else { return missing().require() };
-        // 버튼 4 위, 5 아래, 6 왼쪽, 7 오른쪽.
-        for (n, plus, minus) in [(y, 4, 5), (x, 7, 6)] {
+        // 버튼 4 위, 5 아래, 6 왼쪽, 7 오른쪽. 위와 왼쪽이 양수다.
+        for (n, plus, minus) in [(y, 4, 5), (x, 6, 7)] {
             for _ in 0..n.unsigned_abs().min(20) {
                 c.fake_button(if n > 0 { plus } else { minus })?;
             }

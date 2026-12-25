@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=X
+Exec=x-agent %u
+Icon=dev.x.agent
+Categories=Utility;
+MimeType=x-scheme-handler/x;
+DBusActivatable=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

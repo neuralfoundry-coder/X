@@ -43,6 +43,9 @@ fn parse_one(block: &str) -> Option<(InputDevice, Option<String>)> {
         |k: &str| ids.split_whitespace().find_map(|w| w.strip_prefix(k)).and_then(|v| u16::from_str_radix(v, 16).ok());
     let (bus, vendor, product) = (id("Bus=")?, id("Vendor=")?, id("Product=")?);
     let name = line("N: Name=")?.trim_matches('"').to_string();
+    if name == x_ipc::inputd::VIRTUAL_NAME {
+        return None;
+    }
     let handlers = line("H: Handlers=").unwrap_or("");
     let lower = name.to_lowercase();
     let class = if bit(map("KEY"), KEY_A) {

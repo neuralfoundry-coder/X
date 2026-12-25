@@ -4,12 +4,13 @@ use std::io::{ErrorKind, Read};
 use std::os::fd::{AsRawFd, RawFd};
 use std::os::unix::net::UnixStream;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use parking_lot::Mutex;
 use x_ipc::inputd::*;
-use x_pal::input::{EmergencyCombo, HookCore, HookTable, monotonic_us};
+use x_pal::input::{EmergencyCombo, HookCore, HookShared, HookTable, monotonic_us};
 use x_pal::{Capability, Companion, PalError, PalResult, Remedy};
 
 struct Link {
@@ -20,7 +21,8 @@ struct Link {
     alive_at: u64,
     seq: u64,
     generation: u64,
-    sent: Option<WireTable>,
+    sent: Option<Arc<HookTable>>,
+    bypass: bool,
     context: Option<(u32, bool)>,
 }
 
@@ -90,6 +92,7 @@ impl Client {
                 seq: 0,
                 generation: 0,
                 sent: None,
+                bypass: false,
                 context: None,
             });
         }
@@ -117,12 +120,19 @@ impl Client {
     }
 
     /// 표와 문맥이 바뀌었으면 보낸다.
-    pub fn sync(&self, table: &HookTable, context: u64, suspended: bool) {
+    pub fn sync(&self, s: &HookShared) {
+        let (table, context) = (s.table.load_full(), s.context.load(Ordering::Acquire));
+        let bypass = s.bypass.load(Ordering::Acquire);
+        let suspended = bypass || s.suspended.load(Ordering::Acquire);
         let mut out = Vec::new();
         if let Some(l) = self.link.lock().as_mut() {
-            let mut w = WireTable::from_table(table, 0);
-            if l.sent.as_ref() != Some(&w) {
-                l.sent = Some(w.clone());
+            if std::mem::replace(&mut l.bypass, bypass) && !bypass {
+                out.push(ToDaemon::Resume);
+            }
+            // 표가 그대로면 비교할 것도 없다.
+            if l.sent.as_ref().is_none_or(|t| !Arc::ptr_eq(t, &table)) {
+                l.sent = Some(table.clone());
+                let mut w = WireTable::from_table(&table, 0);
                 l.generation += 1;
                 w.generation = l.generation;
                 out.push(ToDaemon::Table(w));

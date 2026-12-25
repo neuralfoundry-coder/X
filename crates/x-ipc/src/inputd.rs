@@ -14,6 +14,8 @@ pub const PROTOCOL: u32 = 1;
 pub const MAX_FRAME: usize = 1 << 20;
 /// `$XDG_RUNTIME_DIR` 아래의 소켓 이름.
 pub const SOCKET: &str = "x-inputd.sock";
+/// 데몬이 만드는 가상 장치의 이름. 장치 목록에서 뺀다.
+pub const VIRTUAL_NAME: &str = "X virtual input";
 /// 생존 신호 간격과 만료 (FR-INP-077).
 pub const ALIVE_US: u64 = 1_000_000;
 pub const WATCHDOG_US: u64 = 3_000_000;
@@ -46,7 +48,9 @@ impl WireTable {
         let mut passthrough_apps: Vec<u32> =
             t.passthrough.iter().filter(|(_, c)| c.is_none()).map(|(a, _)| *a).collect();
         passthrough_apps.sort_unstable();
-        Self { generation, input: t.input.clone(), mouse_hotkeys, hotkeys_paused: t.hotkeys_paused, passthrough_apps }
+        // 데몬은 포인터의 화면 위치를 모른다. 디스플레이 조건은 "그 밖"의 값을 쓴다.
+        let input = t.input.clone().map(|i| InputTable { displays: Vec::new(), ..i });
+        Self { generation, input, mouse_hotkeys, hotkeys_paused: t.hotkeys_paused, passthrough_apps }
     }
 
     pub fn into_table(self) -> HookTable {
