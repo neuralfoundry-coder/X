@@ -268,6 +268,7 @@ impl Agent {
 
     async fn sheet_button(self: &Arc<Self>, id: &str, button: &str) {
         match id {
+            "safe-mode" => crate::settings_ui::safe_mode_button(self, button).await,
             crate::scripts::TRUST_SHEET => crate::scripts::trust_button(self, button).await,
             // 결과만 보여 주는 시트.
             crate::scripts::OUTPUT_SHEET => {

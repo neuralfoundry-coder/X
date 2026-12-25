@@ -806,6 +806,9 @@ fn cap_vm(a: &Agent, name: &str, cap: x_pal::Capability) -> AvailabilityVm {
 }
 
 pub async fn set_module_enabled(a: &Arc<Agent>, module: &str, enabled: bool) {
+    if enabled && a.manager.safe_mode() {
+        crate::launch::set_trying(&a.dirs.data, module);
+    }
     let _ = a.config.set(&format!("{module}.enabled"), if enabled { "true" } else { "false" }, Target::Config);
     if let Err(e) = a.manager.set_enabled(module, enabled).await {
         a.hud.show(&x_core::Feedback::warning("icon.warning", e.message()));
@@ -864,9 +867,9 @@ fn remove_binding(a: &Agent, cmd: &str) -> anyhow::Result<()> {
 }
 
 pub fn show_safe_mode(a: &Arc<Agent>) {
-    let (reason, suspect, reverted) = {
+    let (reason, suspect, reverted, blamed) = {
         let l = a.launch.lock();
-        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone(), l.reverted.clone())
+        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone(), l.reverted.clone(), l.blamed.clone())
     };
     let modules = a
         .manager
@@ -889,6 +892,52 @@ pub fn show_safe_mode(a: &Arc<Agent>) {
             .map(|m| a.localizer.render(&LocalizedText::new(format!("module.{m}.title"))))
             .collect(),
         modules,
-        roll_back: a.can_roll_back().then(|| a.localizer.text("update.rollback")),
+        reverted_label: a.localizer.text("safe_mode.reverted"),
+        suspect_label: a.localizer.text("safe_mode.suspect"),
+        note: blamed.map(|m| {
+            let name = a.localizer.text(&format!("module.{m}.title"));
+            a.localizer.render(&LocalizedText::new("safe_mode.blamed").arg("module", name))
+        }),
+        buttons: safe_mode_buttons(a),
     });
+}
+
+fn safe_mode_buttons(a: &Agent) -> Vec<SheetButtonVm> {
+    let b = |id: &str, key: &str, style| SheetButtonVm {
+        id: id.into(),
+        label: a.localizer.text(key),
+        style,
+        enabled: true,
+    };
+    let mut v = vec![b("diagnostics", "diagnostics.title", ButtonStyle::Normal)];
+    // 업데이트가 원인일 수 있다 (FR-SET-104).
+    if a.can_roll_back() {
+        v.push(b("rollback", "update.rollback", ButtonStyle::Normal));
+    }
+    v.push(b("all", "safe_mode.enable_all", ButtonStyle::Normal));
+    v.push(b("start", "safe_mode.start", ButtonStyle::Primary));
+    v
+}
+
+/// 안전 모드 창의 버튼 (FR-SET-103).
+pub async fn safe_mode_button(a: &Arc<Agent>, b: &str) {
+    let run = async |id: &str| {
+        let _ = a.invoke_async(id, serde_json::json!({}), x_core::Origin::Settings, true).await;
+    };
+    match b {
+        "diagnostics" => run("settings.diagnostics.export").await,
+        "rollback" => run("settings.update.rollback").await,
+        "start" => run("settings.safe-mode.exit").await,
+        "all" => {
+            // 설정에서 켜 둔 것만 올린다. 하나씩 올려야 문제를 일으킨 모듈을 가려낼 수 있다.
+            for m in a.manager.manifests().iter().filter(|m| !m.system) {
+                let on = a.config.get(&format!("{}.enabled", m.id)).and_then(|v| v.as_bool()).unwrap_or(false);
+                if on && !a.manager.is_available(m.id) {
+                    set_module_enabled(a, m.id, true).await;
+                }
+            }
+            show_safe_mode(a);
+        }
+        _ => {}
+    }
 }

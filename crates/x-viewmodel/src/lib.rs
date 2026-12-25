@@ -477,9 +477,17 @@ pub struct SafeModeVm {
     pub reason: String,
     pub reverted: Vec<String>,
     pub modules: Vec<SafeModeModuleVm>,
-    /// 업데이트 뒤라면 "이전 버전으로 되돌리기" 버튼의 글자 (FR-SET-104).
+    /// 되돌린 목록의 제목과 의심 모듈의 표식.
     #[serde(default)]
-    pub roll_back: Option<String>,
+    pub reverted_label: String,
+    #[serde(default)]
+    pub suspect_label: String,
+    /// 다시 켠 모듈이 또 문제를 일으켜 껐다는 안내.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// 누르면 시트 `safe-mode`의 버튼으로 보낸다.
+    #[serde(default)]
+    pub buttons: Vec<SheetButtonVm>,
 }
 
 // ───────────────────────────── 셸 콜백 ─────────────────────────────

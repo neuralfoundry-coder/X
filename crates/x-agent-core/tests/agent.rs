@@ -674,3 +674,33 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
     a.shutdown();
 }
+
+/// FR-SET-103: 다시 켠 모듈이 또 크래시하면 그 모듈만 끄고 안전 모드 창에 적는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_103_blamed_module_is_turned_off() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("blamed");
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.safe_mode_marker(), "1").unwrap();
+    let (a, rec) = start_with(&fake, dirs.clone()).await;
+    let ids: Vec<_> = rec.safe_modes.lock().last().unwrap().buttons.iter().map(|b| b.id.clone()).collect();
+    assert_eq!(ids, ["diagnostics", "all", "start"], "되돌릴 이전 버전이 없으면 버튼도 없다");
+    a.settings_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true}));
+    settle().await;
+    // 정상 종료 없이 끝난 것처럼 실행 표식과 기록을 되살린다.
+    let state = std::fs::read(dirs.data.join("launches.json")).unwrap();
+    a.shutdown();
+    drop(a);
+    std::fs::write(dirs.data.join("launches.json"), state).unwrap();
+    std::fs::write(dirs.data.join("running"), "1").unwrap();
+    std::fs::create_dir_all(dirs.data.join("previous/X.app")).unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let vm = rec.safe_modes.lock().last().unwrap().clone();
+    assert!(vm.note.as_deref().is_some_and(|n| n.contains("창")), "{:?}", vm.note);
+    assert!(!a.manager().is_enabled("window") && a.manager().is_enabled("power"));
+    assert!(vm.buttons.iter().any(|b| b.id == "rollback"), "FR-SET-104");
+    a.settings_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"}));
+    settle().await;
+    assert!(a.manager().is_available("power") && !a.manager().is_available("window"));
+    a.shutdown();
+}

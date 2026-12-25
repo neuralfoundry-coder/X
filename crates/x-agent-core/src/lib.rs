@@ -466,6 +466,11 @@ impl Agent {
                 }
             }),
         );
+        // 안전 모드에서 다시 켰다가 또 멈춘 모듈만 끈다 (FR-SET-103).
+        let blamed = self.launch.lock().blamed.clone();
+        if let Some(m) = blamed {
+            settings_ui::set_module_enabled(&self, &m, false).await;
+        }
         self.manager.start_eager().await;
         // 런처는 팔레트 표시 지연을 줄이려고 미리 준비한다 (07 §5.3).
         let m = self.manager.clone();

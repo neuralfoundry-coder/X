@@ -362,3 +362,121 @@ async fn fr_cmd_019_mouse_button_binding_and_hold() {
     assert_eq!(r.fake.frame(WindowId(1)).x, half, "가리키던 방향을 실행한다");
     r.a.shutdown();
 }
+
+/// FR-CMD-020, 021, 024: 키로 찾기, 앱별 예외와 별칭, 마우스 조합 배정, 시스템 단축키와의 충돌 표시.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_020_keymap_page() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| {
+        w.host.shortcuts = vec![x_pal::SystemShortcut {
+            chord: x_pal::input::Chord { mods: MOD(), key: Key::Left },
+            name: "공간 이동".into(),
+        }]
+    });
+    let r = start(fake, dirs("keymap")).await;
+    r.page("keymap").await;
+    let find = |r: &Rig, key: &str| {
+        let p = r.settings_vm().page;
+        rows(&p.sections).into_iter().filter(|x| x.key.starts_with(key)).cloned().collect::<Vec<_>>()
+    };
+    r.set("keymap-find", "\"Ctrl+Alt+Left\"").await;
+    let text = serde_json::to_string(&r.settings_vm().page.sections[0]).unwrap();
+    assert!(text.contains("왼쪽 절반") && text.contains("공간 이동"), "{text}");
+    r.set("keymap-find", "\"Ctrl+Alt+Shift+F9\"").await;
+    assert!(serde_json::to_string(&r.settings_vm().page.sections[0]).unwrap().contains("아무 데도"));
+
+    r.set("exception-add", "\"com.example.vm\"").await;
+    r.set("exception-add", "\"com.example.b: Cmd+K\"").await;
+    let km = r.a.config().keymap();
+    let l = km["exceptions"].as_array().unwrap();
+    assert_eq!((l[0]["passthrough"][0].as_str(), l[1]["passthrough"][0].as_str()), (Some("*"), Some("Cmd+K")));
+    r.set("exception-add", "\"com.example.b: 이상함\"").await;
+    assert_eq!(r.a.config().keymap()["exceptions"].as_array().unwrap().len(), 2, "틀린 조합은 저장하지 않는다");
+    r.set("exception:0", "true").await;
+    assert_eq!(r.a.config().keymap()["exceptions"].as_array().unwrap().len(), 1);
+
+    r.set("alias-add", "\"lh = window.snap.left-half\"").await;
+    assert_eq!(r.a.config().keymap()["aliases"]["lh"].as_str(), Some("window.snap.left-half"));
+    r.set("alias-add", "\"zz = no.such.command\"").await;
+    assert!(r.a.config().keymap()["aliases"].get("zz").is_none());
+    assert_eq!(find(&r, "alias:").len(), 1);
+
+    // 마우스 조합. 같은 조합을 두 번 쓰지 못한다.
+    r.set("window.snap.maximize", "\"Ctrl+Mouse4\"").await;
+    let set = |r: &Rig, c: &str| r.a.config().keymap()["bindings"].get(c).and_then(|v| v.as_str()).map(String::from);
+    assert_eq!(set(&r, "window.snap.maximize").as_deref(), Some("Ctrl+Mouse4"));
+    r.set("window.snap.restore", "\"Ctrl+Mouse4\"").await;
+    assert_ne!(set(&r, "window.snap.restore").as_deref(), Some("Ctrl+Mouse4"));
+    r.a.shutdown();
+}
+
+/// FR-CMD-040, 041, 042, 027: 화면에서 프리셋·매크로·방사형 메뉴를 만들고 지운다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_040_edit_user_commands() {
+    let r = start(Fake::new(Profile::Macos), dirs("useredit")).await;
+    r.page("keymap").await;
+    r.set("user-new", "true").await;
+    r.sheet_set("user-command", "name", "\"집중 시간\"").await;
+    r.sheet_set("user-command", "step.0", "\"power.awake.start duration=30m\"").await;
+    r.button("user-command", "save").await;
+    let file = r.config_text("commands.toml");
+    assert!(file.contains("title = \"집중 시간\"") && file.contains("[[preset]]"), "{file}");
+    let id = {
+        let reg = r.a.dispatcher().registry();
+        let e = reg.visible(x_pal::OsKind::Macos).find(|e| e.spec.id.as_str().starts_with("user.preset.")).unwrap();
+        e.spec.id.clone()
+    };
+    r.run(id.as_str(), json!({}), Origin::Palette).await.unwrap();
+    assert!(!r.fake.active_assertions().is_empty());
+
+    r.set("user-new", "true").await;
+    r.sheet_set("user-command", "name", "\"tidy\"").await;
+    r.sheet_set("user-command", "step.0", "\"window.snap.left-half\"").await;
+    r.sheet_set("user-command", "add", "true").await;
+    r.sheet_set("user-command", "step.1", "\"no.such\"").await;
+    r.button("user-command", "save").await;
+    assert!(r.rec.sheet().visible && r.rec.sheet().error.is_some(), "틀린 단계는 저장하지 않는다");
+    r.sheet_set("user-command", "step.1", "\"power.awake.stop\"").await;
+    r.button("user-command", "save").await;
+    assert!(r.config_text("commands.toml").contains("[[macro]]"));
+    r.set("user-delete:macro:tidy", "true").await;
+    assert!(!r.config_text("commands.toml").contains("tidy"));
+
+    r.set("radial-new", "true").await;
+    r.sheet_set("radial-edit", "name", "\"wheel\"").await;
+    r.sheet_set("radial-edit", "step.0", "\"window.snap.maximize\"").await;
+    r.button("radial-edit", "save").await;
+    let menus = r.a.config().get("command.radial").unwrap();
+    assert_eq!(menus[0]["name"].as_str(), Some("wheel"));
+    r.set("radial:wheel", "true").await;
+    r.button("radial-edit", "delete").await;
+    assert!(r.a.config().get("command.radial").unwrap().as_array().unwrap().is_empty());
+    r.a.shutdown();
+}
+
+/// FR-SET-069, 070: `xctl config export|import --dry-run`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_set_070_control_api_bundles() {
+    let d = dirs("apibundle");
+    std::fs::write(d.config.join("config.toml"), "[window]\ngap = 6\n").unwrap();
+    let r = start_with(Fake::new(Profile::Macos), d, |o| o.control_api = true).await;
+    r.a.set_import_for_test(&r.dirs.data, std::sync::Arc::new(x_import::handle));
+    let sock = r.dirs.control_socket();
+    let call = |method: &'static str, p: serde_json::Value| {
+        let sock = sock.clone();
+        async move {
+            tokio::task::spawn_blocking(move || ControlClient::connect(&sock).unwrap().call_with(method, p, |_| {}))
+                .await
+                .unwrap()
+        }
+    };
+    let out = r.dirs.data.join("a.xbundle");
+    call("config.export", json!({ "path": out })).await.unwrap();
+    r.set("window.gap", "1").await;
+    let v = call("config.import", json!({"path": out, "dry_run": true})).await.unwrap();
+    let v = v["changes"].as_array().unwrap().iter().find(|c| c["key"] == "window.gap").cloned().unwrap();
+    assert_eq!((v["value"].as_i64(), v["current"].as_i64()), (Some(6), Some(1)));
+    assert_eq!(r.a.config().get("window.gap").unwrap().as_integer(), Some(1), "보여 주기만 한다");
+    assert!(call("config.import", json!({"path": "/nope.xbundle", "dry_run": true})).await.is_err());
+    r.a.shutdown();
+}
