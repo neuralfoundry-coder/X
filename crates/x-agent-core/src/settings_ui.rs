@@ -43,6 +43,7 @@ const HOMES: &[(&str, &str)] = &[
     ("settings.backup", "sync"),
     ("settings.update", "updates"),
     ("settings.diagnostics", "diagnostics"),
+    ("settings.extensions", "extensions"),
     ("settings.telemetry", "diagnostics"),
     ("settings", "general"),
     ("command", "general"),
@@ -87,7 +88,7 @@ pub fn resolve(path: &str, known: impl Fn(&str) -> bool) -> (String, Option<Stri
 }
 
 /// M1에 없는 모듈.
-const LATER: &[&str] = &["extensions"];
+const LATER: &[&str] = &[];
 
 /// 문자열 값의 선택지 (각 명세 §6).
 fn options(key: &str) -> Option<&'static [&'static str]> {
@@ -253,6 +254,7 @@ impl SettingsUi {
                 } else if crate::cloud::set_value(a, &key, &toml_value).await
                     || crate::keymap_page::set_value(a, &key, &toml_value).await
                     || crate::app_control::set_value(a, &key)
+                    || crate::extensions::set_value(a, &key, &toml_value)
                     || crate::compat::set_value(a, &key, &toml_value).await
                 {
                     // 그 화면이 처리했다.
@@ -829,6 +831,7 @@ impl SettingsUi {
             .collect();
         let mut page_vm = match page.as_str() {
             "keymap" => crate::keymap_page::page(a),
+            "extensions" => crate::extensions::page(a, Self::config_sections(a, "extensions")),
             "general" => Self::general_page(a),
             "permissions" => Self::permissions_page(a),
             "sync" => Self::sync_page(a),

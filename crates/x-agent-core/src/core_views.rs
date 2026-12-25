@@ -285,6 +285,8 @@ impl Agent {
                 self.views.close_sheet(self, id);
             }
             crate::setup::SHEET => crate::setup::sheet_button(self, button).await,
+            crate::extensions::CONSENT_SHEET => crate::extensions::consent_button(self, button),
+            crate::extensions::ASK_SHEET => crate::extensions::ask_button(self, button),
             crate::compat::SHEET => crate::compat::sheet_button(self, button).await,
             crate::import::SHEET => crate::import::sheet_button(self, button).await,
             crate::conflicts::SHEET | crate::conflicts::ENABLE_SHEET | crate::conflicts::DISABLE_SHEET => {

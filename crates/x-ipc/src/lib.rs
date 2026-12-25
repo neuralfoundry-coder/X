@@ -8,6 +8,7 @@
 pub mod archive;
 #[cfg(unix)]
 mod channel;
+pub mod ext;
 mod frame;
 #[cfg(unix)]
 pub mod launch;

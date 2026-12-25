@@ -18,10 +18,10 @@ impl CommandId {
         Self(s.into())
     }
 
-    /// 세 마디 규칙을 지키는가.
+    /// 세 마디 규칙을 지키는가. 확장의 커맨드만 `ext.<역방향 도메인>.<이름>`으로 더 길다 (docs/10 §3.1).
     pub fn is_valid(s: &str) -> bool {
         let parts: Vec<_> = s.split('.').collect();
-        parts.len() == 3
+        (parts.len() == 3 || (parts.len() > 3 && parts[0] == "ext"))
             && parts.iter().all(|p| {
                 !p.is_empty()
                     && !p.starts_with('-')
@@ -730,6 +730,8 @@ mod tests {
         assert!(CommandId::is_valid("window.snap.left-half"));
         assert!(CommandId::is_valid("user.preset.awake-2h"));
         assert!(!CommandId::is_valid("window.snap"));
+        assert!(CommandId::is_valid("ext.dev.example.github.search-repos"));
+        assert!(!CommandId::is_valid("window.snap.left.half"));
         assert!(!CommandId::is_valid("Window.snap.left"));
         assert!(!CommandId::is_valid("window.snap.-left"));
         assert!(!CommandId::is_valid("window..left"));

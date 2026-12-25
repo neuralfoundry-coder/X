@@ -128,6 +128,8 @@ pub fn settings_manifest() -> ModuleManifest {
             .arg(ArgSpec::new("key", ArgKind::String))
             .arg(ArgSpec::new("issue", ArgKind::Int { min: Some(0), max: Some(9999) })),
         CommandSpec::new("settings.config.reload", "icon.settings"),
+        CommandSpec::new("settings.extensions.reload", "icon.app").keywords(&["extension", "확장"]),
+        CommandSpec::new("settings.extensions.reveal", "icon.app").keywords(&["extension", "확장"]),
         // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
         CommandSpec::new("settings.config.set", "icon.settings")
             .hidden()

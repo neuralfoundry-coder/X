@@ -53,6 +53,7 @@ x-cloud = { path = "crates/x-cloud" }
 x-archive = { path = "crates/x-archive" }
 x-pal-image = { path = "crates/x-pal-image" }
 x-pal-sandbox = { path = "crates/x-pal-sandbox" }
+x-exthost = { path = "crates/x-exthost" }
 
 # 외부
 anyhow = "1"

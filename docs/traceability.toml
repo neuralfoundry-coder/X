@@ -190,10 +190,10 @@ device = false
 tests = ["providers_are_sources_fr_lau_047_011", "silent_provider_is_dropped_and_warned_fr_lau_047"]
 
 ["FR-LAU-048"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048"]
-note = "ext.* 소스의 응답 시한과 순서는 구현함. 확장 호스트가 없어 확장의 검색 소스와 목록 뷰는 없다"
+tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048", "fr_lau_048_extension_list_view_in_the_palette", "fr_lau_048_extension_results_in_root_search", "fr_lau_048_live_extension_view_forwards_queries"]
+note = "직접 넣은 확장의 커맨드, 검색 소스, 목록·상세 화면이 된다. 폼·격자 화면과 네트워크 등 나머지 능력, 스토어는 docs/10 §1.1대로 아직 없다"
 
 ["FR-LAU-049"]
 status = "tested"
@@ -3277,10 +3277,9 @@ device = false
 tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_045_identifies_this_process", "fr_cmd_034_045_control_api"]
 
 ["FR-CMD-044"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_044_extensions_declare_then_ask"]
-note = "선언과 허용 검사는 있다. 부르는 쪽인 확장 호스트가 아직 없다"
+tests = ["fr_cmd_044_extensions_declare_then_ask", "fr_cmd_044_extension_calls_only_what_was_allowed", "fr_cmd_044_risky_commands_ask_and_core_commands_are_closed", "fr_cmd_044_extensions_run_in_a_sandboxed_process"]
 
 ["FR-CMD-050"]
 status = "tested"
@@ -3488,10 +3487,9 @@ device = false
 tests = ["fr_set_045_conflicts_with_running_apps"]
 
 ["FR-SET-050"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_051_search_and_links"]
-note = "사이드바와 화면 이동, 자동화 화면은 된다. 확장 화면은 확장 호스트가 없어 아직 없다"
+tests = ["fr_set_051_search_and_links", "fr_set_050_extension_page_asks_before_turning_on", "fr_set_050_broken_extensions_are_listed_with_reasons"]
 
 ["FR-SET-051"]
 status = "tested"

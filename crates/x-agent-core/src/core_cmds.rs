@@ -287,6 +287,16 @@ impl CoreHandler for SettingsHandler {
                 a.shell.request(ShellRequest::EditFile { path: path.display().to_string(), line });
                 Ok(Done::ok())
             }
+            "settings.extensions.reload" => {
+                crate::extensions::reload(&a);
+                Ok(Done::ok().feedback(Feedback::success("icon.app", "ext.page.reloaded")))
+            }
+            "settings.extensions.reveal" => {
+                let dir = a.extension_dir();
+                std::fs::create_dir_all(&dir).map_err(|_| CommandError::failed("ext.error.folder"))?;
+                a.shell.request(ShellRequest::RevealFile { path: dir.display().to_string() });
+                Ok(Done::ok())
+            }
             "settings.config.reveal" => {
                 a.shell.request(ShellRequest::RevealFile {
                     path: a.config.file_path(x_config::ConfigFile::Config).display().to_string(),

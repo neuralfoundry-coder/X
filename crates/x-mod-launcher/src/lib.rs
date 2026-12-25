@@ -14,6 +14,7 @@ pub mod clipboard;
 pub mod color;
 pub mod config;
 pub mod expand;
+mod extension;
 pub mod files;
 pub mod index;
 mod instance;

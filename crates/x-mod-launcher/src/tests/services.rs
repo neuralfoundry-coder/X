@@ -1169,3 +1169,52 @@ async fn typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074() {
     assert_eq!(call.args.get("duration"), Some(&ArgValue::Int(900)));
     assert_eq!(wanted(), serde_json::Value::Null, "닫으면 거둔다");
 }
+
+/// 확장 화면: `live`면 검색어를 확장에 넘기고 스스로 거르지 않는다. 떠나면 알린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_048_live_extension_view_forwards_queries() {
+    use x_core::bus::CoreEvent;
+    use x_core::ext_view::*;
+    let h = Harness::new("").await;
+    let bus = h.shared().ctx.env.bus.clone();
+    let mut rx = bus.subscribe();
+    let show = |items: &[&str], body: Option<&str>| {
+        let items = items.iter().map(|t| ExtItem { id: t.to_lowercase(), title: (*t).into(), ..Default::default() });
+        let v = ExtView {
+            ext: "dev.a".into(),
+            name: "A".into(),
+            items: items.collect(),
+            live: true,
+            body: body.map(String::from),
+            ..Default::default()
+        };
+        bus.emit(CoreEvent::Signal { id: SIGNAL_EXT_VIEW.into(), value: serde_json::json!(v) });
+    };
+    let mut events = || {
+        let mut out = Vec::new();
+        while let Ok(e) = rx.try_recv() {
+            if let CoreEvent::Signal { id, value } = e
+                && id == SIGNAL_EXT_EVENT
+            {
+                out.push(serde_json::from_value::<ExtEvent>(value).unwrap().action);
+            }
+        }
+        out
+    };
+    show(&["One", "Two"], None);
+    ms(80).await;
+    assert_eq!(h.sink.last().total, 2);
+    assert_eq!(events(), [], "처음 열 때는 묻지 않는다");
+    assert_eq!(h.query("zz").await.total, 2, "거르는 것은 확장이다");
+    assert_eq!(events(), [ExtAction::Query("zz".into())]);
+    show(&["Three"], None);
+    ms(80).await;
+    assert_eq!((first_title(&h.sink.last()), h.sink.last().query), ("Three".into(), "zz".into()));
+    show(&[], Some("본문"));
+    ms(80).await;
+    assert_eq!(h.sink.last().preview.unwrap().body, "본문");
+    h.intent(PaletteIntent::Close).await;
+    ms(80).await;
+    assert_eq!(events(), [ExtAction::Close]);
+    assert!(bus.list("ui.ext.").is_empty(), "화면 내용과 검색어를 남기지 않는다");
+}

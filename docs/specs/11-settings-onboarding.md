@@ -267,6 +267,9 @@ crash_reports = false
 log_level = "info"           # "error" | "warn" | "info" | "debug"
 module_log_levels = {}       # 예: { window = "debug" }
 
+[settings.extensions]
+developer_mode = false       # 서명되지 않은 확장을 켤 수 있다
+
 [settings.permissions]
 notify_on_revoke = true      # 권한이 풀리면 알린다
 ```

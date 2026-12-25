@@ -228,6 +228,11 @@ fn check_deps() -> Result<()> {
         if !["x-worker", "x-ffi-preview"].contains(&name) && deps.contains(&"x-archive") {
             errors.push(format!("{name} → x-archive: 압축 해석은 격리된 프로세스에서만 한다 (ADR-003)"));
         }
+        // 서드파티 코드는 확장 호스트에서만 실행한다 (ADR-005).
+        let engine = |d: &&str| *d == "x-exthost" || d.starts_with("wasmtime");
+        if !["x-exthost", "x-exthost-bin"].contains(&name) && deps.iter().any(engine) {
+            errors.push(format!("{name}: 확장 실행 엔진은 x-exthost 프로세스만 링크한다 (ADR-005)"));
+        }
         if deps.contains(&"x-ffi-preview") {
             errors.push(format!("{name} → x-ffi-preview: Quick Look 확장만 링크한다 (ADR-003)"));
         }
@@ -330,7 +335,7 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(release_build(&["xctl", "x-worker", "x-ffi-preview"]).current_dir(&r))?;
+    run(release_build(&["xctl", "x-worker", "x-exthost-bin", "x-ffi-preview"]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
@@ -339,8 +344,8 @@ fn app_path() -> PathBuf {
     root().join(format!("dist/{APP_NAME}.app"))
 }
 
-/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`를 찾는다.
-const HELPERS: [&str; 2] = ["xctl", "x-worker"];
+/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`와 `x-exthost`를 찾는다.
+const HELPERS: [&str; 3] = ["xctl", "x-worker", "x-exthost"];
 
 /// 두 번 눌러 열 수 있는 압축 형식: 확장자, 시스템에 없을 수 있어 선언하는 형식 이름.
 /// `x-mod-archive`의 `ASSOCIATIONS`와 같아야 한다 (아래 시험이 확인한다).

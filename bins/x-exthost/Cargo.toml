@@ -1,0 +1,24 @@
+[package]
+name = "x-exthost-bin"
+description = "확장 호스트 프로세스 (ADR-005)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "x-exthost"
+path = "src/main.rs"
+
+[dependencies]
+x-ipc.workspace = true
+x-exthost.workspace = true
+x-pal-sandbox.workspace = true
+
+[dev-dependencies]
+wat = "1"
+wit-parser = "0.264"
+wit-component = "0.264"
+
+[lints]
+workspace = true

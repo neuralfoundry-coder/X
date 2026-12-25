@@ -368,6 +368,13 @@ impl CommandCatalog for LateCatalog {
                 .filter(|m| m.search_provider && a.manager.is_available(m.id) && a.manager.loaded(m.id).is_some())
                 .map(|m| ProviderInfo { id: m.id.into(), title: title(m.id) }),
         );
+        // 확장 이름은 사전에 없으므로 그대로 보인다 (FR-LAU-048).
+        out.extend(
+            a.extensions
+                .providers()
+                .into_iter()
+                .map(|(id, name)| ProviderInfo { id: format!("ext.{id}"), title: LocalizedText::new(name) }),
+        );
         out
     }
 
@@ -379,6 +386,9 @@ impl CommandCatalog for LateCatalog {
         if provider == x_mod_menubar::MODULE_ID {
             // 빈 질의의 "제안"에는 넣지 않는다.
             return if query.is_empty() { Vec::new() } else { menubar_items(&a).collect() };
+        }
+        if let Some(ext) = provider.strip_prefix("ext.") {
+            return crate::extensions::search(&a, ext, query, limit).await;
         }
         match a.manager.loaded(provider) {
             Some(m) => m.search(query, limit).await,

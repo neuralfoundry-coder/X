@@ -48,6 +48,14 @@ impl Registry {
         }
     }
 
+    /// 확장이 선언한 커맨드를 통째로 바꾼다.
+    pub fn set_extensions(&mut self, specs: Vec<CommandSpec>) {
+        self.entries.retain(|_, e| e.module != crate::EXT_MODULE);
+        for spec in specs.into_iter().filter(|s| s.id.module() == crate::EXT_MODULE) {
+            self.entries.insert(spec.id.clone(), RegistryEntry { spec, module: crate::EXT_MODULE });
+        }
+    }
+
     pub fn get(&self, id: &CommandId) -> Option<&RegistryEntry> {
         self.entries.get(id)
     }

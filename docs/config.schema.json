@@ -1953,6 +1953,16 @@
           },
           "type": "object"
         },
+        "extensions": {
+          "additionalProperties": true,
+          "properties": {
+            "developer_mode": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
         "language": {
           "default": "system",
           "enum": [

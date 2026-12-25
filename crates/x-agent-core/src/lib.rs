@@ -19,6 +19,7 @@ mod control;
 mod core_cmds;
 mod core_views;
 mod data;
+pub mod extensions;
 mod hud;
 mod import;
 mod input_page;
@@ -104,6 +105,7 @@ pub struct Agent {
     pub(crate) hud: Arc<hud::HudRouter>,
     pub(crate) views: core_views::CoreViews,
     pub(crate) scripts: scripts::Scripts,
+    pub(crate) extensions: extensions::Extensions,
     pub(crate) perms: perms::PermWatch,
     pub(crate) importer: import::Importer,
     pub(crate) conflicts: conflicts::Conflicts,
@@ -421,6 +423,7 @@ impl Agent {
             hud,
             views: Default::default(),
             scripts: Default::default(),
+            extensions: Default::default(),
             perms: Default::default(),
             importer: Default::default(),
             conflicts: Default::default(),
@@ -473,6 +476,7 @@ impl Agent {
         for c in menubar_host::FALLBACKS {
             d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
         }
+        extensions::start(&agent);
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         d.register_core("context", Arc::new(context::ContextHandler(Arc::downgrade(&a))));
@@ -553,6 +557,7 @@ impl Agent {
         self.watch_os_events();
         self.apply_core_settings();
         self.reload_scripts();
+        extensions::refresh(&self);
         self.apply_user_commands();
         self.apply_keymap();
         self.on_focus_changed();
@@ -958,7 +963,10 @@ impl Agent {
                             let _ = a.manager.ensure_loaded(&m).await;
                         }
                     }
-                    CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") => {}
+                    CoreEvent::Signal { id, value } if id == x_core::ext_view::SIGNAL_EXT_EVENT => {
+                        a.extensions.on_signal(value)
+                    }
+                    CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") || id.starts_with("ui.ext.") => {}
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
@@ -1045,6 +1053,7 @@ impl Agent {
                     self.apply_core_settings();
                     self.sync_autostart();
                     compat::on_settings(self).await;
+                    extensions::on_settings(self);
                     self.status.publish(self);
                 }
                 "input" => {
@@ -1255,6 +1264,7 @@ impl Agent {
     pub fn shutdown(&self) {
         let m = self.manager.clone();
         let input = self.input.clone();
+        self.extensions.host.stop();
         if let Some(e) = self.context.engine() {
             e.stop();
         }

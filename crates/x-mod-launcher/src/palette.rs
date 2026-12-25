@@ -5,6 +5,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use x_core::args::first_missing;
+use x_core::ext_view::ExtView;
 use x_core::{ArgSpec, ArgValues, CommandSpec};
 use x_i18n::LocalizedText;
 use x_pal::{FileInfo, OsKind};
@@ -32,6 +33,8 @@ pub enum SubKind {
     ConfirmLink,
     /// 숨긴 결과 되돌리기 (FR-LAU-027).
     Hidden,
+    /// 확장이 띄운 화면 (FR-LAU-048).
+    Extension,
 }
 
 impl SubKind {
@@ -45,6 +48,7 @@ impl SubKind {
             SubKind::OpenWith => "launcher.sub.open_with",
             SubKind::ConfirmLink => "launcher.sub.confirm_link",
             SubKind::Hidden => "launcher.sub.hidden",
+            SubKind::Extension => "launcher.sub.extension",
         }
     }
     pub fn placeholder_key(self) -> &'static str {
@@ -56,6 +60,7 @@ impl SubKind {
             SubKind::Selection | SubKind::ConfirmLink => "launcher.hint.actions_placeholder",
             SubKind::OpenWith => "launcher.selection.app_placeholder",
             SubKind::Hidden => "launcher.hidden.placeholder",
+            SubKind::Extension => "launcher.extension.placeholder",
         }
     }
 }
@@ -148,6 +153,8 @@ pub struct PaletteState {
     /// 대상을 가져오지 못한 이유.
     pub subject_note: Option<LocalizedText>,
     pub pending_link: Option<PendingLink>,
+    /// 확장이 마지막으로 보낸 화면.
+    pub ext: Option<ExtView>,
     /// 닫으면서 다른 앱을 앞으로 가져온다. 셸은 이전 앱으로 포커스를 돌려주지 않는다.
     pub handoff: bool,
 }
@@ -175,6 +182,7 @@ impl Default for PaletteState {
             subject: None,
             subject_note: None,
             pending_link: None,
+            ext: None,
             handoff: false,
         }
     }
@@ -370,6 +378,7 @@ pub fn actions_for(hit: &Hit, paste_default: bool, clip: ClipState) -> Vec<Actio
         Target::Fallback { .. } | Target::Apply(_) => vec![Action::Run],
         Target::ArgValue { .. } | Target::SkipArg => vec![Action::Choose],
         Target::Hidden { .. } => vec![Action::Unhide],
+        Target::ExtItem { .. } => vec![Action::Run],
         Target::None => Vec::new(),
     }
 }
