@@ -1,4 +1,6 @@
 //! 가짜 PAL 위에서 모듈 전체를 돌린다. 실제 화면은 찍지 않는다.
+// 워커를 유닉스 소켓과 스레드로 흉내 낸다. Windows의 종단 시험은 `bins/x-worker/tests/windows.rs`.
+#![cfg(unix)]
 
 mod common;
 
@@ -11,7 +13,7 @@ use serde_json::{Value, json};
 use x_core::store::{MemoryStore, StateStore};
 use x_core::{ArgValue, CmdResult, CommandError, Invocation, ModuleFactory, ModuleInstance, Origin, UndoSupport};
 use x_i18n::{Catalog, Lang};
-use x_mod_capture::{CaptureModule, PINS_KEY, RECORDING_KEY, image};
+use x_mod_capture::{PINS_KEY, RECORDING_KEY, image};
 use x_pal::input::{Key, Mods, RawEvent};
 use x_pal::*;
 use x_pal_fake::{Fake, Profile, screen_pattern};
@@ -38,7 +40,7 @@ async fn start_in(dir: PathBuf, fake: Fake, store: Option<Arc<MemoryStore>>, cfg
     }
     let mut c: toml::Table = toml::from_str(cfg).unwrap();
     c.entry("save_dir").or_insert(dir.join("saved").to_string_lossy().into_owned().into());
-    let m = CaptureModule.start(ctx("capture", &te.env, c.into())).await.unwrap();
+    let m = common::module(&fake).start(ctx("capture", &te.env, c.into())).await.unwrap();
     T { dir, fake, te, m }
 }
 
@@ -134,7 +136,7 @@ fn arg(id: &str, k: &str, v: &str) -> Invocation {
 #[test]
 fn every_command_and_text_has_translations() {
     let c = Catalog::builtin();
-    let m = CaptureModule.manifest();
+    let m = x_mod_capture::CaptureModule::default().manifest();
     let mut keys: Vec<String> = Vec::new();
     for s in &m.commands {
         keys.extend([s.title.key.clone(), s.description.key.clone()]);
@@ -546,7 +548,7 @@ async fn fr_cap_042_pins_restore_undo_and_limit() {
     t.m.stop().await;
     assert!(t.te.store.get("capture", PINS_KEY).is_some(), "내려가도 목록은 남는다");
     let te = env(t.fake.platform(), Some(t.te.store.clone()), &t.dir);
-    let m = CaptureModule.start(ctx("capture", &te.env, toml::from_str(cfg).unwrap())).await.unwrap();
+    let m = common::module(&t.fake).start(ctx("capture", &te.env, toml::from_str(cfg).unwrap())).await.unwrap();
     let pins = |te: &TestEnv| {
         te.sink.views.lock().iter().rev().find(|v| v.0 == "capture.pins").unwrap().1["items"]
             .as_array()
@@ -944,7 +946,7 @@ async fn fr_cap_058_interrupted_recording_is_rescued() {
     // 프로세스가 죽은 것처럼 멈추지 않고 새로 시작한다.
     let te = env(t.fake.platform(), Some(t.te.store.clone()), &t.dir);
     let cfg = format!("save_dir = {:?}", t.dir.join("saved"));
-    let _m = CaptureModule.start(ctx("capture", &te.env, toml::from_str(&cfg).unwrap())).await.unwrap();
+    let _m = common::module(&t.fake).start(ctx("capture", &te.env, toml::from_str(&cfg).unwrap())).await.unwrap();
     assert_eq!(t.saved().len(), 1);
     assert!(te.sink.huds.lock().iter().any(|h| h.text.contains("살려 저장")));
     assert!(t.te.store.get("capture", RECORDING_KEY).is_none());
@@ -953,7 +955,7 @@ async fn fr_cap_058_interrupted_recording_is_rescued() {
     std::fs::write(&other, b"x").unwrap();
     t.te.store.set("capture", RECORDING_KEY, json!({ "path": other }));
     let te = env(t.fake.platform(), Some(t.te.store.clone()), &t.dir);
-    let _m = CaptureModule.start(ctx("capture", &te.env, toml::from_str(&cfg).unwrap())).await.unwrap();
+    let _m = common::module(&t.fake).start(ctx("capture", &te.env, toml::from_str(&cfg).unwrap())).await.unwrap();
     assert!(other.exists() && t.saved().len() == 1);
 }
 

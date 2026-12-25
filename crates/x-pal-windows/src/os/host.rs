@@ -236,6 +236,11 @@ impl Host for WinHost {
         vec![
             ("settings.uninstall.part.autostart".into(), self.set_autostart(false)),
             ("settings.uninstall.part.url".into(), url),
+            (
+                "pal.win.worker_profile".into(),
+                x_pal_sandbox::win::forget_profile()
+                    .map_err(|e| PalError::Os(format!("AppContainer {}", e.raw_os_error().unwrap_or(0)))),
+            ),
         ]
     }
 }

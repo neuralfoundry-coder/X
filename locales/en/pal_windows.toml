@@ -16,6 +16,9 @@ ocr_language = "No language for text recognition is installed in Windows. Add a 
 no_media_device = "No device is connected"
 media_off = "Access to this device is turned off in Windows Settings"
 installed = "The installer registered this. It is removed when you uninstall X from Installed apps in Windows Settings"
+no_recycle = "This drive has no Recycle Bin. The file was not deleted"
+default_app = "Windows lets only you choose default apps. Pick X in the Settings page that opened"
+worker_profile = "Archive worker isolation profile"
 update_installer = "On Windows, run the new installer to update"
 startup_off = "Startup for X was turned off in Task Manager or Windows Settings. Turn it back on there"
 

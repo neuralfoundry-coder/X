@@ -17,6 +17,7 @@ mod clipboard;
 mod context;
 mod devices;
 mod displays;
+mod file_ops;
 mod files;
 mod host;
 mod hub;
@@ -62,7 +63,7 @@ pub fn platform() -> x_pal::Platform {
         network: Arc::new(context::WinNetwork),
         peripherals: Arc::new(context::WinPeripherals),
         selection: Arc::new(selection::WinSelection),
-        file_ops: Arc::new(x_pal::unsupported::Unsupported),
+        file_ops: Arc::new(file_ops::WinFileOps),
         host: Arc::new(host::WinHost),
     }
 }

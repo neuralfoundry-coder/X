@@ -118,7 +118,16 @@ impl FeedbackSink for HudRouter {
                 self.shell.hud(vm);
                 return;
             }
-            self.show(&f);
+            let mut vm = self.vm(&f);
+            if undoable && inv.origin != Origin::Hud {
+                // 결과를 보는 버튼이 이미 있으면 되돌리기는 둘째 버튼이다 (FR-ARC-066).
+                vm.secondary = Some(ActionVm {
+                    label: self.localizer.text("command.history.undo_action"),
+                    command: "command.history.undo".into(),
+                    args_json: "{}".into(),
+                });
+            }
+            self.shell.hud(vm);
         }
     }
 
@@ -194,5 +203,52 @@ impl FeedbackSink for HudRouter {
             _ => {}
         }
         self.shell.hud(vm);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Weak;
+    use x_i18n::{Catalog, Lang};
+    use x_viewmodel::*;
+
+    #[derive(Default)]
+    struct Huds(parking_lot::Mutex<Vec<HudVm>>);
+
+    impl ShellSink for Huds {
+        fn palette(&self, _: PaletteVm) {}
+        fn hud(&self, vm: HudVm) {
+            self.0.lock().push(vm);
+        }
+        fn status_items(&self, _: StatusItemsVm) {}
+        fn panel(&self, _: PanelVm) {}
+        fn settings(&self, _: SettingsVm) {}
+        fn safe_mode(&self, _: SafeModeVm) {}
+        fn request(&self, _: ShellRequest) {}
+    }
+
+    #[test]
+    fn fr_arc_066_result_button_and_undo_are_both_offered() {
+        let shell = Arc::new(Huds::default());
+        let hud = HudRouter {
+            shell: shell.clone(),
+            localizer: Arc::new(Localizer::new(Catalog::builtin(), Lang::Ko)),
+            dispatcher: Weak::new(),
+        };
+        let inv = |o| Invocation::new("archive.extract.smart", o);
+        let plain = Feedback::success("icon.archive", "a");
+        let with = plain.clone().with_action("archive.hud.reveal", "archive.job.reveal");
+        hud.done(&inv(Origin::Panel), Some(&with), true);
+        hud.done(&inv(Origin::Panel), Some(&with), false);
+        hud.done(&inv(Origin::Panel), Some(&plain), true);
+        hud.done(&inv(Origin::Cli), Some(&with), true);
+        let v = shell.0.lock();
+        let cmds = |h: &HudVm| [&h.action, &h.secondary].map(|a| a.as_ref().map(|a| a.command.clone()));
+        let (reveal, undo) = (Some("archive.job.reveal".to_string()), Some("command.history.undo".to_string()));
+        assert_eq!(
+            v.iter().map(cmds).collect::<Vec<_>>(),
+            [[reveal.clone(), undo.clone()], [reveal, None], [undo, None]]
+        );
     }
 }

@@ -1,4 +1,4 @@
-//! 글자 인식(Windows.Media.Ocr), 글자 그리기(DirectWrite), 이미지 파일 읽기(WIC).
+//! 글자 인식(Windows.Media.Ocr), 글자 그리기(DirectWrite). 이미지 파일은 작업 프로세스가 읽는다.
 
 use windows::Globalization::Language;
 use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
@@ -9,9 +9,7 @@ use windows::Win32::Graphics::Direct2D::*;
 use windows::Win32::Graphics::DirectWrite::*;
 use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows::Win32::Graphics::Imaging::*;
-use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
-use windows::Win32::UI::Shell::SHCreateMemStream;
 use windows::core::{HSTRING, Interface, w};
 use windows_numerics::Vector2;
 use x_pal::{OcrLine, PalError, PalResult, PixelImage, RectF, TextSpec};
@@ -20,7 +18,7 @@ use super::super::{com, from_wide, os_err};
 use crate::compose::{Frame, resize};
 use crate::recognize;
 
-/// 이보다 큰 이미지는 줄여서 읽는다 (긴 변, 픽셀).
+/// 그린 글자의 최대 크기 (긴 변, 픽셀).
 const MAX_SIDE: u32 = 16_384;
 
 // ───────────────────────────── 글자 인식 ─────────────────────────────
@@ -173,66 +171,4 @@ pub fn fonts() -> PalResult<Vec<String>> {
         }
     };
     get().map_err(os_err("DirectWrite"))
-}
-
-// ───────────────────────────── 이미지 파일 ─────────────────────────────
-
-/// EXIF 방향 값 → WIC의 돌리기·뒤집기.
-fn orientation(v: u16) -> WICBitmapTransformOptions {
-    match v {
-        2 => WICBitmapTransformFlipHorizontal,
-        3 => WICBitmapTransformRotate180,
-        4 => WICBitmapTransformFlipVertical,
-        5 => WICBitmapTransformOptions(WICBitmapTransformRotate90.0 | WICBitmapTransformFlipHorizontal.0),
-        6 => WICBitmapTransformRotate90,
-        7 => WICBitmapTransformOptions(WICBitmapTransformRotate270.0 | WICBitmapTransformFlipHorizontal.0),
-        8 => WICBitmapTransformRotate270,
-        _ => WICBitmapTransformRotate0,
-    }
-}
-
-/// 시스템 코덱이 아는 모든 형식. 방향 정보를 적용한다.
-pub fn decode(bytes: &[u8]) -> PalResult<PixelImage> {
-    let get = || -> windows::core::Result<PixelImage> {
-        let wic = wic()?;
-        // SAFETY: 스트림은 바이트를 복사해 갖는다. 나머지는 살아 있는 COM 객체의 호출이다.
-        unsafe {
-            let stream = SHCreateMemStream(Some(bytes)).ok_or_else(windows::core::Error::empty)?;
-            let d = wic.CreateDecoderFromStream(&stream, std::ptr::null(), WICDecodeMetadataCacheOnDemand)?;
-            let f = d.GetFrame(0)?;
-            let (mut w, mut h, mut dx, mut dy) = (0, 0, 0.0, 0.0);
-            f.GetSize(&mut w, &mut h)?;
-            let _ = f.GetResolution(&mut dx, &mut dy);
-            let turn = f.GetMetadataQueryReader().ok().and_then(|q| {
-                let mut v = PROPVARIANT::default();
-                [w!("/app1/ifd/{ushort=274}"), w!("/ifd/{ushort=274}")]
-                    .into_iter()
-                    .any(|n| q.GetMetadataByName(n, &mut v).is_ok())
-                    .then(|| u16::try_from(&v).ok())?
-            });
-            let mut s: IWICBitmapSource = f.cast()?;
-            let k = f64::from(w.max(h)) / f64::from(MAX_SIDE);
-            if k > 1.0 {
-                let c = wic.CreateBitmapScaler()?;
-                let side = |v: u32| ((f64::from(v) / k) as u32).max(1);
-                c.Initialize(&s, side(w), side(h), WICBitmapInterpolationModeFant)?;
-                s = c.cast()?;
-            }
-            let c = wic.CreateFormatConverter()?;
-            c.Initialize(
-                &s,
-                &GUID_WICPixelFormat32bppPBGRA,
-                WICBitmapDitherTypeNone,
-                None,
-                0.0,
-                WICBitmapPaletteTypeCustom,
-            )?;
-            // 돌리기는 픽셀에 마음대로 닿으므로 먼저 메모리에 풀어 둔다.
-            let b = wic.CreateBitmapFromSource(&c, WICBitmapCacheOnLoad)?;
-            let r = wic.CreateBitmapFlipRotator()?;
-            r.Initialize(&b, orientation(turn.unwrap_or(1)))?;
-            Ok(pixels(&r.cast()?)?.into_image(if dx >= 143.0 { 2.0 } else { 1.0 }))
-        }
-    };
-    get().map_err(|_| PalError::NotFound)
 }

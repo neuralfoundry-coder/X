@@ -266,10 +266,6 @@ pub trait ScreenCapture: Send + Sync {
     fn fonts(&self) -> PalResult<Vec<String>> {
         no()
     }
-    /// 임의 형식의 이미지 파일·데이터를 읽는다.
-    fn decode_image(&self, _bytes: &[u8]) -> PalResult<PixelImage> {
-        no()
-    }
 
     fn media_capabilities(&self, _kind: MediaKind) -> Capability {
         Capability::unsupported(REASON)

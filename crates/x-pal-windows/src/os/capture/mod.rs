@@ -119,10 +119,6 @@ impl ScreenCapture for WinCapture {
         image::fonts()
     }
 
-    fn decode_image(&self, bytes: &[u8]) -> PalResult<PixelImage> {
-        image::decode(bytes)
-    }
-
     fn media_capabilities(&self, kind: MediaKind) -> Capability {
         let (off, page, present) = match kind {
             MediaKind::Microphone => (

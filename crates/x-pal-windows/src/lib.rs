@@ -47,6 +47,7 @@ mod tests {
             include_str!("os/capture/record.rs"),
             include_str!("os/capture/video.rs"),
             include_str!("os/context.rs"),
+            include_str!("os/file_ops.rs"),
             include_str!("os/host.rs"),
             include_str!("os/input.rs"),
             include_str!("os/power.rs"),

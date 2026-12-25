@@ -102,3 +102,34 @@ pub fn ctx(id: &'static str, env: &ModuleEnv, config: toml::Value) -> ModuleCont
         account,
     }
 }
+
+/// 워커를 스레드로 돌린다. 이미지 해독은 `capture.decoded`에 정해 둔 그림을 준다.
+struct Threads(x_pal_fake::Fake);
+
+struct Nothing;
+
+impl x_ipc::launch::Worker for Nothing {
+    fn kill(&mut self) {}
+}
+
+impl x_ipc::launch::Launcher for Threads {
+    fn launch(&self, _: bool) -> std::io::Result<x_ipc::launch::Link> {
+        let (a, b) = std::os::unix::net::UnixStream::pair()?;
+        let fake = self.0.clone();
+        std::thread::spawn(move || {
+            let (tx, rx) = x_ipc::channel(b).unwrap();
+            let decode = |_: &[u8]| {
+                let p = fake.with(|w| w.capture.decoded.clone())?;
+                Some(x_ipc::media::Picture { w: p.w, h: p.h, hidpi: p.scale > 1.0, rgba: p.rgba })
+            };
+            let _ = x_archive::worker::run(tx.clone(), rx, &|_| Ok(None), &decode);
+            tx.shutdown();
+        });
+        let (tx, rx) = x_ipc::channel(a)?;
+        Ok(x_ipc::launch::Link { tx, rx, worker: Box::new(Nothing) })
+    }
+}
+
+pub fn module(fake: &x_pal_fake::Fake) -> x_mod_capture::CaptureModule {
+    x_mod_capture::CaptureModule { worker: Arc::new(Threads(fake.clone())) }
+}

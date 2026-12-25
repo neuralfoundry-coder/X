@@ -16,6 +16,9 @@ ocr_language = "글자를 인식할 언어가 Windows에 설치되어 있지 않
 no_media_device = "연결된 장치가 없습니다"
 media_off = "Windows 설정에서 이 장치에 대한 접근이 막혀 있습니다"
 installed = "설치 프로그램이 등록한 항목입니다. Windows 설정의 설치된 앱에서 X를 제거하면 함께 지워집니다"
+no_recycle = "이 드라이브에서는 휴지통으로 옮길 수 없습니다. 파일을 지우지 않았습니다"
+default_app = "Windows는 기본 앱을 사용자가 직접 고르게 합니다. 열린 설정 화면에서 X를 고르세요"
+worker_profile = "압축 작업 격리 등록"
 update_installer = "Windows에서는 새 설치 프로그램을 실행해 업데이트합니다"
 startup_off = "작업 관리자나 Windows 설정에서 X의 시작 실행을 껐습니다. 그곳에서 다시 켜야 합니다"
 

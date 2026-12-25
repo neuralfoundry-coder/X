@@ -160,7 +160,8 @@ mod tests {
 
     #[test]
     fn fr_cap_067_qr_is_decoded() {
-        let img = crate::capture::image::decode(include_bytes!("testdata/qr.png")).unwrap();
+        let d = x_pal_image::decode(include_bytes!("testdata/qr.png")).unwrap();
+        let img = PixelImage { w: d.w, h: d.h, scale: 1.0, rgba: d.rgba };
         let c = codes(&img).unwrap();
         assert_eq!((c.len(), c[0].text.as_str(), c[0].kind.as_str()), (1, "https://example.com/x", "qr"));
         assert!(codes(&PixelImage::filled(100, 100, 1.0, [255; 4])).unwrap().is_empty());

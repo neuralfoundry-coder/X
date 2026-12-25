@@ -1,4 +1,4 @@
-//! CGImage와 주고받기, 글자 그리기, 이미지 파일 읽기.
+//! CGImage와 주고받기, 글자 그리기.
 
 use std::ffi::c_void;
 
@@ -6,12 +6,9 @@ use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, class, msg_send};
 use objc2_app_kit::{NSAttributedStringNSStringDrawing, NSColor, NSFont, NSGraphicsContext};
-use objc2_core_foundation::{
-    CFBoolean, CFData, CFDictionary, CFNumber, CFRetained, CFString, CFType, CGPoint, CGRect, CGSize,
-};
+use objc2_core_foundation::{CFData, CFRetained, CGPoint, CGRect, CGSize};
 use objc2_core_graphics::*;
 use objc2_foundation::{NSAttributedString, NSDictionary, NSString};
-use objc2_image_io::*;
 use x_pal::{PalError, PalResult, PixelImage, TextSpec};
 
 /// 이보다 큰 이미지는 다루지 않는다 (한 변, 픽셀).
@@ -192,35 +189,6 @@ pub fn fonts() -> Vec<String> {
     v
 }
 
-/// HEIC 등 시스템이 아는 모든 형식. 방향 정보를 적용한다.
-pub fn decode(bytes: &[u8]) -> PalResult<PixelImage> {
-    autoreleasepool(|_| {
-        let data = CFData::from_bytes(bytes);
-        // SAFETY: 옵션 없음.
-        let src = unsafe { CGImageSource::with_data(&data, None) }.ok_or(PalError::NotFound)?;
-        let max = CFNumber::new_i64(16_384);
-        let yes = CFBoolean::new(true);
-        // SAFETY: 프레임워크가 제공하는 상수 키.
-        let keys: [&CFString; 3] = unsafe {
-            [
-                kCGImageSourceCreateThumbnailFromImageAlways,
-                kCGImageSourceCreateThumbnailWithTransform,
-                kCGImageSourceThumbnailMaxPixelSize,
-            ]
-        };
-        let values: [&CFType; 3] = [yes.as_ref(), yes.as_ref(), max.as_ref()];
-        let opts = CFDictionary::from_slices(&keys, &values);
-        // SAFETY: 키마다 문서에 적힌 타입의 값을 넣었다.
-        let img = unsafe { src.thumbnail_at_index(0, Some(opts.as_opaque())) }.ok_or(PalError::NotFound)?;
-        // SAFETY: 옵션 없음. 결과 사전의 값은 CF 객체다.
-        let dpi = unsafe { src.properties_at_index(0, None) }.and_then(|d| {
-            let d = CFRetained::as_ptr(&d).as_ptr() as core_foundation_sys::dictionary::CFDictionaryRef;
-            crate::cf::dict_get(d, "DPIWidth").as_ref().and_then(crate::cf::as_f64)
-        });
-        from_cg(&img, if dpi.is_some_and(|d| d >= 143.0) { 2.0 } else { 1.0 })
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,11 +235,5 @@ mod tests {
         let spec =
             TextSpec { text: "A".into(), font: "없는 글꼴".into(), size: 20.0, bold: true, color: [0, 0, 0, 255] };
         assert!(rasterize(&spec).is_ok());
-    }
-
-    #[test]
-    fn garbage_is_not_an_image() {
-        assert!(matches!(decode(b"not an image"), Err(PalError::NotFound)));
-        assert!(decode(&[]).is_err());
     }
 }

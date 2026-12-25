@@ -14,6 +14,7 @@ png = "0.18"
 rqrr = { version = "0.11", default-features = false }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+x-pal-sandbox.workspace = true
 arc-swap.workspace = true
 notify.workspace = true
 parking_lot.workspace = true

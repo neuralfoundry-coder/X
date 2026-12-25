@@ -192,6 +192,26 @@ pub fn file_name(path: &str) -> &str {
     path.rsplit(['\\', '/']).next().unwrap_or(path)
 }
 
+/// 길이 제한이 없는 형태(`\\?\`)의 절대 경로. 상대 경로와 이미 그런 형태인 경로는 그대로 둔다.
+pub fn verbatim(path: &str) -> String {
+    let p = path.replace('/', "\\");
+    let b = p.as_bytes();
+    if p.starts_with(r"\\?\") || p.starts_with(r"\\.\") {
+        p
+    } else if let Some(share) = p.strip_prefix(r"\\") {
+        format!(r"\\?\UNC\{share}")
+    } else if b.len() > 2 && b[0].is_ascii_alphabetic() && &b[1..3] == b":\\" {
+        format!(r"\\?\{p}")
+    } else {
+        p
+    }
+}
+
+/// 다운로드 출처를 적는 대체 데이터 스트림의 경로.
+pub fn zone_stream(path: &str) -> String {
+    verbatim(path) + ":Zone.Identifier"
+}
+
 #[cfg(test)]
 mod tests {
     use proptest::prelude::*;
@@ -300,6 +320,16 @@ mod tests {
         #[test]
         fn device_path_parser_never_panics(s in ".{0,60}") {
             let _ = vid_pid(&s);
+        }
+    }
+
+    #[test]
+    fn fr_arc_077_mark_paths_keep_their_target() {
+        assert_eq!(zone_stream(r"C:\받기\a.zip"), r"\\?\C:\받기\a.zip:Zone.Identifier");
+        assert_eq!(verbatim(r"\\srv\d\a"), r"\\?\UNC\srv\d\a");
+        assert_eq!(verbatim("C:/a/b"), r"\\?\C:\a\b");
+        for same in [r"\\?\C:\a", r"\\.\pipe\a", r"a\b", "C:a", ""] {
+            assert_eq!(verbatim(same), same);
         }
     }
 }
