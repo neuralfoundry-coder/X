@@ -62,15 +62,6 @@ pub fn from_value(v: &serde_json::Value) -> Option<String> {
     chord([m & 256 != 0, m & 4096 != 0, m & 2048 != 0, m & 512 != 0], code)
 }
 
-/// 눌린 키 코드의 모음 (수식키도 코드로 들어 있다).
-pub fn from_codes(codes: &[u64]) -> Option<String> {
-    let has = |c: &[u64]| codes.iter().any(|x| c.contains(x));
-    let mods = [has(&[54, 55]), has(&[59, 62]), has(&[58, 61]), has(&[56, 60])];
-    let mut rest = codes.iter().filter(|c| !(54..=63).contains(*c));
-    let key = *rest.next()?;
-    rest.next().is_none().then(|| chord(mods, key)).flatten()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -83,9 +74,7 @@ mod tests {
             from_value(&json!("{\"carbonKeyCode\":11,\"carbonModifiers\":6400}")).as_deref(),
             Some("Cmd+Ctrl+Alt+B")
         );
-        assert_eq!(from_codes(&[59, 58, 36]).as_deref(), Some("Ctrl+Alt+Enter"));
         assert_eq!(from_value(&json!({"keyCode": 0, "modifierFlags": 0})), None, "수식키 없는 A");
         assert_eq!(from_value(&json!({"keyCode": 999, "modifierFlags": 1048576})), None);
-        assert_eq!(from_codes(&[0, 1]), None);
     }
 }

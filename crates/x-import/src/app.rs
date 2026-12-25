@@ -10,13 +10,12 @@ use crate::{Imported, Parsed, bad, bundle, keys, read_limited};
 
 const MAX_ITEMS: usize = 5000;
 
-pub fn convert(def: &AppDef, path: &Path) -> Parsed<Imported> {
+pub fn convert(def: &AppDef, path: &Path, os_natural: bool) -> Parsed<Imported> {
     let mut out = Imported::default();
     match def.format.as_str() {
         "raycast" => raycast(&json(&read_limited(path)?)?, &mut out)?,
         "alfred" => alfred(path, &mut out)?,
-        "linearmouse" => linearmouse(&json(&strip_comments(&read_limited(path)?))?, &mut out)?,
-        "loop" => loop_app(def, &json(&read_limited(path)?)?, &mut out)?,
+        "linearmouse" => linearmouse(&read_limited(path)?, os_natural, &mut out)?,
         _ => mapped(def, &document(&read_limited(path)?)?, &mut out),
     }
     for s in &def.skip {
@@ -241,176 +240,16 @@ fn alfred(path: &Path, out: &mut Imported) -> Parsed<()> {
     Ok(())
 }
 
-/// JSON의 `//`, `/* */` 주석을 지운다. 문자열 안은 건드리지 않는다.
-fn strip_comments(b: &[u8]) -> Vec<u8> {
-    let (mut out, mut i, mut in_str) = (Vec::with_capacity(b.len()), 0, false);
-    while i < b.len() {
-        let two = b.get(i..i + 2).unwrap_or(&[]);
-        if in_str {
-            if b[i] == b'\\' {
-                out.extend_from_slice(two);
-                i += 2;
-                continue;
-            }
-            in_str = b[i] != b'"';
-        } else if two == b"//" {
-            i += b[i..].iter().position(|c| *c == b'\n').unwrap_or(b.len() - i);
-            continue;
-        } else if two == b"/*" {
-            i += b[i + 2..].windows(2).position(|w| w == b"*/").map(|p| p + 4).unwrap_or(b.len() - i);
-            continue;
-        } else {
-            in_str = b[i] == b'"';
-        }
-        out.push(b[i]);
-        i += 1;
+/// 스킴 변환은 입력 모듈의 것을 쓴다 (FR-INP-011).
+fn linearmouse(b: &[u8], os_natural: bool, out: &mut Imported) -> Parsed<()> {
+    let s = std::str::from_utf8(b).map_err(|_| bad("import.error.format"))?;
+    let i = x_mod_input::import::linearmouse(s, os_natural).map_err(|_| bad("import.error.format"))?;
+    for u in i.unsupported {
+        out.skip(u, "import.hint.no_match");
     }
-    out
-}
-
-fn linearmouse(v: &Value, out: &mut Imported) -> Parsed<()> {
-    let schemes = match v.get("schemes") {
-        Some(Value::Array(a)) => a.as_slice(),
-        Some(o @ Value::Object(_)) => std::slice::from_ref(o),
-        _ => return Err(bad("import.error.format")),
-    };
-    for (i, s) in schemes.iter().enumerate().take(200) {
-        let name = format!("LinearMouse {}", i + 1);
-        let (mut t, mut scroll, mut pointer, mut buttons) = (Table::new(), Table::new(), Table::new(), Table::new());
-        t.insert("name".into(), name.clone().into());
-        t.insert("origin".into(), "import:linearmouse".into());
-        let cond = s.get("if").map(|c| c.as_array().and_then(|a| a.first()).unwrap_or(c));
-        if s.get("if").and_then(Value::as_array).is_some_and(|a| a.len() > 1) {
-            out.skip(format!("{name}: if"), "import.hint.condition");
-            continue;
-        }
-        let mut when = Table::new();
-        let mut unknown = false;
-        for (k, c) in cond.and_then(Value::as_object).into_iter().flatten() {
-            match (k.as_str(), c) {
-                ("device", d) => {
-                    let id = |k: &str| {
-                        d.get(k).and_then(|x| {
-                            x.as_u64().or_else(|| u64::from_str_radix(x.as_str()?.trim_start_matches("0x"), 16).ok())
-                        })
-                    };
-                    let class = d.get("category").map(|c| c.as_array().and_then(|a| a.first()).unwrap_or(c));
-                    if let (Some(v), Some(p)) = (id("vendorID"), id("productID")) {
-                        when.insert("device".into(), format!("{v:04x}:{p:04x}").into());
-                    } else if let Some(c @ ("mouse" | "trackpad")) = class.and_then(Value::as_str) {
-                        when.insert("device-class".into(), c.into());
-                    } else {
-                        unknown = true;
-                    }
-                }
-                ("app", Value::String(a)) => {
-                    when.insert("app".into(), vec![a.clone()].into());
-                }
-                _ => unknown = true,
-            }
-        }
-        // 조건을 잃은 채로 가져오면 엉뚱한 장치에 적용된다. 통째로 건너뛴다.
-        if unknown {
-            out.skip(format!("{name}: if"), "import.hint.condition");
-            continue;
-        }
-        if !when.is_empty() {
-            t.insert("if".into(), when.into());
-        }
-        for (part, p) in s.as_object().into_iter().flatten().filter(|(k, _)| *k != "if") {
-            for (k, v) in p.as_object().into_iter().flatten() {
-                let label = format!("{name}: {part}.{k}");
-                match (part.as_str(), k.as_str()) {
-                    // 원본은 OS 방향에 대한 반전이고 X는 최종 방향이다. 자연스러운 스크롤이 켜진 기본값으로 옮긴다.
-                    ("scrolling", "reverse") => {
-                        let axis = |a: &str| v.as_bool().or_else(|| v.get(a)?.as_bool());
-                        for (a, key) in [("vertical", "direction"), ("horizontal", "direction_horizontal")] {
-                            if let Some(r) = axis(a) {
-                                scroll.insert(key.into(), if r { "standard" } else { "system" }.into());
-                            }
-                        }
-                        out.approx.push(("config.toml".into(), name.clone()));
-                    }
-                    ("scrolling", "speed") => match num(v).filter(|n| (0.1..=10.0).contains(n)) {
-                        Some(n) => {
-                            scroll.insert("speed".into(), n.into());
-                        }
-                        None => out.skip(label, "import.hint.out_of_range"),
-                    },
-                    ("pointer", "speed") => match num(v).filter(|n| (0.0..=1.0).contains(n)) {
-                        Some(n) => {
-                            pointer.insert("speed".into(), n.into());
-                        }
-                        None => out.skip(label, "import.hint.out_of_range"),
-                    },
-                    ("pointer", "disableAcceleration") => {
-                        if v.as_bool() == Some(true) {
-                            pointer.insert("acceleration".into(), "off".into());
-                        }
-                    }
-                    ("buttons", "mappings") => {
-                        for m in v.as_array().into_iter().flatten().take(64) {
-                            let b = m.get("button").and_then(Value::as_u64);
-                            let plain = ["command", "shift", "option", "control"]
-                                .iter()
-                                .all(|k| m.get(*k).and_then(Value::as_bool) != Some(true));
-                            let act = match m.get("action").and_then(Value::as_str) {
-                                Some("mouse.button.back") => Some("back"),
-                                Some("mouse.button.forward") => Some("forward"),
-                                _ => None,
-                            };
-                            match (b, act) {
-                                (Some(b @ 2..=15), Some(a)) if plain => {
-                                    let key = if b == 2 { "middle".into() } else { format!("button{}", b + 1) };
-                                    buttons.insert(key, a.into());
-                                }
-                                _ => out.skip(label.clone(), "import.hint.no_match"),
-                            }
-                        }
-                    }
-                    _ => out.skip(label, "import.hint.no_match"),
-                }
-            }
-        }
-        let empty = scroll.is_empty() && pointer.is_empty() && buttons.is_empty();
-        for (k, v) in [("scroll", scroll), ("pointer", pointer), ("buttons", buttons)] {
-            if !v.is_empty() {
-                t.insert(k.into(), v.into());
-            }
-        }
-        if !empty {
-            let c = out.files.entry("config.toml".into()).or_default();
-            let i = c.entry("input").or_insert_with(|| Table::new().into());
-            if let Some(a) = i
-                .as_table_mut()
-                .and_then(|i| i.entry("scheme").or_insert_with(|| toml::Value::Array(vec![])).as_array_mut())
-            {
-                a.push(t.into());
-            }
-        }
-    }
-    Ok(())
-}
-
-/// 키 바인딩 내보내기: `[{direction, keybind: [키 코드]}]`. 트리거 키는 함께 눌러야 하는 수식키다.
-fn loop_app(def: &AppDef, v: &Value, out: &mut Imported) -> Parsed<()> {
-    let list = v.as_array().or_else(|| v.get("actions")?.as_array()).ok_or_else(|| bad("import.error.format"))?;
-    let codes = |v: Option<&Value>| -> Vec<u64> {
-        v.and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_u64).collect()
-    };
-    let trigger = codes(v.get("triggerKey"));
-    for x in list.iter().take(MAX_ITEMS) {
-        let Some(dir) = text(x, "direction") else { continue };
-        let mut k = codes(x.get("keybind"));
-        if k.is_empty() {
-            continue;
-        }
-        k.extend(&trigger);
-        match (def.shortcuts.get(dir), keys::from_codes(&k)) {
-            (Some(c), Some(chord)) => out.bind(c, chord),
-            (Some(_), None) => out.skip(dir, "import.hint.trigger"),
-            (None, _) => out.skip(dir, "import.hint.no_match"),
-        }
+    if !i.schemes.is_empty() {
+        let list = toml::Value::Array(i.schemes.into_iter().take(MAX_ITEMS).map(toml::Value::Table).collect());
+        out.set("config.toml", "input.scheme", list);
     }
     Ok(())
 }
@@ -425,7 +264,7 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join(name);
         std::fs::write(&p, body).unwrap();
-        handle(&Request::App { app: app.into(), path: p })
+        handle(&Request::App { app: app.into(), path: p, os_natural: true })
     }
     fn ok(r: Response) -> Imported {
         match r {
@@ -466,14 +305,6 @@ mod tests {
 
     #[test]
     fn fr_set_016_simple_preferences() {
-        let i =
-            ok(run("mos", "a.plist", &plist_of(json!({"smooth": true, "step": 35.0, "duration": 4.0, "speed": 2.7}))));
-        let s = &i.files["config.toml"]["input"]["default"]["scroll"];
-        assert_eq!(
-            (s["smooth"].as_bool(), s["step"].as_integer(), s["duration_ms"].as_integer()),
-            (Some(true), Some(35), Some(300))
-        );
-        assert!(i.approx.contains(&("config.toml".into(), "input.default.scroll.step".into())));
         let i = ok(run(
             "stats",
             "a.plist",
@@ -528,7 +359,7 @@ mod tests {
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();
             std::fs::write(f, b).unwrap();
         }
-        let i = ok(handle(&Request::App { app: "alfred".into(), path: p }));
+        let i = ok(handle(&Request::App { app: "alfred".into(), path: p, os_natural: true }));
         assert_eq!(i.files["snippets.toml"]["snippet"][0]["text"].as_str(), Some("본문"));
         assert_eq!(i.files["quicklinks.toml"]["quicklink"][0]["keyword"].as_str(), Some("ex"));
         assert!(i.skipped.iter().any(|n| n.label == "내 워크플로" && n.reason.key == "import.hint.workflow"));
@@ -540,32 +371,18 @@ mod tests {
     }
 
     #[test]
-    fn fr_set_016_linearmouse_schemes() {
-        let src = r#"{ // 주석
-          "schemes": [
-            {"if": {"device": {"category": "mouse"}}, "scrolling": {"reverse": {"vertical": true}, "distance": "auto"},
-             "pointer": {"disableAcceleration": true, "speed": 0.4},
-             "buttons": {"mappings": [{"button": 3, "action": "mouse.button.back"}, {"button": 4, "command": true, "action": "mouse.button.back"}]}},
-            {"if": {"display": "X//Y"}, "pointer": {"speed": 0.2}}
-          ] }"#;
-        let i = ok(run("linearmouse", "l.json", src.as_bytes()));
-        let s = i.files["config.toml"]["input"]["scheme"].as_array().unwrap();
-        assert_eq!(s.len(), 1, "조건을 옮기지 못한 스킴은 통째로 건너뛴다");
-        assert_eq!(s[0]["if"]["device-class"].as_str(), Some("mouse"));
-        assert_eq!(
-            (s[0]["scroll"]["direction"].as_str(), s[0]["buttons"]["button4"].as_str()),
-            (Some("standard"), Some("back"))
-        );
-        assert_eq!(s[0]["buttons"].as_table().unwrap().len(), 1);
-        assert_eq!(s[0]["origin"].as_str(), Some("import:linearmouse"));
-    }
-
-    #[test]
-    fn fr_set_016_loop_keybinds() {
-        let j = json!({"triggerKey": [59, 58], "actions": [{"direction": "leftHalf", "keybind": [123]}, {"direction": "custom", "keybind": [0]}, {"direction": "maximize", "keybind": []}]});
-        let i = ok(run("loop", "k.json", j.to_string().as_bytes()));
-        assert_eq!(i.files["keymap.toml"]["bindings"]["window.snap.left-half"].as_str(), Some("Ctrl+Alt+Left"));
-        assert!(i.skipped.iter().any(|n| n.label == "custom"));
+    fn fr_inp_011_linearmouse_uses_os_direction() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("linearmouse.json");
+        let src = r#"{"schemes":[{"if":{"device":{"category":"mouse"}},"scrolling":{"reverse":{"vertical":true}}},{"if":{"display":7},"pointer":{"speed":0.2}}]}"#;
+        std::fs::write(&p, src).unwrap();
+        for (os_natural, want) in [(true, "standard"), (false, "natural")] {
+            let i = ok(handle(&Request::App { app: "linearmouse".into(), path: p.clone(), os_natural }));
+            let s = i.files["config.toml"]["input"]["scheme"].as_array().unwrap();
+            assert_eq!((s.len(), s[0]["scroll"]["direction"].as_str()), (1, Some(want)));
+            assert_eq!(s[0]["origin"].as_str(), Some("import:linearmouse"));
+            assert!(!i.skipped.is_empty(), "옮기지 못한 조건을 알려 준다");
+        }
     }
 
     #[test]
@@ -575,25 +392,29 @@ mod tests {
                 assert!(matches!(run(&a.id, "x", b), Response::Err(_)), "{} {b:?}", a.id);
             }
         }
-        assert!(matches!(handle(&Request::App { app: "none".into(), path: "/dev/zero".into() }), Response::Err(_)));
-        assert!(matches!(handle(&Request::App { app: "raycast".into(), path: "/dev/zero".into() }), Response::Err(_)));
+        assert!(matches!(
+            handle(&Request::App { app: "none".into(), path: "/dev/zero".into(), os_natural: true }),
+            Response::Err(_)
+        ));
+        assert!(matches!(
+            handle(&Request::App { app: "raycast".into(), path: "/dev/zero".into(), os_natural: true }),
+            Response::Err(_)
+        ));
     }
 
     proptest::proptest! {
         #[test]
         fn arbitrary_json_never_panics(s in "[\\[\\]{}\",:0-9a-z ]{0,80}", b in proptest::collection::vec(0u8.., 0..64)) {
-            for a in ["raycast", "linearmouse", "loop", "rectangle"] {
+            for a in ["raycast", "rectangle", "stats"] {
                 let def = mapping::app(a).unwrap();
-                if let Ok(v) = json(&strip_comments(s.as_bytes())) {
+                if let Ok(v) = json(s.as_bytes()) {
                     let mut o = Imported::default();
                     let _ = raycast(&v, &mut o);
-                    let _ = linearmouse(&v, &mut o);
-                    let _ = loop_app(def, &v, &mut o);
                     mapped(def, &v, &mut o);
                 }
             }
             let _ = document(&b);
-            strip_comments(&b);
+            let _ = linearmouse(s.as_bytes(), true, &mut Imported::default());
         }
     }
 }

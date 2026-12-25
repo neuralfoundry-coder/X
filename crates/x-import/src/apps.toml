@@ -91,29 +91,8 @@ id = "loop"
 name = "Loop"
 bundle_ids = ["com.MrKai77.Loop"]
 modules = ["window", "command"]
-format = "loop"
-exports = ["json"]
-skip = [{ label = "Preview, Colors", hint = "import.hint.look" }]
-[app.shortcuts]
-leftHalf = "window.snap.left-half"
-rightHalf = "window.snap.right-half"
-topHalf = "window.snap.top-half"
-bottomHalf = "window.snap.bottom-half"
-topLeftQuarter = "window.snap.top-left"
-topRightQuarter = "window.snap.top-right"
-bottomLeftQuarter = "window.snap.bottom-left"
-bottomRightQuarter = "window.snap.bottom-right"
-leftThird = "window.snap.first-third"
-horizontalCenterThird = "window.snap.center-third"
-rightThird = "window.snap.last-third"
-leftTwoThirds = "window.snap.first-two-thirds"
-rightTwoThirds = "window.snap.last-two-thirds"
-maximize = "window.snap.maximize"
-almostMaximize = "window.snap.almost-maximize"
-center = "window.snap.center"
-initialFrame = "window.snap.restore"
-nextScreen = "window.display.next"
-previousScreen = "window.display.previous"
+# 형식을 확인하지 못했고 GPL·비상업 라이선스라 소스로도 확인하지 않는다. 감지와 안내만 한다.
+skip = [{ label = "Keybinds", hint = "import.hint.unverified" }, { label = "Radial menu", hint = "import.hint.unverified" }]
 
 [[app]]
 id = "hidden-bar"
@@ -134,15 +113,8 @@ name = "Ice"
 bundle_ids = ["com.jordanbaird.Ice"]
 modules = ["menubar"]
 conflicts = "menubar"
-paths = ["~/Library/Preferences/com.jordanbaird.Ice.plist"]
-exports = ["plist"]
-map = [
-  { from = ["RehideInterval"], to = "menubar.reveal.rehide_after", kind = "seconds", min = 0, max = 600 },
-  { from = ["ShowOnClick"], to = "menubar.reveal.on_click", kind = "bool" },
-  { from = ["ShowOnHover"], to = "menubar.reveal.on_hover", kind = "bool" },
-  { from = ["ShowOnScroll"], to = "menubar.reveal.on_scroll", kind = "bool" },
-]
-skip = [{ label = "Menu bar appearance", hint = "import.hint.look" }, { label = "Sections", hint = "import.hint.arrange" }]
+# 형식을 확인하지 못했고 GPL·비상업 라이선스라 소스로도 확인하지 않는다. 감지와 안내만 한다.
+skip = [{ label = "Settings", hint = "import.hint.unverified" }, { label = "Sections", hint = "import.hint.arrange" }]
 
 [[app]]
 id = "bartender"
@@ -186,15 +158,8 @@ name = "Mos"
 bundle_ids = ["com.caldis.Mos"]
 modules = ["input"]
 conflicts = "input"
-paths = ["~/Library/Preferences/com.caldis.Mos.plist"]
-exports = ["plist"]
-map = [
-  { from = ["smooth"], to = "input.default.scroll.smooth", kind = "bool" },
-  { from = ["step"], to = "input.default.scroll.step", kind = "int", min = 10, max = 200, approx = true },
-  { from = ["speed"], to = "input.default.scroll.gain", kind = "float", min = 1, max = 10, approx = true },
-  { from = ["duration"], to = "input.default.scroll.duration_ms", kind = "int", scale = 75, min = 80, max = 1000, approx = true },
-]
-skip = [{ label = "Reverse", hint = "import.hint.direction" }, { label = "Exceptions", hint = "import.hint.per_app" }]
+# 형식을 확인하지 못했고 GPL·비상업 라이선스라 소스로도 확인하지 않는다. 감지와 안내만 한다.
+skip = [{ label = "Smooth scrolling", hint = "import.hint.unverified" }, { label = "Reverse", hint = "import.hint.direction" }, { label = "Exceptions", hint = "import.hint.per_app" }]
 
 [[app]]
 id = "stats"

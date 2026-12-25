@@ -35,6 +35,8 @@ pub fn button(a: &Agent, id: &str, style: ButtonStyle) -> SheetButtonVm {
     SheetButtonVm { id: id.into(), label: a.localizer.text(&format!("sheet.button.{id}")), style, enabled: true }
 }
 
+const RADIAL_SHOW: &str = "command.radial.show";
+
 impl CoreViews {
     // ───────────────────────────── 시트 ─────────────────────────────
 
@@ -130,6 +132,14 @@ impl CoreViews {
     }
 
     // ───────────────────────────── 방사형 메뉴 ─────────────────────────────
+
+    /// 방사형 메뉴를 연 단축키(또는 그것을 담은 프리셋)를 뗐다: 가리키던 것을 실행하고 닫는다.
+    pub fn on_released(&self, a: &Arc<Agent>, command: &str) {
+        let ours = || a.dispatcher.targets(&CommandId::new(command)).iter().any(|(c, _)| c.as_str() == RADIAL_SHOW);
+        if self.radial.lock().is_some() && (command == RADIAL_SHOW || ours()) {
+            self.radial_release(a);
+        }
+    }
 
     pub fn open_radial(&self, a: &Agent, name: Option<&str>) -> Result<(), LocalizedText> {
         let (menus, _) = x_command::parse_radial(a.config.get("command.radial").as_ref(), &a.dispatcher.registry());

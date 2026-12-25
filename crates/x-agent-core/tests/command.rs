@@ -321,3 +321,44 @@ async fn fr_cmd_005_alias_comes_first() {
     assert_eq!(r.rec.panel_vm().results[0].id, "window.snap.left-half");
     r.a.shutdown();
 }
+
+/// FR-CMD-019, FR-INP-057: keymap.toml의 마우스 버튼으로 실행한다. 방사형 메뉴는 누르고 있는 동안 뜬다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_019_mouse_button_binding_and_hold() {
+    let d = dirs("mouse");
+    std::fs::write(
+        d.config.join("config.toml"),
+        "[[command.radial]]\nname = \"m\"\nitems = { right = \"window.snap.right-half\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.config.join("keymap.toml"),
+        "[bindings]\n\"window.snap.left-half\" = \"Mod+Mouse4\"\n\"command.radial.show\" = \"Mouse5\"\n\"window.snap.maximize\" = \"Mouse2\"\n",
+    )
+    .unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    settle().await;
+    let button = |b: u8, down: bool, mods: Mods| {
+        let ev = RawEvent::MouseButton { button: b, down };
+        let meta = x_pal::input::EventMeta { mods, ..Default::default() };
+        r.fake.inject_with(ev, meta, x_pal::input::monotonic_us())
+    };
+    let half = x_pal_fake::MAIN_WORK.w / 2;
+    assert_eq!(button(4, true, Mods::NONE), Decision::Pass, "수식키가 다르면 통과");
+    assert_eq!(button(2, true, Mods::NONE), Decision::Pass, "오른쪽 버튼은 배정할 수 없다");
+    assert_eq!(button(4, true, MOD()), Decision::Block);
+    assert_eq!(button(4, false, MOD()), Decision::Block);
+    settle().await;
+    assert_eq!((r.fake.frame(WindowId(1)).x, r.fake.frame(WindowId(1)).w), (0, half));
+
+    let radial = || r.rec.view_of::<RadialVm>(VIEW_RADIAL).unwrap();
+    assert_eq!(button(5, true, Mods::NONE), Decision::Block);
+    settle().await;
+    assert!(radial().visible);
+    r.intent(json!({"view": "radial_move", "dx": 90.0, "dy": 0.0})).await;
+    button(5, false, Mods::NONE);
+    settle().await;
+    assert!(!radial().visible, "떼면 닫힌다");
+    assert_eq!(r.fake.frame(WindowId(1)).x, half, "가리키던 방향을 실행한다");
+    r.a.shutdown();
+}

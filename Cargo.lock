@@ -2769,6 +2769,7 @@ dependencies = [
  "toml",
  "x-config",
  "x-i18n",
+ "x-mod-input",
  "zip",
 ]
 

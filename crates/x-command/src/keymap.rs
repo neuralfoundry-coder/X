@@ -19,13 +19,8 @@ pub fn mod2_mods(os: OsKind) -> Mods {
     mod_mods(os) | Mods::SHIFT
 }
 
-/// 마우스 버튼 조합 (FR-CMD-019). 왼쪽·오른쪽 버튼은 배정할 수 없다. 훅 연결은 입력 모듈이 켜져 있을 때만 한다.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct MouseChord {
-    pub mods: Mods,
-    /// 3(가운데)–9.
-    pub button: u8,
-}
+/// 마우스 버튼 조합 (FR-CMD-019). 3(가운데)–9만 배정할 수 있고 입력 모듈이 켜져 있을 때만 동작한다.
+pub use x_pal::input::MouseChord;
 
 /// `Mod+Mouse4` 해석.
 pub fn parse_mouse_chord(s: &str, os: OsKind) -> Option<MouseChord> {

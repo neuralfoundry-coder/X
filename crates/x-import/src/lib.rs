@@ -26,7 +26,13 @@ pub const MAX_INPUT_BYTES: u64 = 32 * 1024 * 1024;
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Request {
     /// 다른 앱의 설정. `path`는 사용자가 고른 파일이거나 형식 정의에 있는 자리다.
-    App { app: String, path: PathBuf },
+    App {
+        app: String,
+        path: PathBuf,
+        /// 지금 OS의 스크롤 방향. "뒤집기"를 최종 방향으로 바꾸는 데 쓴다.
+        #[serde(default)]
+        os_natural: bool,
+    },
     /// `.xbundle` 또는 규칙·스니펫 등을 담은 공유 TOML 파일.
     Bundle { path: PathBuf },
 }
@@ -125,8 +131,8 @@ pub(crate) fn read_limited(path: &Path) -> Parsed<Vec<u8>> {
 
 pub fn handle(req: &Request) -> Response {
     let r = match req {
-        Request::App { app: id, path } => match app(id) {
-            Some(def) => app::convert(def, path),
+        Request::App { app: id, path, os_natural } => match app(id) {
+            Some(def) => app::convert(def, path, *os_natural),
             None => Err(bad("import.error.format")),
         },
         Request::Bundle { path } => read_limited(path).and_then(|b| bundle::parse(&b)),

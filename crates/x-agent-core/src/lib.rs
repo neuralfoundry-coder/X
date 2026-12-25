@@ -586,6 +586,14 @@ impl Agent {
             let id = &slots[*slot as usize];
             reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
         });
+        // 마우스 버튼은 키보드와 같은 슬롯 번호를 쓴다 (FR-CMD-019).
+        let mut mouse = std::collections::HashMap::new();
+        for (chord, id) in km.mouse_map() {
+            if self.dispatcher.availability(&id).is_ok() {
+                mouse.insert(chord, slots.len() as u32);
+                slots.push(id);
+            }
+        }
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
             x_core::manager::Sequences { timeout_us: self.sequence_timeout_ms() * 1000, ..Default::default() };
@@ -616,6 +624,9 @@ impl Agent {
         }
         *self.hotkey_slots.write() = slots;
         *self.keymap.write() = km;
+        if let Err(e) = self.input.set_mouse_hotkeys(mouse) {
+            tracing::warn!(error = %e, "마우스 단축키 등록 실패");
+        }
         if let Err(e) = self.input.set_hotkeys(map, pass) {
             tracing::warn!(error = %e, "단축키 훅 설치 실패 (권한 확인 필요)");
         }
@@ -707,6 +718,7 @@ impl Agent {
                         a.status.publish(&a)
                     }
                     CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
+                    CoreEvent::CommandReleased { command } => a.views.on_released(&a, &command),
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
