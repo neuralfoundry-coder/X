@@ -198,6 +198,8 @@ pub enum KeymapIssue {
 #[derive(Clone, Debug, Default)]
 pub struct Keymap {
     pub bindings: BTreeMap<CommandId, Vec<Chord>>,
+    /// 순차 단축키: 첫 조합 → 다음 키 → 커맨드 (FR-CMD-018).
+    pub sequences: BTreeMap<Chord, BTreeMap<Key, CommandId>>,
     pub aliases: BTreeMap<String, CommandId>,
     pub exceptions: Vec<Exception>,
     pub issues: Vec<KeymapIssue>,
@@ -247,6 +249,27 @@ impl Keymap {
                 km.bindings.insert(CommandId::new(cmd), chords);
             }
         }
+        for (first, nexts) in file.get("chords").and_then(|v| v.as_table()).into_iter().flatten() {
+            let Some(chord) = parse_chord(first, os).filter(|c| !is_reserved(c)) else {
+                km.issues.push(KeymapIssue::Unparsable { command: "[chords]".into(), value: first.clone() });
+                continue;
+            };
+            for (key, cmd) in nexts.as_table().into_iter().flatten() {
+                match (Key::parse(key), cmd.as_str()) {
+                    (Some(k), Some(c)) => {
+                        km.sequences.entry(chord).or_default().insert(k, CommandId::new(c));
+                    }
+                    _ => km.issues.push(KeymapIssue::Unparsable {
+                        command: cmd.as_str().unwrap_or("[chords]").to_string(),
+                        value: format!("{first} {key}"),
+                    }),
+                }
+            }
+            // 첫 조합이 단독 단축키와 겹치면 중복이다.
+            if km.sequences.contains_key(&chord) {
+                by_chord.entry(chord).or_default().push(format!("{first} …"));
+            }
+        }
         for (chord, cmds) in by_chord {
             if cmds.len() > 1 {
                 km.issues.push(KeymapIssue::Duplicate { chord: format_chord_config(&chord), commands: cmds });
@@ -282,16 +305,29 @@ impl Keymap {
         km
     }
 
-    /// 중복 조합은 어느 쪽도 실행하지 않는다 (저장을 막는 것은 설정 창, 파일 편집은 경고).
-    pub fn hook_map(&self) -> (HashMap<Chord, u32>, Vec<CommandId>) {
-        let dup: std::collections::HashSet<String> = self
-            .issues
+    fn duplicates(&self) -> std::collections::HashSet<String> {
+        self.issues
             .iter()
             .filter_map(|i| match i {
                 KeymapIssue::Duplicate { chord, .. } => Some(chord.clone()),
                 _ => None,
             })
-            .collect();
+            .collect()
+    }
+
+    /// 쓸 수 있는 순차 단축키. 순서가 훅의 앞 번호다.
+    pub fn active_sequences(&self) -> Vec<(Chord, Vec<(Key, CommandId)>)> {
+        let dup = self.duplicates();
+        self.sequences
+            .iter()
+            .filter(|(c, _)| !dup.contains(&format_chord_config(c)))
+            .map(|(c, n)| (*c, n.iter().map(|(k, id)| (*k, id.clone())).collect()))
+            .collect()
+    }
+
+    /// 중복 조합은 어느 쪽도 실행하지 않는다 (저장을 막는 것은 설정 창, 파일 편집은 경고).
+    pub fn hook_map(&self) -> (HashMap<Chord, u32>, Vec<CommandId>) {
+        let dup = self.duplicates();
         let mut map = HashMap::new();
         let mut slots = Vec::new();
         for (cmd, chords) in &self.bindings {
@@ -326,6 +362,22 @@ impl Keymap {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fr_cmd_018_sequences_parse_and_conflict() {
+        let f: toml::Table = r#"
+[chords]
+"Mod+W" = { L = "window.snap.left-half", R = "window.snap.right-half" }
+"Mod+Left" = { L = "window.snap.left-half" }
+"#
+        .parse()
+        .unwrap();
+        let km = Keymap::build(&f, OsKind::Macos, true);
+        let seq = km.active_sequences();
+        assert_eq!(seq.len(), 1, "단독 단축키와 겹치는 Mod+Left는 쓰지 않는다");
+        assert_eq!(seq[0].1[0], (Key::L, CommandId::new("window.snap.left-half")));
+        assert!(km.issues.iter().any(|i| matches!(i, KeymapIssue::Duplicate { .. })));
+    }
 
     #[test]
     fn parse_forms() {

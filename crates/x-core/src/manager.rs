@@ -517,11 +517,20 @@ pub type HookSubscriber = Arc<dyn Fn(HookMsg) + Send + Sync>;
 #[derive(Default)]
 struct Contrib {
     hotkeys: HashMap<Chord, u32>,
+    sequences: Sequences,
     paused: bool,
     passthrough: Vec<(String, Option<Chord>)>,
     scroll_enabled: bool,
     scroll_default: ScrollRule,
     scroll_by_app: HashMap<String, ScrollRule>,
+}
+
+/// 순차 단축키 표 (FR-CMD-018).
+#[derive(Clone, Debug, Default)]
+pub struct Sequences {
+    pub first: HashMap<Chord, u32>,
+    pub next: HashMap<(u32, x_pal::input::Key), u32>,
+    pub timeout_us: u64,
 }
 
 /// 전역 훅을 하나만 설치하고 구독자에게 분배한다 (07 §6).
@@ -590,6 +599,11 @@ impl InputService {
         self.apply()
     }
 
+    /// 순차 단축키. 이어서 부르는 [`Self::set_hotkeys`]가 함께 반영한다.
+    pub fn set_sequences(&self, s: Sequences) {
+        self.contrib.lock().sequences = s;
+    }
+
     pub fn set_hotkeys_paused(&self, paused: bool) -> PalResult<()> {
         self.contrib.lock().paused = paused;
         self.apply()
@@ -652,6 +666,9 @@ impl InputService {
         let c = self.contrib.lock();
         let mut t = HookTable {
             hotkeys: c.hotkeys.clone(),
+            sequences: c.sequences.first.clone(),
+            sequence_next: c.sequences.next.clone(),
+            sequence_timeout_us: c.sequences.timeout_us,
             hotkeys_paused: c.paused,
             scroll_enabled: c.scroll_enabled,
             scroll_default: c.scroll_default,

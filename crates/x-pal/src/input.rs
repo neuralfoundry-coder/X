@@ -396,6 +396,10 @@ pub enum HookMsg {
         slot: u32,
         repeat: bool,
     },
+    /// 순차 단축키의 첫 조합이 눌렸다 (FR-CMD-018).
+    SequenceStart {
+        prefix: u32,
+    },
     /// 부드러운 스크롤 합성 요청 (FR-INP-024). 값은 줄(틱) 단위.
     SmoothScroll {
         dx: f32,
@@ -468,6 +472,11 @@ impl ScrollRule {
 pub struct HookTable {
     /// 단축키 → 코어가 정한 슬롯 번호.
     pub hotkeys: HashMap<Chord, u32>,
+    /// 순차 단축키: 첫 조합 → 앞 번호, (앞 번호, 다음 키) → 슬롯.
+    pub sequences: HashMap<Chord, u32>,
+    pub sequence_next: HashMap<(u32, Key), u32>,
+    /// 다음 키를 기다리는 시간.
+    pub sequence_timeout_us: u64,
     /// `command.hotkeys.pause` 상태.
     pub hotkeys_paused: bool,
     /// 앱 슬롯별 통과시킬 조합 (FR-CMD-024, FR-WIN-012). `None` 조합은 전부.
@@ -482,7 +491,7 @@ pub struct HookTable {
 impl HookTable {
     /// 이벤트를 바꾸거나 막는 구독이 하나라도 있는가. 없으면 훅을 제거한다(07 §6.1 규칙 6).
     pub fn needs_hook(&self) -> bool {
-        !self.hotkeys.is_empty() || self.scroll_enabled
+        !self.hotkeys.is_empty() || !self.sequences.is_empty() || self.scroll_enabled
     }
 }
 
@@ -601,6 +610,8 @@ pub struct HookCore {
     right_shift: bool,
     esc_presses: [u64; 5],
     esc_index: usize,
+    /// 순차 단축키의 다음 키를 기다리는 중: (앞 번호, 첫 조합, 마감 시각).
+    pending: Option<(u32, Chord, u64)>,
     waker: Option<std::thread::Thread>,
 }
 
@@ -615,6 +626,11 @@ pub fn hook_queue() -> (rtrb::Producer<HookMsg>, rtrb::Consumer<HookMsg>) {
     rtrb::RingBuffer::new(QUEUE_CAPACITY)
 }
 
+/// 활성 앱이 이 조합을 직접 받기로 했는가 (FR-CMD-024).
+fn passes(t: &HookTable, app: u32, c: Chord) -> bool {
+    t.passthrough.contains(&(app, None)) || t.passthrough.contains(&(app, Some(c)))
+}
+
 impl HookCore {
     /// 비상 해제 조합은 설치 시점에 굽는다 (FR-INP-064).
     pub fn new(shared: Arc<HookShared>, producer: rtrb::Producer<HookMsg>, combo: EmergencyCombo) -> Self {
@@ -626,6 +642,7 @@ impl HookCore {
             right_shift: false,
             esc_presses: [0; 5],
             esc_index: 0,
+            pending: None,
             waker: None,
         }
     }
@@ -676,14 +693,42 @@ impl HookCore {
         match *ev {
             RawEvent::KeyDown { key, mods, repeat } => {
                 if table.hotkeys_paused {
+                    self.pending = None;
                     return Decision::Pass;
                 }
                 let chord = Chord { mods, key };
+                if let Some((prefix, first, deadline)) = self.pending
+                    && now_us <= deadline
+                {
+                    // 첫 조합을 누르고 있어 생긴 반복 입력은 삼키고 계속 기다린다.
+                    if repeat && chord == first {
+                        return Decision::Block;
+                    }
+                    self.pending = None;
+                    // 첫 조합의 수식키를 아직 떼지 않았어도 받는다.
+                    if first.mods.contains(mods)
+                        && let Some(&slot) = table.sequence_next.get(&(prefix, key))
+                        && self.push(HookMsg::Hotkey { slot, repeat: false }, now_us)
+                    {
+                        return Decision::Block;
+                    }
+                    // 해당 없는 키면 취소하고 평소대로 처리한다. 삼킨 첫 키는 재생하지 않는다.
+                }
+                self.pending = None;
+                if let Some(&prefix) = table.sequences.get(&chord) {
+                    if repeat || passes(&table, app_slot, chord) {
+                        return Decision::Pass;
+                    }
+                    if !self.push(HookMsg::SequenceStart { prefix }, now_us) {
+                        return Decision::Pass;
+                    }
+                    self.pending = Some((prefix, chord, now_us + table.sequence_timeout_us));
+                    return Decision::Block;
+                }
                 let Some(&slot) = table.hotkeys.get(&chord) else {
                     return Decision::Pass;
                 };
-                if table.passthrough.contains(&(app_slot, None)) || table.passthrough.contains(&(app_slot, Some(chord)))
-                {
+                if passes(&table, app_slot, chord) {
                     return Decision::Pass;
                 }
                 if self.push(HookMsg::Hotkey { slot, repeat }, now_us) { Decision::Block } else { Decision::Pass }
@@ -815,6 +860,48 @@ mod tests {
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 10), Decision::Block);
         assert_eq!(rx.pop().unwrap(), HookMsg::Hotkey { slot: 7, repeat: false });
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL), false, 11), Decision::Pass);
+    }
+
+    /// FR-CMD-018: 첫 조합 뒤 다음 키로 실행한다. 시간이 지나거나 다른 키가 오면 취소하고 그 키는 통과시킨다.
+    #[test]
+    fn fr_cmd_018_sequence() {
+        let first = Chord { mods: Mods::CTRL, key: Key::W };
+        let mut t = HookTable { sequence_timeout_us: 1_500_000, ..Default::default() };
+        t.sequences.insert(first, 0);
+        t.sequence_next.insert((0, Key::L), 3);
+        assert!(t.needs_hook());
+        let (mut core, mut rx, shared) = setup(t.clone());
+        let start = kd(Key::W, Mods::CTRL);
+        // 수식키를 누른 채여도, 뗀 뒤여도 된다. 첫 키의 반복 입력은 삼킨다.
+        for (at, mods) in [(1, Mods::NONE), (10_000, Mods::CTRL)] {
+            assert_eq!(core.on_event(&start, false, at), Decision::Block);
+            assert_eq!(rx.pop().unwrap(), HookMsg::SequenceStart { prefix: 0 });
+            let held = RawEvent::KeyDown { key: Key::W, mods: Mods::CTRL, repeat: true };
+            assert_eq!(core.on_event(&held, false, at + 1), Decision::Block);
+            assert_eq!(core.on_event(&kd(Key::L, mods), false, at + 2), Decision::Block);
+            assert_eq!(rx.pop().unwrap(), HookMsg::Hotkey { slot: 3, repeat: false });
+            shared.mark_drained(at + 3);
+        }
+        // 다른 키: 취소되고, 이어서 L을 눌러도 실행되지 않는다.
+        core.on_event(&start, false, 20_000);
+        assert_eq!(core.on_event(&kd(Key::Q, Mods::NONE), false, 20_001), Decision::Pass);
+        assert_eq!(core.on_event(&kd(Key::L, Mods::NONE), false, 20_002), Decision::Pass);
+        shared.mark_drained(20_003);
+        // 시간 초과
+        core.on_event(&start, false, 30_000);
+        shared.mark_drained(30_001);
+        assert_eq!(core.on_event(&kd(Key::L, Mods::NONE), false, 1_530_001), Decision::Pass);
+        // 앱별 통과와 일시 정지
+        t.passthrough.insert((9, None));
+        shared.table.store(Arc::new(t.clone()));
+        shared.set_active_app_slot(9);
+        assert_eq!(core.on_event(&start, false, 1_600_000), Decision::Pass);
+        shared.set_active_app_slot(1);
+        core.on_event(&start, false, 1_600_001);
+        shared.mark_drained(1_600_002);
+        t.hotkeys_paused = true;
+        shared.table.store(Arc::new(t));
+        assert_eq!(core.on_event(&kd(Key::L, Mods::NONE), false, 1_600_003), Decision::Pass);
     }
 
     /// 15 §4.1-5: 비상 해제 키는 UI 없이 모든 변환을 끈다.

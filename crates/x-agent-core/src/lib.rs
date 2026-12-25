@@ -67,6 +67,8 @@ pub struct Agent {
     pub(crate) dispatcher: Arc<Dispatcher>,
     pub(crate) keymap: RwLock<Keymap>,
     pub(crate) hotkey_slots: RwLock<Vec<CommandId>>,
+    /// 순차 단축키의 앞 번호별 (다음 키, 커맨드).
+    sequence_hints: RwLock<Vec<Vec<(x_pal::input::Key, CommandId)>>>,
     pub(crate) shell: Arc<dyn ShellSink>,
     pub(crate) localizer: Arc<Localizer>,
     pub(crate) input: Arc<InputService>,
@@ -271,6 +273,7 @@ impl Agent {
             dispatcher,
             keymap: RwLock::new(keymap),
             hotkey_slots: RwLock::new(Vec::new()),
+            sequence_hints: RwLock::default(),
             shell: opts.shell,
             localizer,
             input,
@@ -338,7 +341,7 @@ impl Agent {
         // 훅 메시지 → 단축키 실행, 비상 해제
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HookMsg>();
         self.input.subscribe(Arc::new(move |m| {
-            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::Bypassed) {
+            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } | HookMsg::Bypassed) {
                 let _ = tx.send(m);
             }
         }));
@@ -348,6 +351,7 @@ impl Agent {
                 let Some(a) = me.upgrade() else { break };
                 match m {
                     HookMsg::Hotkey { slot, repeat } => a.on_hotkey(slot, repeat),
+                    HookMsg::SequenceStart { prefix } => a.on_sequence(prefix),
                     HookMsg::Bypassed => a.on_bypassed(),
                     _ => {}
                 }
@@ -410,6 +414,30 @@ impl Agent {
         });
     }
 
+    fn sequence_timeout_ms(&self) -> u64 {
+        self.config.get("command.chord_timeout_ms").and_then(|v| v.as_integer()).unwrap_or(1500) as u64
+    }
+
+    /// 첫 조합을 눌렀다: 이어서 누를 수 있는 키를 보여준다 (FR-CMD-018).
+    fn on_sequence(&self, prefix: u32) {
+        let hints = self.sequence_hints.read();
+        let Some(nexts) = hints.get(prefix as usize) else { return };
+        let reg = self.dispatcher.registry();
+        let text: Vec<String> = nexts
+            .iter()
+            .filter_map(|(k, c)| reg.get(c).map(|e| format!("{} {}", k.name(), self.localizer.render(&e.spec.title))))
+            .collect();
+        self.shell.hud(x_viewmodel::HudVm {
+            kind: x_viewmodel::HudKind::Info,
+            icon: "icon.command".into(),
+            text: text.join("  ·  "),
+            action: None,
+            secondary: None,
+            duration_ms: self.sequence_timeout_ms() as u32,
+            progress: None,
+        });
+    }
+
     fn on_bypassed(self: &Arc<Self>) {
         x_core::store::StateStore::set(self.db.as_ref(), "input", "bypassed", serde_json::json!("combo"));
         self.manager.env().bus.emit(CoreEvent::InputBypassed);
@@ -432,14 +460,33 @@ impl Agent {
     pub(crate) fn apply_keymap(&self) {
         let launcher = self.manager.is_available("launcher");
         let km = Keymap::build(&self.config.keymap(), self.manager.env().platform.os, launcher);
-        let (mut map, slots) = km.hook_map();
+        let (mut map, mut slots) = km.hook_map();
         // 꺼진 모듈이나 등록되지 않은 커맨드의 단축키는 가로채지 않는다.
         let reg = self.dispatcher.registry();
         map.retain(|_, slot| {
             let id = &slots[*slot as usize];
             reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
         });
+        // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
+        let mut seq =
+            x_core::manager::Sequences { timeout_us: self.sequence_timeout_ms() * 1000, ..Default::default() };
+        let mut hints = Vec::new();
+        for (first, nexts) in km.active_sequences() {
+            let prefix = hints.len() as u32;
+            let usable: Vec<_> = nexts.into_iter().filter(|(_, c)| self.dispatcher.availability(c).is_ok()).collect();
+            if usable.is_empty() {
+                continue;
+            }
+            seq.first.insert(first, prefix);
+            for (key, cmd) in &usable {
+                seq.next.insert((prefix, *key), slots.len() as u32);
+                slots.push(cmd.clone());
+            }
+            hints.push(usable);
+        }
         drop(reg);
+        self.input.set_sequences(seq);
+        *self.sequence_hints.write() = hints;
         let mut pass = km.passthrough();
         // 창 관리에서 제외한 앱이 활성이면 창 단축키를 가로채지 않는다 (FR-WIN-012).
         let ignored = self.window_ignored();
@@ -576,7 +623,10 @@ impl Agent {
         for s in &change.sections {
             match s.as_str() {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
-                "command" => self.apply_core_settings(),
+                "command" => {
+                    self.apply_core_settings();
+                    self.apply_keymap();
+                }
                 x_config::COMMANDS_SECTION => {
                     self.apply_user_commands();
                     self.apply_keymap();

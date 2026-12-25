@@ -2516,8 +2516,9 @@ status = "missing"
 device = false
 
 ["FR-CMD-018"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_018_sequence", "fr_cmd_018_sequence_shows_hint_and_runs", "fr_cmd_018_sequences_parse_and_conflict"]
 
 ["FR-CMD-019"]
 status = "missing"

@@ -645,3 +645,31 @@ async fn fr_cmd_037_activity_has_no_argument_values() {
     assert!(!text.contains("secret-app"), "{text}");
     a.shutdown();
 }
+
+/// FR-CMD-018: 순차 단축키의 첫 조합이 다음 키를 HUD로 알려주고, 이어서 누르면 실행된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_018_sequence_shows_hint_and_runs() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("sequence");
+    dirs.ensure().unwrap();
+    std::fs::write(
+        dirs.config.join("keymap.toml"),
+        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"command.script.reload\" }\n",
+    )
+    .unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let press = |key, mods| {
+        let t = x_pal::input::monotonic_us();
+        fake.inject(RawEvent::KeyDown { key, mods, repeat: false }, t)
+    };
+    let m = Mods::CTRL | Mods::ALT;
+    assert_eq!(press(Key::W, m), Decision::Block);
+    settle().await;
+    let hud = rec.huds.lock().last().cloned().expect("다음 키 안내");
+    assert!(hud.text.starts_with("L "), "{}", hud.text);
+    assert_eq!(press(Key::L, Mods::NONE), Decision::Block);
+    settle().await;
+    assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
+    assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
+    a.shutdown();
+}
