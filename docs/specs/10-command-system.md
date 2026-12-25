@@ -253,7 +253,7 @@ pub struct CommandSpec {
     pub risk: Risk,                    // Safe | Confirm | Privileged
     pub tier: Tier,                    // Free | Pro
     pub undo: UndoSupport,             // None | Supported | OwnerScoped (이 호출이 만든 변경만 되돌림. 상태 규칙의 이탈에 쓴다)
-    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious
+    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious | Parallel(모듈이 스스로 줄을 세운다)
     pub availability: Availability,    // OS별 지원 등급과 조건
     pub permissions: Vec<Permission>,  // 실행에 필요한 OS 권한
     pub uses_os_grants: bool,          // X의 OS 권한을 쓰는가 (FR-CMD-045)

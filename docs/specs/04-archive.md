@@ -49,7 +49,7 @@
 | 7z | P0 | P0 | AES-256(이름 암호화 포함), 솔리드, 분할. 백엔드 후보: `sevenz-rust2` |
 | TAR | P0 | P0 | 백엔드 후보: libarchive |
 | GZIP · BZIP2 · XZ · ZSTD · LZ4 | P0 | P0 | 단일 파일 스트림과 tar 조합(`.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`, `.tar.lz4`와 `.tgz` 같은 줄임 확장자). libarchive |
-| RAR v4 · v5 | P0 | — | unRAR 라이선스 코드를 쓴다. 해제는 허용되지만 그 코드를 RAR 생성에 쓸 수 없다. **RAR 생성은 영구히 범위 밖이다.** 분할(`.partN.rar`)과 암호를 지원한다. |
+| RAR v4 · v5 | P0 | — | 독립 구현 `rar-reader`(BSD-2-Clause)를 쓴다. unRAR 코드는 넣지 않았다(§14). 분할(`.partN.rar`)을 지원한다. 암호화된 RAR, 일부 구형 압축 방식, RAR4 솔리드는 아직 "지원하지 않음"으로 알린다. **RAR 생성은 영구히 범위 밖이다.** |
 | ALZ | P0 | — | zlib 라이선스의 unalz로 구형 ALZ 형식을 푼다. |
 | EGG | P1 | — | **라이선스 확인 후 확정** ([08](../08-platform-abstraction.md) §7의 SP-12). 확인 전에는 "지원하지 않는 형식"으로 안내한다. |
 | CAB · ISO · LZH · CPIO | P1 | — | libarchive |
@@ -203,13 +203,15 @@ FR-ARC-077의 Linux `X`: 다운로드 출처를 표시하는 OS 공통 장치가
 | `archive.job.show` | 압축 진행 창 열기 | — | — | — |
 | `archive.job.pause` | 작업 일시 정지 / 재개 | `id?`(없으면 전체) | — | — |
 | `archive.job.cancel` | 작업 취소 | `id?`(없으면 가장 최근 작업) | — | — |
+| `archive.job.reveal` | 마지막 압축 결과 보기 (목록에 숨김, HUD의 "폴더 열기") | — | — | — |
+| `archive.association.set` | 압축 파일의 기본 앱으로 연결 | `ext?`(확장자 목록, 없으면 고르는 창) | — | — |
 | `archive.password.manage` | 저장된 암호 관리 (Pro) | — | — | — |
 | `archive.repair.run` | 압축 파일 복구 (Pro, P2) | `path`, `dest?` | — | — |
 
 - 기본 단축키는 없다([10-command-system.md](10-command-system.md) §6).
 - 되돌리기: 해제의 되돌리기는 그 실행이 새로 만든 최상위 항목을 휴지통으로 옮긴다. 기존 파일을 덮어썼거나 원본을 삭제한 실행은 되돌리기 정보를 돌려주지 않는다. 압축의 되돌리기는 만든 압축 파일을 휴지통으로 옮긴다.
 - 위험도는 모두 `safe`다. 원본 삭제는 휴지통 이동이라 복구할 수 있다. 덮어쓰기는 되돌릴 수 없으므로, 규칙과 `xctl`에서는 설정 기본값이 `overwrite`여도 `conflict=overwrite`를 인자로 명시했을 때만 덮어쓰고 그 밖에는 `rename`으로 동작한다.
-- 중복 실행 정책은 `Queue`다(FR-ARC-064).
+- 중복 실행 정책은 `Parallel`이다. 디스패처는 줄을 세우지 않고, 동시에 도는 작업 수와 대기 순서는 모듈의 대기열이 정한다(FR-ARC-064).
 - `password` 인자는 민감 값으로 선언해 활동 기록에서 가린다([10](10-command-system.md) FR-CMD-037).
 - `encoding` 값: `auto`(기본), `utf-8`, `cp949`, `shift-jis`, `gbk`, `big5`, `cp437` 또는 인코딩 표준 이름. `conflict` 값: `ask`, `overwrite`, `skip`, `rename`. `format` 값: `zip`, `7z`, `tar`, `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`, `tar.lz4`.
 
@@ -384,7 +386,7 @@ xctl run archive.create.custom --arg path=./report --arg format=7z --arg preset=
   "rejected": [ { "name": "../../.ssh/authorized_keys", "reason": "path-traversal" } ] }
 ```
 
-`reason` 값: `path-traversal`, `link-escape`, `special-file`, `name-invalid`, `checksum`. 종료 코드는 [10-command-system.md](10-command-system.md) §7.2를 따른다. 거부 항목이 있어도 나머지를 풀었으면 0이고, `strict=true`면 실패다.
+`reason` 값: `path-traversal`, `link-escape`, `special-file`, `name-invalid`, `checksum`, `unsupported-method`, `unreadable`. 종료 코드는 [10-command-system.md](10-command-system.md) §7.2를 따른다. 거부 항목이 있어도 나머지를 풀었으면 0이고, `strict=true`면 실패다.
 
 ## 9. 컨텍스트 엔진 연동
 
@@ -393,7 +395,8 @@ xctl run archive.create.custom --arg path=./report --arg format=7z --arg preset=
 | `archive.job.active` | 불리언 | 실행 중이거나 대기 중인 작업이 있다. |
 | `archive.job.count` | 정수 | 실행 중 + 대기 중 작업 수 |
 
-- 모듈이 유휴 언로드된 상태에서 두 신호는 `false`와 `0`이다. 작업이 있는 동안에는 언로드되지 않는다.
+- 모듈은 시작할 때 로드한다. 패널 타일이 파일을 받아야 하고 지난 실행의 스테이징을 지워야 하기 때문이다. 작업이 없으면 태스크·타이머·워커가 하나도 없다.
+- 모듈이 꺼진 상태에서 두 신호는 `false`와 `0`이다. 작업이 있는 동안에는 언로드되지 않는다.
 - 규칙의 액션으로 쓸 수 있는 커맨드: §5의 전부. 규칙에서는 `ask` 충돌 정책이 `rename`으로, 한도 초과가 실패로 동작한다.
 - 예: `archive.job.active`가 참인 동안 `power.awake.start`, 거짓이 되면 `power.awake.stop`. 긴 압축 중 잠자기를 막는다. 압축 모듈이 전원 모듈을 직접 부르지 않고 규칙으로 잇는다.
 
@@ -471,6 +474,19 @@ xctl run archive.create.custom --arg path=./report --arg format=7z --arg preset=
 - **`xctl`의 민감 인자와 목록 인자**: `--arg password=…`는 프로세스 목록에 보인다. 표준 입력으로 받는 방법과, 경로 목록을 넘기는 문법(`--arg path=` 반복)이 [10](10-command-system.md)에 정의돼 있지 않다.
 - **제어 API의 권한 대리**: `xctl`이 호출자 권한으로 파일을 열어 핸들을 넘기는 방식, 또는 외부 표면에서 온 경로에 대한 확인 절차가 필요한지 [11](../11-security-privacy.md)에서 정한다.
 - **트레이 아이콘 드롭**: Windows와 Linux의 트레이 아이콘이 파일 드롭을 받을 수 있는지 `(확인 필요)`.
+
+### 구현 결과 (2026-12-26, macOS)
+
+- **RAR**: [14](../14-business-licensing.md) §4.2의 unRAR 코드는 특수 조건이라 개별 승인이 필요하다. 승인이 없으므로 넣지 않고 BSD-2-Clause의 독립 구현을 썼다. 그 구현이 다루지 못하는 암호화·일부 구형 압축·RAR4 솔리드는 이유와 함께 거절한다.
+- **EGG**: 쓸 수 있는 라이선스의 구현을 확인하지 못했다(SP-12). 시그니처만 알아보고 "지원하지 않음"으로 안내한다.
+- **libarchive를 쓰지 않는다**: 모든 백엔드를 Rust 구현으로 골랐다. C 파서를 더하지 않고, 이름의 원본 바이트를 그대로 얻는다.
+- **ZIP 분할 생성**은 단순 바이트 분할(`.zip.001`)이다. 7z와 규칙이 같고 이어 붙이면 온전한 ZIP이 된다. 읽기는 표준 분할(`.z01` … `.zip`)도 한다.
+- **남은 형식 제한**: ARJ의 방식 4·암호·볼륨, CAB의 분할·Quantum, APFS가 든 DMG와 2 GiB를 넘는 압축 DMG, UDF 전용 ISO는 "지원하지 않음"으로 알린다. gzip·bzip2 생성은 단일 스레드다. 압축된 tar는 목록과 해제에 한 번씩 두 번 읽는다.
+- **샌드박스**: `sandbox_init`으로 워커가 스스로 들어간다. 이 함수는 폐기 예정으로 표시돼 있고 프로파일 언어는 공개 문서가 없다. 들어가지 못하면 일을 시작하지 않는다. macOS는 프로세스 메모리 한도(`RLIMIT_AS` 등)를 강제하지 않으므로 사전 크기와 항목 크기를 형식별로 막는다. 커널 취약점은 이 경계로 막지 못한다.
+- **게시 전 재검사**: 에이전트는 워커의 보고를 믿지 않고 스테이징 폴더를 직접 훑는다. 밖을 가리키는 링크나 특수 파일이 있으면 전체를 버린다.
+- **출처 표식**은 에이전트가 게시 전에 붙인다. 붙이지 못하면 결과를 내놓지 않는다.
+- **컨텍스트 메뉴**는 Finder 서비스 메뉴(`NSServices`)로 넣었다. Finder Sync 확장은 넣지 않았다.
+- **폴더 열기**는 확장자가 없는 평범한 폴더만 연다. 파일과 `.app` 같은 묶음은 Finder에서 자리만 보인다(FR-ARC-078).
 
 ### 기반 문서 반영 결과 (2026-11-19)
 

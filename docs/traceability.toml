@@ -848,296 +848,387 @@ status = "missing"
 device = false
 
 ["FR-ARC-001"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_001_signature_beats_extension"]
 
 ["FR-ARC-002"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_002_every_format_and_preset_round_trips", "fr_arc_002_other_tools_read_what_we_make", "fr_arc_002_reads_what_other_tools_make"]
 
 ["FR-ARC-003"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_003_rar_stored_files", "fr_arc_003_alz"]
+note = "암호화된 RAR, 일부 구형 압축 방식, RAR4 솔리드는 거절한다. unRAR 라이선스 코드는 개별 승인이 필요해 넣지 않았다(docs/14 §4.2). RAR 시험은 직접 만든 무압축 표본뿐이라 압축된 RAR은 실제 파일로 확인해야 한다"
 
 ["FR-ARC-004"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_004_cab_folders_are_read_once_in_order", "fr_arc_004_005_iso_and_dmg_made_by_the_system", "fr_arc_004_lzh", "fr_arc_004_arj", "fr_arc_004_cpio_links_and_rpm", "fr_arc_004_deb_takes_the_data_member"]
+note = "EGG는 라이선스 확인(SP-12) 전이라 지원하지 않음으로 안내한다. ARJ 방식 4·암호·볼륨, CAB 분할·Quantum, UDF 전용 ISO도 거절한다"
 
 ["FR-ARC-005"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_004_005_iso_and_dmg_made_by_the_system"]
+note = "APFS가 든 DMG와 2 GiB를 넘는 압축 DMG는 거절한다"
 
 ["FR-ARC-006"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_006_single_streams_use_the_original_name"]
 
 ["FR-ARC-007"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_007_any_part_finds_the_whole_set", "fr_arc_007_missing_part_is_named", "fr_arc_007_missing_part_is_named_before_starting", "fr_arc_007_parts_read_as_one_file", "fr_arc_007_standard_zip_split_is_read"]
 
 ["FR-ARC-010"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_010_smart_extract_makes_a_folder_only_when_needed", "fr_arc_010_folder_names", "fr_arc_010_top_level_ignores_macos_metadata"]
 
 ["FR-ARC-011"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_011_extract_here_makes_no_folder"]
 
 ["FR-ARC-012"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_012_extract_to_asks_and_remembers_places", "fr_arc_012_five_recent_folders"]
 
 ["FR-ARC-013"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files"]
 
 ["FR-ARC-014"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_014_delete_source_only_after_a_clean_run"]
 
 ["FR-ARC-015"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_015_asks_once_when_applied_to_all", "fr_arc_015_policies_when_names_collide", "fr_arc_015_conflict_policy_per_surface", "fr_arc_015_collisions_inside_the_archive", "fr_arc_015_numbering"]
 
 ["FR-ARC-016"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_016_one_failure_does_not_stop_the_rest"]
 
 ["FR-ARC-017"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_017_times_and_exec_bits_come_back_but_not_owners"]
 
 ["FR-ARC-018"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_018_verify_writes_nothing", "fr_arc_018_checksum_errors_are_reported_per_entry"]
 
 ["FR-ARC-019"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_019_names_follow_the_target_filesystem"]
 
 ["FR-ARC-020"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_020_022_declared_names_are_kept"]
 
 ["FR-ARC-021"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_021_accuracy_on_generated_corpus", "fr_arc_021_locale_is_a_prior_not_a_rule", "fr_arc_021_ascii_utf8_and_cp437"]
+note = "정확도는 만든 말뭉치로 쟀다. 실제 압축 파일 표본으로 확인하지 않았다"
 
 ["FR-ARC-022"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_020_022_declared_names_are_kept", "fr_arc_022_names_are_one_sample"]
 
 ["FR-ARC-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_023_short_samples_are_ambiguous"]
 
 ["FR-ARC-024"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_023_024_encoding_can_be_changed_before_writing", "fr_arc_024_every_listed_encoding_resolves"]
 
 ["FR-ARC-025"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_025_fingerprint_follows_content_not_path", "fr_arc_025_memory_is_kept_and_pruned"]
 
 ["FR-ARC-026"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_026_zip_comments_use_the_same_encoding", "fr_arc_004_lzh", "fr_arc_003_alz"]
 
 ["FR-ARC-027"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_027_normalization_forms"]
 
 ["FR-ARC-028"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_028_names_are_nfc_with_utf8_flag"]
 
 ["FR-ARC-029"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_029_exclude_patterns", "fr_arc_040_048_quick_and_each_names"]
 
 ["FR-ARC-030"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts", "fr_arc_030_tree_folders_and_sorting", "fr_arc_030_035_listing_streams_in_batches"]
+note = "창 그리기(Swift)는 빌드만 확인했다. 첫 묶음이 아니라 전체 목록을 받은 뒤 창을 띄운다"
 
 ["FR-ARC-031"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_031_search_is_a_flat_list", "fr_arc_030_033_browser_lists_searches_and_extracts"]
 
 ["FR-ARC-032"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_032_078_previews", "fr_arc_030_033_browser_lists_searches_and_extracts"]
 
 ["FR-ARC-033"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts", "fr_arc_033_selection_takes_folders_whole", "fr_arc_033_only_selected_entries_are_written"]
+note = "솔리드 예상 시간은 초당 100 MiB로 어림한 값이다"
 
 ["FR-ARC-034"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts"]
+note = "받은 자리에 푸는 것까지 시험했다. 실제 끌기(NSFilePromiseProvider)는 실기 확인이 필요하다"
 
 ["FR-ARC-035"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_030_035_listing_streams_in_batches", "fr_arc_041_045_046_options_dialog"]
 
 ["FR-ARC-036"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_036_nested_archives_open_in_a_new_window"]
 
 ["FR-ARC-040"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_040_048_quick_and_each_names"]
 
 ["FR-ARC-041"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_041_045_046_options_dialog"]
 
 ["FR-ARC-042"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_042_presets_change_the_ratio", "fr_arc_002_every_format_and_preset_round_trips"]
 
 ["FR-ARC-043"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_043_thread_count_does_not_change_the_contents", "fr_arc_043_low_power_halves_threads"]
+note = "gzip·bzip2 조합의 생성은 단일 스레드다"
 
 ["FR-ARC-044"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_044_compressed_kinds_are_stored"]
 
 ["FR-ARC-045"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_045_split_volumes_round_trip", "fr_arc_041_045_046_options_dialog"]
 
 ["FR-ARC-046"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_046_aes_password_round_trips", "fr_arc_046_zipcrypto_is_read_only", "fr_arc_041_045_046_options_dialog"]
 
 ["FR-ARC-047"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_047_solid_can_be_turned_off"]
 
 ["FR-ARC-048"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_040_048_quick_and_each_names"]
 
 ["FR-ARC-049"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_049_symlinks_are_kept_or_followed"]
 
 ["FR-ARC-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_050_unreadable_sources_are_skipped"]
 
 ["FR-ARC-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
 
 ["FR-ARC-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
 
 ["FR-ARC-057"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_057_saved_passwords_are_tried_most_recent_first", "fr_arc_057_password_manager_adds_and_deletes", "fr_arc_057_saved_passwords_are_tried_in_order"]
+note = "라이선스 기능이 없어 관리 창 커맨드는 지금 ProRequired로 막혀 있다"
 
 ["FR-ARC-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_058_results_and_errors_never_carry_the_password", "fr_arc_058_nothing_shows_in_the_process_list", "fr_arc_058_secret_is_not_printed", "fr_arc_058_sensitive_args_are_not_kept"]
+note = "커맨드 인자와 JSON으로 지나가는 동안의 사본은 지우지 못한다"
 
 ["FR-ARC-060"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel"]
+note = "보고 주기(초당 4–10회)는 시험하지 않았다"
 
 ["FR-ARC-061"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_061_pause_stops_writes_and_cancel_ends_the_job", "fr_arc_061_pause_blocks_and_cancel_wakes", "fr_arc_060_061_062_progress_pause_and_cancel"]
 
 ["FR-ARC-062"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_061_pause_stops_writes_and_cancel_ends_the_job"]
 
 ["FR-ARC-063"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_063_a_failed_publish_leaves_nothing", "fr_arc_063_rename_never_replaces", "fr_arc_060_061_062_progress_pause_and_cancel"]
 
 ["FR-ARC-064"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_064_only_two_jobs_run_at_once"]
 
 ["FR-ARC-065"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_065_orphans_are_removed_and_reported_at_start", "fr_arc_065_journal"]
 
 ["FR-ARC-066"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_066_done_hud_reveals_and_undo_moves_to_trash", "fr_arc_066_result_button_and_undo_are_both_offered"]
+note = "HUD와 두 버튼은 된다. 10초 넘은 작업의 시스템 알림은 Notifications PAL에 보내는 동작이 없어 하지 못한다"
 
 ["FR-ARC-070"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_070_jobs_run_inside_the_sandbox", "fr_arc_070_malformed_frames_are_errors", "fr_arc_070_malformed_requests_end_the_worker", "fr_arc_070_random_bytes_never_panic"]
 
 ["FR-ARC-071"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_071_sandbox_denies_everything_else", "fr_arc_071_handles_are_passed_open", "fr_arc_071_no_sandbox_no_work", "fr_arc_071_profile_denies_by_default_and_escapes_paths"]
+note = "macOS 27.2에서 진짜 프로세스로 시험했다. 한계는 specs/04 §14"
 
 ["FR-ARC-072"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_072_hostile_names_never_escape", "fr_arc_072_output_is_always_inside_root", "fr_arc_072_path_traversal_never_leaves_the_root", "fr_arc_072_checks_run_after_decoding", "fr_arc_072_traversal_is_rejected"]
 
 ["FR-ARC-073"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_073_links_cannot_escape", "fr_arc_073_link_targets", "fr_arc_073_zip_symlink_targets_are_checked", "fr_arc_073_escaping_links_fail_the_inspection"]
 
 ["FR-ARC-074"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_074_bombs_stop_at_the_limit", "fr_arc_074_lying_sizes_are_caught", "fr_arc_074_entry_count_limit", "fr_arc_074_listing_a_compressed_tar_is_limited_too", "fr_arc_074_limits_ask_people_and_fail_elsewhere"]
 
 ["FR-ARC-075"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_075_not_enough_space_is_reported_before_starting"]
+note = "풀던 중 공간이 떨어지는 경우는 같은 실패 경로를 타지만 따로 시험하지 않았다"
 
 ["FR-ARC-076"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_076_special_files_and_mode_bits"]
 
 ["FR-ARC-077"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_077_download_mark_reaches_the_output_or_nothing_is_published", "fr_arc_077_quarantine_is_copied_to_every_file"]
 
 ["FR-ARC-078"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files", "fr_arc_032_078_previews"]
 
 ["FR-ARC-079"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection"]
 
 ["FR-ARC-080"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_080_081_document_types_and_services", "fr_arc_080_081_082_files_from_the_shell_become_commands"]
+note = "Finder의 서비스 메뉴로 넣었다. 최상위 컨텍스트 메뉴(Finder Sync 확장)는 없다"
 
 ["FR-ARC-081"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_arc_081_only_chosen_formats_are_claimed", "fr_arc_080_081_document_types_and_services", "fr_arc_080_081_082_files_from_the_shell_become_commands"]
+note = "커맨드로 여는 창에서 형식별로 고른다. 온보딩과 설정 화면에는 아직 버튼이 없다"
 
 ["FR-ARC-082"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_082_drop_on_disabled_module_offers_to_enable"]
+note = "메뉴바 아이콘과 패널 타일의 실제 끌기는 실기 확인이 필요하다"
 
 ["FR-ARC-083"]
 status = "missing"
 device = false
+note = "Quick Look 확장은 별도 앱 확장 번들과 서명이 필요하다"
 
 ["FR-ARC-084"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_084_repeated_args_become_a_list_and_paths_absolute", "fr_arc_079_refused_items_are_listed_and_strict_fails"]
 
 ["FR-ARC-085"]
 status = "missing"
 device = false
+note = "Finder 선택 항목을 읽는 Selection PAL이 아직 없다. 경로 없이 부르면 파일 고르기 창이 뜬다"
 
 ["FR-ARC-086"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_arc_086_repair_rebuilds_the_directory"]
+note = "라이선스 기능이 없어 커맨드는 지금 ProRequired로 막혀 있다"
 
 ["FR-MON-001"]
 status = "tested"
