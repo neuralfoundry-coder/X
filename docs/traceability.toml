@@ -3574,10 +3574,9 @@ tests = ["fr_set_094_offline_verification", "fr_set_094_refresh_grace_and_expiry
 note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실제 발급 서버와 공개 키가 필요하다"
 
 ["FR-SET-095"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry"]
-note = "만료해도 값은 남고 멈춘 기능을 라이선스 화면에 보이며 만료 시각을 적어 둔다. 클립보드 보존 기간의 유예는 런처가 그 시각을 읽어 적용해야 한다"
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078"]
 
 ["FR-SET-100"]
 status = "tested"
