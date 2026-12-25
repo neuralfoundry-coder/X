@@ -11,12 +11,17 @@
 
 mod capture;
 mod charge;
+mod context;
 mod file_ops;
 mod menubar;
 mod network;
 mod notifications;
 mod peripherals;
 mod selection;
+
+pub use context::ContextWorld;
+pub use network::NetworkWorld;
+pub use peripherals::PeripheralWorld;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -109,6 +114,9 @@ pub struct World {
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
+    pub net: NetworkWorld,
+    pub peripherals: PeripheralWorld,
+    pub context: ContextWorld,
 }
 
 /// 가짜 PAL. `Arc<Fake>`를 그대로 각 트레이트 객체로 쓴다.
@@ -345,6 +353,25 @@ impl Displays for Fake {
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().display_listeners.push(listener);
     }
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        self.check("displays")?;
+        let w = self.world.lock();
+        Ok(w.context.identities.clone().unwrap_or_else(|| {
+            let id = |d: &Display| DisplayIdentity {
+                vendor: 1,
+                model: d.id.0.bytes().map(u32::from).sum(),
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            };
+            w.displays.iter().map(id).collect()
+        }))
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Ok(self.world.lock().context.mirrored)
+    }
 }
 
 fn apply_quirk(req: Rect, q: &WindowQuirk, first: bool, current: Rect) -> Rect {
@@ -508,6 +535,13 @@ impl Processes for Fake {
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        self.check("processes")?;
+        Ok(self.world.lock().context.running.clone())
+    }
+    fn watch_apps(&self, listener: Listener<()>) {
+        self.world.lock().context.app_run_listeners.push(listener);
+    }
 }
 
 impl PointerSettings for Fake {
@@ -655,6 +689,19 @@ impl SystemState for Fake {
     }
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.world.lock().system_listeners.push(listener);
+    }
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(self.world.lock().context.locked)
+    }
+    fn focus_active(&self) -> PalResult<bool> {
+        self.world.lock().context.focus.ok_or_else(|| PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        self.world.lock().context.activity.push(listener);
+        Ok(())
+    }
+    fn watch_clock(&self, listener: Listener<()>) {
+        self.world.lock().context.clock_listeners.push(listener);
     }
 }
 

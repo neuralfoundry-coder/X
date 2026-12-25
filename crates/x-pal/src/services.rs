@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::capability::{Capability, PalResult, Permission};
+use crate::capability::{Capability, PalError, PalResult, Permission};
 use crate::geom::{Display, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
@@ -16,6 +16,39 @@ pub trait Displays: Send + Sync {
     fn displays(&self) -> PalResult<Vec<Display>>;
     /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
     fn watch(&self, listener: Listener<()>);
+    /// 디스플레이마다의 식별 정보. 구성 지문을 만드는 데만 쓴다 (specs/09 §8.6).
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        Ok(self
+            .displays()?
+            .into_iter()
+            .map(|d| DisplayIdentity {
+                vendor: 0,
+                model: 0,
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            })
+            .collect())
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+}
+
+/// 디스플레이 한 대의 식별 정보. 일련번호는 저장하거나 로그에 남기지 않는다.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DisplayIdentity {
+    pub vendor: u32,
+    pub model: u32,
+    /// 기기가 일련번호를 주지 않으면 `None`.
+    pub serial: Option<u32>,
+    /// 기본 해상도 (픽셀).
+    pub native: (i32, i32),
+    pub frame: Rect,
+    pub primary: bool,
+    pub builtin: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,6 +71,10 @@ pub trait Windows: Send + Sync {
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
     fn watch(&self, listener: Listener<WindowEvent>);
+    /// 활성 앱 식별자. 창을 다루는 권한이 없어도 알 수 있는 OS는 따로 구현한다.
+    fn frontmost_app(&self) -> PalResult<Option<String>> {
+        Ok(self.focused()?.map(|w| w.app_id))
+    }
 }
 
 // ───────────────────────────── 전원 ─────────────────────────────
@@ -175,6 +212,12 @@ pub trait Processes: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn list(&self) -> PalResult<Vec<ProcessSample>>;
     fn terminate(&self, pid: i32, force: bool) -> PalResult<()>;
+    /// 실행 중인 앱의 식별자.
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 앱이 시작하거나 끝날 때 알린다.
+    fn watch_apps(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 입력 장치·포인터 ─────────────────────────────
@@ -326,6 +369,19 @@ pub trait SystemState: Send + Sync {
     fn lid_closed(&self) -> PalResult<Option<bool>>;
     fn on_ac_power(&self) -> PalResult<Option<bool>>;
     fn watch(&self, listener: Listener<SystemEvent>);
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
+    /// OS 집중 모드가 켜져 있는가 (어떤 모드인지는 알 수 없다).
+    fn focus_active(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.focus.unsupported"))
+    }
+    /// 다음 사용자 입력을 한 번만 알린다. 유휴가 끝나는 순간을 주기 확인 없이 알기 위한 것이다.
+    fn on_next_activity(&self, _listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 시스템 시각이나 시간대가 바뀌면 알린다.
+    fn watch_clock(&self, _listener: Listener<()>) {}
 }
 
 pub trait Secrets: Send + Sync {

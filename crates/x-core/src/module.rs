@@ -74,6 +74,11 @@ impl ModuleManifest {
             enabled_by_default: true,
         }
     }
+
+    /// 선언한 신호의 타입·단위·안정화 값 (FR-CTX-003). 등록부에 없는 ID는 빠진다.
+    pub fn signal_specs(&self) -> Vec<&'static crate::signal::SignalSpec> {
+        self.signals.iter().filter_map(|id| crate::signal::module_signal(id)).collect()
+    }
 }
 
 /// 저전력 힌트 (07 §5.1 `on_power_hint`).

@@ -2418,12 +2418,15 @@ name = "x-context"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "chrono",
  "parking_lot",
  "proptest",
  "serde",
  "serde_json",
+ "sha2",
  "tokio",
  "toml",
+ "toml_edit",
  "tracing",
  "x-core",
  "x-i18n",

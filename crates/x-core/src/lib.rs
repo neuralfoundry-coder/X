@@ -7,6 +7,7 @@
 //! - [`bus`]: 신호 저장소와 이벤트 버스
 //! - [`scheduler`]: 타이머 코얼레싱 (07 §6)
 //! - [`accounting`]: 모듈별 리소스 회계 (07 §5.5)
+//! - [`signal`]: 신호의 타입과 등록부 (specs/09 §9)
 //! - [`store`]: 복구 장부와 모듈 상태 저장 인터페이스 (07 §5.1)
 #![forbid(unsafe_code)]
 
@@ -17,6 +18,7 @@ pub mod command;
 pub mod manager;
 pub mod module;
 pub mod scheduler;
+pub mod signal;
 pub mod store;
 pub mod tasks;
 

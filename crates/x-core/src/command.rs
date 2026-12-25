@@ -378,6 +378,9 @@ pub struct InvocationContext {
     /// 사용자가 확인 창에서 승인했다 (`confirm` 위험도, FR-CMD-041).
     #[serde(default)]
     pub confirmed: bool,
+    /// 규칙이 부른 호출이면 그 규칙의 우선순위. 모듈이 겹친 요청의 유효 값을 정할 때 쓴다 (specs/09 §8.4).
+    #[serde(default)]
+    pub rule_priority: i32,
 }
 
 /// 호출 한 건.
