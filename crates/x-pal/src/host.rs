@@ -1,6 +1,8 @@
 //! 이 기기의 다른 프로그램·시스템 설정과 맞물리는 조회 (specs/10 FR-CMD-022, 045, 키 배열 기준 단축키).
 //! 모두 읽기만 한다.
 
+use std::path::Path;
+
 use serde::{Deserialize, Serialize};
 use x_i18n::LocalizedText;
 
@@ -46,6 +48,23 @@ pub trait Host: Send + Sync {
     fn key_layout(&self) -> KeyLayout;
     /// 암호 입력란처럼 OS가 키 입력을 가리는 상태인가 (specs/10 §8.4).
     fn secure_input(&self) -> bool;
+    /// 앱 번들에 적힌 버전 (가져오기 형식의 확인 범위, FR-SET-022).
+    fn app_version(&self, app_path: &str) -> Option<String>;
+    fn os_version(&self) -> Option<String>;
+
+    /// 로그인할 때 X를 시작하는가 (FR-SET-007).
+    fn autostart(&self) -> PalResult<bool>;
+    fn set_autostart(&self, on: bool) -> PalResult<()>;
+
+    /// 받아 둔 앱으로 지금 앱을 바꾸고 지금 앱은 `keep`에 남긴다. 새 앱의 서명이 온전하고 지금 앱과
+    /// 같은 서명자일 때만 바꾼다. 다음 실행부터 적용된다 (FR-SET-091).
+    fn install_update(&self, package: &Path, keep: &Path) -> PalResult<()>;
+    /// `keep`에 남긴 이전 앱으로 되돌린다 (FR-SET-104).
+    fn restore_previous(&self, keep: &Path) -> PalResult<()>;
+
+    /// OS에 등록한 것을 지운다: 로그인 시 실행, URL 스킴, 파일 관리자 확장 (FR-SET-112).
+    /// 항목별 이름과 결과를 준다.
+    fn unregister_components(&self) -> Vec<(LocalizedText, PalResult<()>)>;
 }
 
 impl Host for Unsupported {
@@ -63,5 +82,26 @@ impl Host for Unsupported {
     }
     fn secure_input(&self) -> bool {
         false
+    }
+    fn app_version(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn os_version(&self) -> Option<String> {
+        None
+    }
+    fn autostart(&self) -> PalResult<bool> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn set_autostart(&self, _: bool) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn install_update(&self, _: &Path, _: &Path) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn restore_previous(&self, _: &Path) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    fn unregister_components(&self) -> Vec<(LocalizedText, PalResult<()>)> {
+        Vec::new()
     }
 }

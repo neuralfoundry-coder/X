@@ -185,6 +185,29 @@ impl Host for MacHost {
         // SAFETY: 인자 없는 조회.
         unsafe { IsSecureEventInputEnabled() != 0 }
     }
+    fn app_version(&self, app_path: &str) -> Option<String> {
+        let p = read_plist(&Path::new(app_path).join("Contents/Info.plist"))?;
+        dict_string(as_dict_ref(&p)?, "CFBundleShortVersionString")
+    }
+    fn os_version(&self) -> Option<String> {
+        let p = read_plist(Path::new("/System/Library/CoreServices/SystemVersion.plist"))?;
+        dict_string(as_dict_ref(&p)?, "ProductVersion")
+    }
+    fn autostart(&self) -> PalResult<bool> {
+        crate::app_bundle::autostart()
+    }
+    fn set_autostart(&self, on: bool) -> PalResult<()> {
+        crate::app_bundle::set_autostart(on)
+    }
+    fn install_update(&self, package: &Path, keep: &Path) -> PalResult<()> {
+        crate::app_bundle::install_update(package, keep)
+    }
+    fn restore_previous(&self, keep: &Path) -> PalResult<()> {
+        crate::app_bundle::restore_previous(keep)
+    }
+    fn unregister_components(&self) -> Vec<(LocalizedText, PalResult<()>)> {
+        crate::app_bundle::unregister()
+    }
 }
 
 #[cfg(test)]

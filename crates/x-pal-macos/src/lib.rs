@@ -5,6 +5,8 @@
 #![allow(unsafe_code)]
 
 #[cfg(target_os = "macos")]
+mod app_bundle;
+#[cfg(target_os = "macos")]
 mod apps;
 #[cfg(target_os = "macos")]
 mod cf;
