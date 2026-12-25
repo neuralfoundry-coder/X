@@ -14,7 +14,9 @@ use x_pal_fake::Call;
 const SEPARATE: &str = "[widgets]\nlayout = \"separate\"\n";
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start")
+    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    *h.core.instance.lock() = Some(m.clone());
+    m
 }
 
 fn ticks(user: u64, system: u64, idle: u64) -> CpuTicks {

@@ -8,7 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var panel = PanelController(bridge: bridge)
     lazy var sheets = SheetController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
+    lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
+    lazy var overlay = OverlayController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
@@ -72,7 +74,7 @@ extension AppDelegate: ViewRouter {
         case "palette": if let vm = VM.decode(PaletteVm.self, json) { palette.apply(vm) }
         case "hud": if let vm = VM.decode(HudVm.self, json) { hud.show(vm) }
         case "status_items": if let vm = VM.decode(StatusItemsVm.self, json) { status.apply(vm) }
-        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
+        case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.panelAnchor) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
         case "sheet": if let vm = VM.decode(SheetVm.self, json) { sheets.apply(vm, panel: panel, status: status) }
@@ -83,6 +85,8 @@ extension AppDelegate: ViewRouter {
                 panel.apply(vm)
             }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
+        case let k where k.hasPrefix("menubar."): menubar.route(kind: k, json: json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
     }

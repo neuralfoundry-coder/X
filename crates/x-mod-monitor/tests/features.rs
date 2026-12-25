@@ -20,7 +20,9 @@ const QUIET: &str =
 type Module = Arc<dyn ModuleInstance>;
 
 async fn start(h: &Harness, cfg: &str) -> Module {
-    MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start")
+    let m = MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start");
+    *h.core.instance.lock() = Some(m.clone());
+    m
 }
 
 async fn run(m: &Module, id: &str, args: &[(&str, &str)], origin: Origin) -> CmdResult {
@@ -322,11 +324,11 @@ async fn fr_mon_037_collapsed_widgets_do_not_sample() {
     let h = Harness::new();
     let m = start(&h, "").await;
     assert_eq!(h.env.scheduler.active(), 1);
-    h.env.bus.set("ui.status.hidden", json!(["monitor.combined"]));
+    h.env.bus.set("menubar.own.collapsed", json!(true));
     settle().await;
     assert_eq!(m.status()["interval_ms"], Value::Null);
     assert_eq!(h.env.scheduler.active(), 0);
-    h.env.bus.set("ui.status.hidden", json!([]));
+    h.env.bus.set("menubar.own.collapsed", json!(false));
     settle().await;
     assert_eq!(m.status()["interval_ms"], json!(2000));
 }
@@ -612,6 +614,13 @@ async fn fr_mon_080_runner_follows_load() {
     let vm = h.view("runner").unwrap();
     assert_eq!((&vm["active"], &vm["fps"], &vm["character"]), (&json!(true), &json!(20.0), &json!("tumble")));
     h.fake.emit_system(SystemEvent::PowerSourceChanged { on_ac: false });
+    settle().await;
+    assert_eq!(h.view("runner").unwrap()["fps"], json!(10.0));
+    // 아이콘을 감췄거나 다른 표시가 그 자리에 있으면 멈추고 읽지도 않는다 (FR-MNB-004).
+    h.env.bus.set("ui.icon.idle", json!(false));
+    settle().await;
+    assert_eq!((&h.view("runner").unwrap()["fps"], h.env.scheduler.active()), (&json!(0.0), 0));
+    h.env.bus.set("ui.icon.idle", json!(true));
     settle().await;
     assert_eq!(h.view("runner").unwrap()["fps"], json!(10.0));
     h.fake.emit_system(SystemEvent::ScreenLocked(true));

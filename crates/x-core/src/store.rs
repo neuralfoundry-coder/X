@@ -35,6 +35,10 @@ pub trait StateStore: Send + Sync {
     fn metrics(&self) -> Option<&dyn crate::metrics::MetricStore> {
         None
     }
+    /// 입력 장치 표 (specs/07 §8.8). 없는 저장소는 `None`.
+    fn input_devices(&self) -> Option<&dyn crate::input_store::InputDeviceStore> {
+        None
+    }
 }
 
 /// 메모리 구현 (테스트).
@@ -42,6 +46,25 @@ pub trait StateStore: Send + Sync {
 pub struct MemoryStore {
     ledger: Mutex<BTreeMap<(String, String), LedgerEntry>>,
     state: Mutex<BTreeMap<(String, String), Value>>,
+    devices: Mutex<BTreeMap<String, crate::input_store::DeviceRecord>>,
+}
+
+impl crate::input_store::InputDeviceStore for MemoryStore {
+    fn devices(&self) -> Vec<crate::input_store::DeviceRecord> {
+        self.devices.lock().values().cloned().collect()
+    }
+    fn device_seen(&self, d: &crate::input_store::DeviceRecord) -> Result<(), String> {
+        let mut m = self.devices.lock();
+        let alias = m.get(&d.key).map_or(d.alias.clone(), |o| o.alias.clone());
+        m.insert(d.key.clone(), crate::input_store::DeviceRecord { alias, ..d.clone() });
+        Ok(())
+    }
+    fn set_device_alias(&self, key: &str, alias: Option<&str>) -> Result<bool, String> {
+        Ok(self.devices.lock().get_mut(key).map(|d| d.alias = alias.map(String::from)).is_some())
+    }
+    fn forget_device(&self, key: &str) -> Result<bool, String> {
+        Ok(self.devices.lock().remove(key).is_some())
+    }
 }
 
 impl Ledger for MemoryStore {
@@ -74,6 +97,9 @@ impl StateStore for MemoryStore {
     }
     fn remove(&self, module: &str, key: &str) {
         self.state.lock().remove(&(module.into(), key.into()));
+    }
+    fn input_devices(&self) -> Option<&dyn crate::input_store::InputDeviceStore> {
+        Some(self)
     }
 }
 

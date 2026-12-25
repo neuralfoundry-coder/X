@@ -59,12 +59,15 @@ pub const kCGEventLeftMouseUp: u32 = 2;
 pub const kCGEventRightMouseDown: u32 = 3;
 pub const kCGEventRightMouseUp: u32 = 4;
 pub const kCGEventMouseMoved: u32 = 5;
+pub const kCGEventLeftMouseDragged: u32 = 6;
+pub const kCGEventRightMouseDragged: u32 = 7;
 pub const kCGEventKeyDown: u32 = 10;
 pub const kCGEventKeyUp: u32 = 11;
 pub const kCGEventFlagsChanged: u32 = 12;
 pub const kCGEventScrollWheel: u32 = 22;
 pub const kCGEventOtherMouseDown: u32 = 25;
 pub const kCGEventOtherMouseUp: u32 = 26;
+pub const kCGEventOtherMouseDragged: u32 = 27;
 pub const kCGEventTapDisabledByTimeout: u32 = 0xFFFF_FFFE;
 pub const kCGEventTapDisabledByUserInput: u32 = 0xFFFF_FFFF;
 pub const kCGAnyInputEventType: u32 = !0;
@@ -75,6 +78,7 @@ pub const kCGKeyboardEventAutorepeat: u32 = 8;
 pub const kCGKeyboardEventKeycode: u32 = 9;
 pub const kCGScrollWheelEventDeltaAxis1: u32 = 11;
 pub const kCGScrollWheelEventDeltaAxis2: u32 = 12;
+pub const kCGEventSourceUnixProcessID: u32 = 41;
 pub const kCGEventSourceUserData: u32 = 42;
 pub const kCGScrollWheelEventIsContinuous: u32 = 88;
 pub const kCGScrollWheelEventFixedPtDeltaAxis1: u32 = 93;
@@ -107,7 +111,14 @@ pub const kCGScrollEventUnitLine: u32 = 1;
 pub const kCGEventSourceStateCombinedSessionState: i32 = 0;
 pub const kCGEventSourceStateHIDSystemState: i32 = 1;
 
+// CGWindowListOption
+pub const kCGWindowListOptionOnScreenOnly: u32 = 1;
+pub const kCGWindowListExcludeDesktopElements: u32 = 1 << 4;
+
 pub const kCGDisplayBeginConfigurationFlag: u32 = 1;
+
+// CGWindowListOption
+pub const kCGWindowListOptionAll: u32 = 0;
 
 #[link(name = "CoreGraphics", kind = "framework")]
 unsafe extern "C" {
@@ -120,6 +131,15 @@ unsafe extern "C" {
         user_info: *mut c_void,
     ) -> CFMachPortRef;
     pub fn CGEventTapEnable(tap: CFMachPortRef, enable: bool);
+    pub fn CGEventTapIsEnabled(tap: CFMachPortRef) -> bool;
+    pub fn CGEventCreate(source: CGEventSourceRef) -> CGEventRef;
+    pub fn CGEventCreateMouseEvent(source: CGEventSourceRef, ty: u32, at: CGPoint, button: u32) -> CGEventRef;
+    pub fn CGEventSetType(event: CGEventRef, ty: u32);
+    pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
+    pub fn CGGetDisplaysWithPoint(point: CGPoint, max: u32, displays: *mut CGDirectDisplayID, count: *mut u32) -> i32;
+    pub fn CGDisplayModeGetRefreshRate(mode: CGDisplayModeRef) -> f64;
+    pub fn CGWindowListCopyWindowInfo(option: u32, relative_to: u32) -> CFArrayRef;
+    pub fn CGRectMakeWithDictionaryRepresentation(dict: CFDictionaryRef, rect: *mut CGRect) -> bool;
     pub fn CGEventGetType(event: CGEventRef) -> u32;
     pub fn CGEventGetIntegerValueField(event: CGEventRef, field: u32) -> i64;
     pub fn CGEventSetIntegerValueField(event: CGEventRef, field: u32, value: i64);
@@ -136,9 +156,6 @@ unsafe extern "C" {
         wheel2: i32,
         wheel3: i32,
     ) -> CGEventRef;
-    pub fn CGEventCreate(source: CGEventSourceRef) -> CGEventRef;
-    pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
-    pub fn CGEventCreateMouseEvent(source: CGEventSourceRef, ty: u32, at: CGPoint, button: u32) -> CGEventRef;
     pub fn CGEventPost(tap: u32, event: CGEventRef);
     pub fn CGEventSourceSecondsSinceLastEventType(state: i32, event_type: u32) -> f64;
 
@@ -166,6 +183,9 @@ unsafe extern "C" {
 
 pub type AXUIElementRef = *const c_void;
 pub type AXValueRef = *const c_void;
+pub type AXObserverRef = *mut c_void;
+pub type AXObserverCallback =
+    unsafe extern "C" fn(observer: AXObserverRef, element: AXUIElementRef, name: CFStringRef, refcon: *mut c_void);
 pub const kAXErrorSuccess: i32 = 0;
 pub const kAXValueCGPointType: u32 = 1;
 pub const kAXValueCGSizeType: u32 = 2;
@@ -175,6 +195,7 @@ unsafe extern "C" {
     pub static kAXTrustedCheckOptionPrompt: CFStringRef;
     pub fn AXIsProcessTrusted() -> u8;
     pub fn AXIsProcessTrustedWithOptions(options: CFDictionaryRef) -> u8;
+    pub fn AXUIElementGetTypeID() -> usize;
     pub fn AXUIElementCreateApplication(pid: i32) -> AXUIElementRef;
     pub fn AXUIElementCopyAttributeValue(el: AXUIElementRef, attr: CFStringRef, value: *mut CFTypeRef) -> i32;
     pub fn AXUIElementSetAttributeValue(el: AXUIElementRef, attr: CFStringRef, value: CFTypeRef) -> i32;
@@ -182,6 +203,16 @@ unsafe extern "C" {
     pub fn AXUIElementPerformAction(el: AXUIElementRef, action: CFStringRef) -> i32;
     pub fn AXUIElementGetPid(el: AXUIElementRef, pid: *mut i32) -> i32;
     pub fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> i32;
+    pub fn AXObserverCreate(pid: i32, callback: AXObserverCallback, out: *mut AXObserverRef) -> i32;
+    pub fn AXObserverAddNotification(
+        observer: AXObserverRef,
+        element: AXUIElementRef,
+        name: CFStringRef,
+        refcon: *mut c_void,
+    ) -> i32;
+    pub fn AXObserverGetRunLoopSource(observer: AXObserverRef) -> CFRunLoopSourceRef;
+    /// ColorSync. ApplicationServices가 다시 내보낸다. Create 규칙.
+    pub fn CGDisplayCreateUUIDFromDisplayID(display: CGDirectDisplayID) -> *const c_void;
     pub fn AXValueCreate(ty: u32, value: *const c_void) -> AXValueRef;
     pub fn AXValueGetValue(value: AXValueRef, ty: u32, out: *mut c_void) -> u8;
 }
@@ -193,6 +224,10 @@ pub type IOHIDManagerRef = *mut c_void;
 pub type IOHIDDeviceRef = *mut c_void;
 pub type IOHIDDeviceCallback =
     unsafe extern "C" fn(context: *mut c_void, result: i32, sender: *mut c_void, device: IOHIDDeviceRef);
+pub type IOHIDValueRef = *mut c_void;
+pub type IOHIDElementRef = *mut c_void;
+pub type IOHIDValueCallback =
+    unsafe extern "C" fn(context: *mut c_void, result: i32, sender: *mut c_void, value: IOHIDValueRef);
 pub type IOPowerSourceCallbackType = unsafe extern "C" fn(context: *mut c_void);
 
 pub type IOServiceInterestCallback =
@@ -253,10 +288,24 @@ unsafe extern "C" {
         context: *mut c_void,
     );
     pub fn IOHIDManagerScheduleWithRunLoop(manager: IOHIDManagerRef, runloop: CFRunLoopRef, mode: CFStringRef);
+    pub fn IOHIDManagerUnscheduleFromRunLoop(manager: IOHIDManagerRef, runloop: CFRunLoopRef, mode: CFStringRef);
+    pub fn IOHIDManagerOpen(manager: IOHIDManagerRef, options: u32) -> i32;
+    pub fn IOHIDManagerClose(manager: IOHIDManagerRef, options: u32) -> i32;
+    pub fn IOHIDManagerSetInputValueMatchingMultiple(manager: IOHIDManagerRef, multiple: CFArrayRef);
+    pub fn IOHIDManagerRegisterInputValueCallback(
+        manager: IOHIDManagerRef,
+        callback: IOHIDValueCallback,
+        context: *mut c_void,
+    );
+    pub fn IOHIDValueGetElement(value: IOHIDValueRef) -> IOHIDElementRef;
+    pub fn IOHIDElementGetDevice(element: IOHIDElementRef) -> IOHIDDeviceRef;
     pub fn IOHIDDeviceGetProperty(device: IOHIDDeviceRef, key: CFStringRef) -> CFTypeRef;
 
     pub fn IOHIDEventSystemClientCreateSimpleClient(allocator: CFAllocatorRef) -> *mut c_void;
     pub fn IOHIDEventSystemClientSetProperty(client: *mut c_void, key: CFStringRef, value: CFTypeRef) -> u8;
+    pub fn IOHIDEventSystemClientCopyServices(client: *mut c_void) -> CFArrayRef;
+    pub fn IOHIDServiceClientSetProperty(service: *mut c_void, key: CFStringRef, value: CFTypeRef) -> u8;
+    pub fn IOHIDServiceClientCopyProperty(service: *mut c_void, key: CFStringRef) -> CFTypeRef;
     pub fn IOHIDEventSystemClientCopyProperty(client: *mut c_void, key: CFStringRef) -> CFTypeRef;
 }
 

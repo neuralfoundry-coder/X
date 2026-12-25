@@ -45,7 +45,9 @@ pub const BUS_TILES: &str = "ui.tiles.monitor";
 pub const SIGNAL_ALERTS: &str = "monitor.alert.active";
 const SIGNAL_PANEL: &str = "ui.panel.visible";
 /// 메뉴바에서 접힌 상태 항목 ID 목록 (메뉴바 모듈이 올린다).
-const SIGNAL_COLLAPSED: &str = "ui.status.hidden";
+const SIGNAL_COLLAPSED: &str = "menubar.own.collapsed";
+/// X 아이콘 자리에 기본 아이콘이 보이는가. 없으면 보인다고 본다.
+const SIGNAL_ICON: &str = "ui.icon.idle";
 /// 규칙이 구독한 신호 ID 목록 (컨텍스트 엔진이 올린다).
 const SIGNAL_WANTED: &str = "context.signals.wanted";
 
@@ -91,7 +93,9 @@ pub(crate) struct State {
     displays_asleep: bool,
     locked: bool,
     pro: bool,
-    collapsed: BTreeSet<String>,
+    /// X 위젯을 모두 접었다 (FR-MNB-003).
+    collapsed: bool,
+    icon_shown: bool,
     wanted: Groups,
     pub access: AccessMap,
     pub hub: Hub,
@@ -143,15 +147,14 @@ impl State {
         };
         let dark = self.displays_asleep || self.locked;
         if !dark {
-            let combined_hidden = cfg.layout == Layout::Combined && self.collapsed.contains("monitor.combined");
             for m in visible(&cfg, &self.access) {
                 // 접힌 위젯은 구독하지 않는다 (FR-MON-037).
-                if combined_hidden || self.collapsed.contains(&format!("monitor.{}", m.id())) || !self.has(m) {
+                if self.collapsed || !self.has(m) {
                     continue;
                 }
                 groups_of(m).iter().for_each(|g| want(*g, relaxed(cfg.interval)));
             }
-            if cfg.runner.enabled {
+            if cfg.runner.enabled && self.icon_shown {
                 groups_of(cfg.runner.source).iter().for_each(|g| want(*g, relaxed(Duration::from_secs(2))));
             }
             if self.panel_open {
@@ -271,7 +274,8 @@ impl MonitorInstance {
                 displays_asleep: false,
                 locked: false,
                 pro,
-                collapsed: bus.get(SIGNAL_COLLAPSED).map(strings).unwrap_or_default(),
+                collapsed: bus.get(SIGNAL_COLLAPSED) == Some(json!(true)),
+                icon_shown: bus.get(SIGNAL_ICON) != Some(json!(false)),
                 wanted: bus.get(SIGNAL_WANTED).map(wanted).unwrap_or_default(),
                 access,
                 hub: Hub::default(),
@@ -318,7 +322,8 @@ impl MonitorInstance {
             loop {
                 match bus_rx.recv().await {
                     Ok(CoreEvent::Signal { id, value })
-                        if [SIGNAL_PANEL, SIGNAL_COLLAPSED, SIGNAL_WANTED, SIGNAL_PRO].contains(&id.as_str()) =>
+                        if [SIGNAL_PANEL, SIGNAL_COLLAPSED, SIGNAL_ICON, SIGNAL_WANTED, SIGNAL_PRO]
+                            .contains(&id.as_str()) =>
                     {
                         if tx.send(Event::Signal(id, value)).is_err() {
                             break;
@@ -397,7 +402,8 @@ impl Inner {
                 }
                 let mut s = self.s.lock();
                 match id.as_str() {
-                    SIGNAL_COLLAPSED => s.collapsed = strings(v),
+                    SIGNAL_COLLAPSED => s.collapsed = v == json!(true),
+                    SIGNAL_ICON => s.icon_shown = v != json!(false),
                     SIGNAL_WANTED => s.wanted = wanted(v),
                     _ => s.pro = v == json!(true),
                 }
@@ -711,7 +717,7 @@ impl Inner {
                     s.steps.update(l);
                 }
                 let c = Conditions {
-                    hidden: s.displays_asleep || s.locked,
+                    hidden: s.displays_asleep || s.locked || !s.icon_shown,
                     saving: s.on_battery || s.low_power,
                     reduce_motion,
                 };
@@ -966,14 +972,13 @@ fn anchor(s: &State, open: &Open) -> String {
     }
     let Open::Detail { metric, .. } = open else { return String::new() };
     let cfg = s.cfg();
-    if !visible(&cfg, &s.access).contains(metric) {
+    if s.collapsed || !visible(&cfg, &s.access).contains(metric) {
         return String::new();
     }
-    let id = match cfg.layout {
+    match cfg.layout {
         Layout::Combined => "monitor.combined".to_string(),
         Layout::Separate => format!("monitor.{}", metric.id()),
-    };
-    if s.collapsed.contains(&id) { String::new() } else { id }
+    }
 }
 
 fn read_groups(b: &Batch) -> Groups {
@@ -1060,7 +1065,15 @@ impl ModuleInstance for MonitorInstance {
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {
         let cfg = MonitorConfig::parse(config).map_err(ModuleError::Other)?;
-        self.inner.s.lock().base = cfg;
+        {
+            let mut s = self.inner.s.lock();
+            // 설정에서 주기를 고치면 커맨드로 정한 주기보다 그것이 먼저다.
+            if cfg.interval != s.base.interval {
+                s.overlay.interval_s = None;
+            }
+            s.base = cfg;
+        }
+        self.inner.persist_overlay();
         self.inner.refresh_all().await;
         Ok(())
     }

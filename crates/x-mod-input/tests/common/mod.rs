@@ -20,10 +20,15 @@ use x_viewmodel::{
     HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink, StatusItemsVm,
 };
 
-pub struct NoInvoker;
+/// 부른 커맨드를 적어 두는 호출기.
+#[derive(Default)]
+pub struct RecordingInvoker {
+    pub invoked: Mutex<Vec<Invocation>>,
+}
 #[async_trait]
-impl Invoker for NoInvoker {
+impl Invoker for RecordingInvoker {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError> {
+        self.invoked.lock().push(inv.clone());
         Err(CommandError::UnknownCommand(inv.command.0))
     }
 }
@@ -58,6 +63,7 @@ pub struct Harness {
     pub sink: Arc<RecordingSink>,
     pub env: ModuleEnv,
     pub accounting: Arc<Accounting>,
+    pub invoker: Arc<RecordingInvoker>,
 }
 
 impl Harness {
@@ -70,6 +76,7 @@ impl Harness {
         let rt = tokio::runtime::Handle::current();
         let sink = Arc::new(RecordingSink::default());
         let accounting = Accounting::new();
+        let invoker = Arc::new(RecordingInvoker::default());
         let env = ModuleEnv {
             input: InputService::new(platform.input.clone()),
             platform,
@@ -82,7 +89,7 @@ impl Harness {
             data_dir: std::env::temp_dir(),
             cache_dir: std::env::temp_dir(),
             accounting: accounting.clone(),
-            invoker: Arc::new(NoInvoker),
+            invoker: invoker.clone(),
             commands: Arc::new(NoCatalog),
             runtime: rt,
         };
@@ -97,7 +104,7 @@ impl Harness {
         if let Ok(Some(w)) = env.platform.windows.focused() {
             env.input.set_active_app(&w.app_id);
         }
-        Self { fake, store, sink, env, accounting }
+        Self { fake, store, sink, env, accounting, invoker }
     }
 
     pub fn ctx(&self, id: &'static str, config: &str) -> ModuleContext {

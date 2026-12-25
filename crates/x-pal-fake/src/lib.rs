@@ -12,6 +12,7 @@
 mod capture;
 mod charge;
 mod file_ops;
+pub mod input;
 mod menubar;
 mod network;
 mod notifications;
@@ -22,13 +23,19 @@ mod sensors;
 pub use charge::FakeCharge;
 pub use notifications::FakeNotifications;
 pub use sensors::FakeSensors;
+mod window;
+
+pub use menubar::BarWorld;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+pub use input::{InputWorld, Synth};
 use parking_lot::Mutex;
-use x_pal::input::{Decision, HookCore, InputHub, RawEvent};
+use x_pal::input::{Decision, HookCore, RawEvent};
 use x_pal::*;
+
+pub use window::WindowExtra;
 
 /// 세 OS의 능력 차이를 흉내 낸다. 같은 시나리오를 프로파일마다 돌린다 (15 §2.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -110,6 +117,7 @@ pub struct World {
     pub lid_closed: Option<bool>,
     pub on_ac: Option<bool>,
     pub hook: Option<HookCore>,
+    pub input: InputWorld,
     pub display_listeners: Vec<Listener<()>>,
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
@@ -121,6 +129,8 @@ pub struct World {
     pub reduce_motion: bool,
     pub nudges: u32,
     pub low_power: bool,
+    pub window_extra: WindowExtra,
+    pub menubar: BarWorld,
 }
 
 /// 가짜 PAL. `Arc<Fake>`를 그대로 각 트레이트 객체로 쓴다.
@@ -317,6 +327,20 @@ impl Fake {
         }
     }
 
+    /// 위치가 있는 버튼 이벤트를 주입한다.
+    pub fn inject_pointer(&self, ev: x_pal::drag::PointerEvent, now_us: u64) -> Decision {
+        match self.world.lock().hook.as_mut() {
+            Some(core) => core.on_pointer(&ev, false, now_us),
+            None => Decision::Pass,
+        }
+    }
+
+    /// 사용자가 창을 옮긴 상황. 이동 이벤트가 온다.
+    pub fn user_move(&self, id: WindowId, frame: Rect) {
+        self.world.lock().windows.get_mut(&id).expect("창").frame = frame;
+        self.emit_window(WindowEvent::Moved(id));
+    }
+
     /// OS가 훅을 끊었다가 다시 설치한 상황.
     pub fn simulate_hook_reinstall(&self, now_us: u64) {
         if let Some(core) = self.world.lock().hook.as_mut() {
@@ -356,6 +380,9 @@ impl Displays for Fake {
     }
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().display_listeners.push(listener);
+    }
+    fn refresh_hz(&self) -> f32 {
+        self.world.lock().window_extra.refresh_hz
     }
 }
 
@@ -421,28 +448,23 @@ impl Windows for Fake {
     fn watch(&self, listener: Listener<WindowEvent>) {
         self.world.lock().window_listeners.push(listener);
     }
-}
-
-impl InputHub for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("input")
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, order: FrameOrder) -> PalResult<()> {
+        self.world.lock().window_extra.orders.push((id, order));
+        self.set_frame(id, frame)
     }
-    fn install(&self, core: HookCore) -> PalResult<()> {
-        self.check("input")?;
-        self.world.lock().hook = Some(core);
-        Ok(())
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        self.check("windows")?;
+        Ok(window::at(&self.world.lock(), p))
     }
-    fn uninstall(&self) {
-        self.world.lock().hook = None;
+    fn is_visible(&self, id: WindowId) -> PalResult<bool> {
+        Ok(!self.world.lock().window_extra.hidden.contains(&id))
     }
-    fn installed(&self) -> bool {
-        self.world.lock().hook.is_some()
+    fn has_windows_elsewhere(&self, app_id: &str) -> PalResult<bool> {
+        Ok(self.world.lock().window_extra.elsewhere.contains(app_id))
     }
-    fn synthesize_scroll(&self, dx_px: f64, dy_px: f64) -> PalResult<()> {
-        self.log(Call::SynthScroll(dx_px, dy_px));
-        Ok(())
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        Ok(self.world.lock().window_extra.tiling.clone())
     }
-    fn release_synthesized(&self) {}
 }
 
 impl PowerAssertions for Fake {
@@ -521,47 +543,6 @@ impl Processes for Fake {
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
-}
-
-impl PointerSettings for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("pointer")
-    }
-    fn get(&self) -> PalResult<PointerValues> {
-        self.check("pointer")?;
-        Ok(self.world.lock().pointer)
-    }
-    fn set(&self, values: PointerValues) -> PalResult<()> {
-        self.check("pointer")?;
-        self.log(Call::PointerSet(values));
-        let mut w = self.world.lock();
-        if values.speed.is_some() {
-            w.pointer.speed = values.speed;
-        }
-        if values.acceleration.is_some() {
-            w.pointer.acceleration = values.acceleration;
-        }
-        Ok(())
-    }
-    fn restore(&self, original: PointerValues) -> PalResult<()> {
-        self.check("pointer")?;
-        self.log(Call::PointerSet(original));
-        self.world.lock().pointer = original;
-        Ok(())
-    }
-    fn natural_scroll(&self) -> PalResult<Option<bool>> {
-        Ok(self.world.lock().natural_scroll)
-    }
-}
-
-impl Devices for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("devices")
-    }
-    fn list(&self) -> PalResult<Vec<InputDevice>> {
-        Ok(self.world.lock().devices.clone())
-    }
-    fn watch(&self, _listener: Listener<()>) {}
 }
 
 impl Apps for Fake {

@@ -12,7 +12,8 @@ use x_core::scheduler::Scheduler;
 use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
-    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext, ModuleEnv, Outcome,
+    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext, ModuleEnv,
+    ModuleInstance, Origin, Outcome, OutcomeStatus,
 };
 use x_i18n::{Catalog, Lang};
 use x_pal_fake::{Fake, Profile};
@@ -20,11 +21,36 @@ use x_viewmodel::{
     HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink, StatusItemsVm,
 };
 
-pub struct NoInvoker;
+/// 설정 쓰기(`settings.config.set`)를 흉내 내 모듈에 다시 알린다. 다른 커맨드는 없다.
+#[derive(Default)]
+pub struct Core {
+    pub config: Mutex<toml::Table>,
+    pub instance: Mutex<Option<Arc<dyn ModuleInstance>>>,
+}
 #[async_trait]
-impl Invoker for NoInvoker {
+impl Invoker for Core {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError> {
-        Err(CommandError::UnknownCommand(inv.command.0))
+        if inv.command.as_str() != "settings.config.set" {
+            return Err(CommandError::UnknownCommand(inv.command.0));
+        }
+        assert_eq!(inv.origin, Origin::Internal);
+        let v: toml::Table = toml::from_str(&format!("v = {}", inv.str_arg("value").unwrap())).unwrap();
+        let cfg = {
+            let mut root = self.config.lock();
+            let path: Vec<&str> = inv.str_arg("key").unwrap().strip_prefix("monitor.").unwrap().split('.').collect();
+            let (last, dirs) = path.split_last().unwrap();
+            let mut t = &mut *root;
+            for d in dirs {
+                t = t.entry(*d).or_insert_with(|| toml::Value::Table(Default::default())).as_table_mut().unwrap();
+            }
+            t.insert(last.to_string(), v["v"].clone());
+            toml::Value::Table(root.clone())
+        };
+        let m = self.instance.lock().clone();
+        if let Some(m) = m {
+            m.on_config_changed(&cfg).await.unwrap();
+        }
+        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false })
     }
 }
 
@@ -61,6 +87,7 @@ pub struct Harness {
     pub store: Arc<MemoryStore>,
     pub sink: Arc<RecordingSink>,
     pub env: ModuleEnv,
+    pub core: Arc<Core>,
     pub accounting: Arc<Accounting>,
 }
 
@@ -80,6 +107,7 @@ impl Harness {
         let rt = tokio::runtime::Handle::current();
         let sink = Arc::new(RecordingSink::default());
         let accounting = Accounting::new();
+        let core = Arc::new(Core::default());
         let env = ModuleEnv {
             input: InputService::new(platform.input.clone()),
             platform,
@@ -92,12 +120,12 @@ impl Harness {
             data_dir: std::env::temp_dir(),
             cache_dir: std::env::temp_dir(),
             accounting: accounting.clone(),
-            invoker: Arc::new(NoInvoker),
+            invoker: core.clone(),
             commands: Arc::new(NoCatalog),
             runtime: rt,
         };
         let _ = NullSink;
-        Self { fake, store, sink, env, accounting }
+        Self { fake, store, sink, env, core, accounting }
     }
 
     /// 지표 기록까지 되는 진짜 저장소를 쓴다.
@@ -119,6 +147,7 @@ impl Harness {
 
     pub fn ctx(&self, id: &'static str, config: &str) -> ModuleContext {
         let account = self.accounting.account(id);
+        *self.core.config.lock() = toml::from_str(config).unwrap();
         let tasks = TaskSet::new(id, Arc::new(|_, _| {}), account.clone(), self.env.runtime.clone());
         ModuleContext { id, env: self.env.clone(), config: toml::from_str(config).unwrap(), tasks, account }
     }

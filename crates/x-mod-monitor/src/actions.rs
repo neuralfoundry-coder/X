@@ -86,6 +86,29 @@ impl Inner {
         })))
     }
 
+    /// 설정 파일의 값을 바꾼다. 바뀐 설정은 `on_config_changed`로 돌아온다. 잠금을 쥔 채 부르지 않는다.
+    async fn write_config(&self, key: &str, value: toml::Value) -> Result<(), CommandError> {
+        let inv = Invocation::new("settings.config.set", Origin::Internal)
+            .with_arg("key", ArgValue::Str(key.into()))
+            .with_arg("value", ArgValue::Str(value.to_string()));
+        self.ctx.env.invoker.invoke(inv).await.map(|_| ())
+    }
+
+    async fn change_config(
+        &self,
+        key: String,
+        old: impl Into<toml::Value>,
+        new: impl Into<toml::Value>,
+        feedback: Feedback,
+    ) -> CmdResult {
+        let old = old.into();
+        self.write_config(&key, new.into()).await?;
+        let me = self.arc();
+        Ok(Done::ok()
+            .feedback(feedback)
+            .undo(Undo::new("monitor.undo.settings", move || async move { me.write_config(&key, old).await })))
+    }
+
     pub async fn handle(&self, inv: Invocation) -> CmdResult {
         // 화면이 없는 호출(명령줄, 규칙)에는 창을 띄우지 않고 결과만 돌려준다.
         let shows = inv.origin.is_user_surface() || inv.origin == Origin::Internal;
@@ -120,30 +143,19 @@ impl Inner {
                 let key = if now { "monitor.feedback.widget_on" } else { "monitor.feedback.widget_off" };
                 let name = self.ctx.env.localizer.text(&format!("monitor.metric.{}", m.id()));
                 let f = Feedback::success("icon.monitor", LocalizedText::new(key).arg("metric", name));
-                self.change_overlay(
-                    |o| {
-                        o.enabled.insert(m, now);
-                    },
-                    f,
-                )
-                .await
+                self.change_config(format!("monitor.widgets.{}.enabled", m.id()), !now, now, f).await
             }
             "monitor.widget.set-style" => {
                 let m = self.metric_arg(&inv)?;
-                let style = match inv.str_arg("style") {
-                    Some("text") => WidgetStyle::Text,
-                    Some("bar") => WidgetStyle::Bar,
-                    Some("sparkline") => WidgetStyle::Sparkline,
-                    _ => return Err(wrong("style")),
+                let style = inv.str_arg("style").filter(|s| ["text", "bar", "sparkline"].contains(s));
+                let style = style.ok_or_else(|| wrong("style"))?.to_string();
+                let old = match self.s.lock().cfg().widget(m).style {
+                    WidgetStyle::Text | WidgetStyle::Icon => "text",
+                    WidgetStyle::Bar => "bar",
+                    WidgetStyle::Sparkline => "sparkline",
                 };
                 let f = Feedback::success("icon.monitor", "monitor.feedback.style_set");
-                self.change_overlay(
-                    |o| {
-                        o.style.insert(m, style);
-                    },
-                    f,
-                )
-                .await
+                self.change_config(format!("monitor.widgets.{}.style", m.id()), old, style, f).await
             }
             "monitor.sampling.set-interval" => {
                 let secs = inv.i64_arg("interval").ok_or_else(|| missing("interval"))?;
@@ -212,7 +224,8 @@ impl Inner {
             "monitor.runner.toggle" => {
                 let on = !self.s.lock().cfg().runner.enabled;
                 let key = if on { "monitor.feedback.runner_on" } else { "monitor.feedback.runner_off" };
-                self.change_overlay(|o| o.runner = Some(on), Feedback::success("icon.monitor.runner", key)).await
+                let f = Feedback::success("icon.monitor.runner", key);
+                self.change_config("monitor.runner.enabled".into(), !on, on, f).await
             }
             "monitor.receipt.show" => {
                 self.open_sheet(Open::Receipt { hour: false }).await;

@@ -5,6 +5,7 @@
 //! 사용 빈도(frecency) 같은 학습 데이터는 모듈이 `module_state`에 둔다.
 #![forbid(unsafe_code)]
 
+mod input;
 mod monitor;
 
 use std::path::{Path, PathBuf};
@@ -350,6 +351,9 @@ impl StateStore for StateDb {
         );
     }
     fn metrics(&self) -> Option<&dyn x_core::metrics::MetricStore> {
+        Some(self)
+    }
+    fn input_devices(&self) -> Option<&dyn x_core::input_store::InputDeviceStore> {
         Some(self)
     }
 

@@ -41,7 +41,14 @@ impl StatusComposer {
         } else {
             ("icon.x".to_string(), String::new())
         };
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge };
+        let own = crate::menubar_host::own(a);
+        bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));
+        // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
+        let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
+        // 부하 애니메이션은 기본 아이콘이 보일 때만 그려진다 (FR-MNB-004, FR-MON-084).
+        bus.set("ui.icon.idle", serde_json::Value::Bool(main_visible && main_icon == "icon.x"));
+        let items = crate::menubar_host::arrange(&own, items);
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {

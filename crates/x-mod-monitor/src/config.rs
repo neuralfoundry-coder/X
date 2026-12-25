@@ -466,14 +466,11 @@ impl MonitorConfig {
     }
 }
 
-/// 커맨드로 바꾼 값. 설정 파일 쓰기 경로가 생기기 전까지 상태 저장소에 둔다.
+/// 설정 파일이 아니라 상태 저장소에 두는 값: 규칙이 바꾼 주기, 화면에서 고친 알림(내장 템플릿을 지운 것 포함), 멈춤.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Overlay {
-    pub enabled: BTreeMap<Metric, bool>,
-    pub style: BTreeMap<Metric, WidgetStyle>,
     pub interval_s: Option<u64>,
-    pub runner: Option<bool>,
     /// 알림 설정 화면에서 고친 정의. `None`은 지운 것이다.
     pub alerts: BTreeMap<String, Option<AlertDef>>,
     /// 알림을 멈춘 끝 시각(유닉스 초). `i64::MAX`면 다시 켤 때까지.
@@ -483,21 +480,8 @@ pub struct Overlay {
 impl Overlay {
     pub fn apply(&self, base: &MonitorConfig) -> MonitorConfig {
         let mut c = base.clone();
-        for (m, e) in &self.enabled {
-            if let Some(w) = c.widgets.get_mut(m) {
-                w.enabled = *e;
-            }
-        }
-        for (m, s) in &self.style {
-            if let Some(w) = c.widgets.get_mut(m) {
-                w.style = *s;
-            }
-        }
         if let Some(s) = self.interval_s {
             c.interval = Duration::from_secs(s);
-        }
-        if let Some(r) = self.runner {
-            c.runner.enabled = r;
         }
         for (name, def) in &self.alerts {
             let at = c.alerts.iter().position(|a| a.name == *name);

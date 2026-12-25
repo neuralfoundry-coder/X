@@ -131,7 +131,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
         return nil
     }
 
-    func apply(_ vm: PanelVm, anchor: NSStatusBarButton?) {
+    func apply(_ vm: PanelVm, anchor: NSView?) {
         model.vm = vm
         if vm.visible, !popover.isShown, let a = anchor {
             popover.show(relativeTo: a.bounds, of: a, preferredEdge: .minY)
