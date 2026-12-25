@@ -181,7 +181,7 @@ pub fn parse_value_str(s: &str) -> Value {
     Value::String(s.to_string())
 }
 
-fn to_edit_value(v: &Value) -> Result<toml_edit::Value, String> {
+pub(crate) fn to_edit_value(v: &Value) -> Result<toml_edit::Value, String> {
     let mut t = Table::new();
     t.insert("v".into(), v.clone());
     let s = toml::to_string(&t).map_err(|e| e.to_string())?;
@@ -521,6 +521,14 @@ impl ConfigStore {
 
     // ---------- 쓰기 ----------
 
+    pub(crate) fn lock_writes(&self) -> parking_lot::MutexGuard<'_, ()> {
+        self.write_lock.lock()
+    }
+
+    pub(crate) fn check_value(&self, key: &str, v: &Value) -> Result<(), ConfigError> {
+        self.validate_for_write(key, v, None).map(drop)
+    }
+
     fn validate_for_write(&self, key: &str, v: &Value, file: Option<&Path>) -> Result<Value, ConfigError> {
         if key.is_empty() || key.split('.').any(str::is_empty) {
             return Err(ConfigError::Edit {
@@ -607,7 +615,9 @@ impl ConfigStore {
         if let Some(old) = &old {
             let dir = self.dirs.config_history();
             history::backup(&dir, f.file_name(), old.as_bytes(), history::now_ms())?;
-            history::prune(&dir, *self.history.read(), history::now_ms());
+            let policy = *self.history.read();
+            history::prune(&dir, policy, history::now_ms());
+            crate::fileset::prune_points(&dir, policy.max_days, history::now_ms());
         }
         history::atomic_write(&path, new.as_bytes())?;
         Ok(self.reload())
