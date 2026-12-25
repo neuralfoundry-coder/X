@@ -1349,10 +1349,9 @@ device = false
 tests = ["fr_arc_065_orphans_are_removed_and_reported_at_start", "fr_arc_065_journal"]
 
 ["FR-ARC-066"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_arc_066_done_hud_reveals_and_undo_moves_to_trash", "fr_arc_066_result_button_and_undo_are_both_offered"]
-note = "HUD와 두 버튼은 된다. 10초 넘은 작업의 시스템 알림은 Notifications PAL에 보내는 동작이 없어 하지 못한다"
+tests = ["fr_arc_066_done_hud_reveals_and_undo_moves_to_trash", "fr_arc_066_long_jobs_post_a_notification_that_opens_their_result", "fr_arc_066_result_button_and_undo_are_both_offered"]
 
 ["FR-ARC-070"]
 status = "tested"
@@ -1407,16 +1406,16 @@ device = false
 tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection"]
 
 ["FR-ARC-080"]
-status = "partial"
+status = "external"
 device = false
-tests = ["fr_arc_080_081_document_types_and_services", "fr_arc_080_081_082_files_from_the_shell_become_commands"]
-note = "Finder의 서비스 메뉴로 넣었다. 최상위 컨텍스트 메뉴(Finder Sync 확장)는 없다"
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_080_081_document_types_and_services", "fr_arc_080_083_extension_bundles_are_well_formed"]
+note = "Finder 서비스 메뉴와 Finder Sync 확장을 모두 넣었다. 확장은 SwiftPM으로 컴파일하고 .appex 구조와 Info.plist까지 시험했다. 시스템의 등록, 메뉴 표시, 샌드박스 안에서 서비스를 부르는 것은 서명한 앱을 설치하고 사용자가 확장을 켜야 확인된다"
 
 ["FR-ARC-081"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_arc_081_only_chosen_formats_are_claimed", "fr_arc_080_081_document_types_and_services", "fr_arc_080_081_082_files_from_the_shell_become_commands"]
-note = "커맨드로 여는 창에서 형식별로 고른다. 온보딩과 설정 화면에는 아직 버튼이 없다"
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_080_081_document_types_and_services", "fr_arc_081_only_chosen_formats_are_claimed", "fr_arc_081_settings_page_has_an_association_button"]
+note = "압축 설정 화면의 버튼과 커맨드가 같은 창을 띄운다. 온보딩 단계는 커맨드 담당이 같은 커맨드로 넣는다"
 
 ["FR-ARC-082"]
 status = "tested"
@@ -1425,9 +1424,10 @@ tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_082_
 note = "메뉴바 아이콘과 패널 타일의 실제 끌기는 실기 확인이 필요하다"
 
 ["FR-ARC-083"]
-status = "missing"
+status = "external"
 device = false
-note = "Quick Look 확장은 별도 앱 확장 번들과 서명이 필요하다"
+tests = ["fr_arc_080_083_extension_bundles_are_well_formed", "fr_arc_083_broken_files_say_why", "fr_arc_083_lists_entries_as_json"]
+note = "Quick Look 확장이 App Sandbox 안에서 같은 엔진으로 목록을 읽는다. 목록 읽기와 번들 구조는 시험했다. 시스템이 확장을 띄우고 그리는 것은 서명한 앱을 설치해야 확인된다"
 
 ["FR-ARC-084"]
 status = "tested"
@@ -1435,9 +1435,10 @@ device = false
 tests = ["fr_arc_084_repeated_args_become_a_list_and_paths_absolute", "fr_arc_079_refused_items_are_listed_and_strict_fails"]
 
 ["FR-ARC-085"]
-status = "missing"
+status = "implemented"
 device = false
-note = "Finder 선택 항목을 읽는 Selection PAL이 아직 없다. 경로 없이 부르면 파일 고르기 창이 뜬다"
+tests = ["fr_arc_085_commands_use_the_file_manager_selection", "fr_arc_085_selection_read_is_harmless"]
+note = "커맨드 동작은 가짜 PAL로 시험했다. macOS는 손쉬운 사용으로 Finder의 고른 항목을 읽는다. 아이콘 보기의 구조만 확인했고, 실제 선택에서 경로가 나오는 것과 목록·열 보기는 확인하지 못했다. 못 읽으면 파일 고르기 창이 뜬다"
 
 ["FR-ARC-086"]
 status = "tested"
@@ -2540,7 +2541,8 @@ note = "macOS 실기 미확인: NSTextView 조합 입력"
 ["FR-CAP-038"]
 status = "tested"
 device = false
-tests = ["fr_cap_038_crop_applies_only_on_export", "fr_cap_038_crop_is_recorded_not_applied", "fr_cap_038_open_file_or_clipboard_image"]
+tests = ["fr_cap_038_crop_applies_only_on_export", "fr_cap_038_crop_is_recorded_not_applied", "fr_cap_038_images_are_decoded_in_the_worker", "fr_cap_038_open_file_or_clipboard_image"]
+note = "파일과 클립보드 이미지는 x-worker가 해독한다"
 
 ["FR-CAP-040"]
 status = "tested"
@@ -2576,13 +2578,13 @@ note = "macOS 실기 미확인: SCStream 녹화와 창 따라가기"
 status = "partial"
 device = false
 tests = ["fr_cap_051_h264_and_hevc_files_are_playable"]
-note = "인코딩·조각 MP4·하드웨어 인코더는 됨. x-worker가 없어 에이전트의 블로킹 풀에서 한다"
+note = "인코딩·조각 MP4·하드웨어 인코더는 되지만 에이전트의 블로킹 풀에서 한다. 실험에서는 격리 전에 한 번 준비하고 videoencoder 서비스를 허용하면 샌드박스 안에서도 하드웨어 인코딩이 됐다. 남은 것은 프레임 전달이다. x-ipc의 Unix 소켓으로는 IOSurface를 넘길 수 없고, 프레임마다 픽셀을 복사하면 CPU 예산에 맞지 않는다"
 
 ["FR-CAP-052"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cap_052_frames_come_at_a_steady_rate", "fr_cap_052_frames_timing_and_repeats", "fr_cap_052_record_to_gif"]
-note = "변환은 됨. x-worker가 없어 에이전트의 블로킹 풀에서 한다"
+tests = ["fr_cap_052_frames_come_at_a_steady_rate", "fr_cap_052_frames_timing_and_repeats", "fr_cap_052_gif_is_written_by_the_worker", "fr_cap_052_pixel_stream_rejects_bad_headers", "fr_cap_052_record_to_gif"]
+note = "변환은 x-worker가 한다. 녹화 파일의 프레임 해독은 에이전트가 자기 파일에서 한다"
 
 ["FR-CAP-053"]
 status = "tested"

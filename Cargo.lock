@@ -3977,6 +3977,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "x-ffi-preview"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tempfile",
+ "x-archive",
+ "x-i18n",
+ "x-ipc",
+]
+
+[[package]]
 name = "x-hangul"
 version = "0.1.0"
 dependencies = [
