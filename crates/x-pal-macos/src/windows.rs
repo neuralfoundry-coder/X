@@ -351,11 +351,25 @@ impl Windows for MacWindows {
         Ok(())
     }
 
+    /// 접근성 권한이 없어도 알 수 있다.
+    fn frontmost_app(&self) -> PalResult<Option<String>> {
+        Ok(ws::frontmost().and_then(|a| a.bundle_id))
+    }
+
     fn watch(&self, listener: Listener<WindowEvent>) {
         self.listeners.lock().push(listener);
         if self.watching.swap(true, Ordering::AcqRel) {
             return;
         }
+        // 전체 화면은 공간이 바뀌며 들고 난다. 앱은 그대로여도 활성 창의 상태가 달라졌음을 알린다.
+        let ls = self.listeners.clone();
+        ws::observe_workspace("NSWorkspaceActiveSpaceDidChangeNotification", move |_| {
+            if let Some(id) = ws::frontmost().and_then(|a| a.bundle_id) {
+                for l in ls.lock().iter() {
+                    l(WindowEvent::AppActivated(id.clone()));
+                }
+            }
+        });
         let ls = self.listeners.clone();
         // AXObserver 기반 창 단위 알림은 아직 없다(TODO). 활성 앱 변화만 알린다.
         ws::observe_workspace("NSWorkspaceDidActivateApplicationNotification", move |n| {

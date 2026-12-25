@@ -11,6 +11,8 @@ mod cf;
 #[cfg(target_os = "macos")]
 mod clipboard;
 #[cfg(target_os = "macos")]
+mod context;
+#[cfg(target_os = "macos")]
 mod displays;
 #[cfg(target_os = "macos")]
 mod ffi;
@@ -66,8 +68,8 @@ pub fn platform() -> x_pal::Platform {
         menubar: Arc::new(x_pal::unsupported::Unsupported),
         notifications: Arc::new(x_pal::unsupported::Unsupported),
         charge: Arc::new(x_pal::unsupported::Unsupported),
-        network: Arc::new(x_pal::unsupported::Unsupported),
-        peripherals: Arc::new(x_pal::unsupported::Unsupported),
+        network: Arc::new(context::MacNetwork),
+        peripherals: Arc::new(context::MacPeripherals),
         selection: Arc::new(x_pal::unsupported::Unsupported),
         file_ops: Arc::new(x_pal::unsupported::Unsupported),
     }

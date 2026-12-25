@@ -81,6 +81,14 @@ pub fn observe_workspace(name: &str, f: impl Fn(&NSNotification) + 'static) {
     })
 }
 
+/// 이 프로세스의 기본 알림 센터 구독 (시스템 시각 변경 등).
+pub fn observe_default(name: &str, f: impl Fn(&NSNotification) + 'static) {
+    autoreleasepool(|_| {
+        let center = NSNotificationCenter::defaultCenter();
+        observe(&center, name, f);
+    })
+}
+
 /// 분산 알림(화면 잠금 등) 구독.
 pub fn observe_distributed(name: &str, f: impl Fn(&NSNotification) + 'static) {
     autoreleasepool(|_| {

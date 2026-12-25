@@ -110,6 +110,14 @@ impl Displays for MacDisplays {
         read_displays()
     }
 
+    fn identities(&self) -> PalResult<Vec<x_pal::DisplayIdentity>> {
+        crate::context::display_identities()
+    }
+
+    fn mirrored(&self) -> PalResult<bool> {
+        crate::context::mirrored()
+    }
+
     /// 콜백은 창 서버 연결이 있는 메인 런루프에서 온다 (확인 필요).
     fn watch(&self, listener: Listener<()>) {
         LISTENERS.lock().push(Arc::new(listener));

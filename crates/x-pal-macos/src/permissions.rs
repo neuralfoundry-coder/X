@@ -35,6 +35,7 @@ pub fn settings_url(p: Permission) -> &'static str {
         Permission::ScreenRecording => "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
         Permission::FullDiskAccess => "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
         Permission::Automation => "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
+        Permission::Location => "x-apple.systempreferences:com.apple.preference.security?Privacy_LocationServices",
         Permission::Notifications => "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
     }
 }
@@ -47,6 +48,7 @@ impl Permissions for MacPermissions {
             Permission::InputMonitoring => state(unsafe { CGPreflightListenEventAccess() }),
             // SAFETY: 인자 없는 조회.
             Permission::ScreenRecording => state(unsafe { CGPreflightScreenCaptureAccess() }),
+            Permission::Location => crate::context::location_status(),
             _ => PermissionState::Unknown,
         }
     }
@@ -64,6 +66,7 @@ impl Permissions for MacPermissions {
                 // SAFETY: 위와 같다.
                 unsafe { CGRequestScreenCaptureAccess() };
             }
+            Permission::Location => crate::context::request_location(),
             other => self.open_settings(other),
         }
     }

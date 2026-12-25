@@ -516,7 +516,7 @@ id = "ID"
 rule = "규칙"
 
 [pal.focus]
-unsupported = "macOS가 집중 모드 상태를 앱에 알려 주지 않습니다"
+unsupported = "집중 모드 상태를 읽으려면 Apple이 주는 별도 자격이 필요해 이 버전에서는 지원하지 않습니다"
 
 [pal.network]
 location = "Wi-Fi 이름을 읽으려면 위치 권한이 필요합니다"

@@ -516,7 +516,7 @@ id = "ID"
 rule = "Rule"
 
 [pal.focus]
-unsupported = "macOS does not tell apps whether Focus is on"
+unsupported = "Reading the Focus state needs a separate entitlement from Apple and is not supported in this version"
 
 [pal.network]
 location = "Reading the Wi-Fi name needs the Location permission"
