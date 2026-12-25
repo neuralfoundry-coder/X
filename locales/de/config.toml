@@ -1,0 +1,31 @@
+[config.issue]
+syntax = "Syntaxfehler in {file}, Zeile {line}: {detail}"
+syntax_last_good = "Syntaxfehler in {file}, Zeile {line}; die letzte gültige Fassung wird verwendet: {detail}"
+type = "{key} hat den falschen Typ; Standardwert wird verwendet (erwartet {expected}, gefunden {found})"
+range = "{key} liegt außerhalb des Bereichs ({min}–{max}); Standardwert wird verwendet"
+unknown = "Unbekannte Einstellung: {key}"
+unknown_suggest = "Unbekannte Einstellung: {key}. Meintest du {suggestion}?"
+protected = "{key} im Profil „{profile}“ ignoriert: Ein Profil kann diese Einstellung nicht ändern"
+newer_schema = "{file} stammt von einer neueren Version von {product} und wird schreibgeschützt geöffnet"
+
+[config.error]
+edit = "{file} kann nicht bearbeitet werden"
+io = "Einstellungsdatei konnte nicht gelesen oder geschrieben werden"
+watch = "Änderungen an den Einstellungsdateien können nicht überwacht werden"
+
+[xctl]
+not_running = "{product} läuft nicht"
+starting = "{product} wird gestartet …"
+start_failed = "{product} konnte nicht gestartet werden"
+safe_mode_set = "Der nächste Start erfolgt im sicheren Modus"
+check_ok = "Keine Probleme in deinen Einstellungen gefunden"
+stdin_failed = "Standardeingabe konnte nicht gelesen werden"
+bad_arg = "Argumente haben die Form name=wert: {arg}"
+io_error = "Keine Kommunikation mit dem Steuersocket: {detail}"
+rpc_error = "Anfrage fehlgeschlagen: {message}"
+store_error = "Statusdatenbank konnte nicht geöffnet werden: {detail}"
+
+[xctl.recover]
+none = "Nichts wiederherzustellen"
+listed = "Das Wiederherstellungsprotokoll hat {count} Einträge. Starte {product} mit --recover, um sie zurückzusetzen"
+done = "Ursprüngliche Einstellungen wiederhergestellt"

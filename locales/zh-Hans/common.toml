@@ -1,0 +1,45 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "找不到命令 {id}"
+needs_confirmation = "此操作需要确认"
+pro_required = "Pro 版可用"
+cancelled = "已取消"
+ignored = "已在运行"
+
+[error.module]
+disabled = "{module}模块已关闭"
+faulted = "{module}模块出现问题，已暂停"
+system = "系统模块无法关闭"
+
+[error.pal]
+not_found = "找不到目标"
+timeout = "没有响应，已停止"
+os = "操作系统无法处理该请求"
+
+[error.arg]
+unknown = "未知参数"
+missing = "缺少必需的参数"
+type = "参数格式错误"
+range = "参数超出范围"
+
+[pal.windows]
+app_not_allowed = "X 未获准控制此应用，请在“权限”中允许"
+wayland_unsupported = "此合成器不允许移动其他应用的窗口"
+not_movable = "此窗口无法移动"
+accessibility = "移动窗口需要“辅助功能”权限"
+
+[pal.input]
+swipe_unsupported = "此处无法将触控板手势用作快捷键"
+permission = "快捷键和输入转换需要“输入监控”和“辅助功能”权限"
+
+[pal.sensors]
+unsupported = "此设备无法读取该传感器"
+
+[pal.pointer]
+per_device = "此系统没有针对单个设备的指针设置"
+curve = "此系统没有公开的方式来设置自定义加速曲线"
+
+[pal.common]
+unsupported = "此操作系统不支持"

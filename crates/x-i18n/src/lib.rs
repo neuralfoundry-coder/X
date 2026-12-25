@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
@@ -86,9 +87,9 @@ impl Lang {
         })
     }
 
-    /// 모든 문구가 있는 언어.
+    /// 정식 지원 언어 (NFR-I18N-001).
     pub const ALL: [Lang; 2] = [Lang::Ko, Lang::En];
-    /// 고를 수 있는 언어. 빠진 문구는 영어로 나온다.
+    /// 고를 수 있는 언어. 순서는 [`BUILTIN`]과 같다. 빠진 문구는 영어로 나온다.
     pub const SUPPORTED: [Lang; 8] =
         [Lang::Ko, Lang::En, Lang::Ja, Lang::ZhHans, Lang::ZhHant, Lang::De, Lang::Fr, Lang::Es];
 }
@@ -99,39 +100,47 @@ pub enum CatalogError {
     Parse { lang: &'static str, source: toml::de::Error },
 }
 
+type Table = HashMap<String, String>;
+
 /// 언어별 문자열 사전. 키를 찾지 못하면 영어, 그다음 키 자체로 대체한다.
 #[derive(Clone, Debug, Default)]
 pub struct Catalog {
-    tables: HashMap<Lang, HashMap<String, String>>,
+    tables: HashMap<Lang, Table>,
+    /// 내장 사전도 찾는다. 쓰는 언어만 처음 찾을 때 한 번 읽는다.
+    builtin: bool,
 }
 
-const BUILTIN_KO: &str = include_str!(concat!(env!("OUT_DIR"), "/ko.toml"));
-const BUILTIN_EN: &str = include_str!(concat!(env!("OUT_DIR"), "/en.toml"));
+const BUILTIN: [&str; 8] = [
+    include_str!(concat!(env!("OUT_DIR"), "/ko.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/en.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/ja.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/zh-Hans.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/zh-Hant.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/de.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/fr.toml")),
+    include_str!(concat!(env!("OUT_DIR"), "/es.toml")),
+];
+
+fn builtin_table(lang: Lang) -> &'static Table {
+    static TABLES: [OnceLock<Table>; 8] = [const { OnceLock::new() }; 8];
+    let i = lang as usize;
+    TABLES[i].get_or_init(|| {
+        let mut t = Table::new();
+        for part in BUILTIN[i].split("\n#@@FILE@@\n") {
+            flatten("", &toml::from_str(part).expect("내장 사전은 유효해야 한다"), &mut t);
+        }
+        t
+    })
+}
 
 impl Catalog {
     /// 앱에 내장된 사전.
     pub fn builtin() -> Self {
-        let mut c = Catalog::default();
-        for part in BUILTIN_KO.split("\n#@@FILE@@\n") {
-            c.load(Lang::Ko, part).expect("내장 ko 사전은 유효해야 한다");
-        }
-        for part in BUILTIN_EN.split("\n#@@FILE@@\n") {
-            c.load(Lang::En, part).expect("내장 en 사전은 유효해야 한다");
-        }
-        // 일부만 옮긴 언어. 빠진 문구는 영어로 나온다 (FR-SET-121, 122).
-        for (lang, src) in [
-            (Lang::Ja, include_str!(concat!(env!("OUT_DIR"), "/ja.toml"))),
-            (Lang::ZhHans, include_str!(concat!(env!("OUT_DIR"), "/zh-Hans.toml"))),
-            (Lang::ZhHant, include_str!(concat!(env!("OUT_DIR"), "/zh-Hant.toml"))),
-            (Lang::De, include_str!(concat!(env!("OUT_DIR"), "/de.toml"))),
-            (Lang::Fr, include_str!(concat!(env!("OUT_DIR"), "/fr.toml"))),
-            (Lang::Es, include_str!(concat!(env!("OUT_DIR"), "/es.toml"))),
-        ] {
-            for part in src.split("\n#@@FILE@@\n") {
-                c.load(lang, part).expect("내장 사전은 유효해야 한다");
-            }
-        }
-        c
+        Self { builtin: true, ..Self::default() }
+    }
+
+    fn sources(&self, lang: Lang) -> impl Iterator<Item = &Table> {
+        self.tables.get(&lang).into_iter().chain(self.builtin.then(|| builtin_table(lang)))
     }
 
     /// TOML 사전을 읽는다. 중첩 표는 점으로 이은 키로 편다.
@@ -144,7 +153,7 @@ impl Catalog {
     }
 
     pub fn get(&self, lang: Lang, key: &str) -> Option<&str> {
-        self.tables.get(&lang).and_then(|t| t.get(key)).map(String::as_str)
+        self.sources(lang).find_map(|t| t.get(key)).map(String::as_str)
     }
 
     pub fn has(&self, lang: Lang, key: &str) -> bool {
@@ -152,7 +161,7 @@ impl Catalog {
     }
 
     pub fn keys(&self, lang: Lang) -> impl Iterator<Item = &str> {
-        self.tables.get(&lang).into_iter().flat_map(|t| t.keys().map(String::as_str))
+        self.sources(lang).flat_map(|t| t.keys().map(String::as_str))
     }
 
     /// `{name}` 자리에 인자를 넣어 문자열을 만든다.
@@ -170,7 +179,7 @@ impl Catalog {
     }
 }
 
-fn flatten(prefix: &str, table: &toml::Table, out: &mut HashMap<String, String>) {
+fn flatten(prefix: &str, table: &toml::Table, out: &mut Table) {
     for (k, v) in table {
         let key = if prefix.is_empty() { k.clone() } else { format!("{prefix}.{k}") };
         match v {
@@ -200,21 +209,43 @@ mod tests {
         assert!(missing_ko.is_empty(), "ko에 없는 키: {missing_ko:?}");
     }
 
-    /// 추가 언어는 영어에 있는 문구만 옮기고, 자리표시자를 지키며, 빠진 문구는 영어로 보인다.
+    fn slots(s: &str) -> Vec<&str> {
+        let mut v: Vec<_> = s.split('{').skip(1).filter_map(|p| p.split_once('}')).map(|(n, _)| n).collect();
+        v.sort_unstable();
+        v
+    }
+
+    /// FR-SET-121: 8개 언어가 같은 키를 모두 갖고, 자리 표시자의 이름과 수가 같다.
     #[test]
-    fn fr_set_121_122_extra_languages_fall_back_to_english() {
+    fn fr_set_121_every_language_has_every_string() {
         let c = Catalog::builtin();
+        assert!(c.keys(Lang::En).count() > 3000);
         for lang in Lang::SUPPORTED {
-            assert_ne!(c.text(lang, "settings.ui.search"), "settings.ui.search", "{lang:?}");
+            let missing: Vec<_> = c.keys(Lang::En).filter(|k| !c.has(lang, k)).collect();
+            assert!(missing.is_empty(), "{lang:?}에 없는 문구: {missing:?}");
             for k in c.keys(lang) {
                 assert!(c.has(Lang::En, k), "{lang:?}: 영어에 없는 문구 {k}");
-                let slots = |l| c.text(l, k).matches('{').count();
-                assert_eq!(slots(lang), slots(Lang::En), "{lang:?} {k}");
+                assert_eq!(slots(&c.text(lang, k)), slots(&c.text(Lang::En, k)), "{lang:?} {k}");
+                assert!(!c.text(lang, k).trim().is_empty(), "{lang:?} {k}");
             }
-            if !Lang::ALL.contains(&lang) {
-                assert_ne!(c.text(lang, "module.settings.title"), c.text(Lang::En, "module.settings.title"));
-                assert_eq!(c.text(lang, "setup.unknown_step"), c.text(Lang::En, "setup.unknown_step"));
+            // 한국어를 그대로 옮겨 두지 않았는가.
+            let hangul = |s: &str| s.chars().any(|ch| ('가'..='힣').contains(&ch));
+            if lang != Lang::Ko {
+                let left: Vec<_> =
+                    c.keys(lang).filter(|k| hangul(&c.text(lang, k)) && !hangul(&c.text(Lang::En, k))).collect();
+                assert!(left.is_empty(), "{lang:?}: {left:?}");
             }
+        }
+    }
+
+    /// FR-SET-122: 빠진 문구는 영어로 보인다.
+    #[test]
+    fn fr_set_122_missing_string_falls_back_to_english() {
+        let mut c = Catalog::default();
+        c.load(Lang::En, "[a]\nb = \"Open\"").unwrap();
+        c.load(Lang::Ja, "[a]\nc = \"x\"").unwrap();
+        for lang in Lang::SUPPORTED {
+            assert_eq!(c.text(lang, "a.b"), "Open", "{lang:?}");
         }
     }
 

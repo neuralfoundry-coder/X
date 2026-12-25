@@ -139,7 +139,7 @@ fn commands() -> Vec<CommandSpec> {
             .availability(charge_x)
             .tier(Tier::Pro)
             .undoable()
-            .arg(ArgSpec::new("to", ArgKind::Percent).required())
+            .arg(ArgSpec { label: "arg.discharge_to".into(), ..ArgSpec::new("to", ArgKind::Percent).required() })
             .keywords(&["방전", "discharge"]),
         charge("power.charge.calibrate", "icon.power.calibrate")
             .availability(charge_x)

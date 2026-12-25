@@ -1,0 +1,433 @@
+[module.capture]
+title = "Capture"
+
+[cmd."capture.screenshot.area"]
+title = "Capturer une zone"
+desc = "Capture la zone tracée à la souris"
+
+[cmd."capture.screenshot.window"]
+title = "Capturer une fenêtre"
+desc = "Capture une fenêtre, parties masquées comprises"
+
+[cmd."capture.screenshot.screen"]
+title = "Capturer l’écran"
+desc = "Capture l’écran où se trouve le pointeur"
+
+[cmd."capture.screenshot.repeat"]
+title = "Capturer à nouveau la dernière zone"
+desc = "Capture la zone précédente sans sélection"
+
+[cmd."capture.screenshot.scroll"]
+title = "Capture avec défilement"
+desc = "Fait défiler une zone et l’assemble en une seule image"
+
+[cmd."capture.record.toggle"]
+title = "Démarrer/arrêter l’enregistrement"
+desc = "Enregistre l’écran, une fenêtre ou une zone"
+
+[cmd."capture.record.pause"]
+title = "Suspendre/reprendre l’enregistrement"
+desc = "Suspend ou reprend l’enregistrement"
+
+[cmd."capture.record.discard"]
+title = "Abandonner l’enregistrement"
+desc = "Arrête l’enregistrement et supprime le fichier"
+
+[cmd."capture.text.recognize"]
+title = "Reconnaître le texte"
+desc = "Lit le texte et les codes QR d’une image"
+
+[cmd."capture.color.pick"]
+title = "Prélever une couleur"
+desc = "Copie la couleur d’un pixel à l’écran"
+
+[cmd."capture.ruler.show"]
+title = "Règle à l’écran"
+desc = "Mesure la distance entre deux points en pixels"
+
+[cmd."capture.pin.area"]
+title = "Épingler une zone à l’écran"
+desc = "Garde la zone capturée au-dessus des autres fenêtres"
+
+[cmd."capture.pin.clipboard"]
+title = "Épingler l’image du presse-papiers"
+desc = "Garde l’image du presse-papiers au-dessus des autres fenêtres"
+
+[cmd."capture.pin.close-all"]
+title = "Fermer toutes les images épinglées"
+desc = "Ferme chaque image épinglée"
+
+[cmd."capture.pin.click-through"]
+title = "Activer/désactiver le clic à travers les épingles"
+desc = "Laisse passer les clics à travers les images épinglées, ou non"
+
+[cmd."capture.last.copy"]
+title = "Copier la dernière capture"
+desc = "Copie la dernière capture dans le presse-papiers"
+
+[cmd."capture.last.annotate"]
+title = "Annoter la dernière capture"
+desc = "Ouvre la dernière capture dans l’éditeur"
+
+[cmd."capture.last.pin"]
+title = "Épingler la dernière capture"
+desc = "Épingle la dernière capture à l’écran"
+
+[cmd."capture.last.save"]
+title = "Enregistrer la dernière capture"
+desc = "Enregistre la dernière capture dans un fichier"
+
+[cmd."capture.last.reveal"]
+title = "Afficher la dernière capture dans le Finder"
+desc = "Montre où est rangée la dernière capture"
+
+[cmd."capture.last.upload"]
+title = "Téléverser la dernière capture"
+desc = "Téléverse vers votre destination et copie le lien"
+
+[cmd."capture.editor.open"]
+title = "Ouvrir une image dans l’éditeur"
+desc = "Annote une image d’un fichier ou du presse-papiers"
+
+[cmd."capture.history.show"]
+title = "Afficher l’historique des captures"
+desc = "Parcourt et recherche les captures passées"
+
+[cmd."capture.history.clear"]
+title = "Effacer l’historique des captures"
+desc = "Supprime l’historique sauf les éléments conservés"
+
+[cmd."capture.upload.file"]
+title = "Téléverser un fichier"
+desc = "Téléverse un fichier vers votre destination"
+
+[cmd."capture.upload.cancel"]
+title = "Annuler le téléversement"
+desc = "Arrête le téléversement en cours"
+
+[cmd."capture.upload.retry"]
+title = "Relancer le téléversement"
+desc = "Réessaie le téléversement échoué"
+
+[arg]
+capture-delay = "Délai"
+capture-after = "Après la capture"
+capture-display = "Écran (numéro ou tous)"
+scroll-mode = "Mode de défilement"
+record-target = "Cible de l’enregistrement"
+record-format = "Format d’enregistrement"
+ocr-source = "Source de l’image"
+color-format = "Format de couleur"
+upload-target = "Destination du téléversement"
+capture-path = "Chemin du fichier"
+history-query = "Texte à rechercher"
+history-age = "Seulement plus ancien que"
+
+[pal.capture]
+unsupported = "Non pris en charge dans cet environnement"
+
+[capture.mode]
+area = "Zone"
+window = "Fenêtre"
+screen = "Écran"
+scroll = "Défilement"
+record = "Enregistrement"
+import = "Importé"
+picker = "Sélecteur"
+
+[capture.action]
+copy = "Copier"
+save = "Enregistrer"
+annotate = "Annoter"
+pin = "Épingler"
+ocr = "Reconnaître le texte"
+record = "Enregistrer"
+upload = "Téléverser"
+reveal = "Afficher le fichier"
+open = "Ouvrir"
+close = "Fermer"
+delete = "Supprimer"
+keep = "Conserver"
+undo = "Annuler"
+redo = "Rétablir"
+original-size = "Taille d’origine"
+click-through = "Clic à travers"
+
+[capture.ask]
+allow = "Autoriser"
+cancel = "Annuler"
+approve = "Utiliser cette destination"
+open-settings = "Ouvrir les Réglages Système"
+use-picker = "Utiliser le sélecteur du système"
+open-capture-settings = "Ouvrir les réglages"
+
+[capture.external]
+title = "Autoriser la capture d’écran ?"
+body = "{who} souhaite capturer ou enregistrer l’écran avec {product}. Si vous l’autorisez, la question ne sera plus posée. Un avis s’affiche à chaque capture ; les images et le texte reconnu ne sont jamais transmis."
+denied = "La capture d’écran n’a pas été autorisée"
+cli = "L’outil en ligne de commande"
+url = "Un lien d’une autre app"
+
+[capture.permission]
+title = "L’autorisation de lire l’écran est nécessaire"
+body = "{product} a besoin de l’autorisation Enregistrement de l’écran pour capturer directement zones et fenêtres. Activez-la dans Réglages Système → Confidentialité et sécurité → Enregistrement de l’écran. En attendant, vous pouvez choisir une fenêtre ou un écran avec le sélecteur du système."
+
+[capture.hint]
+area = "Glisser pour sélectionner · Espace : fenêtre · C : copier la couleur · R : proportions · Esc : annuler"
+color = "Cliquer pour copier la couleur · F : changer de format · Esc : annuler"
+ruler = "Glisser pour mesurer · Esc : terminer"
+
+[capture.ratio]
+free = "Libre"
+
+[capture.done]
+copied = "Copié dans le presse-papiers"
+saved = "Enregistré dans un fichier"
+copied_saved = "Copié et enregistré"
+recorded = "Ajouté à l’historique des captures"
+text = "{line} · {n} caractères copiés"
+color = "{value} copié"
+cleared = "{n} captures supprimées de l’historique"
+unpinned = "{n} images épinglées fermées"
+uploaded = "Téléversé. Le lien est dans le presse-papiers"
+click_through_on = "Les images épinglées laissent passer les clics"
+click_through_off = "Les images épinglées réagissent à nouveau aux clics"
+
+[capture.undo]
+pins = "Rouvrir les épingles"
+
+[capture.pin]
+label = "Image épinglée"
+turn_off = "Désactiver"
+
+[capture.thumb]
+label = "Capture {w} × {h}"
+
+[capture.error]
+after = "Utilisez copy, save, editor, thumbnail ou pin"
+delay = "Le délai doit être compris entre 1 et 60 secondes"
+no_display = "Écran introuvable"
+no_area = "Aucune zone précédente. Capturez d’abord une zone"
+area_gone = "L’écran de la dernière zone est absent ou a changé. Sélectionnez à nouveau la zone"
+empty = "Rien n’a été capturé. Sélectionnez une zone plus grande"
+copy = "Impossible d’écrire dans le presse-papiers. Réessayez"
+save = "Impossible d’écrire dans le dossier d’enregistrement. Vérifiez-le dans les réglages"
+history = "L’historique des captures est indisponible. Vérifiez que le trousseau est déverrouillé"
+gone = "Cette capture n’existe plus"
+no_last = "Rien n’a encore été capturé"
+no_file = "Aucun fichier enregistré"
+not_image = "Les enregistrements ne peuvent pas être annotés"
+no_clipboard_image = "Aucune image dans le presse-papiers"
+open_image = "Impossible d’ouvrir l’image. Vérifiez que le fichier existe et qu’il s’agit d’une image"
+no_text = "Aucun texte trouvé"
+needs_permission = "Cette fonction nécessite l’autorisation Enregistrement de l’écran"
+too_many_pins = "Vous pouvez épingler 20 images au maximum. Fermez-en une et réessayez"
+no_pins = "Aucune image épinglée"
+not_recording = "Aucun enregistrement en cours"
+no_space = "Moins de 500 Mo d’espace libre : impossible de démarrer l’enregistrement"
+record_unsaved = "Enregistrez ou abandonnez d’abord l’enregistrement que vous venez de terminer"
+record_empty = "Rien n’a été enregistré"
+no_target = "Aucune destination. Ajoutez-en une sous capture.upload.targets dans le fichier de configuration"
+read_file = "Impossible de lire le fichier"
+upload = "Échec du téléversement. Votre capture est toujours là"
+upload_busy = "Un autre téléversement est en cours"
+no_upload = "Ce téléversement n’existe pas"
+
+[capture.warn]
+black = "La capture est presque entièrement noire. Le système masque les contenus protégés"
+auto_paused = "Enregistrement suspendu : le Mac s’est mis en veille ou verrouillé"
+target_gone = "Enregistrement arrêté : sa fenêtre ou son écran a disparu"
+record_failed = "Enregistrement interrompu. La vidéo jusqu’à ce point est conservée"
+space_stopped = "Enregistrement arrêté : il reste moins de 500 Mo d’espace disque"
+rescued = "Un enregistrement inachevé a été récupéré et enregistré"
+rescue_failed = "Un enregistrement inachevé n’a pas pu être récupéré"
+gif_failed = "Conversion en GIF impossible : enregistré en MP4"
+no_effects = "Les clics et les touches ne s’affichent pas : l’autorisation de saisie manque"
+bad_pattern = "Motif de masquage non valide : {pattern}"
+
+[capture.scroll]
+stop = "Terminer"
+auto = "Défilement et capture en cours"
+manual = "Faites défiler lentement. Cliquez sur Terminer une fois fini"
+progress = "{h} px de haut"
+slow = "Aucun chevauchement trouvé. Revenez un peu en arrière et allez plus lentement"
+lost = "Assemblage impossible au-delà : arrêt à {h} px"
+full = "Arrêt à la hauteur maximale (32 000 px)"
+
+[capture.record]
+start = "Démarrer l’enregistrement"
+stop = "Arrêter"
+resume = "Reprendre"
+pause_short = "Pause"
+paused = "En pause"
+recording = "Enregistrement"
+discard = "Abandonner"
+range = "Plage à conserver"
+converting = "Conversion en GIF"
+
+[capture.record.option]
+system-audio = "Son du système"
+microphone = "Microphone"
+gif = "Enregistrer en GIF"
+webcam = "Webcam"
+clicks = "Afficher les clics"
+keys = "Afficher les touches"
+
+[capture.upload]
+approve_title = "Téléverser vers cette destination ?"
+approve_body = "La destination « {id} » est nouvelle sur cet appareil ou a changé. Les captures seront envoyées à {host}."
+progress = "Téléversement"
+cancelled = "Téléversement annulé"
+retry = "Réessayer"
+bad_target = "La valeur {field} de la destination n’est pas valide. Les adresses doivent utiliser https"
+no_secret = "L’identifiant de téléversement est absent du coffre de secrets"
+network = "Serveur injoignable. Vérifiez votre réseau"
+status = "Le serveur a refusé le téléversement ({code}) {body}"
+no_link = "Téléversé, mais la réponse ne contient aucun lien : {body}"
+
+[capture.tool]
+select = "Sélectionner"
+arrow = "Flèche"
+line = "Ligne"
+rect = "Rectangle"
+ellipse = "Ellipse"
+text = "Texte"
+bubble = "Bulle"
+step = "Numéro d’étape"
+redact = "Flouter et masquer"
+pen = "Stylo"
+highlighter = "Surligneur"
+crop = "Recadrer"
+
+[capture.editor]
+title = "Modifier la capture"
+width = "Épaisseur"
+size = "Taille"
+strength = "Intensité"
+
+[capture.editor.option]
+fill = "Remplir"
+bold = "Gras"
+redact-fill = "Uni"
+redact-pixelate = "Pixéliser"
+redact-blur = "Flouter"
+step-less = "Baisser le numéro de départ"
+step-more = "Augmenter le numéro de départ"
+step-alpha = "Utiliser des lettres"
+crop-apply = "Appliquer le recadrage"
+crop-reset = "Réinitialiser le recadrage"
+front = "Avancer"
+back = "Reculer"
+duplicate = "Dupliquer"
+delete = "Supprimer"
+
+[capture.redact]
+found = "{n} parties semblent sensibles"
+accept_all = "Tout masquer"
+
+[capture.redact.kind]
+email = "E-mail"
+card = "Numéro de carte"
+phone = "Numéro de téléphone"
+api-key = "Clé d’API"
+custom = "Motif personnalisé"
+
+[capture.history]
+title = "Historique des captures"
+search = "Rechercher dans le texte reconnu, les titres et les apps"
+all_apps = "Toutes les apps"
+all_modes = "Tous les types"
+all_dates = "Toutes les dates"
+today = "Aujourd’hui"
+week = "7 derniers jours"
+month = "30 derniers jours"
+empty = "Aucune capture"
+no_match = "Aucune capture correspondante"
+off = "L’historique des captures est désactivé. Vous pouvez l’activer dans les réglages"
+
+[settings.key.capture]
+after_capture = "Après la capture"
+save_dir = "Dossier d’enregistrement"
+name_template = "Modèle de nom de fichier"
+format = "Format d’image"
+quality = "Qualité (JPEG et WebP)"
+scale = "Résolution"
+shutter_sound = "Son d’obturateur"
+
+[settings.key.capture.area]
+confirm = "Fin de la sélection"
+freeze = "Figer l’écran pendant la sélection"
+magnifier = "Loupe"
+snap = "Aligner sur"
+color_format = "Format de couleur"
+ratios = "Proportions et tailles fixes"
+
+[settings.key.capture.include]
+cursor = "Pointeur"
+window_shadow = "Ombre de la fenêtre"
+desktop_icons = "Icônes du bureau"
+pins = "Images épinglées"
+
+[settings.key.capture.thumbnail]
+corner = "Coin de la vignette"
+timeout = "Fermer la vignette après"
+
+[settings.key.capture.record]
+format = "Format d’enregistrement"
+codec = "Codec vidéo"
+fps = "Images par seconde"
+gif_fps = "Images par seconde du GIF"
+gif_max_width = "Largeur maximale du GIF"
+system_audio = "Son du système"
+microphone = "Microphone"
+cursor = "Pointeur"
+countdown = "Compte à rebours"
+show_clicks = "Afficher les clics (Pro)"
+show_keys = "Afficher les touches (Pro)"
+webcam = "Webcam (Pro)"
+scale = "Résolution d’enregistrement"
+webcam_shape = "Forme de la webcam"
+webcam_corner = "Coin de la webcam"
+webcam_size = "Taille de la webcam (%)"
+webcam_mirror = "Webcam en miroir"
+
+[settings.key.capture.ocr]
+languages = "Langues"
+merge_lines = "Joindre les lignes"
+
+[settings.key.capture.history]
+enabled = "Conserver l’historique des captures"
+retention_days = "Jours de conservation (0 = illimité)"
+max_size_mb = "Taille maximale (Mo)"
+
+[settings.key.capture.redact]
+suggest = "Signaler les contenus sensibles (Pro)"
+patterns = "Types à rechercher"
+style = "Style de masquage"
+discard_original = "Supprimer l’original après l’export"
+custom = "Motifs personnalisés (regex)"
+
+[settings.section.capture]
+area = "Sélection de zone"
+include = "Inclure dans les captures"
+thumbnail = "Vignette"
+record = "Enregistrement"
+ocr = "Reconnaissance de texte"
+history = "Historique"
+redact = "Masquage"
+
+[settings.option]
+release = "Au relâchement"
+adjust = "Après ajustement"
+window = "Fenêtre"
+element = "Élément d’interface"
+native = "Native"
+bottom-right = "En bas à droite"
+bottom-left = "En bas à gauche"
+top-right = "En haut à droite"
+top-left = "En haut à gauche"
+circle = "Cercle"
+rounded = "Arrondi"
+fill = "Uni"
+pixelate = "Pixéliser"
+blur = "Flouter"

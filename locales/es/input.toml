@@ -1,0 +1,126 @@
+[module.input]
+title = "Entrada"
+
+[cmd."input.transform.toggle"]
+title = "Alternar transformación de entrada"
+desc = "Activa o desactiva todas las transformaciones de desplazamiento y puntero. No cambia el archivo de configuración"
+
+[cmd."input.transform.resume"]
+title = "Reanudar transformación de entrada"
+desc = "Vuelve a activar la transformación de entrada tras una liberación de emergencia o parada automática"
+
+[cmd."input.smooth.toggle"]
+title = "Alternar desplazamiento suave"
+desc = "Suaviza el desplazamiento con la rueda del ratón"
+
+[cmd."input.direction.set"]
+title = "Definir dirección de desplazamiento"
+desc = "Elige dirección del sistema, natural o estándar"
+
+[cmd."input.pointer.set"]
+title = "Definir velocidad y aceleración del puntero"
+desc = "Cambia la velocidad y la aceleración del puntero. Se guardan y restauran los valores originales"
+
+[cmd."input.scheme.toggle"]
+title = "Alternar esquema de entrada"
+desc = "Activa o desactiva un esquema por su nombre"
+
+[cmd."input.scheme.show"]
+title = "Mostrar esquemas de entrada activos"
+desc = "Muestra los esquemas aplicables y de dónde sale cada valor"
+
+[cmd."input.exception.toggle"]
+title = "Alternar excepción de desplazamiento"
+desc = "Desactiva o reactiva las transformaciones de desplazamiento en la app actual"
+
+[cmd."input.device.list"]
+title = "Listar dispositivos de entrada"
+desc = "Muestra los ratones y trackpads conectados"
+
+[cmd."input.device.alias"]
+title = "Definir alias del dispositivo de entrada"
+desc = "Da a un dispositivo un nombre reconocible. Déjalo vacío para quitarlo"
+
+[cmd."input.device.forget"]
+title = "Olvidar dispositivo de entrada"
+desc = "Quita el registro y el alias de un dispositivo visto antes"
+
+[cmd."input.button.set"]
+title = "Asignar botón del ratón"
+desc = "Asigna atrás, adelante, teclas, un comando u otro botón, o desactiva el botón"
+
+[input.arg]
+button = "Botón"
+action = "Acción"
+device = "Dispositivo"
+alias = "Alias"
+on = "Activado"
+scheme = "Esquema"
+direction = "Dirección"
+speed = "Velocidad"
+acceleration = "Aceleración"
+name = "Nombre"
+app = "App"
+
+[input.feedback]
+transform_on = "Transformación de entrada activada"
+transform_off = "Transformación de entrada desactivada"
+resumed = "Transformación de entrada reanudada"
+smooth_on = "Desplazamiento suave activado"
+smooth_off = "Desplazamiento suave desactivado"
+direction_set = "Dirección de desplazamiento cambiada"
+pointer_set = "Ajustes del puntero cambiados"
+scheme_on = "Esquema {name} activado"
+scheme_off = "Esquema {name} desactivado"
+exception_added = "Transformaciones de desplazamiento desactivadas en {app}"
+exception_removed = "Transformaciones de desplazamiento reactivadas en {app}"
+button_set = "Asignación del botón cambiada"
+alias_set = "Alias del dispositivo cambiado"
+device_forgotten = "Registro del dispositivo eliminado"
+
+[input.undo]
+transform = "Deshacer estado de transformación de entrada"
+settings = "Deshacer ajustes de entrada"
+
+[input.hud]
+bypassed = "Se desactivó la transformación de entrada"
+tripped = "El enlace de entrada se desconectaba una y otra vez, así que se detuvo la transformación"
+resume = "Volver a activar"
+tripped_again = "El enlace de entrada volvió a desconectarse. Recopila un diagnóstico para hallar la causa"
+invalid = "Se omitió el ajuste de entrada «{scheme}»: {field}: {reason}"
+other_tool = "{app} también se está ejecutando, así que el desplazamiento puede cambiarse dos veces. Desactiva uno"
+
+[input.error]
+unknown_scheme = "No hay ningún esquema con ese nombre"
+no_app = "App de destino desconocida. Especifica una app"
+nothing_to_set = "Especifica al menos un valor que cambiar"
+unknown_device = "No existe ese dispositivo"
+
+[input.invalid]
+primary_click = "El botón izquierdo debe seguir siendo el clic principal"
+button = "Solo se pueden asignar el botón central y los botones 4–16"
+cycle = "Los botones se apuntan entre sí"
+action = "Acción desconocida"
+keys = "No se puede leer la combinación de teclas"
+command = "No es un ID de comando"
+range = "Valor fuera de rango"
+curve = "Usa de 2 a 16 puntos en orden de velocidad"
+condition = "No se puede leer la condición"
+name = "El nombre está vacío o ya se usa"
+value = "No se puede leer el valor"
+
+[input.page]
+devices = "Dispositivos"
+applied = "Esquemas aplicados ahora"
+connected = "Conectado"
+disconnected = "No conectado"
+ambiguous = "Dos o más dispositivos del mismo modelo sin número de serie no se pueden ajustar por separado"
+origin = "{key}: {scheme}"
+imported = "Importado"
+emergency = "Liberación de emergencia"
+both-shift-esc = "Mantener las dos teclas Mayús y pulsar Esc"
+esc-x5 = "Pulsar Esc cinco veces en 2 segundos"
+
+[input.class]
+mouse = "Ratón"
+trackpad = "Trackpad"

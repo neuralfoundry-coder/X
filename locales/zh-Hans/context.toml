@@ -1,0 +1,533 @@
+[context.expr]
+empty = "条件为空"
+trailing = "表达式后有多余文字"
+expected_value = "此处应为信号或值"
+unclosed_string = "引号未闭合"
+missing_paren = "缺少右括号"
+missing_bracket = "缺少右方括号"
+bad_signal = "信号名由三部分组成，如 module.target.value"
+bad_alias = "别名以小写字母开头，只能使用小写字母、数字和连字符"
+bad_number = "无法读取此数字"
+bad_enum = "此信号不会取值 {value}（允许：{allowed}）"
+unknown_signal = "没有此信号：{id}"
+unknown_alias = "此别名未定义：@{name}"
+alias_no_value = "此别名没有适用于此操作系统的值"
+type_mismatch = "两侧类型不同，无法比较"
+not_bool = "此信号不是真假值，需要进行比较"
+not_ordered = "此值没有可比较的顺序"
+not_set = "contains 仅适用于列表信号"
+not_string = "matches 仅适用于文本信号"
+set_needs_contains = "请使用 contains 检查列表信号"
+needs_constant = "此处应写值，而不是信号"
+empty_range = "范围为空或颠倒"
+expected_in = "not 之后应为 in"
+expected_string = "应为带引号的文本"
+expected_range = "范围写作 start..end"
+expected_literal = "此处应为值"
+unexpected = "此处有意外文字"
+too_long = "条件过长，请拆分规则"
+too_deep = "括号嵌套过深，请拆分规则"
+
+[context.rule]
+not_found = "找不到规则“{name}”"
+off_in_file = "“{name}”由你关闭，其他规则无法将其打开"
+run_by_rule = "规则不能直接运行另一条规则"
+enabled = "已打开“{name}”"
+disabled = "已关闭“{name}”"
+
+[context.rule.issue]
+type = "值的类型错误"
+missing = "缺少必需的键"
+bad_id = "ID 只能使用小写字母、数字和连字符"
+duplicate_id = "另一条规则已使用此 ID"
+bad_kind = "类型为 state 或 event"
+wrong_kind = "此键不适用于这类规则"
+one_trigger = "on 和 on_change 只能使用其一"
+continuous = "此信号一直在变化，无法用变化触发，请在条件中比较"
+hysteresis = "请对数值信号使用 0 或以上的值"
+on_exit = "on_exit 为 revert 或 keep"
+too_many_actions = "操作过多，请合并为宏"
+unknown_command = "没有此命令（{command}）"
+
+[context.profile]
+not_found = "找不到配置方案“{name}”"
+not_active = "配置方案“{name}”未打开"
+none_active = "你尚未打开任何配置方案"
+activated = "已打开配置方案“{name}”"
+deactivated = "已关闭配置方案“{name}”"
+
+[context.profile.state]
+off = "关"
+manual = "由你打开"
+rule = "由 {rules} 打开"
+hidden = "被同组的另一配置方案覆盖"
+
+[context.profile.note]
+protected = "已忽略：配置方案不能更改此设置"
+pro = "在 Pro 版中生效"
+
+[context.profile.issue]
+type = "值的类型错误"
+missing = "缺少 ID"
+bad_id = "ID 只能使用小写字母、数字和连字符"
+duplicate_id = "另一配置方案已使用此 ID"
+
+[context.engine]
+paused = "所有规则已暂停"
+resumed = "规则已恢复"
+
+[context.signal]
+read_failed = "无法读取该信号"
+no_battery = "此设备没有电池"
+no_lid = "此设备没有上盖"
+unknown_lock = "尚不清楚锁定状态"
+unknown = "没有此信号"
+module_off = "提供此信号的模块已关闭"
+
+[context.signal.name]
+env_power_source = "电源"
+env_battery_present = "有无电池"
+env_battery_percent = "电池电量"
+env_battery_charging = "正在充电"
+env_display_count = "显示器"
+env_display_external = "外接显示器"
+env_display_layout = "显示器排列"
+env_display_mirrored = "显示器镜像"
+env_lid_closed = "上盖已合上"
+env_app_frontmost = "最前面的应用"
+env_app_running = "正在运行的应用"
+env_window_fullscreen = "全屏"
+env_idle_duration = "空闲时间"
+env_session_locked = "屏幕已锁定"
+env_wifi_ssid = "Wi-Fi 名称"
+env_network_kind = "网络类型"
+env_usb_devices = "USB 设备"
+env_bluetooth_devices = "蓝牙设备"
+env_audio_output = "声音输出"
+env_time_clock = "时间"
+env_time_weekday = "星期"
+env_focus_active = "专注模式"
+power_awake_active = "保持唤醒"
+power_awake_display = "保持显示器开启"
+power_awake_closed-lid = "合盖保持唤醒"
+power_charge_limit = "充电上限"
+power_charge_status = "充电状态"
+power_charge_top-up = "正在充满"
+power_charge_overshoot = "超过充电上限"
+power_battery_temperature = "电池温度"
+command_last_id = "上一条命令"
+command_secure-input_active = "安全输入"
+monitor_cpu_percent = "CPU 使用率"
+monitor_memory_percent = "内存使用率"
+monitor_memory_pressure = "内存压力"
+monitor_disk_free-percent = "可用磁盘空间"
+monitor_network_down-rate = "下载速度"
+monitor_network_up-rate = "上传速度"
+monitor_gpu_percent = "GPU 使用率"
+monitor_temp_cpu = "CPU 温度"
+monitor_temp_gpu = "GPU 温度"
+monitor_fan_rpm = "风扇转速"
+monitor_power_watts = "功耗"
+monitor_alert_active = "监视器警报"
+window_layout_active = "当前窗口布局"
+window_drag_active = "正在拖动窗口"
+menubar_backend_state = "菜单栏状态"
+menubar_hidden_revealed = "正在显示隐藏项"
+menubar_items_clipped = "菜单栏项被截断"
+menubar_own_collapsed = "X 项目已折叠"
+menubar_items_count = "菜单栏项"
+menubar_items_hidden-count = "隐藏的菜单栏项"
+input_transform_state = "输入转换状态"
+input_mouse_connected = "已连接鼠标"
+archive_job_active = "归档任务运行中"
+archive_job_count = "归档任务数"
+capture_record_active = "正在录制屏幕"
+capture_selection_active = "正在选择截图区域"
+capture_pin_count = "钉住的截图"
+launcher_palette_visible = "面板已打开"
+launcher_clipboard_paused = "剪贴板历史已暂停"
+launcher_snippets_paused = "文本片段已暂停"
+settings_safe-mode_active = "安全模式"
+settings_update_available = "有可用更新"
+settings_permissions_blocked = "被阻止的权限"
+settings_sync_state = "同步状态"
+context_profile_active = "当前配置方案"
+context_engine_paused = "规则已暂停"
+
+[context.value]
+true = "是"
+false = "否"
+unknown = "未知"
+none = "无"
+ac = "电源适配器"
+battery = "电池"
+wifi = "Wi-Fi"
+ethernet = "以太网"
+other = "其他"
+mon = "周一"
+tue = "周二"
+wed = "周三"
+thu = "周四"
+fri = "周五"
+sat = "周六"
+sun = "周日"
+charging = "正在充电"
+holding = "保持中"
+discharging = "正在放电"
+full = "已充满"
+normal = "正常"
+warning = "警告"
+critical = "严重"
+active = "活跃"
+limited = "受限"
+unverified = "未验证"
+paused = "已暂停"
+off = "关"
+on = "开"
+bypassed = "已绕过"
+tripped = "已触发保护"
+blocked = "已阻止"
+idle = "空闲"
+syncing = "正在同步"
+conflict = "冲突"
+error = "错误"
+
+[context.block]
+loop = "规则不断互相触发，已停止：{rules}"
+limit = "免费版可打开 5 条规则，Pro 版不限"
+module_off = "{module}模块已关闭"
+pro_signal = "此规则使用 Pro 信号"
+pro_command = "此规则使用 Pro 命令"
+approval = "此规则会更改系统，需要你批准"
+
+[context.skip]
+blocked = "规则未生效，因此未运行"
+engine_paused = "所有规则已暂停，因此未运行"
+cooldown = "冷却时间未过，因此未运行"
+loop_depth = "规则互相触发，已停止：{rules}"
+loop_rate = "运行过于频繁，已停止：{rules}"
+yielded = "已让位于你自己的更改（{command}）"
+failed = "规则的某个操作失败"
+
+[context.exit]
+edited = "规则已被编辑，因此结束"
+off = "规则已关闭，因此结束"
+condition = "条件不再成立，因此结束"
+loop = "因循环保护而结束"
+
+[context.action]
+crashed = "操作意外停止"
+timeout = "操作未在规定时间内完成"
+
+[context.edit]
+shape = "文件结构异常，无法编辑，请检查文件"
+value = "无法使用此值"
+not_found = "文件中找不到该项"
+not_toml = "这不是包含规则或配置方案的 TOML"
+nothing_to_import = "没有可导入的规则或配置方案"
+io = "无法读写文件（{detail}）"
+copied = "已拷贝为 TOML"
+exported = "已将规则和配置方案导出到文件"
+imported = "已导入 {rules} 条规则（已关闭）和 {profiles} 个配置方案"
+imported_kept = "已导入 {rules} 条规则（已关闭）和 {profiles} 个配置方案，并保留了现有别名：{aliases}"
+
+[context.tab]
+rules = "规则"
+profiles = "配置方案"
+log = "活动"
+simulator = "模拟器"
+gallery = "规则库"
+
+[context.button]
+add = "添加"
+cancel = "取消"
+copy = "拷贝为 TOML"
+delete = "删除"
+edit = "编辑"
+export = "导出到文件"
+import = "从文件导入"
+log = "显示活动"
+new_profile = "新建配置方案"
+new_rule = "新建规则"
+paste = "粘贴"
+pause = "全部暂停"
+resume = "继续"
+profile_on = "打开"
+profile_set = "更改设置"
+profile_off = "关闭"
+run = "立即运行"
+save = "存储"
+show = "显示"
+sim_reset = "清除虚拟值"
+
+[context.confirm]
+delete_rule = "删除此规则吗？若已生效会先还原"
+delete_profile = "删除此配置方案吗？"
+
+[context.prompt]
+new_profile = "配置方案名称"
+profile_set = "设置键 = 值（值留空则移除）"
+ed_name_layout = "此排列的名称（小写字母、数字、连字符）"
+
+[context.banner]
+dry_run = "试运行：规则只做记录，不运行命令"
+safe_mode = "安全模式下规则不运行"
+virtual = "虚拟值：不会真正运行任何内容"
+
+[context.empty]
+rules = "暂无规则，从规则库中选一条开始吧"
+profiles = "暂无配置方案。配置方案是一组命名的设置"
+log = "暂无活动"
+
+[context.fix]
+approve = "批准"
+module = "打开模块"
+permission = "授予权限"
+resume = "重新打开"
+upgrade = "关于 Pro"
+
+[context.state]
+idle = "等待中"
+applied = "已生效"
+off = "关"
+needs_approval = "需要批准"
+signal_unavailable = "信号不可用"
+module_off = "模块已关闭"
+tier_limit = "版本限制"
+loop_paused = "已暂停（循环保护）"
+error = "错误"
+
+[context.kind]
+state = "状态规则"
+event = "事件规则"
+
+[context.cond]
+changes = "当{signal}变化时"
+
+[context.join]
+and = "且"
+or = "或"
+
+[context.op]
+is = "为真"
+negate = "非"
+in = "是其中之一"
+not_in = "不是其中之一"
+contains = "包含"
+matches = "匹配"
+
+[context.editor]
+title = "编辑规则"
+new = "新建规则"
+name = "名称"
+id = "ID"
+kind = "类型"
+settle = "持续时间"
+cooldown = "冷却时间"
+priority = "优先级"
+notify = "运行时通知"
+dry_run = "试运行（仅记录）"
+at_startup = "启动时也运行"
+on_error = "操作失败时"
+on_error_stop = "停止"
+on_error_continue = "继续"
+on_change = "触发"
+on_condition = "条件变为真时"
+on = "当"
+while = "期间"
+if = "仅当"
+do = "执行"
+exit = "结束时也运行"
+as_text = "以文本编辑"
+as_cards = "以卡片编辑"
+add_condition = "添加条件"
+add_action = "添加操作"
+name_layout = "为当前显示器排列命名"
+now = "当前：{value}"
+error_at = "第 {pos} 个字符：{why}"
+revert = "结束时还原"
+keep = "结束时保留"
+not_reverted = "结束时不还原"
+needs_approval = "存储后需要批准"
+approved = "已批准"
+cycle = "这些规则可能互相触发：{rules}"
+
+[context.arg]
+duration = "例如 30m"
+time = "例如 07:00"
+percent = "例如 80%"
+text = "值"
+
+[context.event]
+fired = "已运行"
+entered = "已进入"
+exited = "已结束"
+manual = "由你运行"
+skipped = "未运行"
+yielded = "已让位"
+loop_paused = "循环保护"
+failed = "失败"
+
+[context.result]
+done = "完成"
+would_run = "本应运行"
+failed = "失败"
+waiting = "正在等待优先级更高的规则"
+reverted = "已还原"
+revert_failed = "无法还原"
+kept = "已保留"
+changed = "此后已更改，因此未还原"
+yielded = "已让位"
+skipped = "先前操作失败，已跳过"
+
+[context.log]
+all = "全部"
+cause = "原因：{signal} {from} → {to}"
+startup = "原因：启动时评估"
+dry_run = "试运行"
+
+[context.sim]
+all = "全部满足"
+any = "任一满足"
+not = "不满足"
+runs = "运行：{commands}"
+no_run = "不运行"
+
+[context.notice]
+ran = "已运行“{rule}”"
+failed = "“{rule}”的某个操作失败：{reason}"
+loop = "已停止不断互相触发的规则：{rules}"
+approval = "“{rule}”正在等待你批准"
+permission = "“{rule}”需要“{permission}”权限"
+
+[context.override]
+title = "配置方案“{profile}”设置了此值"
+message = "新值要应用到哪里？"
+profile = "在“{profile}”中更改"
+session = "仅暂时更改"
+config = "更改基本设置"
+
+[context.settings]
+summary = "{count} 条规则"
+open = "管理规则"
+
+[context.gallery]
+added = "已添加“{rule}”"
+fill_first = "请先填写：{slot}"
+
+[context.gallery.slot]
+profile = "配置方案"
+meeting-app = "会议应用"
+dock = "扩展坞的 USB 设备"
+layout = "窗口布局名称"
+home-wifi = "家中 Wi-Fi 名称"
+slides = "演示应用"
+item = "菜单栏项"
+app = "应用"
+percent = "电池（%）"
+
+[context.gallery.desk-awake]
+title = "在办公桌前保持唤醒"
+desc = "连接外接显示器和电源适配器时保持唤醒"
+
+[context.gallery.low-battery]
+title = "低电量时省电"
+desc = "电量不高于 20% 时结束保持唤醒并打开省电方案"
+
+[context.gallery.meeting-awake]
+title = "开会时保持唤醒"
+desc = "会议应用运行时保持唤醒"
+
+[context.gallery.dock-layout]
+title = "连接扩展坞时排列窗口"
+desc = "连接扩展坞时立即应用窗口布局"
+
+[context.gallery.travel-full-charge]
+title = "不在家时充满电"
+desc = "连接家以外的 Wi-Fi 时充至 100%"
+
+[context.gallery.work-hours]
+title = "工作时间方案"
+desc = "工作日 9:00 至 18:00 打开一个配置方案"
+
+[context.gallery.presentation]
+title = "演示就绪"
+desc = "幻灯片全屏时保持显示器开启并暂停剪贴板历史"
+
+[context.gallery.focus-profile]
+title = "专注模式方案"
+desc = "专注模式打开时启用一个配置方案"
+
+[context.gallery.idle-release]
+title = "离开时允许睡眠"
+desc = "使用电池时，30 分钟无输入即结束保持唤醒"
+
+[cmd."context.profile.activate"]
+title = "打开配置方案"
+desc = "打开一组命名的设置"
+
+[cmd."context.profile.deactivate"]
+title = "关闭配置方案"
+desc = "关闭某个配置方案，或关闭你打开的所有方案"
+
+[cmd."context.profile.toggle"]
+title = "切换配置方案"
+desc = "打开或关闭某个配置方案"
+
+[cmd."context.rule.enable"]
+title = "打开规则"
+desc = "打开规则并解除其暂停"
+
+[cmd."context.rule.disable"]
+title = "关闭规则"
+desc = "关闭规则，可仅关闭一段时间"
+
+[cmd."context.rule.run"]
+title = "立即运行规则"
+desc = "无论条件如何，运行一次规则的操作"
+
+[cmd."context.rule.edit"]
+title = "编辑自动化规则"
+desc = "打开规则列表和编辑器"
+
+[cmd."context.engine.pause"]
+title = "暂停或继续所有规则"
+desc = "暂停或继续每条自动化规则"
+
+[cmd."context.log.show"]
+title = "显示规则活动"
+desc = "查看规则何时以及为何运行"
+
+[cmd."context.simulator.show"]
+title = "打开规则模拟器"
+desc = "查看当前或假设情况下会运行哪些规则"
+
+[cmd."context.gallery.show"]
+title = "打开规则库"
+desc = "选择现成的规则添加"
+
+[settings.key.context]
+dry_run = "所有规则试运行"
+startup_settle = "启动时等待首批值的时间"
+wake_settle = "唤醒后的等待时间"
+action_timeout = "操作超时"
+log_retention_days = "规则活动保留天数"
+
+[settings.key.context.limits]
+chain_depth = "规则链的最大深度"
+rate_count = "时间窗口内的最多运行次数"
+rate_window = "统计运行次数的时间窗口"
+causal_window = "将更改视为由规则引起的时间"
+
+[settings.section.context]
+limits = "循环保护"
+
+[arg]
+id = "ID"
+rule = "规则"
+
+[pal.focus]
+unsupported = "读取专注模式状态需要 Apple 的单独授权，此版本不支持"
+
+[pal.network]
+location = "读取 Wi-Fi 名称需要“定位”权限"

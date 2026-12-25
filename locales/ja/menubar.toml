@@ -1,0 +1,275 @@
+[menubar.state]
+active = "有効"
+limited = "制限あり"
+unverified = "未検証"
+paused = "一時停止中"
+off = "オフ"
+
+[menubar.detail]
+active = "ほかのアプリの項目を管理中"
+limited = "このOSでは一部の機能だけ使えます"
+unverified = "このOSバージョンではまだ検証されていません"
+
+[menubar.paused]
+user = "すべての項目を表示しています"
+failed = "結果が想定と違ったため元に戻しました。すべての項目を表示しています"
+crash = "前回、変更の適用中にXが終了しました。すべての項目を表示しています"
+
+[menubar.off]
+disabled = "ほかのアプリの項目の管理はオフです"
+consent = "オンにする前に説明を確認してください"
+read_failed = "メニューバーの項目を読み取れませんでした"
+
+[menubar.error]
+button = "この種類のクリックには対応していません"
+duration = "時間は0より大きくしてください"
+gone = "その項目はもうメニューバーにありません"
+item_format = "項目は「app#item」の形で指定します"
+locked = "この項目はOSが固定しているため変更できません"
+section = "不明なセクションです"
+simple_mode = "「常に隠す」はセクションモードでのみ使えます"
+
+[menubar.hud]
+applied = "セクションを再適用しました"
+shown_all = "すべての項目を表示しました。再適用するまで何も隠しません"
+clipped = "メニューバーに入りきらない項目があります。補助バーで確認できます"
+divider = "区切りを元に戻しました。オフにするには設定を使ってください"
+restore_failed = "メニューバーの一部の項目を元に戻せませんでした。ログアウトしてログインし直すと戻ります"
+verify_failed = "メニューバーの変更が想定どおりに動かなかったため、元に戻して一時停止しました"
+spacing = "項目の間隔は、次のログイン後に反映されることがあります"
+spacing_failed = "項目の間隔を変更できませんでした"
+
+[menubar.action]
+bar = "補助バーを開く"
+resume = "再適用"
+edit = "セクションを編集"
+os_settings = "OSの設定を開く"
+
+[menubar.zone]
+shown = "表示"
+hidden = "非表示"
+always-hidden = "常に隠す"
+
+[menubar.item]
+unknown = "不明な項目"
+
+[menubar.bar]
+empty = "隠れている項目はありません"
+
+[menubar.tile]
+hidden = "{count}個を非表示"
+
+[menubar.search]
+placeholder = "メニューバー項目を検索"
+empty = "一致する項目はありません"
+hint = "↵ クリック   ⌘↵ 右クリック   ⌥↵ Optionクリック"
+
+[menubar.preset]
+title = "メニューバー項目: {app}"
+
+[menubar.undo]
+section = "項目のセクションを設定"
+
+[menubar.editor]
+title = "メニューバーのセクションを編集"
+empty = "項目なし"
+shortcut = "ショートカット"
+locked = "OSが固定"
+unstable = "このアプリは識別子を持たないため、項目を順番で区別します。順番が変わるとセクションが入れ替わることがあります"
+note_drag = "項目をドラッグしてセクションと順番を変更します"
+note_cmd_drag = "メニューバーの項目は⌘を押しながらドラッグして移動します"
+note_read_only = "このOSでは項目を隠したり移動したりできません。検索、クリック、ショートカットは使えます"
+
+[menubar.consent]
+decline = "オンにしない"
+private_api = "Appleがサポートしていない方法を使います。OSのアップデート後に動かなくなることがあります"
+other_manager = "別のメニューバー管理アプリが実行中です。併用すると互いの項目を隠すことがあります"
+
+[menubar.consent.manage]
+title = "ほかのアプリのメニューバー項目を管理しますか？"
+body = "Xはほかのアプリのメニューバー項目の名前と位置を読み取ります。この情報がデバイスの外に出ることはありません"
+os_first = "項目を完全になくすには、OSの設定を使うほうが安全です"
+accept = "オンにする"
+
+[menubar.consent.unverified]
+title = "検証されていないOSバージョンでオンにしますか？"
+body = "このOSビルドは未検証です。項目が正しく表示されなかったり消えたりすることがあります。その場合は「すべての項目を表示」を実行してください"
+accept = "それでもオンにする"
+
+[menubar.template]
+battery-low = "バッテリーが{percent}%以下のときだけ表示"
+app-running = "アプリの実行中だけ表示"
+external-display = "外部ディスプレイの接続中はすべて表示"
+
+[menubar.own]
+icon_hidden = "Xのアイコンがメニューバーで非表示になっています。OSの設定で許可してください。Xパネルはパレットからも開けます"
+
+[menubar.os]
+title = "OSがすでに行うこと"
+macos = "システム設定 > メニューバーでは、アプリごとに項目をオフにできます。macOS 27は入りきらない項目を«ボタンにまとめます。Xは隠す項目の選択、補助バー、検索を追加します"
+windows = "Windowsはトレイアイコンをオーバーフローウインドウにまとめます。Xは隠すものの選択を追加します"
+linux = "トレイはデスクトップ環境が管理しています。デスクトップの設定で変更してください"
+
+[menubar.pointer]
+title = "クリックの代行"
+body = "このOSではポインタが一瞬動きます（右クリックと⌥クリック）"
+
+[menubar.data]
+heading = "このモジュールが読むデータ（デバイスの外に出ません）"
+
+[menubar.data.identity]
+what = "項目のアプリ、位置、サイズ"
+why = "セクションの割り当てと結果の確認。アクセシビリティの権限"
+kept = "アプリの識別子だけを設定ファイルに保存"
+
+[menubar.data.title]
+what = "項目のタイトル"
+why = "検索とエディタの表示。アクセシビリティの権限"
+kept = "メモリ"
+
+[menubar.data.image]
+what = "項目の画像"
+why = "補助バーとエディタの画像。画面収録の権限"
+kept = "メモリ"
+
+[menubar.data.pointer]
+what = "メニューバー上のポインタの動きとクリック"
+why = "隠れた項目の表示"
+kept = "保存しません"
+
+[settings.preset]
+failed = "プリセットを保存できませんでした"
+bad_chord = "そのショートカットは使えません"
+
+[settings.section.menubar]
+own = "Xの項目"
+reveal = "ほかのアプリの項目 · 表示方法"
+bar = "ほかのアプリの項目 · 補助バー"
+appearance = "外観"
+"appearance.border" = "外観 · 枠線"
+others = "ほかのアプリの項目"
+
+[settings.key.menubar]
+manage_others = "ほかのアプリの項目を管理"
+mode = "モード"
+new_item_section = "新しい項目"
+allow_unverified_os = "検証されていないOSバージョンでも使う"
+pin_order = "保存した順番を維持"
+
+[settings.key.menubar.own]
+collapsed = "ウィジェットを折りたたむ"
+icon = "Xのアイコン"
+order = "ウィジェットの順番"
+
+[settings.key.menubar.reveal]
+on_click = "空いている場所をクリックしたら表示"
+on_hover = "ポインタを重ねたら表示"
+hover_delay_ms = "重ねてからの待ち時間（ms）"
+on_scroll = "スクロールで表示"
+rehide_after = "再び隠すまでの時間"
+rehide_on_app_switch = "アプリを切り替えたら再び隠す"
+always_hidden_modifier = "「常に隠す」を表示するキー"
+
+[settings.key.menubar.bar]
+use = "補助バーを使う"
+show_images = "項目の画像を表示"
+
+[settings.key.menubar.appearance]
+enabled = "メニューバーを装飾"
+tint = "色"
+opacity = "不透明度"
+shape = "形"
+shadow = "影"
+item_spacing = "項目の間隔"
+
+[settings.key.menubar.appearance.border]
+color = "枠線の色"
+width = "枠線の太さ"
+
+[settings.desc.menubar.bar]
+show_images = "オンにすると画面収録の権限を要求します"
+
+[arg]
+value = "値"
+name = "名前"
+title = "タイトル"
+args = "引数"
+chord = "ショートカット"
+item = "項目"
+button = "クリック"
+query = "検索語"
+
+[cmd."menubar.hidden.toggle"]
+title = "隠した項目を表示/非表示"
+desc = "隠したメニューバー項目を表示する、または再び隠します"
+
+[cmd."menubar.hidden.show"]
+title = "隠した項目を表示"
+desc = "隠したメニューバー項目を表示します"
+
+[cmd."menubar.hidden.hide"]
+title = "項目を再び隠す"
+desc = "表示したメニューバー項目を再び隠します"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "「常に隠す」セクションを表示/非表示"
+desc = "「常に隠す」セクションを表示または非表示にします"
+
+[cmd."menubar.bar.toggle"]
+title = "補助バーを開く/閉じる"
+desc = "隠れた項目や見切れた項目をメニューバーの下に表示します"
+
+[cmd."menubar.items.search"]
+title = "メニューバー項目を検索"
+desc = "名前やアプリでメニューバー項目を探してクリックします"
+
+[cmd."menubar.item.activate"]
+title = "メニューバー項目をクリック"
+desc = "メニューバー項目を代わりにクリックします"
+
+[cmd."menubar.item.set-section"]
+title = "項目のセクションを設定"
+desc = "メニューバー項目を「表示」「非表示」「常に隠す」のいずれかに入れます"
+
+[cmd."menubar.item.show"]
+title = "項目を一時的に表示"
+desc = "セクションを変えずに項目を表示します"
+
+[cmd."menubar.item.hide"]
+title = "項目を一時的に隠す"
+desc = "セクションを変えずに項目を隠します"
+
+[cmd."menubar.item.reset"]
+title = "一時的な表示/非表示を解除"
+desc = "項目を割り当てたセクションに戻します"
+
+[cmd."menubar.items.show-all"]
+title = "すべての項目を表示（緊急）"
+desc = "すべての項目を表示し、隠すのをやめます"
+
+[cmd."menubar.items.apply"]
+title = "セクションを再適用"
+desc = "一時停止したメニューバーの管理を再開します"
+
+[cmd."menubar.layout.edit"]
+title = "セクションエディタを開く"
+desc = "メニューバー項目のセクションとショートカットを編集します"
+
+[cmd."menubar.appearance.toggle"]
+title = "メニューバーの装飾をオン/オフ"
+desc = "メニューバーの色と形をオンまたはオフにします"
+
+[cmd."menubar.widgets.toggle"]
+title = "Xウィジェットを折りたたむ/展開"
+desc = "追加のウィジェットをXのアイコンだけに折りたたむ、または展開します"
+
+[cmd."menubar.system.open-settings"]
+title = "OSのメニューバー設定を開く"
+desc = "メニューバーやトレイのOS設定を開きます"
+
+[cmd."settings.preset.bind"]
+title = "プリセットのショートカットを割り当て"
+desc = "モジュールがプリセットを作るときに使います"
+
+[error.command]
+internal_only = "このコマンドは内部専用です"

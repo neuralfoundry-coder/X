@@ -1,0 +1,37 @@
+[pal.macos]
+paste_accessibility = "Coller nécessite l’autorisation Accessibilité"
+screen_recording = "Capturer l’écran nécessite l’autorisation Enregistrement de l’écran"
+microphone = "Enregistrer le micro nécessite l’autorisation Microphone"
+camera = "La webcam nécessite l’autorisation Caméra"
+no_media_device = "Aucun appareil connecté"
+menubar_accessibility = "Lire et cliquer les éléments de la barre des menus nécessite l’autorisation Accessibilité"
+menubar_hide = "macOS 27 n’offre aucun moyen public de masquer les éléments d’autres apps. La recherche et le clic fonctionnent"
+menubar_reorder = "macOS 27 n’offre aucun moyen public de déplacer les éléments d’autres apps. Vous pouvez les déplacer par ⌘-glisser"
+menubar_spacing = "macOS n’a pas de réglage public pour l’espacement"
+menubar_image = "Cette version affiche les icônes d’app au lieu des images"
+menubar_pointer = "Rien n’est masqué dans cette version : il n’y a rien à afficher avec le pointeur"
+menubar_locked = "macOS verrouille cet élément : impossible de cliquer à votre place"
+menubar_offscreen_click = "Seul le clic normal fonctionne sur les éléments hors de vue"
+
+[pal.sensors]
+no_hardware = "Cet appareil ne dispose pas de ce matériel"
+unverified_os = "Pas encore vérifié sur cette version du système"
+
+[pal.processes]
+not_permitted = "Vous n’avez pas le droit d’arrêter ce processus"
+
+[pal.power]
+nudge_accessibility = "Déplacer le pointeur nécessite l’autorisation Accessibilité"
+
+[pal.notifications]
+not_bundled = "Les notifications ne fonctionnent que si X s’exécute en tant qu’app"
+denied = "Les notifications de X sont désactivées dans Réglages Système"
+
+[pal.charge]
+no_battery = "Cet appareil n’a pas de batterie"
+intel = "La limite de charge ne peut pas être modifiée sur les Mac Intel"
+os_too_old = "La limite de charge exige un macOS plus récent"
+shortcuts_missing = "Les raccourcis qui règlent la limite de charge manquent"
+shortcuts_howto = "Dans l’app Raccourcis, créez avec l’action de limite de charge des raccourcis nommés X Charge 80, 85, 90, 95 et 100"
+value_not_supported = "Cet appareil ne prend pas en charge cette limite"
+lid_helper = "Rester éveillé capot fermé exige un assistant privilégié"

@@ -1,85 +1,222 @@
-# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
-
-[command.history]
-undo_action = "Deshacer"
-
-[command.run]
-cancel = "Cancelar"
-
-[module.about]
-title = "Acerca de"
-
-[module.archive]
-title = "Archivos comprimidos"
-
-[module.automation]
-title = "Automatización"
-
-[module.capture]
-title = "Captura"
-
 [module.command]
 title = "Comandos"
-
-[module.diagnostics]
-title = "Diagnóstico"
-
-[module.extensions]
-title = "Extensiones"
-
-[module.general]
-title = "General"
-
-[module.input]
-title = "Entrada"
-
-[module.keymap]
-title = "Atajos"
-
-[module.launcher]
-title = "Lanzador"
-
-[module.license]
-title = "Licencia"
-
-[module.menubar]
-title = "Barra de menús"
-
-[module.monitor]
-title = "Monitor"
-
-[module.permissions]
-title = "Permisos"
-
-[module.power]
-title = "Energía"
-
-[module.receipt]
-title = "Recibo de recursos"
 
 [module.settings]
 title = "Ajustes"
 
-[module.storage]
-title = "Almacenamiento"
+[module.keymap]
+title = "Atajos"
 
-[module.sync]
-title = "Sincronización y copias"
+[module.permissions]
+title = "Permisos"
 
-[module.updates]
-title = "Actualizaciones"
+[module.general]
+title = "General"
 
-[module.user]
-title = "Mis comandos"
+[module.menubar]
+title = "Barra de menús"
 
-[module.window]
-title = "Gestión de ventanas"
+[module.archive]
+title = "Archivos comprimidos"
+
+[module.capture]
+title = "Captura"
+
+[module.automation]
+title = "Automatización"
+
+[module.extensions]
+title = "Extensiones"
+
+[cmd."command.history.undo"]
+title = "Deshacer última acción"
+desc = "Deshace la acción reversible más reciente"
+
+[cmd."command.history.repeat"]
+title = "Repetir último comando"
+desc = "Vuelve a ejecutar el último comando"
+
+[cmd."command.history.show"]
+title = "Mostrar actividad"
+desc = "Comandos ejecutados recientemente"
+
+[cmd."command.keymap.show"]
+title = "Chuleta de atajos"
+desc = "Consulta todos los atajos actuales"
+
+[cmd."command.keymap.edit"]
+title = "Editar atajos"
+desc = "Cambia los atajos"
+
+[cmd."command.hotkeys.pause"]
+title = "Pausar/reanudar atajos"
+desc = "Detiene temporalmente los atajos de X"
+
+[cmd."command.palette.toggle"]
+title = "Paleta de comandos"
+desc = "Paleta mínima que solo busca comandos"
+
+[cmd."command.panel.toggle"]
+title = "Mostrar/ocultar panel de X"
+desc = "Funciones frecuentes en mosaicos"
+
+[cmd."command.radial.show"]
+title = "Mostrar menú radial"
+desc = "Elige un comando con el ratón"
+
+[cmd."command.macro.run"]
+title = "Ejecutar macro"
+desc = "Ejecuta varios comandos en orden"
+
+[cmd."command.script.reload"]
+title = "Volver a cargar comandos de script"
+desc = "Vuelve a leer la carpeta de scripts"
+
+[cmd."settings.window.open"]
+title = "Abrir ajustes"
+desc = "Abre la ventana de ajustes de X"
+
+[cmd."settings.onboarding.start"]
+title = "Primeros pasos"
+desc = "Repite la configuración inicial"
+
+[cmd."settings.permissions.show"]
+title = "Revisar permisos"
+desc = "Revisa y concede los permisos de macOS que X necesita"
+
+[cmd."settings.module.enable"]
+title = "Activar módulo"
+desc = "Activa un módulo de funciones"
+
+[cmd."settings.module.disable"]
+title = "Desactivar módulo"
+desc = "Desactiva un módulo y restaura los ajustes del sistema que cambió"
+
+[cmd."settings.config.reveal"]
+title = "Mostrar archivo de configuración"
+desc = "Muestra config.toml en el Finder"
+
+[cmd."settings.config.edit"]
+title = "Editar archivo de configuración"
+desc = "Abre el archivo de configuración"
+
+[cmd."settings.config.reload"]
+title = "Volver a cargar ajustes"
+desc = "Vuelve a leer los archivos de configuración"
+
+[cmd."settings.config.set"]
+title = "Guardar ajuste"
+desc = "Escribe un valor en el archivo de configuración"
+
+[cmd."settings.config.reset"]
+title = "Restablecer ajustes"
+desc = "Restaura los valores por defecto"
+
+[cmd."settings.diagnostics.export"]
+title = "Crear archivo de diagnóstico"
+desc = "Crea un archivo de diagnóstico para resolver problemas (sin datos personales)"
+
+[cmd."settings.safe-mode.enter"]
+title = "Reiniciar en modo seguro"
+desc = "Reinicia solo con los módulos del sistema"
+
+[cmd."settings.safe-mode.exit"]
+title = "Iniciar normalmente"
+desc = "Sale del modo seguro y reinicia"
+
+[cmd."settings.app.restart"]
+title = "Reiniciar X"
+desc = "Reiniciar X"
+
+[cmd."settings.app.quit"]
+title = "Salir de X"
+desc = "Salir de X"
+
+[cmd."settings.update.check"]
+title = "Buscar actualizaciones"
+desc = "Comprueba si hay una versión nueva"
+
+[cmd."settings.license.activate"]
+title = "Activar licencia"
+desc = "Introduce una clave de licencia Pro"
+
+[arg]
+value = "Valor"
+command = "Comando"
+duration = "Duración"
+tile = "Mosaico"
+menu = "Menú"
+path = "Ruta"
+step = "Paso"
+permission = "Permiso"
+module = "Módulo"
+key = "Clave"
+section = "Sección"
+
+[command]
+not_in_this_version = "Aún no disponible en esta versión"
+
+[command.history]
+nothing_to_undo = "Nada que deshacer"
+undone = "Deshecho"
+undo_action = "Deshacer"
+
+[command.hotkeys]
+paused = "Atajos en pausa"
+resumed = "Atajos reanudados"
+
+[command.confirm]
+action = "Ejecutar"
+url = "Un enlace de {source} quiere ejecutar «{command}»"
+
+[command.trust]
+always = "Permitir siempre"
+allow = "Permitir"
+granted = "Permitido. Vuelve a ejecutar el comando"
+cli = "La línea de comandos quiere ejecutar «{command}»"
+section = "Permitidos de antemano"
+
+[command.trust.kind]
+url = "Enlace: {source}"
+cli = "Línea de comandos"
+rule = "Regla: {source}"
+script = "Script"
+
+[command.macro]
+unknown = "No hay ninguna macro con ese nombre"
+done = "Macro terminada"
+partial = "Fallaron {failed} de {total} pasos"
+step_failed = "Se detuvo en el paso {step}: {reason}"
+
+[command.user]
+nested = "{command} no se puede usar en una macro ni en un preajuste"
+unknown_target = "commands.toml: comando desconocido ({command})"
+bad_arg = "commands.toml: el argumento {arg} de {command} no es válido"
+bad_name = "commands.toml: los nombres solo usan minúsculas, dígitos y guiones ({name})"
+duplicate = "commands.toml: nombre duplicado ({name})"
+no_steps = "commands.toml: la macro no tiene pasos"
+macro_desc = "Macro con {count} pasos"
+
+[error.command]
+extension = "Las extensiones no pueden ejecutar este comando"
+internal_only = "Este comando es solo de uso interno"
+rule_not_allowed = "Permite primero este comando para la regla"
+cli_not_allowed = "Permite primero este comando para ejecutarlo desde la línea de comandos"
+not_ready = "X aún no está listo"
+
+[input.bypass]
+hud = "La transformación de entrada y los atajos están desactivados"
+resume = "Volver a activar"
+badge = "Transformación de entrada desactivada"
+
+[input.tile]
+title = "Transformación de entrada"
+
+[power.awake]
+badge = "Activo"
 
 [palette]
 empty = "No hay comandos que coincidan"
-
-[palette.hint]
-run = "Ejecutar"
 
 [palette.placeholder]
 commands = "Buscar comandos"
@@ -87,82 +224,109 @@ commands = "Buscar comandos"
 [palette.source]
 command = "Comando"
 
+[palette.hint]
+run = "Ejecutar"
+
 [safe_mode]
-title = "X está en modo seguro"
-badge = "Modo seguro"
 reverted = "Cambios del sistema revertidos"
 suspect = "Sospechoso"
+blamed = "X volvió a detenerse tras activar «{module}», así que ese módulo se desactivó"
 enable_all = "Volver a activar todo"
 start = "Iniciar normalmente"
+title = "X está en modo seguro"
+badge = "Modo seguro"
+recovered = "Se restauraron los ajustes del sistema cambiados antes del último cierre inesperado"
+
+[safe_mode.reason]
+crashes = "X se cerró inesperadamente tres veces en cinco minutos, así que se inició en modo seguro. Solo están activos los módulos del sistema."
+requested = "Iniciado en modo seguro como pediste. Solo están activos los módulos del sistema."
 
 [settings]
-open = "Abrir"
+usage = "{state} · CPU {cpu} ms · {calls} ejecuciones · {wakeups} activaciones"
 
-[settings.badge]
-later = "Pronto"
-
-[settings.permission]
-accessibility = "Accesibilidad"
-input-monitoring = "Monitorización de entrada"
-screen-recording = "Grabación de pantalla"
-full-disk-access = "Acceso total al disco"
-automation = "Automatización"
-notifications = "Notificaciones"
-granted = "Permitido"
-denied = "No permitido. Activa X en Ajustes del Sistema"
-not_determined = "Aún no solicitado"
-unknown = "Desconocido"
-
-[settings.permissions]
-allow = "Permitir"
+[settings.state]
+disabled = "Desactivado"
+enabled = "Activado (inactivo)"
+loading = "Cargando"
+active = "En ejecución"
+throttled = "Ahorro de energía"
+faulted = "Detenido por un error"
 
 [settings.source]
 default = "Predeterminado"
+file = "config.toml"
+os = "config.toml (por sistema)"
+local = "local.toml"
 session = "Solo esta sesión"
+profile = "Perfil"
+profile_named = "Perfil «{profile}» · ajuste base: {value}"
+pinned = "Cambiado por ahora (perfil «{profile}») · ajuste base: {value}"
+keymap = "keymap.toml"
 
 [settings.status]
 available = "Disponible"
 permission = "Se necesita permiso"
 unsupported = "No compatible con este sistema"
 later = "Próximamente"
-blocked = "No disponible"
+later_reason = "Este módulo llegará en una versión posterior"
 
-[settings.ui]
-window = "Ajustes de X"
-search = "Buscar"
-reset = "Restablecer valor predeterminado"
-modified = "Modificado"
-copy_key = "Copiar clave del ajuste"
-copy_link = "Copiar enlace a esta página"
-reveal = "Mostrar en el archivo de configuración"
-local = "Solo en este dispositivo"
-base = "Valor en el archivo principal"
-reset_section = "Restablecer esta sección"
-shortcut_hint = "Escribe una combinación y pulsa Intro"
-palette = "Paleta"
-settings = "Ajustes…"
-resume_input = "Reanudar la transformación de entrada"
-quit = "Salir de X"
-edit_tiles = "Editar mosaicos"
-done = "Listo"
-add_tile = "Añadir mosaico"
-remove_tile = "Quitar mosaico"
+[settings.badge]
+later = "Pronto"
 
-[setup.conflicts]
-title = "Conflictos con otras apps"
+[settings.permissions]
+open = "Abrir ajustes de permisos"
 
-[setup.done]
-title = "Todo listo"
-autostart = "Iniciar X al iniciar sesión"
+[settings.permission]
+accessibility = "Accesibilidad"
+input-monitoring = "Monitorización de entrada"
+location = "Localización"
+granted = "Permitido"
+denied = "No permitido. Activa X en Ajustes del Sistema"
+not_determined = "Aún no solicitado"
+unknown = "Desconocido"
 
-[setup.import]
-title = "Importar desde tus apps"
+[settings.module]
+enabled = "Se activó {module}"
+disabled = "Se desactivó {module}"
+enable_action = "Activar"
 
-[setup.modules]
-title = "Elige las funciones"
+[settings.config]
+reloaded = "Se volvieron a cargar los ajustes ({errors} errores)"
+reset_done = "Se restauraron los ajustes por defecto"
 
-[setup.permissions]
-title = "Conceder permisos"
+[settings.diagnostics]
+failed = "No se pudo crear el archivo de diagnóstico"
 
-[setup.welcome]
-title = "Te damos la bienvenida a X"
+[settings.keymap]
+conflict = "Ya está asignado a {command}"
+duplicate = "{chord} está asignado a varios comandos, así que no se ejecuta ninguno: {commands}"
+unparsable = "No se puede leer el atajo «{value}» de {command}"
+reserved = "«{value}» para {command} está reservado para la liberación de emergencia"
+emergency = "Liberación de emergencia: mantén pulsadas las dos teclas Mayús y pulsa Esc para desactivar a la vez la transformación de entrada y los atajos"
+
+[settings.option]
+expo-out = "Inicio rápido (expo-out)"
+cubic-out = "Suave (cubic-out)"
+quad-out = "Delicado (quad-out)"
+linear = "Constante (linear)"
+none = "Ninguno"
+horizontal = "Desplazamiento horizontal"
+zoom = "Zoom"
+curve = "Curva personalizada"
+system = "Seguir el sistema"
+ko = "한국어"
+en = "English"
+light = "Claro"
+dark = "Oscuro"
+natural = "Natural"
+standard = "Estándar"
+paste = "Pegar"
+copy = "Copiar"
+keep = "Conservar"
+off = "Desactivado"
+on = "Activado"
+text = "Número"
+bar = "Barra"
+sparkline = "Gráfico"
+separate = "Separados"
+combined = "Combinados"

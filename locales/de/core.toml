@@ -1,85 +1,222 @@
-# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
-
-[command.history]
-undo_action = "Rückgängig"
-
-[command.run]
-cancel = "Abbrechen"
-
-[module.about]
-title = "Über"
-
-[module.archive]
-title = "Archive"
-
-[module.automation]
-title = "Automation"
-
-[module.capture]
-title = "Aufnahme"
-
 [module.command]
 title = "Befehle"
-
-[module.diagnostics]
-title = "Diagnose"
-
-[module.extensions]
-title = "Erweiterungen"
-
-[module.general]
-title = "Allgemein"
-
-[module.input]
-title = "Eingabe"
-
-[module.keymap]
-title = "Kurzbefehle"
-
-[module.launcher]
-title = "Launcher"
-
-[module.license]
-title = "Lizenz"
-
-[module.menubar]
-title = "Menüleiste"
-
-[module.monitor]
-title = "Monitor"
-
-[module.permissions]
-title = "Berechtigungen"
-
-[module.power]
-title = "Energie"
-
-[module.receipt]
-title = "Ressourcenbeleg"
 
 [module.settings]
 title = "Einstellungen"
 
-[module.storage]
-title = "Speicher"
+[module.keymap]
+title = "Kurzbefehle"
 
-[module.sync]
-title = "Synchronisierung und Backup"
+[module.permissions]
+title = "Berechtigungen"
 
-[module.updates]
-title = "Updates"
+[module.general]
+title = "Allgemein"
 
-[module.user]
-title = "Meine Befehle"
+[module.menubar]
+title = "Menüleiste"
 
-[module.window]
-title = "Fensterverwaltung"
+[module.archive]
+title = "Archive"
+
+[module.capture]
+title = "Aufnahme"
+
+[module.automation]
+title = "Automation"
+
+[module.extensions]
+title = "Erweiterungen"
+
+[cmd."command.history.undo"]
+title = "Letzte Aktion widerrufen"
+desc = "Widerruft die letzte widerrufbare Aktion"
+
+[cmd."command.history.repeat"]
+title = "Letzten Befehl wiederholen"
+desc = "Führt den letzten Befehl erneut aus"
+
+[cmd."command.history.show"]
+title = "Aktivität anzeigen"
+desc = "Zuletzt ausgeführte Befehle"
+
+[cmd."command.keymap.show"]
+title = "Kurzbefehlübersicht"
+desc = "Zeigt alle aktuellen Kurzbefehle"
+
+[cmd."command.keymap.edit"]
+title = "Kurzbefehle bearbeiten"
+desc = "Ändert Kurzbefehle"
+
+[cmd."command.hotkeys.pause"]
+title = "Kurzbefehle anhalten/fortsetzen"
+desc = "Stoppt die Kurzbefehle von X vorübergehend"
+
+[cmd."command.palette.toggle"]
+title = "Befehlspalette"
+desc = "Kleine Palette, die nur Befehle durchsucht"
+
+[cmd."command.panel.toggle"]
+title = "X-Panel ein-/ausblenden"
+desc = "Häufig genutzte Funktionen als Kacheln"
+
+[cmd."command.radial.show"]
+title = "Radialmenü anzeigen"
+desc = "Wähle einen Befehl mit der Maus"
+
+[cmd."command.macro.run"]
+title = "Makro ausführen"
+desc = "Führt mehrere Befehle nacheinander aus"
+
+[cmd."command.script.reload"]
+title = "Skriptbefehle neu laden"
+desc = "Liest den Skriptordner neu ein"
+
+[cmd."settings.window.open"]
+title = "Einstellungen öffnen"
+desc = "Öffnet das Einstellungsfenster von X"
+
+[cmd."settings.onboarding.start"]
+title = "Erste Schritte"
+desc = "Startet die Ersteinrichtung erneut"
+
+[cmd."settings.permissions.show"]
+title = "Berechtigungen prüfen"
+desc = "Prüft und erteilt die nötigen macOS-Berechtigungen"
+
+[cmd."settings.module.enable"]
+title = "Modul einschalten"
+desc = "Schaltet ein Funktionsmodul ein"
+
+[cmd."settings.module.disable"]
+title = "Modul ausschalten"
+desc = "Schaltet ein Modul aus und setzt geänderte Systemeinstellungen zurück"
+
+[cmd."settings.config.reveal"]
+title = "Konfigurationsdatei anzeigen"
+desc = "Zeigt config.toml im Finder"
+
+[cmd."settings.config.edit"]
+title = "Konfigurationsdatei bearbeiten"
+desc = "Öffnet die Konfigurationsdatei"
+
+[cmd."settings.config.reload"]
+title = "Einstellungen neu laden"
+desc = "Liest die Konfigurationsdateien neu ein"
+
+[cmd."settings.config.set"]
+title = "Einstellung sichern"
+desc = "Schreibt einen Wert in die Konfigurationsdatei"
+
+[cmd."settings.config.reset"]
+title = "Einstellungen zurücksetzen"
+desc = "Setzt Einstellungen auf Standard zurück"
+
+[cmd."settings.diagnostics.export"]
+title = "Diagnosedatei erstellen"
+desc = "Erstellt eine Diagnosedatei zur Fehlersuche (ohne persönliche Daten)"
+
+[cmd."settings.safe-mode.enter"]
+title = "Im sicheren Modus neu starten"
+desc = "Startet nur mit Systemmodulen neu"
+
+[cmd."settings.safe-mode.exit"]
+title = "Normal starten"
+desc = "Verlässt den sicheren Modus und startet neu"
+
+[cmd."settings.app.restart"]
+title = "X neu starten"
+desc = "X neu starten"
+
+[cmd."settings.app.quit"]
+title = "X beenden"
+desc = "X beenden"
+
+[cmd."settings.update.check"]
+title = "Nach Updates suchen"
+desc = "Prüft, ob eine neue Version verfügbar ist"
+
+[cmd."settings.license.activate"]
+title = "Lizenz aktivieren"
+desc = "Gib einen Pro-Lizenzschlüssel ein"
+
+[arg]
+value = "Wert"
+command = "Befehl"
+duration = "Dauer"
+tile = "Kachel"
+menu = "Menü"
+path = "Pfad"
+step = "Schritt"
+permission = "Berechtigung"
+module = "Modul"
+key = "Schlüssel"
+section = "Abschnitt"
+
+[command]
+not_in_this_version = "In dieser Version noch nicht verfügbar"
+
+[command.history]
+nothing_to_undo = "Nichts zu widerrufen"
+undone = "Widerrufen"
+undo_action = "Rückgängig"
+
+[command.hotkeys]
+paused = "Kurzbefehle angehalten"
+resumed = "Kurzbefehle fortgesetzt"
+
+[command.confirm]
+action = "Ausführen"
+url = "Ein Link aus {source} möchte „{command}“ ausführen"
+
+[command.trust]
+always = "Immer erlauben"
+allow = "Erlauben"
+granted = "Erlaubt. Führe den Befehl erneut aus"
+cli = "Die Befehlszeile möchte „{command}“ ausführen"
+section = "Im Voraus erlaubt"
+
+[command.trust.kind]
+url = "Link: {source}"
+cli = "Befehlszeile"
+rule = "Regel: {source}"
+script = "Skript"
+
+[command.macro]
+unknown = "Es gibt kein Makro mit diesem Namen"
+done = "Makro beendet"
+partial = "{failed} von {total} Schritten fehlgeschlagen"
+step_failed = "Bei Schritt {step} gestoppt: {reason}"
+
+[command.user]
+nested = "{command} kann nicht in Makros oder Voreinstellungen verwendet werden"
+unknown_target = "commands.toml: unbekannter Befehl ({command})"
+bad_arg = "commands.toml: Argument {arg} von {command} ist ungültig"
+bad_name = "commands.toml: Namen enthalten nur Kleinbuchstaben, Ziffern und Bindestriche ({name})"
+duplicate = "commands.toml: doppelter Name ({name})"
+no_steps = "commands.toml: Das Makro hat keine Schritte"
+macro_desc = "Makro mit {count} Schritten"
+
+[error.command]
+extension = "Erweiterungen können diesen Befehl nicht ausführen"
+internal_only = "Dieser Befehl ist nur für interne Zwecke"
+rule_not_allowed = "Erlaube diesen Befehl zuerst für die Regel"
+cli_not_allowed = "Erlaube diesen Befehl zuerst, um ihn über die Befehlszeile auszuführen"
+not_ready = "X ist noch nicht bereit"
+
+[input.bypass]
+hud = "Eingabeumwandlung und Kurzbefehle sind aus"
+resume = "Wieder einschalten"
+badge = "Eingabeumwandlung aus"
+
+[input.tile]
+title = "Eingabeumwandlung"
+
+[power.awake]
+badge = "Wach"
 
 [palette]
 empty = "Keine passenden Befehle"
-
-[palette.hint]
-run = "Ausführen"
 
 [palette.placeholder]
 commands = "Befehle suchen"
@@ -87,82 +224,109 @@ commands = "Befehle suchen"
 [palette.source]
 command = "Befehl"
 
+[palette.hint]
+run = "Ausführen"
+
 [safe_mode]
-title = "X läuft im abgesicherten Modus"
-badge = "Abgesicherter Modus"
 reverted = "Zurückgenommene Systemänderungen"
 suspect = "Verdächtig"
+blamed = "X wurde nach dem Einschalten von „{module}“ erneut beendet, daher ist das Modul jetzt aus"
 enable_all = "Alle wieder einschalten"
 start = "Normal starten"
+title = "X läuft im abgesicherten Modus"
+badge = "Abgesicherter Modus"
+recovered = "Vor dem letzten unerwarteten Beenden geänderte Systemeinstellungen wurden zurückgesetzt"
+
+[safe_mode.reason]
+crashes = "X wurde in fünf Minuten dreimal unerwartet beendet und startete daher im sicheren Modus. Nur Systemmodule sind an."
+requested = "Wie gewünscht im sicheren Modus gestartet. Nur Systemmodule sind an."
 
 [settings]
-open = "Öffnen"
+usage = "{state} · CPU {cpu} ms · {calls} Ausführungen · {wakeups} Aufwachvorgänge"
 
-[settings.badge]
-later = "Bald"
-
-[settings.permission]
-accessibility = "Bedienungshilfen"
-input-monitoring = "Eingabeüberwachung"
-screen-recording = "Bildschirmaufnahme"
-full-disk-access = "Festplattenvollzugriff"
-automation = "Automation"
-notifications = "Mitteilungen"
-granted = "Erlaubt"
-denied = "Nicht erlaubt. Schalte X in den Systemeinstellungen ein"
-not_determined = "Noch nicht angefragt"
-unknown = "Unbekannt"
-
-[settings.permissions]
-allow = "Erlauben"
+[settings.state]
+disabled = "Aus"
+enabled = "Ein (inaktiv)"
+loading = "Wird geladen"
+active = "Läuft"
+throttled = "Stromsparen"
+faulted = "Durch Fehler gestoppt"
 
 [settings.source]
 default = "Standard"
+file = "config.toml"
+os = "config.toml (pro Betriebssystem)"
+local = "local.toml"
 session = "Nur diese Sitzung"
+profile = "Profil"
+profile_named = "Profil „{profile}“ · Grundeinstellung: {value}"
+pinned = "Vorerst geändert (Profil „{profile}“) · Grundeinstellung: {value}"
+keymap = "keymap.toml"
 
 [settings.status]
 available = "Verfügbar"
 permission = "Berechtigung nötig"
 unsupported = "Auf diesem System nicht unterstützt"
 later = "Demnächst"
-blocked = "Nicht verfügbar"
+later_reason = "Dieses Modul kommt in einer späteren Version"
 
-[settings.ui]
-window = "X-Einstellungen"
-search = "Suchen"
-reset = "Auf Standard zurücksetzen"
-modified = "Vom Standard abweichend"
-copy_key = "Einstellungsschlüssel kopieren"
-copy_link = "Link zu dieser Seite kopieren"
-reveal = "In Konfigurationsdatei zeigen"
-local = "Nur auf diesem Gerät"
-base = "Wert in der Hauptkonfiguration"
-reset_section = "Diesen Bereich zurücksetzen"
-shortcut_hint = "Kombination eingeben und Return drücken"
-palette = "Palette"
-settings = "Einstellungen …"
-resume_input = "Eingabeumwandlung fortsetzen"
-quit = "X beenden"
-edit_tiles = "Kacheln bearbeiten"
-done = "Fertig"
-add_tile = "Kachel hinzufügen"
-remove_tile = "Kachel entfernen"
+[settings.badge]
+later = "Bald"
 
-[setup.conflicts]
-title = "Konflikte mit anderen Apps"
+[settings.permissions]
+open = "Berechtigungseinstellungen öffnen"
 
-[setup.done]
-title = "Alles bereit"
-autostart = "X bei der Anmeldung starten"
+[settings.permission]
+accessibility = "Bedienungshilfen"
+input-monitoring = "Eingabeüberwachung"
+location = "Ortung"
+granted = "Erlaubt"
+denied = "Nicht erlaubt. Schalte X in den Systemeinstellungen ein"
+not_determined = "Noch nicht angefragt"
+unknown = "Unbekannt"
 
-[setup.import]
-title = "Aus deinen Apps importieren"
+[settings.module]
+enabled = "{module} eingeschaltet"
+disabled = "{module} ausgeschaltet"
+enable_action = "Einschalten"
 
-[setup.modules]
-title = "Funktionen wählen"
+[settings.config]
+reloaded = "Einstellungen neu geladen ({errors} Fehler)"
+reset_done = "Standardeinstellungen wiederhergestellt"
 
-[setup.permissions]
-title = "Berechtigungen erteilen"
+[settings.diagnostics]
+failed = "Diagnosedatei konnte nicht erstellt werden"
 
-[setup.welcome]
-title = "Willkommen bei X"
+[settings.keymap]
+conflict = "Bereits {command} zugewiesen"
+duplicate = "{chord} ist mehreren Befehlen zugewiesen, daher läuft keiner davon: {commands}"
+unparsable = "Kurzbefehl „{value}“ für {command} ist nicht lesbar"
+reserved = "„{value}“ für {command} ist für die Notfreigabe reserviert"
+emergency = "Notfreigabe: Halte beide Umschalttasten und drücke Esc – schaltet Eingabeumwandlung und Kurzbefehle sofort ab"
+
+[settings.option]
+expo-out = "Schneller Start (expo-out)"
+cubic-out = "Weich (cubic-out)"
+quad-out = "Sanft (quad-out)"
+linear = "Gleichmäßig (linear)"
+none = "Keine"
+horizontal = "Horizontales Scrollen"
+zoom = "Zoom"
+curve = "Eigene Kurve"
+system = "Wie System"
+ko = "한국어"
+en = "English"
+light = "Hell"
+dark = "Dunkel"
+natural = "Natürlich"
+standard = "Standard"
+paste = "Einsetzen"
+copy = "Kopieren"
+keep = "Behalten"
+off = "Aus"
+on = "Ein"
+text = "Zahl"
+bar = "Balken"
+sparkline = "Diagramm"
+separate = "Getrennt"
+combined = "Kombiniert"

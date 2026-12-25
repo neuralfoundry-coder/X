@@ -1,85 +1,222 @@
-# 자주 보는 화면의 문구. 없는 문구는 영어로 보인다 (FR-SET-121, 122).
-
-[command.history]
-undo_action = "復原"
-
-[command.run]
-cancel = "取消"
-
-[module.about]
-title = "關於"
-
-[module.archive]
-title = "封存"
-
-[module.automation]
-title = "自動化"
-
-[module.capture]
-title = "截圖"
-
 [module.command]
 title = "指令"
-
-[module.diagnostics]
-title = "診斷"
-
-[module.extensions]
-title = "擴充功能"
-
-[module.general]
-title = "一般"
-
-[module.input]
-title = "輸入"
-
-[module.keymap]
-title = "快速鍵"
-
-[module.launcher]
-title = "啟動器"
-
-[module.license]
-title = "授權"
-
-[module.menubar]
-title = "選單列"
-
-[module.monitor]
-title = "監視器"
-
-[module.permissions]
-title = "權限"
-
-[module.power]
-title = "電源"
-
-[module.receipt]
-title = "資源使用明細"
 
 [module.settings]
 title = "設定"
 
-[module.storage]
-title = "儲存空間"
+[module.keymap]
+title = "快速鍵"
 
-[module.sync]
-title = "同步與備份"
+[module.permissions]
+title = "權限"
 
-[module.updates]
-title = "更新"
+[module.general]
+title = "一般"
 
-[module.user]
-title = "我的指令"
+[module.menubar]
+title = "選單列"
 
-[module.window]
-title = "視窗管理"
+[module.archive]
+title = "封存"
+
+[module.capture]
+title = "截圖"
+
+[module.automation]
+title = "自動化"
+
+[module.extensions]
+title = "擴充功能"
+
+[cmd."command.history.undo"]
+title = "復原上一個操作"
+desc = "復原最近一次可復原的操作"
+
+[cmd."command.history.repeat"]
+title = "重復上一條指令"
+desc = "再次執行上一條指令"
+
+[cmd."command.history.show"]
+title = "顯示活動"
+desc = "最近執行的指令"
+
+[cmd."command.keymap.show"]
+title = "快速鍵速查表"
+desc = "檢視當前所有快速鍵"
+
+[cmd."command.keymap.edit"]
+title = "編輯快速鍵"
+desc = "更改快速鍵"
+
+[cmd."command.hotkeys.pause"]
+title = "暫停/回復快速鍵"
+desc = "暫時停用 X 的快速鍵"
+
+[cmd."command.palette.toggle"]
+title = "指令面板"
+desc = "只搜尋指令的精簡面板"
+
+[cmd."command.panel.toggle"]
+title = "顯示/隱藏 X 面板"
+desc = "以磚塊顯示常用功能"
+
+[cmd."command.radial.show"]
+title = "顯示環形選單"
+desc = "用滑鼠選擇指令"
+
+[cmd."command.macro.run"]
+title = "執行巨集"
+desc = "按順序執行多條指令"
+
+[cmd."command.script.reload"]
+title = "重新載入指令碼指令"
+desc = "重新讀取指令碼目錄"
+
+[cmd."settings.window.open"]
+title = "開啟設定"
+desc = "開啟 X 設定視窗"
+
+[cmd."settings.onboarding.start"]
+title = "入門"
+desc = "再次執行首次設定"
+
+[cmd."settings.permissions.show"]
+title = "檢查權限"
+desc = "檢視並授予 X 所需的 macOS 權限"
+
+[cmd."settings.module.enable"]
+title = "開啟模塊"
+desc = "開啟功能模塊"
+
+[cmd."settings.module.disable"]
+title = "關閉模塊"
+desc = "關閉功能模塊並還原它更改的系統設定"
+
+[cmd."settings.config.reveal"]
+title = "顯示設定檔"
+desc = "在Finder中顯示 config.toml"
+
+[cmd."settings.config.edit"]
+title = "編輯設定檔"
+desc = "開啟設定檔"
+
+[cmd."settings.config.reload"]
+title = "重新載入設定"
+desc = "重新讀取設定檔"
+
+[cmd."settings.config.set"]
+title = "儲存設定"
+desc = "將值寫入設定檔"
+
+[cmd."settings.config.reset"]
+title = "還原設定"
+desc = "將設定回復為預設值"
+
+[cmd."settings.diagnostics.export"]
+title = "製作診斷檔案"
+desc = "製作用於排查問題的診斷檔案（不含個人資料）"
+
+[cmd."settings.safe-mode.enter"]
+title = "以安全模式重新啟動"
+desc = "僅用系統模塊重新啟動"
+
+[cmd."settings.safe-mode.exit"]
+title = "正常啟動"
+desc = "結束安全模式並重新啟動"
+
+[cmd."settings.app.restart"]
+title = "重新啟動 X"
+desc = "重新啟動 X"
+
+[cmd."settings.app.quit"]
+title = "結束 X"
+desc = "結束 X"
+
+[cmd."settings.update.check"]
+title = "檢查更新"
+desc = "檢查是否有新版本"
+
+[cmd."settings.license.activate"]
+title = "啟用授權"
+desc = "輸入 Pro 授權密鑰"
+
+[arg]
+value = "值"
+command = "指令"
+duration = "時長"
+tile = "磚塊"
+menu = "選單"
+path = "路徑"
+step = "步驟"
+permission = "權限"
+module = "模塊"
+key = "鍵"
+section = "部分"
+
+[command]
+not_in_this_version = "此版本尚無法使用"
+
+[command.history]
+nothing_to_undo = "沒有可復原的操作"
+undone = "已復原"
+undo_action = "復原"
+
+[command.hotkeys]
+paused = "快速鍵已暫停"
+resumed = "快速鍵已回復"
+
+[command.confirm]
+action = "執行"
+url = "來自 {source} 的連結想要執行「{command}」"
+
+[command.trust]
+always = "始終允許"
+allow = "允許"
+granted = "已允許，請再次執行指令"
+cli = "指令行想要執行「{command}」"
+section = "已預先允許"
+
+[command.trust.kind]
+url = "連結：{source}"
+cli = "指令行"
+rule = "規則：{source}"
+script = "指令碼"
+
+[command.macro]
+unknown = "沒有該名稱的巨集"
+done = "巨集已完成"
+partial = "{total} 個步驟中有 {failed} 個失敗"
+step_failed = "在步驟 {step} 停止：{reason}"
+
+[command.user]
+nested = "{command} 不能在巨集或預設組中使用"
+unknown_target = "commands.toml：不明指令（{command}）"
+bad_arg = "commands.toml：{command} 的參數 {arg} 無效"
+bad_name = "commands.toml：名稱只能使用小寫字母、數字和連字元（{name}）"
+duplicate = "commands.toml：名稱重復（{name}）"
+no_steps = "commands.toml：巨集沒有步驟"
+macro_desc = "包含 {count} 個步驟的巨集"
+
+[error.command]
+extension = "擴充功能無法執行此指令"
+internal_only = "此指令僅供內部使用"
+rule_not_allowed = "請先允許規則使用此指令"
+cli_not_allowed = "要從指令行執行，請先允許此指令"
+not_ready = "X 尚未就緒"
+
+[input.bypass]
+hud = "輸入轉換和快速鍵已關閉"
+resume = "重新開啟"
+badge = "輸入轉換已關閉"
+
+[input.tile]
+title = "輸入轉換"
+
+[power.awake]
+badge = "保持喚醒"
 
 [palette]
 empty = "沒有符合的指令"
-
-[palette.hint]
-run = "執行"
 
 [palette.placeholder]
 commands = "搜尋指令"
@@ -87,82 +224,109 @@ commands = "搜尋指令"
 [palette.source]
 command = "指令"
 
+[palette.hint]
+run = "執行"
+
 [safe_mode]
-title = "X 正在安全模式下執行"
-badge = "安全模式"
 reverted = "已復原的系統變更"
 suspect = "可疑"
+blamed = "開啟「{module}」後 X 再次停止，已關閉該模塊"
 enable_all = "全部重新開啟"
 start = "正常啟動"
+title = "X 正在安全模式下執行"
+badge = "安全模式"
+recovered = "已還原上次意外結束前更改的系統設定"
+
+[safe_mode.reason]
+crashes = "X 在五分鐘內意外結束三次，因此以安全模式啟動，僅系統模塊已開啟。"
+requested = "已按要求以安全模式啟動，僅系統模塊已開啟。"
 
 [settings]
-open = "打開"
+usage = "{state} · CPU {cpu} 毫秒 · 執行 {calls} 次 · 喚醒 {wakeups} 次"
 
-[settings.badge]
-later = "即將"
-
-[settings.permission]
-accessibility = "輔助使用"
-input-monitoring = "輸入監控"
-screen-recording = "螢幕錄製"
-full-disk-access = "完全取用磁碟"
-automation = "自動化"
-notifications = "通知"
-granted = "已允許"
-denied = "未允許。請在系統設定中開啟 X"
-not_determined = "尚未要求"
-unknown = "不明"
-
-[settings.permissions]
-allow = "允許"
+[settings.state]
+disabled = "關"
+enabled = "已開啟（空閒）"
+loading = "正在載入"
+active = "正在執行"
+throttled = "省電"
+faulted = "因錯誤停止"
 
 [settings.source]
 default = "預設"
+file = "config.toml"
+os = "config.toml（按作業系統）"
+local = "local.toml"
 session = "僅限此工作階段"
+profile = "設定方案"
+profile_named = "設定方案「{profile}」 · 基本設定：{value}"
+pinned = "暫時更改（設定方案「{profile}」） · 基本設定：{value}"
+keymap = "keymap.toml"
 
 [settings.status]
 available = "可用"
 permission = "需要權限"
 unsupported = "此系統不支援"
 later = "即將推出"
-blocked = "無法使用"
+later_reason = "此模塊將在後續版本中推出"
 
-[settings.ui]
-window = "X 設定"
-search = "搜尋"
-reset = "回復預設值"
-modified = "已變更預設值"
-copy_key = "拷貝設定鍵"
-copy_link = "拷貝此頁面的連結"
-reveal = "在設定檔中顯示"
-local = "僅用於此裝置"
-base = "主要設定檔中的值"
-reset_section = "將此區段回復預設值"
-shortcut_hint = "輸入組合鍵並按 Return"
-palette = "指令面板"
-settings = "設定…"
-resume_input = "繼續輸入轉換"
-quit = "結束 X"
-edit_tiles = "編輯磚塊"
-done = "完成"
-add_tile = "加入磚塊"
-remove_tile = "移除磚塊"
+[settings.badge]
+later = "即將"
 
-[setup.conflicts]
-title = "與其他 App 的衝突"
+[settings.permissions]
+open = "開啟權限設定"
 
-[setup.done]
-title = "一切就緒"
-autostart = "登入時啟動 X"
+[settings.permission]
+accessibility = "輔助使用"
+input-monitoring = "輸入監控"
+location = "定位"
+granted = "已允許"
+denied = "未允許。請在系統設定中開啟 X"
+not_determined = "尚未要求"
+unknown = "不明"
 
-[setup.import]
-title = "從現有 App 匯入"
+[settings.module]
+enabled = "已開啟{module}"
+disabled = "已關閉{module}"
+enable_action = "開啟"
 
-[setup.modules]
-title = "選擇功能"
+[settings.config]
+reloaded = "已重新載入設定（{errors} 個錯誤）"
+reset_done = "已回復預設設定"
 
-[setup.permissions]
-title = "允許權限"
+[settings.diagnostics]
+failed = "無法製作診斷檔案"
 
-[setup.welcome]
-title = "歡迎使用 X"
+[settings.keymap]
+conflict = "已分配給 {command}"
+duplicate = "{chord} 分配給了多條指令，因此都不會執行：{commands}"
+unparsable = "無法讀取 {command} 的快速鍵「{value}」"
+reserved = "{command} 的「{value}」保留用於緊急解除"
+emergency = "緊急解除：按住兩個 Shift 鍵並按 Esc，可立即關閉所有輸入轉換和快速鍵"
+
+[settings.option]
+expo-out = "快速起步（expo-out）"
+cubic-out = "平滑（cubic-out）"
+quad-out = "柔和（quad-out）"
+linear = "勻速（linear）"
+none = "無"
+horizontal = "水平捲動"
+zoom = "縮放"
+curve = "自訂曲線"
+system = "跟隨系統"
+ko = "한국어"
+en = "English"
+light = "淺色"
+dark = "深色"
+natural = "自然"
+standard = "標準"
+paste = "貼上"
+copy = "拷貝"
+keep = "保留"
+off = "關"
+on = "開"
+text = "數字"
+bar = "條形"
+sparkline = "圖表"
+separate = "分開"
+combined = "合併"

@@ -1,0 +1,223 @@
+[module.power]
+title = "Energie"
+
+[power]
+reason = "{product} hält wach – {detail}"
+pro_only = "Erfordert Pro"
+
+[power.desc]
+app = "solange {apps} läuft"
+until = "bis {time}"
+charging = "beim Laden"
+rule = "Regel {rule}"
+indefinite = "unbegrenzt"
+
+[power.left]
+hm = "noch {h} Std. {m} Min."
+h = "noch {h} Std."
+m = "noch {m} Min."
+
+[power.dur]
+hm = "{h} Std. {m} Min."
+h = "{h} Std."
+m = "{m} Min."
+
+[power.ended]
+expired = "Wachhalten zur eingestellten Zeit beendet"
+apps_quit = "Wachhalten beendet, weil die Apps beendet wurden"
+unplugged = "Wachhalten beendet, weil das Netzteil getrennt wurde"
+on_battery = "Wachhalten beendet, weil der Mac auf Batterie wechselte"
+battery_low = "Wachhalten beendet, weil die Batterie auf {percent} % fiel"
+lid_closed = "Wachhalten beendet, weil der Deckel geschlossen wurde"
+
+[power.awake]
+refused = "Das System hat die Wachhalteanfrage nicht angenommen"
+held = "Ausgesetzt: Batterie schwach"
+off_state = "Aus"
+on = "Wachhalten ein · {detail}"
+on_note = "Wachhalten ein · {detail} ({note})"
+off = "Wachhalten aus"
+extended = "Wachhalten · {detail}"
+no_session = "Es läuft kein Wachhalten"
+extend_indefinite = "Eine unbegrenzte Sitzung lässt sich nicht verkürzen"
+negative_duration = "Die Dauer muss größer als null sein"
+app_not_running = "{apps} läuft nicht, daher startete das Wachhalten nicht"
+not_charging = "Kein Netzteil verbunden, daher startete die Ladesitzung nicht"
+closed_lid_unavailable = "Der Modus bei geschlossenem Deckel braucht das Hilfsprogramm und wurde nicht angewendet"
+closed_lid_not_allowed = "Der Modus bei geschlossenem Deckel muss in den Einstellungen erlaubt sein und wurde nicht angewendet"
+on_state = "Ein"
+
+[power.tile]
+awake = "Wachhalten"
+battery = "Batterie"
+
+[power.status]
+tooltip = "Wachhalten · {detail}"
+
+[power.undo]
+start = "Start des Wachhaltens widerrufen"
+extend = "Verlängerung des Wachhaltens widerrufen"
+limit = "Ladelimit widerrufen"
+top_up = "Vollladen widerrufen"
+
+[power.battery]
+none = "Dieses Gerät hat keine Batterie"
+
+[power.battery.summary]
+charging = "Batterie {percent} % · lädt"
+full = "Batterie {percent} % · voll"
+ac = "Batterie {percent} % · am Netzteil"
+discharging = "Batterie {percent} % · Batteriebetrieb"
+unknown = "Batterie {percent} %"
+holding = "Batterie {percent} % · wird am Limit {limit} % gehalten"
+
+[power.cond]
+battery = "endet unter {percent} % Batterie"
+
+[power.sheet]
+battery = "Batterie"
+
+[power.section]
+now = "Jetzt"
+health = "Zustand"
+charge = "Wird geladen"
+sessions = "Aktiv"
+options = "Optionen für diese Sitzung"
+
+[power.row]
+source = "Stromquelle"
+source_ac = "Netzteil"
+source_battery = "Batterie"
+time_left = "Verbleibende Zeit"
+time_to_limit = "Zeit bis zum Limit"
+power = "Batterieleistung"
+adapter = "Netzteilleistung"
+temperature = "Temperatur"
+health = "Maximale Kapazität"
+cycles = "Ladezyklen"
+condition = "Zustand"
+limit_now = "Aktuelles Limit"
+limit = "Standardlimit"
+schedule = "Geplantes Vollladen"
+heat = "Hitzeschutz"
+tools = "Andere Ladetools"
+
+[power.condition]
+normal = "Normal"
+service = "Wartung empfohlen"
+
+[power.health]
+pro = "Zustandsverlauf und Diagramm erfordern Pro"
+collecting = "Der Zustand wird einmal täglich erfasst. Das Diagramm erscheint nach zwei Tagen"
+
+[power.source]
+base = "Standardeinstellung"
+heat = "Hitzeschutz"
+top_up = "Jetzt voll laden"
+schedule = "Geplantes Vollladen"
+
+[power.action]
+more = "Mehr"
+start = "Starten"
+resume = "Limit anwenden"
+restore = "Systemstandard wiederherstellen"
+consent = "Unter 80 % erlauben"
+os_settings = "Batterieeinstellungen des Systems"
+
+[power.charge]
+disabled = "Ladeverwaltung ist aus, daher wird nichts geändert"
+enable_howto = "Schalte die Ladeverwaltung in den Energie-Einstellungen ein, um ein Limit zu setzen"
+unavailable = "Das Ladelimit kann nicht geändert werden"
+upgrade = "Erfordert System {min} oder neuer"
+no_discharge = "Entladen und Kalibrieren werden auf diesem System nicht unterstützt"
+no_full = "Ein Limit von 100 % ist hier nicht verfügbar, daher wurde das Vollladen nicht gestartet"
+no_way_back = "Nicht geändert, weil das ursprüngliche Limit von {limit} % später nicht wiederherstellbar wäre"
+no_ledger = "Nicht geändert, weil der Originalwert nicht gespeichert werden konnte"
+ignored = "Das System hat den Wert nicht angenommen"
+not_applied = "Ladelimit nicht angewendet. Aktuelle Systemeinstellung: {actual}"
+failed_title = "Ladelimit nicht angewendet"
+restore_failed = "Ursprüngliches Ladelimit konnte nicht wiederhergestellt werden"
+restored = "Ladelimit auf {limit} % zurückgesetzt"
+untouched = "Es war keine Ladeeinstellung geändert"
+released = "Beim Systemstandard belassen"
+set = "Ladelimit {limit} %"
+set_above = "Ladelimit {limit} % · darüber, lädt erst nach dem Entladen wieder"
+above = "Über dem Limit – lädt erst nach dem Entladen wieder"
+snapped = "Ladelimit {limit} % · dieses Gerät unterstützt nur {list} %"
+top_up_on = "Lädt auf 100 %. Danach wieder {limit} %"
+already_full = "Bereits bei 100 %"
+not_plugged = "Das Netzteil ist nicht verbunden"
+back_at = "bis {time} wieder {limit} %"
+next = "Start {start} · 100 % bis {target}"
+heat_limit = "Unter 80 % lässt sich das Laden nicht stoppen"
+heat_no_sensor = "Dieses Gerät meldet keine Batterietemperatur"
+overshoot = "Lädt über das Limit hinaus"
+overshoot_title = "Lädt über das Limit hinaus"
+overshoot_body = "Batterie {percent} %, Limit {limit} %. Ursache kann ein anderes Ladetool, ein regelmäßiges Vollladen des Systems oder eine fehlgeschlagene Änderung sein"
+adopted_title = "Ladelimit anderswo geändert"
+adopted_body = "{limit} % ist jetzt das Standardlimit"
+conflict_title = "Konflikt bei der Ladeeinstellung"
+conflict_body = "Etwas anderes ändert das Limit ständig, daher wendet {product} es nicht mehr an. Derzeit {limit} %"
+conflict = "Konflikt – ein anderes Tool ändert das Limit, daher wird es nicht mehr angewendet"
+tool_body = "{tools} läuft. Zwei Tools, die das Limit ändern, überschreiben sich gegenseitig"
+tools_hint = "Verwende nur eines davon"
+consent_text = "Limits unter 80 % nutzen evtl. eine von Hersteller oder System nicht offiziell unterstützte Methode. Sie kann nach einem Systemupdate ohne Warnung ausfallen; das Limit steigt dann wieder auf 80 % oder mehr. Regelmäßiges Vollladen durch das System bleibt bestehen"
+
+[arg]
+duration = "Dauer"
+until = "Bis"
+while-app = "Solange App läuft"
+while-charging = "Beim Laden"
+awake-display = "Bildschirm eingeschaltet lassen"
+closed-lid = "Modus bei geschlossenem Deckel"
+min-battery = "Mindestladung"
+limit = "Limit"
+discharge_to = "Zielladung"
+
+[cmd."power.awake.toggle"]
+title = "Wachhalten umschalten"
+desc = "Schaltet das Wachhalten ein oder aus"
+
+[cmd."power.awake.start"]
+title = "Wachhalten starten"
+desc = "Hält für eine Dauer, bis zu einer Uhrzeit, solange eine App läuft oder beim Laden wach"
+
+[cmd."power.awake.stop"]
+title = "Wachhalten beenden"
+desc = "Beendet alle Wachhalteanfragen"
+
+[cmd."power.awake.extend"]
+title = "Wachhalten verlängern"
+desc = "Verlängert oder verkürzt die aktuelle Sitzung"
+
+[cmd."power.charge.set-limit"]
+title = "Ladelimit festlegen"
+desc = "Legt das Ladelimit der Batterie fest"
+
+[cmd."power.charge.top-up"]
+title = "Jetzt voll laden"
+desc = "Hebt das Limit vorübergehend auf 100 % an"
+
+[cmd."power.charge.resume-limit"]
+title = "Ladelimit wieder anwenden"
+desc = "Bricht das Vollladen ab und kehrt zum Limit zurück"
+
+[cmd."power.charge.restore-default"]
+title = "Ladestandard wiederherstellen"
+desc = "Setzt Ladeeinstellungen auf den Systemstandard zurück"
+
+[cmd."power.charge.discharge"]
+title = "Entladen bis"
+desc = "Nutzt die Batterie am Netz bis zu einem Stand"
+
+[cmd."power.charge.calibrate"]
+title = "Batterie kalibrieren"
+desc = "Startet die Schritte zur Batteriekalibrierung"
+
+[cmd."power.view.intent"]
+title = "Aktion der Energieansicht"
+desc = "Nimmt Aktionen aus den Energieansichten entgegen"
+
+[cmd."power.battery.show"]
+title = "Batterieinfos anzeigen"
+desc = "Zeigt Ladestand, Ladestatus und Zustand"

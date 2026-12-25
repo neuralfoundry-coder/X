@@ -8,7 +8,7 @@ use core_foundation::dictionary::CFDictionary;
 use core_foundation::string::CFString;
 use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaType, AVMediaTypeAudio, AVMediaTypeVideo};
 use x_pal::app_control::AppControl;
-use x_pal::{MediaKind, Permission, PalError, PalResult, PermissionState, Permissions};
+use x_pal::{MediaKind, PalError, PalResult, Permission, PermissionState, Permissions};
 
 use crate::ffi::*;
 
@@ -67,8 +67,7 @@ impl TargetCheck {
         // SAFETY: kAXTrustedCheckOptionPrompt는 프레임워크가 제공하는 상수 CFString이다.
         let ask = unsafe { CFString::wrap_under_get_rule(kAXTrustedCheckOptionPrompt) };
         let value = if prompt { CFBoolean::true_value() } else { CFBoolean::false_value() };
-        let opts =
-            CFDictionary::from_CFType_pairs(&[(ask, value.as_CFType()), (self.key.clone(), target.as_CFType())]);
+        let opts = CFDictionary::from_CFType_pairs(&[(ask, value.as_CFType()), (self.key.clone(), target.as_CFType())]);
         // SAFETY: 유효한 옵션 사전.
         unsafe { AXIsProcessTrustedWithOptions(opts.as_concrete_TypeRef()) != 0 }
     }
@@ -90,7 +89,6 @@ pub fn request_app_control(app: &str, os: Option<&str>) -> PalResult<()> {
     check.trusted(&CFString::new(app), true);
     Ok(())
 }
-
 
 fn media_type(kind: MediaKind) -> Option<&'static AVMediaType> {
     // SAFETY: 프레임워크가 제공하는 상수.
@@ -187,7 +185,9 @@ mod tests {
     /// FR-SET-034: 27.3 미만에서는 묻지 않고 `Unsupported`다. 읽기만 한다.
     #[test]
     fn fr_set_034_target_check_needs_27_3() {
-        for (v, want) in [("26.5", false), ("27.2.1", false), ("27.3", true), ("27.10", true), ("28.0", true), ("", false)] {
+        for (v, want) in
+            [("26.5", false), ("27.2.1", false), ("27.3", true), ("27.10", true), ("28.0", true), ("", false)]
+        {
             assert_eq!(at_least_27_3(v), want, "{v}");
         }
         for os in [None, Some("27.2.1")] {

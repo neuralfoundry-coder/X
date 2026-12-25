@@ -1,0 +1,275 @@
+[menubar.state]
+active = "Aktiv"
+limited = "Eingeschränkt"
+unverified = "Nicht geprüft"
+paused = "Angehalten"
+off = "Aus"
+
+[menubar.detail]
+active = "Objekte anderer Apps werden verwaltet"
+limited = "Auf diesem System sind nur einige Funktionen verfügbar"
+unverified = "Auf dieser Systemversion noch nicht geprüft"
+
+[menubar.paused]
+user = "Alle Objekte werden angezeigt"
+failed = "Das Ergebnis war unerwartet, daher wurden Änderungen zurückgenommen. Alle Objekte werden angezeigt"
+crash = "X wurde beim letzten Anwenden von Änderungen beendet. Alle Objekte werden angezeigt"
+
+[menubar.off]
+disabled = "Verwaltung von Objekten anderer Apps ist aus"
+consent = "Lies die Erklärung, bevor du dies einschaltest"
+read_failed = "Menüleistenobjekte konnten nicht gelesen werden"
+
+[menubar.error]
+button = "Diese Klickart wird nicht unterstützt"
+duration = "Die Dauer muss größer als null sein"
+gone = "Dieses Objekt ist nicht mehr in der Menüleiste"
+item_format = "Ein Objekt hat die Form „app#item“"
+locked = "Dieses Objekt ist vom System fest vorgegeben"
+section = "Unbekannter Bereich"
+simple_mode = "„Immer ausgeblendet“ gibt es nur im Bereichsmodus"
+
+[menubar.hud]
+applied = "Bereiche erneut angewendet"
+shown_all = "Alle Objekte werden angezeigt. Bis zum erneuten Anwenden wird nichts ausgeblendet"
+clipped = "Einige Menüleistenobjekte passen nicht. Du findest sie in der Zusatzleiste"
+divider = "Das Trennsymbol wurde wieder hinzugefügt. Schalte es in den Einstellungen aus"
+restore_failed = "Nicht alle Menüleistenobjekte wiederhergestellt. Melde dich ab und wieder an"
+verify_failed = "Menüleistenänderungen wirkten nicht wie erwartet und wurden zurückgenommen und angehalten"
+spacing = "Der Objektabstand wirkt evtl. erst nach erneutem Anmelden"
+spacing_failed = "Objektabstand konnte nicht geändert werden"
+
+[menubar.action]
+bar = "Zusatzleiste öffnen"
+resume = "Erneut anwenden"
+edit = "Bereiche bearbeiten"
+os_settings = "Systemeinstellungen öffnen"
+
+[menubar.zone]
+shown = "Sichtbar"
+hidden = "Ausgeblendet"
+always-hidden = "Immer ausgeblendet"
+
+[menubar.item]
+unknown = "Unbekanntes Objekt"
+
+[menubar.bar]
+empty = "Keine ausgeblendeten Objekte"
+
+[menubar.tile]
+hidden = "{count} ausgeblendet"
+
+[menubar.search]
+placeholder = "Menüleistenobjekte suchen"
+empty = "Keine passenden Objekte"
+hint = "↵ Klick   ⌘↵ Rechtsklick   ⌥↵ Wahl-Klick"
+
+[menubar.preset]
+title = "Menüleistenobjekt: {app}"
+
+[menubar.undo]
+section = "Objektbereich festlegen"
+
+[menubar.editor]
+title = "Menüleistenbereiche bearbeiten"
+empty = "Keine Objekte"
+shortcut = "Kurzbefehl"
+locked = "Vom System festgelegt"
+unstable = "Diese App liefert keine Kennung, daher zählt die Reihenfolge. Ändert sie sich, können Bereiche vertauscht werden"
+note_drag = "Ziehe Objekte, um Bereich und Reihenfolge zu ändern"
+note_cmd_drag = "Bewege Objekte in der Menüleiste mit ⌘-Ziehen"
+note_read_only = "Auf diesem System lassen sich Objekte nicht ausblenden oder bewegen. Suche, Klick und Kurzbefehle funktionieren"
+
+[menubar.consent]
+decline = "Nicht einschalten"
+private_api = "Hierbei wird eine von Apple nicht unterstützte Methode genutzt. Sie kann nach einem Systemupdate ausfallen"
+other_manager = "Eine andere Menüleistenverwaltung läuft. Beide zusammen können Objekte gegenseitig ausblenden"
+
+[menubar.consent.manage]
+title = "Menüleistenobjekte anderer Apps verwalten?"
+body = "X liest Namen und Positionen der Menüleistenobjekte anderer Apps. Diese Daten verlassen dein Gerät nie"
+os_first = "Um ein Objekt ganz zu entfernen, ist die Systemeinstellung sicherer"
+accept = "Einschalten"
+
+[menubar.consent.unverified]
+title = "Für eine nicht geprüfte Systemversion einschalten?"
+body = "Dieser System-Build wurde nicht getestet. Objekte können falsch erscheinen oder verschwinden. Führe dann „Alle Objekte anzeigen“ aus"
+accept = "Trotzdem einschalten"
+
+[menubar.template]
+battery-low = "Nur anzeigen, wenn die Batterie bei höchstens {percent} % ist"
+app-running = "Nur anzeigen, während eine App läuft"
+external-display = "Mit externem Bildschirm alles anzeigen"
+
+[menubar.own]
+icon_hidden = "Das X-Symbol ist in der Menüleiste ausgeblendet. Erlaube es in den Systemeinstellungen. Das X-Panel öffnest du weiterhin über die Palette"
+
+[menubar.os]
+title = "Was das System bereits kann"
+macos = "Unter Systemeinstellungen > Menüleiste lassen sich Objekte pro App ausschalten, und macOS 27 sammelt überzählige Objekte unter der Taste «. X ergänzt die Auswahl der auszublendenden Objekte, eine Zusatzleiste und die Suche"
+windows = "Windows sammelt Symbole im Überlauffenster. X ergänzt die Auswahl, was ausgeblendet wird"
+linux = "Deine Desktop-Umgebung verwaltet den Tray. Ändere ihn in den Desktop-Einstellungen"
+
+[menubar.pointer]
+title = "Stellvertretender Klick"
+body = "Auf diesem System bewegt sich der Zeiger kurz (Rechtsklick und ⌥-Klick)"
+
+[menubar.data]
+heading = "Daten, die dieses Modul liest (verlassen dein Gerät nie)"
+
+[menubar.data.identity]
+what = "App, Position und Größe des Objekts"
+why = "Bereiche zuweisen und Ergebnisse prüfen. Berechtigung „Bedienungshilfen“"
+kept = "Nur die App-Kennung, in der Konfigurationsdatei"
+
+[menubar.data.title]
+what = "Objekttitel"
+why = "Suche und Editoranzeige. Berechtigung „Bedienungshilfen“"
+kept = "Speicher"
+
+[menubar.data.image]
+what = "Objektbilder"
+why = "Bilder in Zusatzleiste und Editor. Berechtigung „Bildschirmaufnahme“"
+kept = "Speicher"
+
+[menubar.data.pointer]
+what = "Zeigerbewegungen und Klicks auf der Menüleiste"
+why = "Ausgeblendete Objekte einblenden"
+kept = "Nicht gespeichert"
+
+[settings.preset]
+failed = "Voreinstellung konnte nicht gesichert werden"
+bad_chord = "Dieser Kurzbefehl ist nicht verwendbar"
+
+[settings.section.menubar]
+own = "X-Objekte"
+reveal = "Objekte anderer Apps · Einblenden"
+bar = "Objekte anderer Apps · Zusatzleiste"
+appearance = "Erscheinungsbild"
+"appearance.border" = "Erscheinungsbild · Rahmen"
+others = "Objekte anderer Apps"
+
+[settings.key.menubar]
+manage_others = "Objekte anderer Apps verwalten"
+mode = "Modus"
+new_item_section = "Neue Objekte"
+allow_unverified_os = "Auf nicht geprüften Systemversionen verwenden"
+pin_order = "Gesicherte Reihenfolge beibehalten"
+
+[settings.key.menubar.own]
+collapsed = "Widgets einklappen"
+icon = "X-Symbol"
+order = "Widget-Reihenfolge"
+
+[settings.key.menubar.reveal]
+on_click = "Bei Klick auf freie Fläche einblenden"
+on_hover = "Beim Überfahren einblenden"
+hover_delay_ms = "Verzögerung beim Überfahren (ms)"
+on_scroll = "Beim Scrollen einblenden"
+rehide_after = "Wieder ausblenden nach"
+rehide_on_app_switch = "Beim App-Wechsel wieder ausblenden"
+always_hidden_modifier = "Taste zum Einblenden von „Immer ausgeblendet“"
+
+[settings.key.menubar.bar]
+use = "Zusatzleiste verwenden"
+show_images = "Objektbilder anzeigen"
+
+[settings.key.menubar.appearance]
+enabled = "Menüleiste gestalten"
+tint = "Farbe"
+opacity = "Deckkraft"
+shape = "Form"
+shadow = "Schatten"
+item_spacing = "Objektabstand"
+
+[settings.key.menubar.appearance.border]
+color = "Rahmenfarbe"
+width = "Rahmenstärke"
+
+[settings.desc.menubar.bar]
+show_images = "Fragt beim Einschalten nach der Berechtigung „Bildschirmaufnahme“"
+
+[arg]
+value = "Wert"
+name = "Name"
+title = "Titel"
+args = "Argumente"
+chord = "Kurzbefehl"
+item = "Objekt"
+button = "Klick"
+query = "Suchtext"
+
+[cmd."menubar.hidden.toggle"]
+title = "Ausgeblendete Objekte ein-/ausblenden"
+desc = "Blendet verborgene Menüleistenobjekte ein oder wieder aus"
+
+[cmd."menubar.hidden.show"]
+title = "Ausgeblendete Objekte anzeigen"
+desc = "Blendet verborgene Menüleistenobjekte ein"
+
+[cmd."menubar.hidden.hide"]
+title = "Objekte wieder ausblenden"
+desc = "Blendet eingeblendete Menüleistenobjekte wieder aus"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "Bereich „Immer ausgeblendet“ ein-/ausblenden"
+desc = "Blendet den Bereich „Immer ausgeblendet“ ein oder aus"
+
+[cmd."menubar.bar.toggle"]
+title = "Zusatzleiste öffnen/schließen"
+desc = "Zeigt ausgeblendete oder abgeschnittene Objekte unter der Menüleiste"
+
+[cmd."menubar.items.search"]
+title = "Menüleistenobjekte suchen"
+desc = "Findet ein Menüleistenobjekt nach Name oder App und klickt darauf"
+
+[cmd."menubar.item.activate"]
+title = "Menüleistenobjekt anklicken"
+desc = "Klickt für dich auf ein Menüleistenobjekt"
+
+[cmd."menubar.item.set-section"]
+title = "Objektbereich festlegen"
+desc = "Ordnet ein Objekt „Sichtbar“, „Ausgeblendet“ oder „Immer ausgeblendet“ zu"
+
+[cmd."menubar.item.show"]
+title = "Objekt vorübergehend anzeigen"
+desc = "Zeigt ein Objekt, ohne seinen Bereich zu ändern"
+
+[cmd."menubar.item.hide"]
+title = "Objekt vorübergehend ausblenden"
+desc = "Blendet ein Objekt aus, ohne seinen Bereich zu ändern"
+
+[cmd."menubar.item.reset"]
+title = "Vorübergehendes Ein-/Ausblenden aufheben"
+desc = "Setzt Objekte in ihren zugewiesenen Bereich zurück"
+
+[cmd."menubar.items.show-all"]
+title = "Alle Objekte anzeigen (Notfall)"
+desc = "Zeigt alle Objekte und beendet das Ausblenden"
+
+[cmd."menubar.items.apply"]
+title = "Bereiche erneut anwenden"
+desc = "Setzt die angehaltene Menüleistenverwaltung fort"
+
+[cmd."menubar.layout.edit"]
+title = "Bereichseditor öffnen"
+desc = "Bearbeitet Bereiche und Kurzbefehle für Menüleistenobjekte"
+
+[cmd."menubar.appearance.toggle"]
+title = "Menüleistengestaltung ein-/ausschalten"
+desc = "Schaltet Färbung und Form der Menüleiste ein oder aus"
+
+[cmd."menubar.widgets.toggle"]
+title = "X-Widgets ein-/ausklappen"
+desc = "Klappt weitere Widgets auf das X-Symbol ein oder klappt sie aus"
+
+[cmd."menubar.system.open-settings"]
+title = "Menüleisteneinstellungen des Systems öffnen"
+desc = "Öffnet die Systemeinstellungen für Menüleiste oder Tray"
+
+[cmd."settings.preset.bind"]
+title = "Kurzbefehl für Voreinstellung zuweisen"
+desc = "Wird von Modulen zum Erstellen von Voreinstellungen genutzt"
+
+[error.command]
+internal_only = "Dieser Befehl ist nur für interne Zwecke"

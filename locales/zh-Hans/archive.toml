@@ -1,0 +1,337 @@
+[archive]
+default_name = "归档"
+repaired_suffix = "已修复"
+interrupted = "上次的归档任务未完成，其部分输出已移除"
+
+[archive.arg]
+path = "文件"
+password = "密码"
+encoding = "文件名编码"
+conflict = "名称冲突时"
+open = "完成后打开文件夹"
+delete_source = "成功后将原文件移到废纸篓"
+strict = "有任何项目被拒绝则失败"
+dest = "存储到"
+entries = "项目"
+format = "格式"
+preset = "压缩"
+split_mb = "分段"
+each = "分别压缩每个项目"
+id = "任务"
+ext = "扩展"
+
+[archive.button]
+cancel = "取消"
+ok = "好"
+close = "关闭"
+delete = "删除"
+add = "添加"
+pause = "暂停"
+resume = "继续"
+
+[archive.pick]
+folder = "选择解压位置"
+folder_button = "选取"
+files = "选择文件"
+files_button = "选取"
+recent = "最近使用的位置"
+
+[archive.password]
+title = "需要密码"
+message = "请输入“{name}”的密码"
+tried = "已尝试 {n} 个已存储的密码"
+wrong = "密码不正确，请重试"
+save = "存储到钥匙串"
+manage = "已存储的密码"
+manage_message = "用于尝试打开加密归档，最近成功的优先。钥匙串中最多保留 {max} 个。"
+saved = "已存储的密码"
+label = "标签"
+pick_one = "选择要删除的密码"
+full = "列表已满，请删除不再使用的密码"
+empty = "请输入密码"
+save_failed = "无法存储到钥匙串"
+
+[archive.limit]
+title = "此归档解压后大小异常"
+message = "归档大小为 {archive}，但目前已解压 {written}（{ratio} 倍）和 {entries} 个项目，可能是为占满磁盘而制作的。"
+continue = "继续"
+stop = "停止"
+
+[archive.conflict]
+title = "名称已存在"
+message = "“{name}”已存在"
+all = "应用到其余所有项目"
+overwrite = "替换"
+skip = "跳过"
+rename = "保留两者"
+
+[archive.encoding]
+title = "检查文件名编码"
+message = "此归档未注明文件名编码，请选择显示正确的一项。"
+other = "其他编码"
+remember = "为此归档记住"
+extract = "使用此编码解压"
+cp949 = "韩文（CP949）"
+shift-jis = "日文（Shift-JIS）"
+gbk = "简体中文（GBK）"
+big5 = "繁体中文（Big5）"
+cp437 = "西欧 DOS（CP437）"
+utf-8 = "Unicode（UTF-8）"
+
+[archive.create]
+title = "压缩选项"
+message = "压缩“{name}”"
+message_many = "压缩 {n} 个项目"
+start = "压缩"
+choose_dest = "更改位置…"
+again = "确认密码"
+mismatch = "密码不匹配"
+encrypt_names = "同时加密文件名"
+zip_names = "加密 ZIP 中的文件名仍然可见，要隐藏请选择 7z。"
+no_split = "不分卷"
+split_custom = "自定义"
+split_size = "分卷大小（MB）"
+bad_split = "请输入不小于 1 的分卷大小"
+exclude = "要排除的名称（逗号分隔）"
+follow = "存储目标而非符号链接"
+
+[archive.preset]
+store = "无"
+fast = "快速"
+normal = "正常"
+max = "最小"
+
+[archive.jobs]
+title = "归档任务数"
+empty = "没有正在进行的任务"
+
+[archive.job]
+entries = "{n}/{total} 项"
+left = "剩余 {time}"
+seconds = "{n} 秒"
+minutes = "{n} 分钟"
+
+[archive.phase]
+queued = "等待中"
+paused = "已暂停"
+asking = "正在等待你的回答"
+publishing = "正在完成"
+cancelled = "已取消"
+
+[archive.tile]
+drop = "将文件拖到此处"
+jobs = "{n} 个任务"
+
+[archive.done]
+extract = "已将 {n} 个项目解压到“{name}”"
+many = "已解压 {ok} 个归档（{failed} 个失败，{n} 个项目）"
+rejected = "{summary}。{n} 项被拒绝"
+verify = "“{name}”完好（{n} 个项目）"
+damaged = "在“{name}”中发现 {bad} 个损坏的项目"
+create = "已创建“{name}”"
+create_many = "已创建 {ok} 个归档（{failed} 个失败）"
+skipped = "{summary}。跳过了 {n} 个项目"
+
+[archive.hud]
+reveal = "打开文件夹"
+details = "详细信息"
+
+[archive.undo]
+extract = "解压"
+create = "压缩"
+
+[archive.note]
+skipped = "已跳过"
+
+[archive.reason]
+path-traversal = "路径指向目标位置之外"
+link-escape = "链接指向目标位置之外"
+special-file = "设备或特殊文件"
+name-invalid = "名称无效"
+checksum = "已损坏（校验和不匹配）"
+unsupported-method = "不支持的压缩方法"
+unreadable = "无法读取"
+
+[archive.column]
+name = "名称"
+size = "大小"
+packed = "压缩后"
+modified = "修改时间"
+encrypted = "已锁定"
+
+[archive.browser]
+search = "搜索名称"
+status = "{n} 个项目 · {size} · {format}"
+selected = "已选择 {n} 个 · {size}"
+solid = "需先解压前面的数据，约 {n} 秒"
+mismatch = "扩展名与内容不符，已作为 {format} 打开。"
+lost = "已无法读取此归档，请关闭窗口后重新打开。"
+encoding = "文件名编码"
+encoding_auto = "文件名编码（自动检测）"
+extract_selected = "解压所选项目…"
+extract_all = "全部解压"
+
+[archive.preview]
+loading = "正在载入"
+too_large = "过大，无法预览"
+executable = "无法预览程序和脚本"
+none = "此类文件没有预览"
+unreadable = "无法读取内容"
+password = "需要密码"
+truncated = "仅显示开头部分"
+
+[archive.association]
+choose = "选择格式…"
+title = "用 X 打开归档"
+message = "选择双击时用 X 打开的格式。要改回其他应用，请使用访达中的“显示简介”。"
+done = "{n} 种格式现在用 X 打开"
+
+[archive.error]
+not_found = "找不到“{name}”"
+no_access = "无法访问“{name}”，请在系统设置的“隐私”中检查文件夹访问权限"
+no_space = "“{name}”：磁盘已满，已停止并移除部分输出"
+space = "“{name}”需要 {need}，但仅剩 {free} 可用"
+io = "无法读写“{name}”"
+crashed = "处理“{name}”的任务意外退出"
+cannot_open = "无法打开“{name}”，任务多次意外退出"
+stalled = "“{name}”的任务停止响应，已被结束"
+worker = "无法启动归档任务，请重新安装 X"
+sandbox = "无法安全隔离归档任务，因此未启动"
+unsupported = "“{name}”：不支持的格式或方法（{what}）"
+unknown_format = "“{name}”不是已知格式"
+memory = "解压“{name}”需要 {mb} MB 内存，因此未打开"
+strict = "“{name}”：{n} 个项目被拒绝，已全部取消"
+corrupt = "“{name}”已损坏"
+password_required = "“{name}”需要密码"
+wrong_password = "“{name}”的密码错误"
+limit = "“{name}”：解压大小超过上限，已停止"
+empty = "“{name}”中没有可处理的内容"
+missing_part = "“{name}”还需要分卷“{part}”"
+dest = "无法写入“{name}”，请选择其他位置"
+unsafe = "“{name}”的输出未通过安全检查，已移除"
+mark = "“{name}”：无法将文件标记为已下载，因此移除了输出"
+exists = "“{name}”：已存在同名文件"
+format_option = "{format} 不支持密码或分卷"
+relative = "请使用完整路径"
+no_job = "没有此任务"
+
+[cmd."archive.extract.smart"]
+title = "智能解压"
+desc = "解压，有多个项目时创建文件夹"
+
+[cmd."archive.extract.here"]
+title = "解压到此处"
+desc = "直接解压到归档所在的文件夹"
+
+[cmd."archive.extract.to"]
+title = "解压到"
+desc = "解压到你选择的位置"
+
+[cmd."archive.extract.open"]
+title = "解压并打开"
+desc = "解压后打开生成的文件夹"
+
+[cmd."archive.extract.entries"]
+title = "解压所选项目"
+desc = "仅解压所选的项目"
+
+[cmd."archive.browse.open"]
+title = "浏览归档"
+desc = "无需解压即可查看内容"
+
+[cmd."archive.browse.list"]
+title = "列出归档内容"
+desc = "以 JSON 返回归档中的项目"
+
+[cmd."archive.verify.run"]
+title = "测试归档"
+desc = "无需解压即可检查损坏的项目"
+
+[cmd."archive.create.quick"]
+title = "快速压缩"
+desc = "使用默认设置在原文件旁创建归档"
+
+[cmd."archive.create.custom"]
+title = "使用选项压缩"
+desc = "选择格式、密码、分卷和位置"
+
+[cmd."archive.job.show"]
+title = "显示归档任务"
+desc = "查看正在运行和已完成的归档任务"
+
+[cmd."archive.job.pause"]
+title = "暂停/恢复归档任务"
+desc = "暂停或恢复归档任务"
+
+[cmd."archive.job.cancel"]
+title = "取消归档任务"
+desc = "停止任务并移除其部分输出"
+
+[cmd."archive.job.reveal"]
+title = "显示上次归档结果"
+desc = "在文件管理器中显示上次结果"
+
+[cmd."archive.password.manage"]
+title = "管理已存储的归档密码"
+desc = "管理用于加密归档的备选密码"
+
+[cmd."archive.repair.run"]
+title = "修复归档"
+desc = "用完好的项目重建损坏的 ZIP"
+
+[cmd."archive.association.set"]
+title = "用 X 打开归档"
+desc = "选择双击时用 X 打开的格式"
+
+[settings.option]
+smart = "智能解压"
+browse = "浏览"
+here = "解压到此处"
+ask = "询问"
+overwrite = "替换"
+skip = "跳过"
+rename = "添加编号"
+auto = "自动"
+nfc = "NFC（合成）"
+nfd = "NFD（分解）"
+store = "无"
+fast = "快速"
+normal = "正常"
+max = "最小"
+
+[settings.section.archive]
+association = "默认应用"
+extract = "解压"
+"extract.limits" = "归档炸弹限制"
+create = "压缩"
+
+[settings.key.archive]
+open_action = "双击归档时"
+max_parallel_jobs = "同时进行的任务数"
+
+[settings.key.archive.extract]
+conflict = "名称冲突时"
+open_after = "完成后打开文件夹"
+delete_source = "成功后将原文件移到废纸篓"
+normalize = "名称的 Unicode 形式"
+preview_max_mb = "预览大小上限（MB）"
+offer_keychain = "提示将密码存储到钥匙串"
+auto_try_passwords = "自动尝试已存储的密码（Pro）"
+
+[settings.key.archive.extract.limits]
+ratio = "相对归档大小的倍数"
+ratio_min_gb = "超过此大小时检查倍数（GB）"
+size_gb = "解压后大小（GB）"
+entries = "项目数"
+
+[settings.key.archive.create]
+format = "默认格式"
+preset = "默认压缩"
+threads = "线程数（0 为自动）"
+normalize = "名称的 Unicode 形式"
+exclude = "要排除的名称"
+store_compressed = "已压缩的文件按原样存储"
+solid = "固实 7z 归档"
+encrypt_names = "在有密码的 7z 中加密名称"
+split_mb = "分卷大小（MB，0 为不分卷）"
+follow_symlinks = "存储目标而非符号链接"

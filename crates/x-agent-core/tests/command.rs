@@ -643,9 +643,16 @@ async fn fr_cmd_061_tiles_are_declared_in_manifests() {
     r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
     let up = |id: &str, command: &str| json!({"id": id, "subtitle": "s", "state": "on", "command": command});
     let bus = &r.a.manager().env().bus;
-    bus.set("ui.tiles.power", json!([up("power.battery", "settings.uninstall"), up("power.made-up", "")]));
-    settle().await;
-    let vm = r.rec.panel_vm();
+    // 전원 모듈이 막 로드되며 자기 상태를 다시 내면 덮어쓰므로, 우리 값이 보일 때까지 다시 넣는다.
+    let mut vm = r.rec.panel_vm();
+    for _ in 0..20 {
+        bus.set("ui.tiles.power", json!([up("power.battery", "settings.uninstall"), up("power.made-up", "")]));
+        settle().await;
+        vm = r.rec.panel_vm();
+        if vm.tiles.iter().any(|t| t.subtitle == "s") {
+            break;
+        }
+    }
     let b = vm.tiles.iter().find(|t| t.id == "power.battery").unwrap();
     assert_eq!((b.command.as_str(), b.detail, b.subtitle.as_str()), ("power.battery.show", true, "s"));
     assert!(!vm.tiles.iter().any(|t| t.id == "power.made-up"), "선언하지 않은 타일");

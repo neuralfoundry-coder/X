@@ -715,9 +715,10 @@ device = false
 tests = ["fr_win_083_unsupported_environment_disables_placement", "wayland_is_unavailable"]
 
 ["FR-WIN-084"]
-status = "external"
+status = "tested"
 device = false
-note = "macOS 27.3 이상의 앱별 권한 API"
+tests = ["fr_win_084_app_not_allowed_is_blocked_and_reported", "fr_set_034_app_control_states"]
+note = "대상 앱의 거부는 SDK 27.3 헤더에 적힌 kAXErrorAPIDisabled로 판정한다. 가짜 PAL로 시험했고 27.3 실기에서는 확인하지 못했다"
 
 ["FR-WIN-085"]
 status = "n/a"
@@ -3447,14 +3448,16 @@ device = false
 tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-034"]
-status = "missing"
+status = "tested"
 device = false
-note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
+tests = ["fr_set_034_app_control_states", "fr_set_034_target_check_needs_27_3"]
+note = "SDK 27.3 헤더의 공개 API(AXIsProcessTrustedWithOptions의 대상 앱 옵션)로 구현하고 가짜 PAL로 시험했다. 개발 기기가 27.2.1이라 실제 OS의 답은 보지 못했다. API가 '매번 묻기'와 '허용한 앱 없음'을 구분하지 않아 한 문구로 보인다"
 
 ["FR-SET-035"]
-status = "missing"
+status = "tested"
 device = false
-note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
+tests = ["fr_set_034_app_control_states", "fr_set_035_os_answer_wins_over_observation"]
+note = "SDK 27.3 헤더의 공개 API(AXIsProcessTrustedWithOptions의 대상 앱 옵션)로 구현하고 가짜 PAL로 시험했다. 개발 기기가 27.2.1이라 실제 OS의 답과 확인 창은 보지 못했다. API가 허용 여부만 답해, 거부와 아직 묻지 않음은 X의 호출 결과로 나눈다"
 
 ["FR-SET-036"]
 status = "tested"
@@ -3557,10 +3560,10 @@ device = false
 tests = ["fr_set_065_enabled_key_applies_live", "set_preserves_comments_and_is_deterministic", "watch_reloads_and_ignores_own_writes"]
 
 ["FR-SET-066"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_077_local_layer_and_errors", "syntax_error_uses_last_good", "type_and_range_errors_fall_back_to_default"]
-note = "파일·키·이유를 위쪽과 항목에 보이고 값은 기본값으로 동작한다. 편집기에서 해당 줄로 바로 가지는 못하고 파일만 연다"
+tests = ["fr_set_066_error_opens_its_line", "fr_set_066_documented_editors"]
+note = "줄까지 여는 것은 여는 방법이 문서로 확인된 편집기(VS Code, Zed, Sublime Text, TextMate, BBEdit, Xcode)뿐이다. 그 밖에는 파일만 연다"
 
 ["FR-SET-067"]
 status = "tested"
@@ -3729,12 +3732,12 @@ device = false
 tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
 
 ["FR-SET-121"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english"]
-note = "여섯 언어를 고를 수 있고 자주 보는 화면의 문구만 번역했다. 나머지는 영어로 보인다. 원어민 검수가 없었다"
+tests = ["fr_set_121_every_language_has_every_string"]
+note = "한국어·영어 말고 6개 언어도 모든 문구가 있다. 6개 언어는 기계 번역이고 원어민 검수 전이다. 번체는 간체에서 변환하고 대만 어휘로 바꿨다"
 
 ["FR-SET-122"]
 status = "tested"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]

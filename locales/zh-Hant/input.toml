@@ -1,0 +1,126 @@
+[module.input]
+title = "輸入"
+
+[cmd."input.transform.toggle"]
+title = "開關輸入轉換"
+desc = "開啟或關閉所有捲動和指標轉換，不更改設定檔"
+
+[cmd."input.transform.resume"]
+title = "回復輸入轉換"
+desc = "在緊急解除或自動停止後重新開啟輸入轉換"
+
+[cmd."input.smooth.toggle"]
+title = "開關平滑捲動"
+desc = "對滾輪滑鼠的捲動進行平滑插值"
+
+[cmd."input.direction.set"]
+title = "設定捲動方向"
+desc = "選擇系統、自然或標準方向"
+
+[cmd."input.pointer.set"]
+title = "設定指標速度和加速度"
+desc = "更改指標速度和加速度，原始值會保留並還原"
+
+[cmd."input.scheme.toggle"]
+title = "開關輸入方案"
+desc = "按名稱開啟或關閉方案"
+
+[cmd."input.scheme.show"]
+title = "顯示當前輸入方案"
+desc = "顯示匹配的方案以及每個值的來源"
+
+[cmd."input.exception.toggle"]
+title = "切換捲動例外"
+desc = "對當前 App 關閉或重新開啟捲動轉換"
+
+[cmd."input.device.list"]
+title = "列出輸入裝置"
+desc = "顯示已連接的滑鼠和觸控式軌跡板"
+
+[cmd."input.device.alias"]
+title = "設定輸入裝置別名"
+desc = "給裝置起一個易辨識的名稱，留空則移除"
+
+[cmd."input.device.forget"]
+title = "忘記輸入裝置"
+desc = "移除以往裝置的記錄和別名"
+
+[cmd."input.button.set"]
+title = "分配滑鼠按鍵"
+desc = "分配後退、前進、按鍵、指令或其他按鍵，或停用該按鍵"
+
+[input.arg]
+button = "按鍵"
+action = "操作"
+device = "裝置"
+alias = "別名"
+on = "開"
+scheme = "方案"
+direction = "方向"
+speed = "速度"
+acceleration = "加速度"
+name = "名稱"
+app = "App"
+
+[input.feedback]
+transform_on = "輸入轉換已開啟"
+transform_off = "輸入轉換已關閉"
+resumed = "輸入轉換已回復"
+smooth_on = "平滑捲動已開啟"
+smooth_off = "平滑捲動已關閉"
+direction_set = "捲動方向已更改"
+pointer_set = "指標設定已更改"
+scheme_on = "方案 {name} 已開啟"
+scheme_off = "方案 {name} 已關閉"
+exception_added = "已在 {app} 中關閉捲動轉換"
+exception_removed = "已在 {app} 中重新開啟捲動轉換"
+button_set = "按鍵分配已更改"
+alias_set = "裝置別名已更改"
+device_forgotten = "裝置記錄已移除"
+
+[input.undo]
+transform = "復原輸入轉換狀態"
+settings = "復原輸入設定"
+
+[input.hud]
+bypassed = "輸入轉換已關閉"
+tripped = "輸入鈎子反復斷開，已停止輸入轉換"
+resume = "重新開啟"
+tripped_again = "輸入鈎子再次斷開，請收集診斷資訊以尋找原因"
+invalid = "已跳過輸入設定「{scheme}」：{field}：{reason}"
+other_tool = "{app} 也在執行，捲動可能被轉換兩次，請關閉其中一個"
+
+[input.error]
+unknown_scheme = "沒有該名稱的方案"
+no_app = "目標 App 不明，請指定 App"
+nothing_to_set = "請至少指定一個要更改的值"
+unknown_device = "沒有此裝置"
+
+[input.invalid]
+primary_click = "左鍵必須保留為主按一下"
+button = "只能分配中鍵和按鍵 4–16"
+cycle = "按鍵互相指向"
+action = "不明操作"
+keys = "無法讀取組合鍵"
+command = "不是指令 ID"
+range = "值超出範圍"
+curve = "請按速度順序使用 2–16 個點"
+condition = "無法讀取條件"
+name = "名稱為空或已被使用"
+value = "無法讀取值"
+
+[input.page]
+devices = "裝置"
+applied = "當前生效的方案"
+connected = "已連接"
+disconnected = "未連接"
+ambiguous = "兩台以上沒有序列號的同型號裝置無法分別設定"
+origin = "{key}：{scheme}"
+imported = "已輸入"
+emergency = "緊急解除"
+both-shift-esc = "按住兩個 Shift 鍵並按 Esc"
+esc-x5 = "2 秒內按 5 次 Esc"
+
+[input.class]
+mouse = "滑鼠"
+trackpad = "觸控式軌跡板"
