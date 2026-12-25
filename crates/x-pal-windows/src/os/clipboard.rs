@@ -8,13 +8,19 @@ use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, Glo
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT};
 use windows::Win32::UI::WindowsAndMessaging::{DefWindowProcW, DestroyWindow, HWND_MESSAGE};
 use windows::core::{HSTRING, w};
-use x_pal::{Capability, ClipContent, Clipboard, PalError, PalResult, TextInjection};
+use x_pal::input::Key;
+use x_pal::{
+    Capability, ClipContent, ClipFormats, ClipSnapshot, Clipboard, InputState, PalError, PalResult, TextInjection,
+};
 
 use super::{from_wide, hub, os_err, process, wide};
 use crate::clip::*;
 
 /// 한 항목에서 읽는 크기의 상한.
 const MAX_BYTES: usize = 256 << 20;
+
+/// 되돌리려고 떠 두는 사본의 상한.
+const SNAPSHOT_MAX: usize = 64 << 20;
 
 /// 열린 클립보드. 버리면 닫는다.
 struct Open;
@@ -102,6 +108,51 @@ fn utf16(b: &[u8]) -> String {
     from_wide(&b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>())
 }
 
+/// 형식과 표식만 본다. 내용은 읽지 않는다.
+fn marks(open: &Open) -> ClipFormats {
+    let history =
+        get(open, format(F_IN_HISTORY)).and_then(|b| Some(u32::from_le_bytes(b.first_chunk::<4>().copied()?)));
+    ClipFormats {
+        concealed: concealed(has(format(F_EXCLUDE)), has(format(F_VIEWER_IGNORE)), history),
+        transient: has(format(F_TRANSIENT)),
+        from_self: has(format(F_SELF)),
+        source_app: None,
+    }
+}
+
+fn source_app() -> Option<String> {
+    // SAFETY: 인자 없는 조회.
+    let owner = unsafe { GetClipboardOwner() }.ok()?;
+    process::exe_name(super::windows::pid_of(owner))
+}
+
+/// 형식 번호를 다른 프로세스에서도 통하는 이름으로. 표준 형식은 `#번호`다.
+fn format_name(f: u32) -> String {
+    let mut b = [0u16; 256];
+    // SAFETY: 버퍼의 길이를 알고 있다. 표준 형식이면 0을 돌려준다.
+    let n = unsafe { GetClipboardFormatNameW(f, &mut b) };
+    if n > 0 { String::from_utf16_lossy(&b[..n as usize]) } else { format!("#{f}") }
+}
+
+fn format_number(name: &str) -> u32 {
+    name.strip_prefix('#').and_then(|n| n.parse().ok()).unwrap_or_else(|| format(name))
+}
+
+/// 클립보드를 비우고 채운다. 주인 창이 없으면 비운 뒤 넣기가 실패한다. 즉시 넣으므로 창은 곧 없애도 된다.
+fn replace(fill: impl FnOnce(&Open) -> PalResult<()>) -> PalResult<()> {
+    let owner = hub::create_window(w!("XAgentClip"), Some(proc), Some(HWND_MESSAGE))
+        .ok_or_else(|| PalError::Os("CreateWindow".into()))?;
+    let r = (|| {
+        let open = Open::new(Some(owner))?;
+        // SAFETY: 이 스레드가 연 클립보드.
+        unsafe { EmptyClipboard() }.map_err(os_err("EmptyClipboard"))?;
+        fill(&open)
+    })();
+    // SAFETY: 이 스레드가 만든 창.
+    let _ = unsafe { DestroyWindow(owner) };
+    r
+}
+
 pub struct WinClipboard;
 
 impl Clipboard for WinClipboard {
@@ -116,11 +167,11 @@ impl Clipboard for WinClipboard {
 
     fn read(&self) -> PalResult<ClipContent> {
         let open = Open::new(None)?;
-        let history =
-            get(&open, format(F_IN_HISTORY)).and_then(|b| Some(u32::from_le_bytes(b.first_chunk::<4>().copied()?)));
+        let m = marks(&open);
         let mut c = ClipContent {
-            concealed: concealed(has(format(F_EXCLUDE)), has(format(F_VIEWER_IGNORE)), history),
-            from_self: has(format(F_SELF)),
+            concealed: m.concealed,
+            transient: m.transient,
+            from_self: m.from_self,
             ..Default::default()
         };
         // 숨김 항목은 내용을 읽지 않는다 (FR-LAU-074).
@@ -128,55 +179,86 @@ impl Clipboard for WinClipboard {
         if !c.concealed {
             c.text = get(&open, CF_UNICODETEXT.0 as u32).map(|b| utf16(&b));
             c.files = get(&open, CF_HDROP.0 as u32).map(|b| decode_dropfiles(&b)).unwrap_or_default();
+            c.rtf = get(&open, format(F_RTF));
+            c.html = get(&open, format(F_HTML)).and_then(|b| decode_html(&b));
             c.image_png = get(&open, format(F_PNG));
             if c.image_png.is_none() {
                 dib = get(&open, CF_DIB.0 as u32);
             }
         }
-        // SAFETY: 인자 없는 조회.
-        let owner = unsafe { GetClipboardOwner() }.ok();
+        let source = source_app();
         drop(open);
         // 변환은 오래 걸릴 수 있어 클립보드를 닫은 뒤 한다.
         if let Some(d) = dib {
             c.image_png = decode_dib(&d).and_then(|i| encode_png(&i));
         }
-        c.source_app = owner.and_then(|h| process::exe_name(super::windows::pid_of(h)));
+        c.source_app = source;
         Ok(c)
     }
 
     fn write(&self, content: &ClipContent) -> PalResult<()> {
         let dib = content.image_png.as_deref().and_then(decode_png).map(|i| encode_dib(&i));
-        // 주인 창이 없으면 비운 뒤 넣기가 실패한다. 즉시 넣으므로 창은 곧 없애도 된다.
-        let owner = hub::create_window(w!("XAgentClip"), Some(proc), Some(HWND_MESSAGE))
-            .ok_or_else(|| PalError::Os("CreateWindow".into()))?;
-        let r = (|| {
-            let open = Open::new(Some(owner))?;
-            // SAFETY: 이 스레드가 연 클립보드.
-            unsafe { EmptyClipboard() }.map_err(os_err("EmptyClipboard"))?;
+        replace(|open| {
             if content.concealed {
-                put(&open, format(F_EXCLUDE), &[0])?;
-                put(&open, format(F_IN_HISTORY), &0u32.to_le_bytes())?;
-                put(&open, format(F_IN_CLOUD), &0u32.to_le_bytes())?;
+                put(open, format(F_EXCLUDE), &[0])?;
+                put(open, format(F_IN_HISTORY), &0u32.to_le_bytes())?;
+                put(open, format(F_IN_CLOUD), &0u32.to_le_bytes())?;
             }
-            put(&open, format(F_SELF), &[0])?;
+            if content.transient {
+                put(open, format(F_TRANSIENT), &[0])?;
+            }
+            put(open, format(F_SELF), &[0])?;
             if !content.files.is_empty() {
-                put(&open, CF_HDROP.0 as u32, &encode_dropfiles(&content.files))?;
+                put(open, CF_HDROP.0 as u32, &encode_dropfiles(&content.files))?;
             }
             if let Some(t) = &content.text {
                 let b: Vec<u8> = wide(t).into_iter().flat_map(u16::to_le_bytes).collect();
-                put(&open, CF_UNICODETEXT.0 as u32, &b)?;
+                put(open, CF_UNICODETEXT.0 as u32, &b)?;
+            }
+            if let Some(r) = &content.rtf {
+                put(open, format(F_RTF), r)?;
+            }
+            if let Some(h) = &content.html {
+                put(open, format(F_HTML), &encode_html(h))?;
             }
             if let Some(p) = &content.image_png {
-                put(&open, format(F_PNG), p)?;
+                put(open, format(F_PNG), p)?;
             }
             if let Some(d) = &dib {
-                put(&open, CF_DIB.0 as u32, d)?;
+                put(open, CF_DIB.0 as u32, d)?;
             }
             Ok(())
-        })();
-        // SAFETY: 이 스레드가 만든 창.
-        let _ = unsafe { DestroyWindow(owner) };
-        r
+        })
+    }
+
+    fn formats(&self) -> PalResult<ClipFormats> {
+        let open = Open::new(None)?;
+        Ok(ClipFormats { source_app: source_app(), ..marks(&open) })
+    }
+
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        let open = Open::new(None)?;
+        let (mut f, mut total, mut one) = (0, 0, Vec::new());
+        loop {
+            // SAFETY: 이 스레드가 연 클립보드. 0이면 처음부터, 끝나면 0을 준다.
+            f = unsafe { EnumClipboardFormats(f) };
+            if f == 0 {
+                break;
+            }
+            if let Some(b) = copyable(f).then(|| get(&open, f)).flatten() {
+                total += b.len();
+                if total > SNAPSHOT_MAX {
+                    return Err(PalError::Rejected { reason: "pal.common.unsupported".into() });
+                }
+                one.push((format_name(f), b));
+            }
+        }
+        // Windows의 클립보드는 항목이 하나다.
+        Ok(ClipSnapshot(if one.is_empty() { Vec::new() } else { vec![one] }))
+    }
+
+    fn restore(&self, snapshot: &ClipSnapshot) -> PalResult<()> {
+        replace(|open| snapshot.0.iter().flatten().try_for_each(|(f, b)| put(open, format_number(f), b)))
     }
 }
 
@@ -189,6 +271,22 @@ impl TextInjection for WinText {
     }
 
     fn paste(&self) -> PalResult<()> {
-        super::input::paste()
+        super::input::ctrl(b'V')
+    }
+
+    fn copy(&self) -> PalResult<()> {
+        super::input::ctrl(b'C')
+    }
+
+    fn tap(&self, key: Key, count: usize) -> PalResult<()> {
+        super::input::tap(key, count)
+    }
+
+    fn type_text(&self, text: &str) -> PalResult<()> {
+        super::input::type_text(text)
+    }
+
+    fn input_state(&self) -> PalResult<InputState> {
+        Ok(InputState { secure: super::selection::password_focused(), layout: super::host::input_layout() })
     }
 }

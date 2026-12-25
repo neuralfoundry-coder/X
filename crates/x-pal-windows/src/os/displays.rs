@@ -20,6 +20,7 @@ pub fn rect(r: &RECT) -> Rect {
 }
 
 struct Mon {
+    h: HMONITOR,
     gdi_name: String,
     work: Rect,
     m: Monitor,
@@ -38,6 +39,7 @@ unsafe extern "system" fn on_monitor(h: HMONITOR, _: HDC, _: *mut RECT, out: LPA
     };
     if ok.as_bool() {
         v.push(Mon {
+            h,
             gdi_name: from_wide(&i.szDevice),
             work: rect(&i.monitorInfo.rcWork),
             m: Monitor {
@@ -146,6 +148,19 @@ fn targets() -> HashMap<String, Vec<Target>> {
     out
 }
 
+/// 이 디스플레이의 핸들, 물리 좌표, 논리 좌표.
+pub fn find(id: &DisplayId) -> Option<(HMONITOR, Monitor, Rect)> {
+    let (mons, t) = (monitors(), targets());
+    let map = build(&mons);
+    mons.iter().zip(&map.monitors).find(|(m, _)| id_of(m, &t) == *id).map(|(m, mapped)| (m.h, m.m, mapped.logical))
+}
+
+/// 장치 경로는 다시 켜도 같고, GDI 이름은 꽂는 순서에 따라 바뀐다.
+fn id_of(m: &Mon, t: &HashMap<String, Vec<Target>>) -> DisplayId {
+    let path = t.get(&m.gdi_name).and_then(|v| v.first()).map(|t| t.path.clone()).filter(|p| !p.is_empty());
+    DisplayId(path.unwrap_or(m.gdi_name.clone()))
+}
+
 pub struct WinDisplays;
 
 impl Displays for WinDisplays {
@@ -166,10 +181,8 @@ impl Displays for WinDisplays {
             .zip(&map.monitors)
             .map(|(m, mapped)| {
                 let target = t.get(&m.gdi_name).and_then(|v| v.first());
-                // 장치 경로는 다시 켜도 같고, GDI 이름은 꽂는 순서에 따라 바뀐다.
-                let id = target.map(|t| t.path.clone()).filter(|p| !p.is_empty()).unwrap_or(m.gdi_name.clone());
                 Display {
-                    id: DisplayId(id),
+                    id: id_of(m, &t),
                     frame: mapped.logical,
                     work_area: map.rect_to_logical(m.work),
                     scale: m.m.scale,

@@ -3,19 +3,22 @@
 use std::sync::Arc;
 
 use ::windows::Win32::Foundation::{CloseHandle, HANDLE};
+use ::windows::Win32::Globalization::{GetUserPreferredUILanguages, MUI_LANGUAGE_NAME};
 use ::windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
 use ::windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use ::windows::Win32::UI::Shell::ShellExecuteW;
 use ::windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
-use ::windows::core::HSTRING;
+use ::windows::core::{HSTRING, PWSTR};
 use x_pal::{PalError, PalResult};
 
 mod apps;
+mod capture;
 mod clipboard;
 mod context;
 mod devices;
 mod displays;
 mod files;
+mod host;
 mod hub;
 mod input;
 mod notifications;
@@ -23,6 +26,7 @@ pub mod pipe;
 mod power;
 mod process;
 mod rawinput;
+mod selection;
 mod sensors;
 mod shell;
 mod system;
@@ -33,7 +37,6 @@ mod windows;
 pub fn platform() -> x_pal::Platform {
     // SAFETY: 인자가 상수인 프로세스 전역 설정. 매니페스트가 이미 정했으면 실패하고, 그때는 그 값을 쓴다.
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
-    let none = Arc::new(x_pal::unsupported::Unsupported);
     x_pal::Platform {
         os: x_pal::OsKind::Windows,
         displays: Arc::new(displays::WinDisplays),
@@ -52,14 +55,27 @@ pub fn platform() -> x_pal::Platform {
         system_actions: Arc::new(system::WinSystemActions),
         system_state: Arc::new(system::WinSystemState),
         secrets: Arc::new(system::WinSecrets),
-        capture: none.clone(),
+        capture: Arc::new(capture::WinCapture::default()),
         menubar: Arc::new(tray::WinTray),
         notifications: Arc::new(notifications::WinNotifications::default()),
         charge: Arc::new(power::WinCharge),
         network: Arc::new(context::WinNetwork),
         peripherals: Arc::new(context::WinPeripherals),
-        selection: none.clone(),
-        file_ops: none,
+        selection: Arc::new(selection::WinSelection),
+        file_ops: Arc::new(x_pal::unsupported::Unsupported),
+        host: Arc::new(host::WinHost),
+    }
+}
+
+/// 사용자가 고른 표시 언어 (`ko-KR`). 환경 변수가 없는 Windows에서 명령줄 도구가 쓴다.
+pub fn ui_language() -> Option<String> {
+    let (mut n, mut len) = (0, 0);
+    // SAFETY: 크기를 물은 뒤 그 크기의 버퍼를 넘긴다. 이름들은 널로 갈린다.
+    unsafe {
+        GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut n, None, &mut len).ok()?;
+        let mut b = vec![0u16; len as usize];
+        GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, &mut n, Some(PWSTR(b.as_mut_ptr())), &mut len).ok()?;
+        Some(from_wide(&b)).filter(|s| !s.is_empty())
     }
 }
 

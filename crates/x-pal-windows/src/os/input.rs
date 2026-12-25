@@ -345,8 +345,8 @@ fn lifted(clear: Mods, body: Vec<INPUT>) -> Vec<INPUT> {
     v
 }
 
-/// 붙여넣기: 누르고 있는 단축키의 수식키를 떼고 Ctrl+V를 보낸다.
-pub fn paste() -> PalResult<()> {
+/// 누르고 있는 단축키의 수식키를 떼고 `body`를 보낸다.
+fn send_clean(body: impl IntoIterator<Item = INPUT>) -> PalResult<()> {
     if !win::foreground_controllable() {
         return Err(win::elevated_error());
     }
@@ -357,9 +357,32 @@ pub fn paste() -> PalResult<()> {
     }
     // 다시 누르지 않는다. 사용자가 이미 뗐으면 눌린 채로 남기 때문이다.
     v.extend(keys_to_lift(all, key_down).into_iter().map(|k| vk_input(k, false)));
-    let (ctrl, vkey) = (0xA2, 0x56);
-    v.extend([vk_input(ctrl, true), vk_input(vkey, true), vk_input(vkey, false), vk_input(ctrl, false)]);
+    v.extend(body);
     send(&v)
+}
+
+/// Ctrl과 글자 하나. 앱은 자판 배열과 관계없이 가상 키로 알아듣는다.
+pub fn ctrl(letter: u8) -> PalResult<()> {
+    let (c, k) = (0xA2, letter as u16);
+    send_clean([vk_input(c, true), vk_input(k, true), vk_input(k, false), vk_input(c, false)])
+}
+
+pub fn tap(key: Key, count: usize) -> PalResult<()> {
+    let one = || Some([physical_input(key, true)?, physical_input(key, false)?]);
+    if one().is_none() {
+        return Err(PalError::NotFound);
+    }
+    send_clean((0..count).filter_map(|_| one()).flatten())
+}
+
+/// 글자를 자판과 무관하게 넣는다. 줄바꿈은 Enter로 보낸다.
+pub fn type_text(text: &str) -> PalResult<()> {
+    let up = KEYEVENTF_UNICODE | KEYEVENTF_KEYUP;
+    let text = text.replace("\r\n", "\n");
+    send_clean(text.encode_utf16().flat_map(|u| match u {
+        0x0A => [vk_input(0x0D, true), vk_input(0x0D, false)],
+        _ => [key_input(0, u, KEYEVENTF_UNICODE), key_input(0, u, up)],
+    }))
 }
 
 /// 포인터를 1픽셀 움직였다가 되돌린다.

@@ -8,10 +8,12 @@ publish.workspace = true
 
 [dependencies]
 x-pal.workspace = true
+x-i18n.workspace = true
 png = "0.18"
+# Windows에는 바코드 인식 API가 없다. QR만 읽는다 (MIT OR Apache-2.0, ISC).
+rqrr = { version = "0.11", default-features = false }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-x-i18n.workspace = true
 arc-swap.workspace = true
 notify.workspace = true
 parking_lot.workspace = true
@@ -19,6 +21,7 @@ tokio.workspace = true
 tracing.workspace = true
 # `#[implement]` 매크로가 만드는 코드가 이 이름을 직접 쓴다.
 windows-core = "0.62"
+windows-numerics = "0.3"
 
 [target.'cfg(target_os = "windows")'.dependencies.windows]
 version = "0.62"
@@ -28,7 +31,14 @@ features = [
     "Devices_Bluetooth",
     "Devices_Enumeration",
     "Foundation_Collections",
+    "Globalization",
+    "Graphics_Capture",
+    "Graphics_DirectX_Direct3D11",
+    "Graphics_Imaging",
+    "Media_Ocr",
     "Networking_Connectivity",
+    "Security_Authorization_AppCapabilityAccess",
+    "Storage_Streams",
     "UI_Notifications",
     "UI_Shell",
     "Wdk_System_SystemInformation",
@@ -38,9 +48,20 @@ features = [
     "Win32_Devices_FunctionDiscovery",
     "Win32_Devices_HumanInterfaceDevice",
     "Win32_Devices_Usb",
+    "Win32_Globalization",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_DirectWrite",
     "Win32_Graphics_Dwm",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Dxgi_Common",
     "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
     "Win32_Media_Audio_Endpoints",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_MediaFoundation",
+    "Win32_Media_Multimedia",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_NetworkManagement_WiFi",
@@ -69,9 +90,12 @@ features = [
     "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics_Capture",
     "Win32_System_WindowsProgramming",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
+    "Win32_UI_Input_Ime",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
@@ -79,7 +103,7 @@ features = [
 ]
 
 [dev-dependencies]
-x-i18n.workspace = true
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
 proptest.workspace = true
 
 [lints]

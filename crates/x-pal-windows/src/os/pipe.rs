@@ -4,11 +4,12 @@ use std::ffi::c_void;
 use std::io;
 
 use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
-use windows::Win32::Foundation::{HLOCAL, LocalFree};
+use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};
 use windows::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
 use windows::Win32::Security::{PSECURITY_DESCRIPTOR, PSID, SECURITY_ATTRIBUTES};
+use windows::Win32::System::Pipes::GetNamedPipeClientProcessId;
 use windows::core::{HSTRING, PWSTR};
 
 use super::process;
@@ -45,4 +46,13 @@ pub fn create(name: &str, first: bool) -> io::Result<NamedPipeServer> {
         LocalFree(Some(HLOCAL(sd.0)));
         r
     }
+}
+
+/// 연결한 상대 프로세스.
+pub fn client_pid(pipe: &NamedPipeServer) -> Option<i32> {
+    use std::os::windows::io::AsRawHandle;
+    let mut pid = 0u32;
+    // SAFETY: 파이프는 빌린 동안 열려 있고 출력은 u32 하나다.
+    unsafe { GetNamedPipeClientProcessId(HANDLE(pipe.as_raw_handle()), &mut pid) }.ok()?;
+    i32::try_from(pid).ok()
 }

@@ -9,17 +9,20 @@
 #![cfg_attr(not(target_os = "windows"), allow(dead_code))]
 
 mod clip;
+mod compose;
 mod coords;
 mod hook_logic;
 mod keymap;
+mod keys;
 #[cfg(target_os = "windows")]
 mod os;
 mod proclist;
+mod recognize;
 mod text;
 mod values;
 
 #[cfg(target_os = "windows")]
-pub use os::{pipe, platform};
+pub use os::{pipe, platform, ui_language};
 
 /// Windows가 아닌 곳에서는 모든 서비스가 `Unsupported`다.
 #[cfg(not(target_os = "windows"))]
@@ -36,7 +39,10 @@ mod tests {
         let sources = [
             include_str!("os/mod.rs"),
             include_str!("os/clipboard.rs"),
+            include_str!("os/capture/mod.rs"),
+            include_str!("os/capture/grab.rs"),
             include_str!("os/context.rs"),
+            include_str!("os/host.rs"),
             include_str!("os/input.rs"),
             include_str!("os/power.rs"),
             include_str!("os/sensors.rs"),

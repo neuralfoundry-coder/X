@@ -41,7 +41,7 @@ fn open(access: REG_SAM_FLAGS) -> Option<Key> {
     (r == ERROR_SUCCESS).then_some(Key(k))
 }
 
-fn string(root: HKEY, sub: PCWSTR, name: PCWSTR) -> Option<String> {
+pub fn string(root: HKEY, sub: PCWSTR, name: PCWSTR) -> Option<String> {
     let mut b = [0u16; 1024];
     let mut n = size_of_val(&b) as u32;
     // SAFETY: 버퍼와 그 바이트 크기. RegGetValue는 널 종료를 보장한다.
@@ -49,7 +49,7 @@ fn string(root: HKEY, sub: PCWSTR, name: PCWSTR) -> Option<String> {
     (r == ERROR_SUCCESS).then(|| from_wide(&b))
 }
 
-fn dword(root: HKEY, sub: PCWSTR, name: PCWSTR) -> Option<u32> {
+pub fn dword(root: HKEY, sub: PCWSTR, name: PCWSTR) -> Option<u32> {
     let (mut v, mut n) = (0u32, 4u32);
     // SAFETY: 4바이트 값과 그 크기.
     let r = unsafe {

@@ -6,6 +6,10 @@ pub const F_IN_HISTORY: &str = "CanIncludeInClipboardHistory";
 pub const F_IN_CLOUD: &str = "CanUploadToCloudClipboard";
 pub const F_VIEWER_IGNORE: &str = "Clipboard Viewer Ignore";
 pub const F_PNG: &str = "PNG";
+pub const F_RTF: &str = "Rich Text Format";
+pub const F_HTML: &str = "HTML Format";
+/// 곧 사라질 임시 내용이라는 표식. 다른 X만 알아본다.
+pub const F_TRANSIENT: &str = "dev.x.agent.transient";
 /// X 자신이 쓴 항목 표식.
 pub const F_SELF: &str = "dev.x.agent.self";
 
@@ -39,6 +43,53 @@ pub fn decode_dropfiles(b: &[u8]) -> Vec<String> {
     }
     let w: Vec<u16> = body.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
     w.split(|c| *c == 0).take_while(|s| !s.is_empty()).map(String::from_utf16_lossy).collect()
+}
+
+const FRAGMENT: (&str, &str) = ("<!--StartFragment-->", "<!--EndFragment-->");
+
+/// HTML을 `HTML Format`으로 싼다: 바이트 위치를 적은 머리 + 조각 표시를 넣은 문서.
+pub fn encode_html(html: &str) -> Vec<u8> {
+    let head = |a: usize, b: usize, c: usize, d: usize| {
+        format!(
+            "Version:0.9\r\nStartHTML:{a:010}\r\nEndHTML:{b:010}\r\nStartFragment:{c:010}\r\nEndFragment:{d:010}\r\n"
+        )
+    };
+    let n = head(0, 0, 0, 0).len();
+    let (before, after) = ("<html><body>\r\n", "\r\n</body></html>");
+    let from = n + before.len() + FRAGMENT.0.len();
+    let to = from + html.len();
+    let end = to + FRAGMENT.1.len() + after.len();
+    let mut s = head(n, end, from, to);
+    for p in [before, FRAGMENT.0, html, FRAGMENT.1, after] {
+        s.push_str(p);
+    }
+    let mut b = s.into_bytes();
+    b.push(0);
+    b
+}
+
+/// `HTML Format`에서 조각만 꺼낸다. 위치가 틀리면 `None`.
+pub fn decode_html(b: &[u8]) -> Option<String> {
+    let field = |name: &str| -> Option<usize> {
+        let head = &b[..b.len().min(1024)];
+        let at = head.windows(name.len()).position(|w| w == name.as_bytes())? + name.len();
+        let digits = head[at..].iter().take_while(|c| c.is_ascii_digit()).count();
+        std::str::from_utf8(&head[at..at + digits]).ok()?.parse().ok()
+    };
+    let part = b.get(field("StartFragment:")?..field("EndFragment:")?)?;
+    Some(String::from_utf8_lossy(part).into_owned())
+}
+
+/// 사본을 뜰 수 있는 형식인가. 나머지는 바이트가 아니라 GDI 핸들이거나 주인만 그릴 수 있다.
+/// OS가 다른 형식에서 만들어 주는 것(`CF_TEXT` 등)은 원본만 떠도 된다.
+pub fn copyable(format: u32) -> bool {
+    const SYNTHESIZED: [u32; 4] = [1, 7, 16, 17];
+    const HANDLES: [u32; 4] = [2, 3, 9, 14];
+    !SYNTHESIZED.contains(&format)
+        && !HANDLES.contains(&format)
+        // 주인 표시(0x80–0x8E), 개인용(0x200–0x2FF), GDI 개체(0x300–0x3FF).
+        && !(0x80..=0x8E).contains(&format)
+        && !(0x200..=0x3FF).contains(&format)
 }
 
 /// 픽셀 수 상한. 넘으면 해석하지 않는다.
@@ -188,7 +239,30 @@ mod tests {
         assert_eq!(decode_dib(&b), None);
     }
 
+    #[test]
+    fn fr_lau_070_html_from_browsers_is_read() {
+        let b = b"Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000199\r\nStartFragment:0000000141\r\n\
+            EndFragment:0000000163\r\n<html>\r\n<body>\r\n<!--StartFragment--><b>x</b>";
+        // 위치가 문서보다 길면 믿지 않는다.
+        assert_eq!(decode_html(b), None);
+        assert_eq!(decode_html(b"StartFragment:5\r\nEndFragment:2"), None);
+        assert_eq!(decode_html(b""), None);
+    }
+
+    #[test]
+    fn fr_lau_066_snapshot_skips_handles_and_synthesized_formats() {
+        // CF_BITMAP, CF_ENHMETAFILE, CF_TEXT, CF_DSPTEXT, CF_GDIOBJFIRST
+        assert!([2, 14, 1, 0x81, 0x300].into_iter().all(|f| !copyable(f)));
+        // CF_UNICODETEXT, CF_DIB, CF_HDROP, 등록된 형식
+        assert!([13, 8, 15, 0xC123].into_iter().all(copyable));
+    }
+
     proptest! {
+        #[test]
+        fn fr_lau_070_html_round_trips(s in "[a-z<>/가-힣 ]{0,60}") {
+            prop_assert_eq!(decode_html(&encode_html(&s)), Some(s));
+        }
+
         #[test]
         fn dropfiles_round_trip(v in prop::collection::vec("[A-Za-z가-힣:\\\\ ._]{1,40}", 0..6)) {
             prop_assert_eq!(decode_dropfiles(&encode_dropfiles(&v)), v);
@@ -205,7 +279,7 @@ mod tests {
 
         #[test]
         fn decoders_never_panic(b in prop::collection::vec(any::<u8>(), 0..200)) {
-            let _ = (decode_dib(&b), decode_dropfiles(&b), decode_png(&b));
+            let _ = (decode_dib(&b), decode_dropfiles(&b), decode_png(&b), decode_html(&b));
         }
     }
 }

@@ -28,9 +28,13 @@ pub fn to_id(h: HWND, pid: u32) -> WindowId {
     WindowId((pid as u64) << 32 | h.0 as usize as u32 as u64)
 }
 
+/// 부호 확장: 64비트 HWND는 아래 32비트를 부호 확장한 값이다.
+pub fn from_u32(h: u32) -> HWND {
+    HWND(h as i32 as isize as *mut c_void)
+}
+
 fn from_id(id: WindowId) -> PalResult<(HWND, u32)> {
-    // 부호 확장: 64비트 HWND는 아래 32비트를 부호 확장한 값이다.
-    let (h, pid) = (HWND(id.0 as u32 as i32 as isize as *mut c_void), (id.0 >> 32) as u32);
+    let (h, pid) = (from_u32(id.0 as u32), (id.0 >> 32) as u32);
     // SAFETY: 유효하지 않은 핸들도 물어볼 수 있다.
     if unsafe { IsWindow(Some(h)) }.as_bool() && pid_of(h) == pid { Ok((h, pid)) } else { Err(PalError::NotFound) }
 }
@@ -49,7 +53,7 @@ fn dwm<T: Default>(h: HWND, attr: DWMWINDOWATTRIBUTE) -> Option<T> {
     Some(v)
 }
 
-fn cloaked(h: HWND) -> u32 {
+pub fn cloaked(h: HWND) -> u32 {
     dwm(h, DWMWA_CLOAKED).unwrap_or(0)
 }
 
@@ -63,7 +67,7 @@ fn style(h: HWND) -> (WINDOW_STYLE, WINDOW_EX_STYLE) {
     }
 }
 
-fn class_of(h: HWND) -> String {
+pub fn class_of(h: HWND) -> String {
     let mut b = [0u16; 128];
     // SAFETY: 버퍼의 길이를 알고 있다.
     let n = unsafe { GetClassNameW(h, &mut b) };
@@ -123,7 +127,7 @@ fn outer_rect(h: HWND) -> PalResult<Rect> {
 }
 
 /// 보이지 않는 테두리를 뺀 프레임 (물리 좌표).
-fn visible_rect(h: HWND) -> PalResult<Rect> {
+pub fn visible_rect(h: HWND) -> PalResult<Rect> {
     match dwm::<RECT>(h, DWMWA_EXTENDED_FRAME_BOUNDS) {
         Some(r) => Ok(rect(&r)),
         None => outer_rect(h),
@@ -137,7 +141,7 @@ fn monitor_rect(h: HWND) -> Option<Rect> {
     ok.as_bool().then(|| rect(&i.rcMonitor))
 }
 
-fn title(h: HWND) -> Option<String> {
+pub fn title(h: HWND) -> Option<String> {
     let mut b = [0u16; 512];
     // SAFETY: 버퍼의 길이를 알고 있다. 다른 프로세스의 창에는 메시지를 보내지 않고 저장된 제목을 준다.
     let n = unsafe { GetWindowTextW(h, &mut b) };
