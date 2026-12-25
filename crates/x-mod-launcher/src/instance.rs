@@ -25,8 +25,8 @@ use x_viewmodel::{
 
 use crate::calc::{CalcOutcome, Currency, evaluate};
 use crate::clipboard::{
-    ClearRange, ClipFilter, ClipKind, ClipMeta, ClipStore, Inserted, Retention, RetentionState, load_or_create_key,
-    skip_reason,
+    ClearRange, ClipFilter, ClipKind, ClipMeta, ClipStore, Inserted, Retention, RetentionState, open_with_secrets,
+    skip_reason, start_over,
 };
 use crate::config::LauncherConfig;
 use crate::expand::Expander;
@@ -2267,18 +2267,12 @@ impl Shared {
             return;
         }
         let path = self.ctx.env.data_dir.join("clipboard.db");
-        let opened = self
-            .ctx
-            .blocking(move |p| {
-                let key = load_or_create_key(p.secrets.as_ref()).map_err(|_| true)?;
-                ClipStore::open(&path, key).map_err(|e| {
-                    tracing::warn!(target: "launcher", "클립보드 저장소를 열지 못했다: {e}");
-                    false
-                })
-            })
-            .await;
+        let opened = self.ctx.blocking(move |p| open_with_secrets(&path, p.secrets.as_ref())).await;
         let store = match opened {
-            Ok(s) => Arc::new(s),
+            Ok(s) => {
+                self.watch.lock().locked = false;
+                Arc::new(s)
+            }
             Err(locked) => {
                 // 키를 읽을 수 없으면 "잠김". 기존 저장소는 지우지 않는다 (§11).
                 self.watch.lock().locked = locked;
@@ -2451,10 +2445,23 @@ impl Shared {
                 Ok(Done::ok().feedback(Feedback::info("icon.launcher.pause", LocalizedText::new(key))))
             }
             "launcher.clipboard.clear" => {
+                let range = ClearRange::parse(inv.str_arg("range"));
+                if self.watch.lock().locked && matches!(range, ClearRange::All) {
+                    let path = self.ctx.env.data_dir.join("clipboard.db");
+                    let now = self.now();
+                    self.ctx
+                        .blocking(move |p| start_over(&path, p.secrets.as_ref(), now))
+                        .await
+                        .map_err(|_| CommandError::failed("launcher.clipboard.locked"))?;
+                    self.start_clipboard().await;
+                    return Ok(Done::ok().feedback(Feedback::success(
+                        "icon.launcher.trash",
+                        LocalizedText::new("launcher.clipboard.started_over"),
+                    )));
+                }
                 let Some(store) = self.clip.read().clone() else {
                     return Err(CommandError::failed("launcher.clipboard.disabled"));
                 };
-                let range = ClearRange::parse(inv.str_arg("range"));
                 let now = self.now();
                 let start = today_start_unix();
                 let n = tokio::task::spawn_blocking(move || store.clear(range, now, start))

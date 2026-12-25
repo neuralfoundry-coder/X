@@ -201,7 +201,8 @@ files = "Find files named \"{query}\""
 
 [launcher.clipboard]
 placeholder = "Search…"
-locked = "Clipboard history is locked. The encryption key can't be read"
+locked = "Clipboard history is locked because its encryption key can't be read. To start over, clear clipboard history and choose all"
+started_over = "Started a new clipboard history. The locked one was kept as a file"
 disabled = "Clipboard history is off"
 oversize = "Not saved: too large"
 image = "Image"

@@ -249,7 +249,7 @@ mic wor	app:com.microsoft.Word	app:com.microsoft.Word
 Microsoft Excel	app:com.microsoft.Excel	app:com.microsoft.Excel
 microsoftexcel	app:com.microsoft.Excel	app:com.microsoft.Excel
 MICROSOFT EXCEL	app:com.microsoft.Excel	app:com.microsoft.Excel
-me	app:com.microsoft.Excel	app:com.google.Chrome app:com.apple.MobileSMS app:com.apple.VoiceMemos
+me	app:com.apple.MobileSMS	app:com.google.Chrome app:com.apple.MobileSMS app:com.apple.VoiceMemos
 excel	app:com.microsoft.Excel	app:com.microsoft.Excel
 mic exc	app:com.microsoft.Excel	app:com.microsoft.Excel
 Microsoft PowerPoint	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
@@ -262,7 +262,7 @@ Adobe Photoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
 adobephotoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
 Adob	app:com.adobe.Photoshop	app:com.adobe.Photoshop
 ADOBE PHOTOSHOP	app:com.adobe.Photoshop	app:com.adobe.Photoshop
-ap	app:com.adobe.Photoshop	app:com.apple.AppStore app:com.apple.Notes app:com.apple.MobileSMS
+ap	app:com.apple.AppStore	app:com.apple.AppStore app:com.apple.Notes app:com.apple.MobileSMS
 photoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
 ado pho	app:com.adobe.Photoshop	app:com.adobe.Photoshop
 Docker	app:com.docker.docker	app:com.docker.docker

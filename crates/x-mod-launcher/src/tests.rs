@@ -13,7 +13,8 @@ use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, CommandCatalog, CommandEntry, CommandError, CommandSpec, Invocation, Invoker,
-    Localizer, ModuleContext, ModuleEnv, ModuleFactory, Origin, Outcome, OutcomeStatus, ProviderHit, ProviderInfo,
+    Localizer, ModuleContext, ModuleEnv, ModuleFactory, ModuleInstance, Origin, Outcome, OutcomeStatus, ProviderHit,
+    ProviderInfo,
 };
 use x_i18n::{Catalog, Lang, LocalizedText};
 use x_pal::{AppEntry, ClipContent, FileHit};
@@ -709,12 +710,103 @@ async fn clipboard_sub_view_pastes_after_hide_fr_lau_071_072() {
     assert_eq!(s.clip.read().as_ref().unwrap().count(), 2);
 }
 
+/// 키가 사라지면 "잠김"이고, 저장소는 그대로 둔다. 사용자가 고르면 새로 시작한다 (§11).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn clipboard_locked_when_key_unavailable() {
+async fn lost_key_locks_history_until_user_starts_over_fr_lau_076() {
+    let h = Harness::new("").await;
+    let s = h.shared().clone();
+    h.fake.external_copy(text("옛 기록"));
+    s.poll_clipboard().await;
+    let path = s.ctx.env.data_dir.join("clipboard.db");
+    for lose in [true, false] {
+        s.stop_clipboard();
+        *s.clip.write() = None;
+        h.fake.with(|w| {
+            if lose {
+                w.secrets.clear();
+            } else {
+                w.secrets.values_mut().for_each(|v| *v = vec![9; 32]);
+            }
+        });
+        // 키가 다른 경우를 보려면 기록이 있어야 한다.
+        let before = std::fs::metadata(&path).unwrap().len();
+        s.start_clipboard().await;
+        assert!(s.clip.read().is_none(), "잠겨 있다");
+        assert_eq!(h.inst.status()["clipboard_locked"], true);
+        h.run("launcher.clipboard.show").await.unwrap();
+        assert!(h.sink.last().message.unwrap().contains("잠겨"));
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), before);
+        let clear = |r: &str| {
+            Invocation::new("launcher.clipboard.clear", Origin::Palette).with_arg("range", ArgValue::Str(r.into()))
+        };
+        assert!(h.inst.handle(clear("today")).await.is_err(), "일부만 지울 수는 없다");
+        h.inst.handle(clear("all")).await.unwrap();
+        assert_eq!(s.clip.read().as_ref().unwrap().count(), 0);
+        h.fake.external_copy(text("새 기록"));
+        s.poll_clipboard().await;
+        assert_eq!(s.clip.read().as_ref().unwrap().count(), 1);
+    }
+    let kept = std::fs::read_dir(path.parent().unwrap()).unwrap().flatten();
+    assert!(kept.filter(|e| e.file_name().to_string_lossy().contains("locked-")).count() >= 1, "옛 파일을 남긴다");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_off_is_explained_fr_lau_071() {
     let h = Harness::new("[clipboard]\nenabled = false").await;
     assert!(h.shared().clip.read().is_none());
     h.run("launcher.clipboard.show").await.unwrap();
     assert_eq!(h.sink.last().message.as_deref(), Some("클립보드 히스토리가 꺼져 있습니다"));
+}
+
+/// 조합 중 이동은 질의를 건드리지 않고, Enter가 겹쳐 와도 한 번만 실행한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn enter_while_composing_runs_once_fr_lau_036() {
+    let h = Harness::new("").await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.intent(PaletteIntent::QueryChanged { text: "카카옽".into(), composing: true }).await;
+    assert_eq!(first_title(&h.sink.last()), "카카오톡");
+    h.intent(PaletteIntent::Move { delta: 1 }).await;
+    h.intent(PaletteIntent::Move { delta: -1 }).await;
+    assert_eq!(h.sink.last().query, "카카옽");
+    for _ in 0..2 {
+        h.intent(PaletteIntent::Activate { secondary: false }).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let launches = h.fake.calls().into_iter().filter(|c| matches!(c, Call::Launch(_))).count();
+    assert_eq!(launches, 1);
+}
+
+/// 코드가 쓰는 문구가 두 언어에 모두 있다.
+#[test]
+fn every_text_key_exists() {
+    let c = Catalog::builtin();
+    let mut n = 0;
+    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap().flatten() {
+        let path = f.path();
+        if path.extension().is_none_or(|e| e != "rs") || path.file_name().is_some_and(|n| n == "tests.rs") {
+            continue;
+        }
+        let src = std::fs::read_to_string(&path).unwrap();
+        for lit in src.split('"').skip(1) {
+            let prefixes = ["calc", "clipboard", "action", "snippets", "quicklinks", "selection", "hidden", "badge"];
+            let more = ["section", "source", "sub", "preview", "args", "files", "fallback", "error", "provider", "url"];
+            let ours = |p: &&str| lit.strip_prefix("launcher.").is_some_and(|r| r.starts_with(&format!("{p}.")));
+            let is_key = lit.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._".contains(c));
+            let command = crate::commands().iter().any(|c| c.id.as_str() == lit);
+            if !is_key || command || !prefixes.iter().chain(&more).any(|p| ours(&p)) {
+                continue;
+            }
+            // 신호 이름과 설정 키는 문구가 아니다.
+            if lit.ends_with(".paused") && !c.has(Lang::Ko, lit) || lit.ends_with('.') {
+                continue;
+            }
+            n += 1;
+            for lang in Lang::ALL {
+                assert!(c.has(lang, lit), "{lang:?} {lit} ({})", path.display());
+            }
+        }
+    }
+    assert!(n > 100, "{n}");
 }
 
 // ───────────────────────────── 매니페스트·사전 ─────────────────────────────

@@ -298,7 +298,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
             used += s.rows.count
         }
         let fixed = Tokens.paletteInputHeight + (vm.message == nil ? 0 : 28) + 34
-        let headingHeight = Tokens.space5
+        let headingHeight = Tokens.space4 + Tokens.space1
         if fixed + CGFloat(rows.count) * Tokens.paletteRowHeight + CGFloat(titles.count) * headingHeight > Tokens.paletteMaxHeight {
             titles = [:]
         }

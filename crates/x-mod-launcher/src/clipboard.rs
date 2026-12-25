@@ -148,6 +148,32 @@ pub fn load_or_create_key(secrets: &dyn Secrets) -> PalResult<[u8; 32]> {
     Ok(key)
 }
 
+/// 저장소와 키의 짝을 맞춰 연다. `Err(true)`는 "잠김": 키를 읽을 수 없거나, 기록은 있는데 키가 사라졌거나
+/// 맞지 않는다 (§11). 그때 기존 저장소에는 손대지 않는다.
+pub fn open_with_secrets(path: &Path, secrets: &dyn Secrets) -> Result<ClipStore, bool> {
+    let known = secrets.get(SECRET_KEY).map_err(|_| true)?.is_some();
+    if !known && ClipStore::has_items(path) {
+        return Err(true);
+    }
+    let key = load_or_create_key(secrets).map_err(|_| true)?;
+    let store = ClipStore::open(path, key).map_err(|e| {
+        tracing::warn!(target: "launcher", "클립보드 저장소를 열지 못했다: {e}");
+        false
+    })?;
+    if store.readable() { Ok(store) } else { Err(true) }
+}
+
+/// 사용자가 고르면 새 키로 새 저장소를 시작한다 (§11). 읽을 수 없는 옛 저장소는 이름만 바꿔 남긴다.
+pub fn start_over(path: &Path, secrets: &dyn Secrets, now: i64) -> Result<(), String> {
+    let key: [u8; 32] = rand::random();
+    // 키를 쓸 수 없으면 아무것도 바꾸지 않는다.
+    secrets.set(SECRET_KEY, &key).map_err(|e| e.to_string())?;
+    if path.exists() {
+        std::fs::rename(path, path.with_extension(format!("locked-{now}.db"))).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub struct ClipStore {
     conn: Mutex<Connection>,
     cipher: Aes256Gcm,
@@ -166,6 +192,23 @@ fn db_err(e: rusqlite::Error) -> String {
 }
 
 impl ClipStore {
+    fn has_items(path: &Path) -> bool {
+        path.exists()
+            && Connection::open(path)
+                .and_then(|c| c.query_row("SELECT EXISTS(SELECT 1 FROM items)", [], |r| r.get(0)))
+                .unwrap_or(false)
+    }
+
+    /// 가장 최근 항목이 지금 키로 풀리는가.
+    fn readable(&self) -> bool {
+        let id = self.conn.lock().query_row(
+            "SELECT id FROM items WHERE oversize = 0 AND payload IS NOT NULL ORDER BY seq DESC LIMIT 1",
+            [],
+            |r| r.get::<_, i64>(0),
+        );
+        id.map_or(true, |id| self.get(id).is_some())
+    }
+
     pub fn open(path: &Path, key: [u8; 32]) -> Result<Self, String> {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -550,7 +593,8 @@ impl ClipStore {
     /// 보관한 모든 항목에서 찾는다. `cancelled`가 참이 되면 멈춘다.
     /// 잠금을 묶음 단위로만 쥐어 그사이 기록이 밀리지 않게 한다.
     pub fn search_all(&self, f: &ClipFilter, cancelled: &dyn Fn() -> bool) -> Vec<ClipMeta> {
-        const BATCH: i64 = 512;
+        const WORKERS: usize = 4;
+        const BATCH: usize = 512 * WORKERS;
         let forms = search_forms(&f.text);
         let mut found = Vec::new();
         let mut before = i64::MAX;
@@ -562,8 +606,9 @@ impl ClipStore {
                     "SELECT {META_COLS}, seq, hash, search FROM items WHERE seq < ?1 ORDER BY seq DESC LIMIT ?2"
                 );
                 let Ok(mut st) = conn.prepare_cached(&sql) else { break };
-                let rows =
-                    st.query_map(params![before, BATCH], |r| Ok((read_meta(r)?, r.get(8)?, r.get(9)?, r.get(10)?)));
+                let rows = st.query_map(params![before, BATCH as i64], |r| {
+                    Ok((read_meta(r)?, r.get(8)?, r.get(9)?, r.get(10)?))
+                });
                 match rows {
                     Ok(r) => r.filter_map(Result::ok).collect(),
                     Err(_) => break,
@@ -571,24 +616,35 @@ impl ClipStore {
             };
             let Some(last) = rows.last() else { break };
             before = last.1;
-            for (m, _, hash, search) in rows {
-                if !f.accepts(&m) {
-                    continue;
-                }
-                let hit = forms.is_empty()
-                    || match search.and_then(|b| self.decrypt(&b, &search_aad(&hash))) {
-                        Some(b) => std::str::from_utf8(&b).is_ok_and(|t| forms.iter().any(|q| t.contains(q.as_str()))),
-                        // search 열이 생기기 전에 기록한 항목
-                        None => self.get(m.id).is_some_and(|c| {
-                            let t = Self::search_text(&c);
-                            forms.iter().any(|q| t.contains(q.as_str()))
-                        }),
-                    }
-                    || app_matches(&m, &forms);
-                if hit {
-                    found.push(m);
-                }
-            }
+            let matched = |(m, _, hash, search): &Row| {
+                f.accepts(m)
+                    && (forms.is_empty()
+                        || match search.as_ref().and_then(|b| self.decrypt(b, &search_aad(hash))) {
+                            Some(b) => {
+                                std::str::from_utf8(&b).is_ok_and(|t| forms.iter().any(|q| t.contains(q.as_str())))
+                            }
+                            // search 열이 생기기 전에 기록한 항목
+                            None => self.get(m.id).is_some_and(|c| {
+                                let t = Self::search_text(&c);
+                                forms.iter().any(|q| t.contains(q.as_str()))
+                            }),
+                        }
+                        || app_matches(m, &forms))
+            };
+            // 복호화가 시간의 대부분이라 나눠서 한다 (§10: 10,000개 본문 검색 30 ms).
+            let hits: Vec<bool> = if forms.is_empty() || rows.len() < 256 {
+                rows.iter().map(matched).collect()
+            } else {
+                let matched = &matched;
+                std::thread::scope(|t| {
+                    let parts: Vec<_> = rows
+                        .chunks(rows.len().div_ceil(WORKERS))
+                        .map(|c| (c.len(), t.spawn(move || c.iter().map(matched).collect::<Vec<bool>>())))
+                        .collect();
+                    parts.into_iter().flat_map(|(n, h)| h.join().unwrap_or_else(|_| vec![false; n])).collect()
+                })
+            };
+            found.extend(rows.into_iter().zip(hits).filter(|(_, hit)| *hit).map(|(r, _)| r.0));
         }
         found.truncate(MAX_RESULTS);
         let mut out: Vec<ClipMeta> = found.into_iter().map(|m| self.with_preview(m)).collect();

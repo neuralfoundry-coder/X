@@ -2,7 +2,6 @@
 
 use std::sync::atomic::Ordering;
 
-use x_core::ModuleInstance;
 use x_core::SelectionKind;
 use x_pal::input::{Key, Mods, RawEvent};
 use x_pal::{InputLayout, InputState, Selected};
