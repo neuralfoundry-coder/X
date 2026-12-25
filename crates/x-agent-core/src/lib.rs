@@ -11,6 +11,7 @@
 mod control;
 mod core_cmds;
 mod hud;
+mod input_page;
 pub mod launch;
 pub mod manifests;
 mod palette;
@@ -184,6 +185,12 @@ impl Agent {
                 .with_ranges(config_ranges())
                 .with_open_prefixes(&[
                     "input.scheme",
+                    "input.scheme_enabled",
+                    "input.exceptions",
+                    "input.default.buttons",
+                    "input.default.gesture",
+                    "input.default.scroll.modifier",
+                    "input.default.pointer.curve",
                     "window.quirk",
                     "window.zone_set",
                     "window.rule",
@@ -341,7 +348,13 @@ impl Agent {
         // 훅 메시지 → 단축키 실행, 비상 해제
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HookMsg>();
         self.input.subscribe(Arc::new(move |m| {
-            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } | HookMsg::Bypassed) {
+            if matches!(
+                m,
+                HookMsg::Hotkey { .. }
+                    | HookMsg::HotkeyReleased { .. }
+                    | HookMsg::SequenceStart { .. }
+                    | HookMsg::Bypassed
+            ) {
                 let _ = tx.send(m);
             }
         }));
@@ -351,6 +364,7 @@ impl Agent {
                 let Some(a) = me.upgrade() else { break };
                 match m {
                     HookMsg::Hotkey { slot, repeat } => a.on_hotkey(slot, repeat),
+                    HookMsg::HotkeyReleased { slot } => a.on_hotkey_released(slot),
                     HookMsg::SequenceStart { prefix } => a.on_sequence(prefix),
                     HookMsg::Bypassed => a.on_bypassed(),
                     _ => {}
@@ -412,6 +426,13 @@ impl Agent {
             inv.context.repeat = repeat;
             let _ = me.dispatcher.run(inv).await;
         });
+    }
+
+    /// 누르고 있는 동안 동작하는 커맨드에 끝을 알린다 (FR-CMD-019).
+    fn on_hotkey_released(&self, slot: u32) {
+        if let Some(cmd) = self.hotkey_slots.read().get(slot as usize) {
+            self.manager.env().bus.emit(bus::CoreEvent::CommandReleased { command: cmd.to_string() });
+        }
     }
 
     fn sequence_timeout_ms(&self) -> u64 {
