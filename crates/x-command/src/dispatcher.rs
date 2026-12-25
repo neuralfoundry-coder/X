@@ -192,7 +192,7 @@ impl Dispatcher {
 
     /// `commands.toml`의 프리셋·매크로를 다시 읽는다.
     pub fn set_user_commands(&self, file: &toml::Table) -> Vec<UserIssue> {
-        let parsed = UserCommands::parse(file, &self.registry.read());
+        let parsed = UserCommands::parse(file, &self.registry.read_recursive());
         let mut reg = self.registry.write();
         reg.set_user(parsed.items.iter().map(|(s, _)| s.clone()).collect());
         *self.user.write() = parsed.items.into_iter().map(|(s, u)| (s.id, u)).collect();
@@ -215,7 +215,7 @@ impl Dispatcher {
                 None => out.push(c),
             }
         }
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         out.into_iter().filter_map(|c| reg.get(&c).map(|e| (c, e.spec.risk))).collect()
     }
 
@@ -239,7 +239,7 @@ impl Dispatcher {
                     todo.extend(steps.iter().rev().map(|s| (s.command.clone(), s.args.clone())));
                 }
                 None => {
-                    let reg = self.registry.read();
+                    let reg = self.registry.read_recursive();
                     if let Some(e) = reg.get(&c) {
                         // 적은 모양(`"80%"`과 80)이 달라도 같은 값이면 같은 승인이다.
                         let mut a = args;
@@ -253,8 +253,9 @@ impl Dispatcher {
         out
     }
 
+    /// 쥔 채로 [`Self::availability`]처럼 등록부를 다시 읽는 것을 불러도 된다. 그래서 안에서도 모두 재귀 읽기를 쓴다.
     pub fn registry(&self) -> parking_lot::RwLockReadGuard<'_, Registry> {
-        self.registry.read()
+        self.registry.read_recursive()
     }
 
     pub fn set_absent(&self, module: &str, ids: Vec<CommandId>) {
@@ -282,7 +283,7 @@ impl Dispatcher {
             }
             None => {}
         }
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         let e = reg.get(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
         if e.spec.availability.grade(self.os) == Grade::X {
             return Err(CommandError::Unavailable {
@@ -349,6 +350,11 @@ impl Dispatcher {
         watch: Option<RunProgressFn>,
     ) -> Result<Outcome, CommandError> {
         let start = Instant::now();
+        // 반복은 처음부터 실제로 실행할 커맨드로 바꾼다. 확인 문구, 위험도, 기록이 모두 그 커맨드의 것이 된다.
+        let repeated = inv.command.as_str() == "command.history.repeat";
+        if repeated && let Some(l) = self.repeat_of(&inv) {
+            inv = l;
+        }
         let run = self.next_run.fetch_add(1, Ordering::Relaxed);
         let progress = self.progress_for(run, &inv, watch);
         inv.context.progress = progress.clone();
@@ -364,7 +370,12 @@ impl Dispatcher {
         }
         let active = Active(self, run);
         let r = tokio::select! {
-            r = self.run_inner(&mut inv) => r,
+            r = async {
+                if repeated {
+                    self.check_repeat(&inv)?;
+                }
+                self.run_inner(&mut inv).await
+            } => r,
             _ = async { progress.cancelled().await; tokio::time::sleep(CANCEL_GRACE).await } => {
                 Err(CommandError::Cancelled)
             }
@@ -427,11 +438,14 @@ impl Dispatcher {
         });
         if ok && !inv.command.as_str().starts_with("command.history.") {
             self.manager.env().bus.set("command.last.id", serde_json::Value::String(inv.command.to_string()));
-            // 암호 같은 민감한 인자를 메모리에 남기지 않는다 (FR-ARC-058). 다시 실행하면 새로 묻는다.
-            if let Some(e) = self.registry.read().get(&inv.command) {
-                x_core::args::strip_sensitive(&e.spec.args, &mut inv.args);
+            // 규칙이 뒤에서 실행한 것은 사용자가 "다시" 하려는 것이 아니다 (FR-CMD-036).
+            if !matches!(inv.origin, Origin::Rule(_) | Origin::Internal) {
+                // 암호 같은 민감한 인자를 메모리에 남기지 않는다 (FR-ARC-058). 다시 실행하면 새로 묻는다.
+                if let Some(e) = self.registry.read_recursive().get(&inv.command) {
+                    x_core::args::strip_sensitive(&e.spec.args, &mut inv.args);
+                }
+                *self.last.lock() = Some(inv);
             }
-            *self.last.lock() = Some(inv);
         }
         outcome
     }
@@ -447,7 +461,7 @@ impl Dispatcher {
 
     fn target_specs(&self, id: &CommandId) -> Vec<CommandSpec> {
         let targets = self.targets(id);
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         targets.iter().filter_map(|(c, _)| reg.get(c).map(|e| e.spec.clone())).collect()
     }
 
@@ -475,16 +489,46 @@ impl Dispatcher {
         self.undo.held()
     }
 
+    /// 마지막 커맨드를 부른 쪽의 호출로 바꾼 것. 앞의 실행에서는 커맨드와 인자만 가져온다.
+    /// 출처, 클라이언트, 확인 여부를 물려받으면 남의 승인으로 실행하게 된다 (FR-CMD-041, 045).
+    fn repeat_of(&self, inv: &Invocation) -> Option<Invocation> {
+        let last = self.last.lock();
+        let l = last.as_ref()?;
+        Some(Invocation {
+            command: l.command.clone(),
+            args: l.args.clone(),
+            origin: inv.origin.clone(),
+            context: inv.context.clone(),
+        })
+    }
+
+    /// 사용자의 작업을 다시 하는 것이므로, 안전한 커맨드라도 허용한 적 없는 바깥 호출이면 묻는다.
+    fn check_repeat(&self, l: &Invocation) -> Result<(), CommandError> {
+        if l.command.as_str() == "command.history.repeat" {
+            return Err(CommandError::NothingToUndo);
+        }
+        for (id, args, _) in self.targets_with_args(&l.command, &l.args) {
+            let target = self.registry.read_recursive().get(&id).map(|e| e.spec.clone());
+            if let Some(mut t) = target {
+                t.uses_os_grants = true;
+                self.check_risk(&t, &Invocation { args, ..l.clone() })?;
+            }
+        }
+        Ok(())
+    }
+
     async fn run_inner(self: &Arc<Self>, inv: &mut Invocation) -> CmdResult {
         // 디스패처가 직접 맡는 커맨드
         match inv.command.as_str() {
-            "command.history.undo" => return self.undo_last().await,
+            "command.history.undo" => {
+                // 무엇을 되돌릴지 모르므로 OS 권한을 쓰는 커맨드로 다룬다 (FR-CMD-042, 045).
+                let spec = CommandSpec { uses_os_grants: true, ..CommandSpec::new("command.history.undo", "") };
+                self.check_risk(&spec, inv)?;
+                return self.undo_last().await;
+            }
             "command.history.repeat" => {
-                let last = self.last.lock().clone();
-                let Some(mut l) = last else { return Err(CommandError::NothingToUndo) };
-                l.origin = inv.origin.clone();
-                // 이전 실행의 확인을 물려받지 않는다 (FR-CMD-041).
-                l.context.confirmed = inv.context.confirmed;
+                let mut l = self.repeat_of(inv).ok_or(CommandError::NothingToUndo)?;
+                self.check_repeat(&l)?;
                 return Box::pin(self.run_inner(&mut l)).await;
             }
             "command.macro.run" => {
@@ -501,7 +545,7 @@ impl Dispatcher {
             _ => {}
         }
         let (spec, module) = {
-            let reg = self.registry.read();
+            let reg = self.registry.read_recursive();
             let e = reg.get(&inv.command).ok_or_else(|| CommandError::UnknownCommand(inv.command.to_string()))?;
             (e.spec.clone(), e.module)
         };
@@ -577,6 +621,7 @@ impl Dispatcher {
         };
         if r.is_ok() && !matches!(inv.origin, Origin::Rule(_) | Origin::Internal) {
             self.undo.user_changed(&spec);
+            self.manager.env().bus.emit(CoreEvent::UserChanged { command: spec.id.to_string() });
         }
         r
     }
@@ -600,7 +645,7 @@ impl Dispatcher {
         // 반쯤 실행한 뒤 확인을 요구하지 않도록 허용 여부를 먼저 모두 본다.
         for s in &steps {
             for (id, args, _) in self.targets_with_args(&s.command, &s.args) {
-                let target = self.registry.read().get(&id).map(|e| e.spec.clone());
+                let target = self.registry.read_recursive().get(&id).map(|e| e.spec.clone());
                 if let Some(t) = target {
                     let mut step = inv.clone();
                     step.args = args;
@@ -620,7 +665,7 @@ impl Dispatcher {
                 failures += 1;
                 break;
             }
-            let title = self.registry.read().get(&s.command).map(|e| e.spec.title.clone());
+            let title = self.registry.read_recursive().get(&s.command).map(|e| e.spec.title.clone());
             inv.context.progress.report(Some(i as f32 / total as f32), title);
             let mut step = inv.clone();
             step.command = s.command;
@@ -689,6 +734,11 @@ impl Dispatcher {
     /// 위험도 × 표면 규칙 (specs/10 §4.5 표).
     fn check_risk(&self, spec: &CommandSpec, inv: &Invocation) -> Result<(), CommandError> {
         let risk = spec.effective_risk(&inv.args);
+        // 허용은 커맨드에 묶이고 경로에는 묶이지 않는다. 밖에서 준 경로는 "항상 허용"이 있어도 매번 보여 주고 묻는다.
+        let outside = matches!(inv.origin, Origin::Url(_)) || inv.context.client.is_some();
+        if outside && !inv.context.confirmed && !given_paths(spec, &inv.args).is_empty() {
+            return Err(CommandError::NeedsConfirmation);
+        }
         match (risk, &inv.origin) {
             // 확장: 매니페스트에 선언한 것만, 사용자가 허용한 뒤에 (FR-CMD-044). 헬퍼 작업은 부를 수 없다.
             (r, Origin::Extension(ext)) => {
@@ -761,6 +811,23 @@ impl Dispatcher {
             LocalizedText::new("command.history.undone").arg("what", label.key),
         )))
     }
+}
+
+/// 호출에 들어 있는 파일 경로 인자의 값.
+pub fn given_paths(spec: &CommandSpec, args: &ArgValues) -> Vec<String> {
+    let is_path = |k: &ArgKind| match k {
+        ArgKind::Path => true,
+        ArgKind::List { item } => matches!(**item, ArgKind::Path),
+        _ => false,
+    };
+    let mut out = Vec::new();
+    for v in spec.args.iter().filter(|a| is_path(&a.kind)).filter_map(|a| args.get(&a.name)) {
+        match v {
+            ArgValue::List(l) => out.extend(l.iter().filter_map(|v| v.as_str().map(String::from))),
+            v => out.extend(v.as_str().map(String::from)),
+        }
+    }
+    out
 }
 
 /// 실행 중 표시 (중복 실행 "무시" 정책).

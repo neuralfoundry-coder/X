@@ -56,14 +56,18 @@ struct DialogView: View {
                         ForEach(vm.sections, id: \.self) { s in
                             Section(s.title) {
                                 ForEach(s.rows) { r in
-                                    SettingRow(row: r, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run))
+                                    SettingRow(row: r, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run, record: record))
                                 }
                             }
                         }
                     }
                     .formStyle(.grouped)
                 }
-                DialogButtons(buttons: vm.buttons) { bridge.settings(["view": "sheet_button", "id": vm.id, "button": $0]) }
+                DialogButtons(buttons: vm.buttons) { b in
+                    // 입력하던 것을 먼저 보낸다. 취소면 버린다.
+                    if vm.buttons.first(where: { $0.id == b })?.style == "cancel" { Drafts.shared.discard() } else { Drafts.shared.flush() }
+                    bridge.settings(["view": "sheet_button", "id": vm.id, "button": b])
+                }
             }
             .padding(Tokens.space6)
             .frame(width: Tokens.dialogWidth)
@@ -83,6 +87,7 @@ struct DialogView: View {
     private func set(_ id: String, _ key: String, _ value: String) {
         bridge.settings(["view": "sheet_value", "id": id, "key": key, "toml_value": value])
     }
+    private func record(_ on: Bool) { bridge.settings(["intent": "record_shortcut", "on": on]) }
     private func run(_ command: String, _ args: String) { bridge.invoke(command, argsJson: args, origin: "settings") }
 }
 
@@ -121,6 +126,7 @@ final class DialogController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ n: Notification) {
         guard let id = model.vm?.id else { return }
+        Drafts.shared.discard()
         model.vm = nil
         bridge.settings(["view": "sheet_button", "id": id, "button": "close"])
     }

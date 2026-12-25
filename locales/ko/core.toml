@@ -78,6 +78,7 @@ desc = "설정 파일을 엽니다"
 title = "설정 다시 읽기"
 desc = "설정 파일을 다시 읽어 반영합니다"
 [cmd."settings.config.set"]
+confirm = "{key} = {value}"
 title = "설정 값 저장"
 desc = "설정 파일에 값을 씁니다"
 [cmd."settings.config.reset"]
@@ -156,6 +157,7 @@ no_steps = "commands.toml: 매크로에 단계가 없습니다"
 macro_desc = "{count}단계 매크로"
 
 [error.command]
+by_hand = "화면에서 직접 해야 합니다"
 extension = "확장은 이 커맨드를 실행할 수 없습니다"
 internal_only = "이 커맨드는 앱 안에서만 부를 수 있습니다"
 rule_not_allowed = "이 규칙이 커맨드를 실행하려면 먼저 허용해야 합니다"
@@ -195,7 +197,8 @@ crashes = "5분 안에 세 번 비정상 종료해서 안전 모드로 시작했
 requested = "요청에 따라 안전 모드로 시작했습니다. 시스템 모듈만 켜져 있습니다."
 
 [settings]
-usage = "{state} · CPU {cpu}ms · 실행 {calls}회 · 깨어남 {wakeups}회"
+usage_unknown = "알 수 없음"
+usage = "{state} · CPU {cpu}ms · 메모리 {memory} · 실행 {calls}회 · 깨어남 분당 {wakeups}회"
 [settings.state]
 disabled = "꺼짐"
 enabled = "켜짐 (대기)"

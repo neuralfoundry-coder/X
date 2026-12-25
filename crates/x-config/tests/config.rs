@@ -434,3 +434,40 @@ fn fr_ctx_055_broken_rules_file_keeps_the_last_good_one() {
     assert_eq!(ch.unwrap().sections, [RULES_SECTION]);
     assert_eq!(s.rules()["rule"][0]["id"].as_str(), Some("c"));
 }
+
+/// 설정 파일을 다른 곳(dotfiles 저장소)에 두고 링크를 걸어 쓰면 링크는 그대로 두고 그 파일을 고친다.
+#[cfg(unix)]
+#[test]
+fn fr_set_075_writing_keeps_symbolic_links() {
+    use std::os::unix::fs::symlink;
+    let t = tempfile::tempdir().unwrap();
+    let real = t.path().join("dotfiles");
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::create_dir_all(t.path().join("config")).unwrap();
+    std::fs::write(real.join("x.toml"), "[window]\ngap = 12 # 메모\n").unwrap();
+    let link = t.path().join("config/config.toml");
+    // 상대 경로 링크를 두 번 거친다.
+    symlink("x.toml", real.join("mid.toml")).unwrap();
+    symlink("../dotfiles/mid.toml", &link).unwrap();
+    let s = store(t.path());
+    s.reload();
+    s.set("window.gap", "3", Target::Config).unwrap();
+    assert!(link.symlink_metadata().unwrap().is_symlink());
+    assert!(real.join("mid.toml").symlink_metadata().unwrap().is_symlink());
+    let text = std::fs::read_to_string(real.join("x.toml")).unwrap();
+    assert!(text.contains("gap = 3") && text.contains("# 메모"), "{text}");
+    // 고리는 오류로 끝난다.
+    symlink("b", t.path().join("a")).unwrap();
+    symlink("a", t.path().join("b")).unwrap();
+    let _ = atomic_write(&t.path().join("a"), b"x");
+}
+
+#[test]
+fn fr_set_069_new_files_never_overwrite() {
+    let t = tempfile::tempdir().unwrap();
+    let p = t.path().join("sub/x.xbundle");
+    assert_eq!(write_new(&p, b"1").unwrap(), p);
+    let second = write_new(&p, b"2").unwrap();
+    assert_eq!(second.file_name().unwrap(), "x 2.xbundle");
+    assert_eq!((std::fs::read(&p).unwrap(), std::fs::read(&second).unwrap()), (b"1".to_vec(), b"2".to_vec()));
+}

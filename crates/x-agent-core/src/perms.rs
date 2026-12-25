@@ -90,6 +90,23 @@ pub fn card(a: &Agent, p: Permission, modules: &[&str]) -> SettingRowVm {
     SettingRowVm { source: state_text(a, p), ..row(format!("permission:{}", p.id()), t(p.id()), desc, control) }
 }
 
+/// 설정 창의 한 줄. 허용했거나 쓰지 않는 권한에도 OS 설정으로 가는 버튼을 둔다 (FR-SET-033).
+pub fn settings_card(a: &Agent, p: Permission, modules: &[&str]) -> SettingRowVm {
+    let mut r = card(a, p, modules);
+    if modules.is_empty() {
+        r.description = a.localizer.text("settings.permissions.unused");
+    }
+    if modules.is_empty() || matches!(r.control, ControlVm::Info { .. }) {
+        r.control = ControlVm::Button {
+            label: a.localizer.text("settings.permissions.open"),
+            command: Some("settings.permissions.show".into()),
+            args_json: json!({ "permission": p.id() }).to_string(),
+            destructive: false,
+        };
+    }
+    r
+}
+
 impl Agent {
     /// 권한을 다시 본다. 바뀌었으면 화면과 훅에 반영하고, 풀렸으면 한 번만 알린다.
     pub(crate) fn check_permissions(self: &Arc<Self>) {
@@ -111,7 +128,7 @@ impl Agent {
             .filter(|(_, s)| matches!(s, PermissionState::Denied | PermissionState::NotDetermined))
             .map(|(p, _)| *p)
             .collect();
-        self.manager.env().bus.set("settings.permissions.blocked", json!(blocked));
+        self.manager.env().bus.set("settings.permissions.blocked", json!(blocked.len()));
         // 허용된 적이 있는 것이 막혔을 때만 회수다. 알리고 나면 기록에서 빼므로 되풀이하지 않는다.
         let had: BTreeSet<String> = StateStore::get(self.db.as_ref(), "settings", "granted")
             .and_then(|v| serde_json::from_value(v).ok())

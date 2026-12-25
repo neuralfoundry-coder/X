@@ -289,7 +289,11 @@ pub async fn begin_bundle(a: &Arc<Agent>, path: &Path) -> Result<(), LocalizedTe
 
 /// `x://import?url=…`. https만 받고, 받은 뒤에는 파일과 똑같이 다룬다.
 pub async fn begin_link(a: &Arc<Agent>, url: &str) -> Result<(), LocalizedText> {
-    let (svc, u) = (a.cloud.service.clone(), url.to_string());
+    // 링크는 아무 웹 페이지나 만들 수 있다. 이 컴퓨터의 다른 서버를 두드리는 데 쓰이지 않게 한다.
+    if !url.trim().to_ascii_lowercase().starts_with("https://") {
+        return Err(LocalizedText::new("cloud.error.bad_url"));
+    }
+    let (svc, u) = (a.cloud.service.clone(), url.trim().to_string());
     let body = tokio::task::spawn_blocking(move || svc.http.get(&u, MAX_LINK_BYTES)).await;
     let body = body.map_err(|_| LocalizedText::new("cloud.error.offline"))?.map_err(|e| LocalizedText::new(e.key()))?;
     let dir = a.dirs.cache.join("incoming");
@@ -303,11 +307,34 @@ pub async fn begin_link(a: &Arc<Agent>, url: &str) -> Result<(), LocalizedText> 
     r
 }
 
+/// 가져온 규칙은 꺼 둔다. 남이 만든 것이 읽어 보기도 전에 움직이지 않게 한다.
+/// 이미 있는 규칙과 같은 것은 지금 상태를 그대로 둔다.
+fn switched_off(rules: &toml::Table, now: &toml::Table) -> toml::Table {
+    let list = |t: &toml::Table| t.get("rule").and_then(|r| r.as_array()).cloned().unwrap_or_default();
+    let bare = |r: &toml::Value| {
+        let mut r = r.clone();
+        r.as_table_mut().and_then(|t| t.remove("enabled"));
+        r
+    };
+    let own = list(now);
+    let mut t = rules.clone();
+    for r in t.get_mut("rule").and_then(|r| r.as_array_mut()).into_iter().flatten() {
+        if let Some(same) = own.iter().find(|o| bare(o) == bare(r)) {
+            *r = same.clone();
+        } else if let Some(r) = r.as_table_mut() {
+            r.insert("enabled".into(), false.into());
+        }
+    }
+    t
+}
+
 fn preview(a: &Agent, sources: Vec<(String, Imported)>) -> Preview {
     let mut p = Preview::default();
     for (source, got) in sources {
         p.made_on = p.made_on.or(got.made_on);
         for (file, table) in &got.files {
+            let table =
+                &if file == "rules.toml" { switched_off(table, &a.config.file_table(file)) } else { table.clone() };
             for plan in x_config::plan(file, &a.config.file_table(file), table) {
                 let approx = got.approx.iter().any(|(f, k)| f == file && *k == plan.label());
                 p.items.push(Item { source: source.clone(), plan, approx, include: true, clash: None });

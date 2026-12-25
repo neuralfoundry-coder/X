@@ -4,7 +4,6 @@ mod support;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde_json::json;
 use support::*;
@@ -179,7 +178,7 @@ async fn fr_set_016_import_preview_apply_undo() {
         if r.a.dispatcher().undo_len() > 0 {
             break;
         }
-        tokio::time::sleep(Duration::from_millis(10)).await;
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
     }
     assert_eq!(r.a.config().get("window.gap").unwrap().as_integer(), Some(8));
     let km = r.config_text("keymap.toml");

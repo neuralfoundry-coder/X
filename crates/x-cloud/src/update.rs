@@ -65,11 +65,16 @@ pub fn package_path(dir: &Path, version: &str) -> Option<PathBuf> {
 pub fn fetch(s: &Service, r: &Release, dir: &Path, progress: impl FnMut(f64) -> bool) -> Result<PathBuf, NetError> {
     let to = package_path(dir, &r.version).ok_or(NetError::BadResponse)?;
     // 이미 받아 둔 것도 크기만 보고 믿지 않는다. 설치 직전에 OS 서명을 다시 확인한다.
-    if std::fs::metadata(&to).is_ok_and(|m| m.len() == r.size) && sha256(&to).as_deref() == Some(&r.sha256) {
+    if intact(r, &to) {
         return Ok(to);
     }
     s.http.download(&r.url, &to, r.size, &r.sha256, progress)?;
     Ok(to)
+}
+
+/// 받아 둔 파일이 서명된 매니페스트가 적은 것 그대로인가. 받은 때와 설치하는 때가 다를 때 다시 부른다.
+pub fn intact(r: &Release, package: &Path) -> bool {
+    std::fs::metadata(package).is_ok_and(|m| m.len() == r.size) && sha256(package).as_deref() == Some(&r.sha256)
 }
 
 fn sha256(p: &Path) -> Option<String> {

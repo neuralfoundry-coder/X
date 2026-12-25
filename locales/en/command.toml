@@ -12,6 +12,8 @@ menu = "Menu"
 cancel = "Cancel"
 finished = "That command has already finished"
 [command.confirm]
+paths = "File: {paths}"
+more = "and {n} more"
 client = "The program {source} wants to run “{command}”"
 [command.trust.kind]
 client = "Program: {source}"
@@ -69,3 +71,24 @@ cancel = "Cancel"
 close = "Close"
 copy = "Copy"
 trust = "Trust and Run"
+
+[command.activity.from]
+internal = "X"
+extension = "Extension"
+url = "Link"
+cli = "Command line"
+rule = "Rule"
+hud = "Notification"
+settings = "Settings"
+panel = "Panel"
+palette = "Palette"
+hotkey = "Shortcut"
+
+[command.activity.status]
+cancelled = "Cancelled"
+failed = "Failed"
+done = "Done"
+
+[command.activity]
+empty = "Nothing recorded yet"
+text = "Arguments and content are not recorded"

@@ -78,6 +78,7 @@ desc = "Open the config file"
 title = "Reload Settings"
 desc = "Re-read the config files"
 [cmd."settings.config.set"]
+confirm = "{key} = {value}"
 title = "Save Setting"
 desc = "Write a value to the config file"
 [cmd."settings.config.reset"]
@@ -156,6 +157,7 @@ no_steps = "commands.toml: the macro has no steps"
 macro_desc = "Macro with {count} steps"
 
 [error.command]
+by_hand = "This can only be done by hand in the app"
 extension = "Extensions can't run this command"
 internal_only = "This command can only be called from within the app"
 rule_not_allowed = "Allow this command for the rule first"
@@ -195,7 +197,8 @@ crashes = "X quit unexpectedly three times in five minutes, so it started in saf
 requested = "Started in safe mode as requested. Only system modules are on."
 
 [settings]
-usage = "{state} · CPU {cpu} ms · {calls} runs · {wakeups} wakeups"
+usage_unknown = "unknown"
+usage = "{state} · CPU {cpu} ms · memory {memory} · {calls} runs · {wakeups} wakeups/min"
 [settings.state]
 disabled = "Off"
 enabled = "On (idle)"

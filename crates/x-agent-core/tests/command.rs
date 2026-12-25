@@ -496,6 +496,9 @@ async fn fr_set_070_control_api_bundles() {
     let d = dirs("apibundle");
     std::fs::write(d.config.join("config.toml"), "[window]\ngap = 6\n").unwrap();
     let r = start_with(Fake::new(Profile::Macos), d, |o| o.control_api = true).await;
+    // `xctl`로 부른 것이다. 다른 프로그램은 fr_cmd_042_outside_path_is_shown_and_always_asked가 본다.
+    let me = ProcessIdentity { path: "/usr/local/bin/xctl".into(), own_cli: true };
+    r.fake.with(|w| w.host.processes.insert(std::process::id() as i32, me));
     r.a.set_import_for_test(&r.dirs.data, std::sync::Arc::new(x_import::handle));
     let sock = r.dirs.control_socket();
     let call = |method: &'static str, p: serde_json::Value| {
@@ -609,6 +612,8 @@ async fn fr_cmd_061_065_tiles_and_automation_line() {
     r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
     assert_eq!(r.rec.panel_vm().automation, "");
     let has = |vm: &PanelVm| vm.tiles.iter().any(|t| t.id == "power.awake");
+    // 모듈은 부팅이 끝난 뒤에도 타일을 낸다.
+    settle().await;
     assert!(has(&r.rec.panel_vm()));
     let _ = r.run("window.snap.maximize", json!({}), Origin::Rule("회의".into())).await;
     settle().await;
