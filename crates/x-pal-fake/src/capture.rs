@@ -19,6 +19,8 @@ pub struct CaptureWorld {
     pub pointer: Point,
     pub ocr: Vec<OcrLine>,
     pub codes: Vec<CodeHit>,
+    /// `decode_image`가 돌려줄 이미지.
+    pub decoded: Option<PixelImage>,
     pub stills: Vec<(CaptureTarget, CaptureOptions)>,
     /// 연속 캡처(스크롤)에서 차례로 돌려줄 이미지. 마지막 것은 계속 쓴다.
     pub sequence: VecDeque<PixelImage>,
@@ -55,6 +57,7 @@ impl Default for CaptureWorld {
             pointer: Point { x: 300, y: 300 },
             ocr: Vec::new(),
             codes: Vec::new(),
+            decoded: None,
             stills: Vec::new(),
             sequence: VecDeque::new(),
             picked: None,
@@ -196,6 +199,9 @@ impl ScreenCapture for Fake {
     }
     fn fonts(&self) -> PalResult<Vec<String>> {
         Ok(vec!["Apple SD Gothic Neo".into(), "Helvetica".into()])
+    }
+    fn decode_image(&self, _bytes: &[u8]) -> PalResult<PixelImage> {
+        self.with(|w| w.capture.decoded.clone().ok_or(PalError::NotFound))
     }
     fn media_capabilities(&self, kind: MediaKind) -> Capability {
         self.cap(match kind {

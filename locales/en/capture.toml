@@ -1,0 +1,347 @@
+# Capture module (specs/08)
+[module.capture]
+title = "Capture"
+
+[cmd."capture.screenshot.area"]
+title = "Capture Area"
+desc = "Capture a region you drag"
+
+[cmd."capture.screenshot.window"]
+title = "Capture Window"
+desc = "Capture one window, including covered parts"
+
+[cmd."capture.screenshot.screen"]
+title = "Capture Screen"
+desc = "Capture the display under the pointer"
+
+[cmd."capture.screenshot.repeat"]
+title = "Capture Last Area Again"
+desc = "Capture the previous area without selecting"
+
+[cmd."capture.screenshot.scroll"]
+title = "Scrolling Capture"
+desc = "Scroll an area and stitch it into one image"
+
+[cmd."capture.record.toggle"]
+title = "Start / Stop Recording"
+desc = "Record the screen, a window, or an area"
+
+[cmd."capture.record.pause"]
+title = "Pause / Resume Recording"
+desc = "Pause or resume the recording"
+
+[cmd."capture.record.discard"]
+title = "Discard Recording"
+desc = "Stop recording and discard the file"
+
+[cmd."capture.text.recognize"]
+title = "Recognize Text"
+desc = "Read text and QR codes in an image"
+
+[cmd."capture.color.pick"]
+title = "Pick Color"
+desc = "Copy the color of a pixel on screen"
+
+[cmd."capture.ruler.show"]
+title = "Screen Ruler"
+desc = "Measure the distance between two points in pixels"
+
+[cmd."capture.pin.area"]
+title = "Pin Area to Screen"
+desc = "Keep the captured area above other windows"
+
+[cmd."capture.pin.clipboard"]
+title = "Pin Clipboard Image"
+desc = "Keep the clipboard image above other windows"
+
+[cmd."capture.pin.close-all"]
+title = "Close All Pins"
+desc = "Close every pinned image"
+
+[cmd."capture.pin.click-through"]
+title = "Toggle Pin Click-Through"
+desc = "Let clicks pass through pinned images, or stop doing so"
+
+[cmd."capture.last.copy"]
+title = "Copy Last Capture"
+desc = "Copy the last capture to the clipboard"
+
+[cmd."capture.last.annotate"]
+title = "Annotate Last Capture"
+desc = "Open the last capture in the editor"
+
+[cmd."capture.last.pin"]
+title = "Pin Last Capture"
+desc = "Pin the last capture to the screen"
+
+[cmd."capture.last.save"]
+title = "Save Last Capture"
+desc = "Save the last capture to a file"
+
+[cmd."capture.last.reveal"]
+title = "Reveal Last Capture"
+desc = "Show where the last capture is stored"
+
+[cmd."capture.last.upload"]
+title = "Upload Last Capture"
+desc = "Upload to your target and copy the link"
+
+[cmd."capture.editor.open"]
+title = "Open Image in Editor"
+desc = "Annotate an image from a file or the clipboard"
+
+[cmd."capture.history.show"]
+title = "Show Capture History"
+desc = "Browse and search past captures"
+
+[cmd."capture.history.clear"]
+title = "Clear Capture History"
+desc = "Delete history except kept items"
+
+[cmd."capture.upload.file"]
+title = "Upload File"
+desc = "Upload a file to your target"
+
+[cmd."capture.upload.cancel"]
+title = "Cancel Upload"
+desc = "Stop the upload in progress"
+
+[cmd."capture.upload.retry"]
+title = "Retry Upload"
+desc = "Try the failed upload again"
+
+[arg]
+"capture-delay" = "Delay"
+"capture-after" = "After capture"
+"capture-display" = "Display (number or all)"
+"scroll-mode" = "Scroll mode"
+"record-target" = "Record target"
+"record-format" = "Recording format"
+"ocr-source" = "Image source"
+"color-format" = "Color format"
+"upload-target" = "Upload target"
+"capture-path" = "File path"
+"history-query" = "Search text"
+"history-age" = "Only older than"
+
+[pal.capture]
+unsupported = "Not supported in this environment"
+
+[capture.mode]
+area = "Area"
+window = "Window"
+screen = "Screen"
+scroll = "Scrolling"
+record = "Recording"
+import = "Imported"
+picker = "Picker"
+
+[capture.action]
+copy = "Copy"
+save = "Save"
+annotate = "Annotate"
+pin = "Pin"
+ocr = "Recognize Text"
+record = "Record"
+upload = "Upload"
+reveal = "Reveal File"
+open = "Open"
+close = "Close"
+delete = "Delete"
+keep = "Keep"
+undo = "Undo"
+redo = "Redo"
+"original-size" = "Original Size"
+"click-through" = "Click-Through"
+
+[capture.ask]
+allow = "Allow"
+cancel = "Cancel"
+approve = "Use This Target"
+"open-settings" = "Open System Settings"
+"use-picker" = "Use the System Picker"
+"open-capture-settings" = "Open Settings"
+
+[capture.external]
+title = "Allow screen capture?"
+body = "{who} wants to capture or record the screen with {product}. If you allow it, you will not be asked again. A notice appears for every capture, and images and recognized text are never handed over."
+denied = "Screen capture was not allowed"
+cli = "The command-line tool"
+url = "A link from another app"
+
+[capture.permission]
+title = "Permission to read the screen is needed"
+body = "{product} needs the Screen Recording permission to capture areas and windows directly. Turn it on in System Settings → Privacy & Security → Screen Recording. For now, you can also choose a window or screen with the system picker."
+
+[capture.hint]
+area = "Drag to select · Space: window · C: copy color · R: ratio · Esc: cancel"
+color = "Click to copy the color · F: change format · Esc: cancel"
+ruler = "Drag to measure · Esc: finish"
+
+[capture.ratio]
+free = "Free"
+
+[capture.done]
+copied = "Copied to the clipboard"
+saved = "Saved to a file"
+copied_saved = "Copied and saved"
+recorded = "Added to capture history"
+text = "{line} · {n} characters copied"
+color = "Copied {value}"
+cleared = "Deleted {n} captures from history"
+unpinned = "Closed {n} pinned images"
+uploaded = "Uploaded. The link is on the clipboard"
+click_through_on = "Pinned images let clicks through"
+click_through_off = "Pinned images take clicks again"
+
+[capture.undo]
+pins = "Reopen Pins"
+
+[capture.pin]
+label = "Pinned image"
+turn_off = "Turn Off"
+
+[capture.thumb]
+label = "Capture {w} × {h}"
+
+[capture.error]
+after = "Use copy, save, editor, thumbnail, or pin"
+delay = "The delay must be between 1 and 60 seconds"
+no_display = "The display was not found"
+no_area = "There is no previous area. Capture an area first"
+area_gone = "The display with the last area is gone or changed. Select the area again"
+empty = "Nothing was captured. Select a larger area"
+copy = "Could not write to the clipboard. Try again"
+save = "Could not write to the save folder. Check it in Settings"
+history = "Capture history is unavailable. Check that the keychain is unlocked"
+gone = "This capture no longer exists"
+no_last = "Nothing has been captured yet"
+no_file = "There is no saved file"
+not_image = "Recordings cannot be annotated"
+no_clipboard_image = "There is no image on the clipboard"
+open_image = "Could not open the image. Check that the file exists and is an image"
+no_text = "No text was found"
+needs_permission = "This feature needs the Screen Recording permission"
+too_many_pins = "You can pin up to 20 images. Close one and try again"
+no_pins = "There are no pinned images"
+not_recording = "Nothing is being recorded"
+no_space = "Less than 500 MB of disk space is free, so recording cannot start"
+record_unsaved = "Save or discard the recording you just finished first"
+record_empty = "Nothing was recorded"
+no_target = "There is no upload target. Add one under capture.upload.targets in the config file"
+read_file = "Could not read the file"
+upload = "The upload failed. Your capture is still here"
+upload_busy = "Another upload is in progress"
+no_upload = "There is no such upload"
+
+[capture.warn]
+black = "Most of the capture is black. The system hides protected content"
+auto_paused = "Recording was paused because the Mac slept or locked"
+target_gone = "Recording stopped because its window or display went away"
+record_failed = "Recording was interrupted. The video up to that point is kept"
+space_stopped = "Recording stopped because less than 500 MB of disk space is left"
+rescued = "An unfinished recording was recovered and saved"
+rescue_failed = "An unfinished recording could not be recovered"
+gif_failed = "Could not convert to GIF, so it was saved as MP4"
+no_effects = "Clicks and keys are not shown because input permission is missing"
+bad_pattern = "Invalid redaction pattern: {pattern}"
+
+[capture.scroll]
+stop = "Finish"
+auto = "Scrolling and capturing"
+manual = "Scroll slowly. Click Finish when you are done"
+progress = "{h} px tall"
+slow = "No overlap was found. Scroll back a little and go slower"
+lost = "Could not stitch further, so it stopped at {h} px"
+full = "Stopped at the maximum height (32,000 px)"
+
+[capture.record]
+start = "Start Recording"
+stop = "Stop"
+resume = "Resume"
+pause_short = "Pause"
+paused = "Paused"
+recording = "Recording"
+discard = "Discard"
+range = "Range to keep"
+converting = "Converting to GIF"
+
+[capture.record.option]
+"system-audio" = "System Audio"
+microphone = "Microphone"
+gif = "Save as GIF"
+webcam = "Webcam"
+clicks = "Show Clicks"
+keys = "Show Keys"
+
+[capture.upload]
+approve_title = "Upload to this target?"
+approve_body = "The upload target \"{id}\" is new on this device or has changed. Captures will be sent to {host}."
+progress = "Uploading"
+cancelled = "Upload cancelled"
+retry = "Retry"
+bad_target = "The {field} value of the upload target is not valid. Addresses must use https"
+no_secret = "The upload credential is missing from the secret store"
+network = "Could not reach the server. Check your network"
+status = "The server refused the upload ({code}) {body}"
+no_link = "Uploaded, but no link was found in the response: {body}"
+
+[capture.tool]
+select = "Select"
+arrow = "Arrow"
+line = "Line"
+rect = "Rectangle"
+ellipse = "Ellipse"
+text = "Text"
+bubble = "Speech Bubble"
+step = "Step Number"
+redact = "Blur and Redact"
+pen = "Pen"
+highlighter = "Highlighter"
+crop = "Crop"
+
+[capture.editor]
+title = "Edit Capture"
+width = "Width"
+size = "Size"
+strength = "Strength"
+
+[capture.editor.option]
+fill = "Fill"
+bold = "Bold"
+"redact-fill" = "Solid"
+"redact-pixelate" = "Pixelate"
+"redact-blur" = "Blur"
+"step-less" = "Lower Start Number"
+"step-more" = "Raise Start Number"
+"step-alpha" = "Use Letters"
+"crop-apply" = "Apply Crop"
+"crop-reset" = "Reset Crop"
+front = "Bring Forward"
+back = "Send Backward"
+duplicate = "Duplicate"
+delete = "Delete"
+
+[capture.redact]
+found = "Found {n} parts that look sensitive"
+accept_all = "Redact All"
+
+[capture.redact.kind]
+email = "Email"
+card = "Card Number"
+phone = "Phone Number"
+"api-key" = "API Key"
+custom = "Custom Pattern"
+
+[capture.history]
+title = "Capture History"
+search = "Search recognized text, titles, and apps"
+all_apps = "All Apps"
+all_modes = "All Types"
+all_dates = "Any Date"
+today = "Today"
+week = "Last 7 Days"
+month = "Last 30 Days"
+empty = "No captures yet"
+no_match = "No matching captures"
+off = "Capture history is off. You can turn it on in Settings"

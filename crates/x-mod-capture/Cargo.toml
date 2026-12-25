@@ -21,6 +21,8 @@ tracing.workspace = true
 x-store.workspace = true
 unicode-normalization.workspace = true
 rand.workspace = true
+aes-gcm.workspace = true
+futures.workspace = true
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 sha2 = "0.10"
 hmac = "0.12"

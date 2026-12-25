@@ -2918,8 +2918,10 @@ dependencies = [
 name = "x-mod-capture"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm",
  "async-trait",
  "chrono",
+ "futures",
  "gif",
  "hmac",
  "jpeg-encoder",

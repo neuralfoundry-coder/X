@@ -624,6 +624,16 @@ impl InputService {
         self.apply()
     }
 
+    /// 녹화 중 키·클릭 관찰을 켜고 끈다 (FR-CAP-060). 켜려면 훅 권한이 필요하다.
+    pub fn set_observe(&self, on: bool) -> PalResult<()> {
+        self.shared.observe.store(on, Ordering::Relaxed);
+        let r = self.apply();
+        if r.is_err() {
+            self.shared.observe.store(false, Ordering::Relaxed);
+        }
+        r
+    }
+
     /// 활성 앱이 바뀜. 콜백은 OS에 묻지 않고 이 슬롯만 본다.
     pub fn set_active_app(&self, app_id: &str) {
         let slot = self.slot(app_id);
@@ -689,7 +699,7 @@ impl InputService {
     /// 판정 테이블을 새로 만들어 원자적으로 바꾸고, 필요하면 훅을 설치·제거한다.
     fn apply(&self) -> PalResult<()> {
         let table = self.build_table();
-        let needs = table.needs_hook();
+        let needs = table.needs_hook() || self.shared.observe.load(Ordering::Relaxed);
         self.shared.table.store(Arc::new(table));
         match (needs, self.hub.installed()) {
             (true, false) => self.install(),

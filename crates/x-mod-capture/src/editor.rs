@@ -146,6 +146,8 @@ pub struct Editor {
     tokens: u64,
     suggestions: Vec<(u32, Hit)>,
     pub suggest_style: RedactStyle,
+    /// 색상 추출로 고른 최근 색 (FR-CAP-069).
+    pub recent: Vec<[u8; 4]>,
     renderer: Arc<dyn TextRenderer + Send + Sync>,
     fonts: Vec<String>,
     patches: HashMap<String, (Prim, FrameHandle)>,
@@ -191,6 +193,7 @@ impl Editor {
             tokens: 0,
             suggestions: Vec::new(),
             suggest_style: RedactStyle::Fill,
+            recent: Vec::new(),
             renderer,
             fonts,
             patches: HashMap::new(),
@@ -240,6 +243,10 @@ impl Editor {
             self.history.record(before);
             self.dirty = true;
         }
+    }
+
+    pub fn fonts(&self) -> &[String] {
+        &self.fonts
     }
 
     pub fn set_suggestions(&mut self, hits: Vec<Hit>) {
@@ -815,7 +822,15 @@ impl Editor {
                     )
                 })
                 .collect(),
-            colors: PALETTE.iter().chain(&self.memory.custom_colors).copied().collect(),
+            colors: {
+                let mut c: Vec<[u8; 4]> = PALETTE.to_vec();
+                for x in self.memory.custom_colors.iter().chain(&self.recent) {
+                    if !c.contains(x) {
+                        c.push(*x);
+                    }
+                }
+                c
+            },
             color: style.color,
             width: style.width,
             width_range: self.width_range(tool),
