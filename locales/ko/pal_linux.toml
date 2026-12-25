@@ -6,6 +6,7 @@ windows_gnome = "GNOME의 Wayland 세션은 다른 앱의 창을 옮기는 방�
 windows_kde = "KDE의 Wayland 세션에서는 KWin 스크립트가 필요하며 아직 지원하지 않습니다. X11 세션에서는 됩니다"
 windows_wayland = "이 Wayland 컴포지터는 다른 앱의 창을 옮기는 방법을 제공하지 않습니다"
 window_fullscreen = "전체 화면인 창은 옮길 수 없습니다"
+window_tiled = "타일로 배치된 창은 컴포지터가 자리를 정합니다. 창을 띄운(플로팅) 뒤 다시 시도하세요"
 no_bus = "D-Bus에 연결할 수 없습니다"
 no_service = "필요한 시스템 서비스가 실행되고 있지 않습니다"
 no_logind = "systemd-logind(또는 elogind)가 없습니다"

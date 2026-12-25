@@ -14,7 +14,7 @@ use common::{dirs, spawn, until};
 use x_pal::*;
 use x_pal_linux::{Buses, DisplayServer, Roots, Session, platform_with};
 
-const CONFIG: &str = "output HEADLESS-1 mode 1600x900 position 0 0\noutput HEADLESS-2 mode 1280x720 position 1600 0 scale 2\ndefault_border none\nfocus_on_window_activation focus\n";
+const CONFIG: &str = "output HEADLESS-1 mode 1600x900 position 0 0\noutput HEADLESS-2 mode 1280x720 position 1600 0 scale 2\ndefault_border none\nfocus_on_window_activation focus\nfor_window [app_id=\"org.test.a\"] floating enable\n";
 
 /// sway 안에서 `name` 시험을 다시 실행한다. 안에서 돌고 있으면 참.
 fn inside(name: &str) -> bool {
@@ -74,8 +74,8 @@ fn window(id: &str) -> common::Proc {
 }
 
 #[test]
-fn sway_displays_windows_clipboard_and_reasons() {
-    if !inside("sway_displays_windows_clipboard_and_reasons") {
+fn fr_win_085_sway_displays_windows_clipboard_and_reasons() {
+    if !inside("fr_win_085_sway_displays_windows_clipboard_and_reasons") {
         return;
     }
     let d = dirs();
@@ -102,6 +102,10 @@ fn sway_displays_windows_clipboard_and_reasons() {
     until("이동", || (p.windows.get(a.id).unwrap().frame == want).then_some(()));
     p.windows.focus(a.id).unwrap();
     until("포커스", || (p.windows.focused().unwrap()?.id == a.id).then_some(()));
+    // 타일 창은 건드리지 않고 이유를 말한다 (FR-WIN-085).
+    let tiled = p.windows.get(b.id).unwrap().frame;
+    assert!(matches!(p.windows.set_frame(b.id, want), Err(PalError::Rejected { .. })));
+    assert_eq!(p.windows.get(b.id).unwrap().frame, tiled);
     drop(b_proc);
     until("닫힘", || (p.windows.get(b.id) == Err(PalError::NotFound)).then_some(()));
     assert_eq!(p.windows.focus(b.id), Err(PalError::NotFound));

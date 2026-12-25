@@ -6,6 +6,7 @@ windows_gnome = "GNOME on Wayland offers no way to move other apps' windows. It 
 windows_kde = "KDE on Wayland needs a KWin script, which is not supported yet. It works in an X11 session"
 windows_wayland = "This Wayland compositor offers no way to move other apps' windows"
 window_fullscreen = "A full-screen window cannot be moved"
+window_tiled = "The compositor decides where tiled windows go. Make the window floating and try again"
 no_bus = "Cannot connect to D-Bus"
 no_service = "A required system service is not running"
 no_logind = "systemd-logind (or elogind) is not available"

@@ -184,7 +184,6 @@ impl Windows for SwayWindows {
         self.with(|v| v.iter().filter(|n| n["visible"] == true).map(|n| info(&self.apps, n)).collect())
     }
 
-    /// 타일 창은 떠 있는 창으로 바꾼 뒤 옮긴다. 타일 배치는 sway가 정하므로 좌표를 줄 수 없다.
     fn set_frame(&self, id: WindowId, f: Rect) -> PalResult<()> {
         if f.w <= 0 || f.h <= 0 {
             return Err(PalError::Os("empty frame".into()));
@@ -192,8 +191,14 @@ impl Windows for SwayWindows {
         if self.get(id)?.fullscreen {
             return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.linux.window_fullscreen") });
         }
+        // 타일 창의 자리는 컴포지터가 정한다. 사용자의 배치를 깨지 않도록 떼어 내지 않고 이유를 말한다 (FR-WIN-085).
+        let find =
+            |v: &[&Value]| v.iter().find(|n| n["id"].as_u64() == Some(id.0)).map(|n| n["type"] == "floating_con");
+        if !self.with(|v| find(v))?.ok_or(PalError::NotFound)? {
+            return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.linux.window_tiled") });
+        }
         self.ipc.command(&format!(
-            "[con_id={}] floating enable, resize set {} px {} px, move absolute position {} px {} px",
+            "[con_id={}] resize set {} px {} px, move absolute position {} px {} px",
             id.0, f.w, f.h, f.x, f.y
         ))
     }
