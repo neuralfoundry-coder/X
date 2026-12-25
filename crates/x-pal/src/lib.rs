@@ -13,6 +13,7 @@ pub mod file_ops;
 pub mod geom;
 pub mod host;
 pub mod input;
+pub mod input_transform;
 pub mod menubar;
 pub mod network;
 pub mod notifications;

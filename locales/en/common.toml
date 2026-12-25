@@ -35,5 +35,9 @@ permission = "Shortcuts and input transforms need Input Monitoring and Accessibi
 [pal.sensors]
 unsupported = "This sensor can't be read on this device"
 
+[pal.pointer]
+per_device = "This system has no per-device pointer settings"
+curve = "This system has no public way to set a custom acceleration curve"
+
 [pal.common]
 unsupported = "Not supported on this operating system"

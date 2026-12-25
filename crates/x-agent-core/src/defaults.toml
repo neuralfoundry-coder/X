@@ -124,11 +124,17 @@ smooth = false
 step = 40                     # 10–200
 gain = 2.5                    # 1.0–10
 duration_ms = 300             # 80–1000
-easing = "expo-out"
+easing = "expo-out"            # "expo-out" | "cubic-out" | "quad-out" | "linear"
+
+[input.default.scroll.modifier] # "none" | "horizontal" | "zoom" | { fast = 3.0 }
+shift = "none"
+ctrl = "none"
+alt = "none"
+cmd = "none"
 
 [input.default.pointer]
 speed = "system"              # "system" | 0.0–1.0
-acceleration = "system"       # "system" | "on" | "off"
+acceleration = "system"       # "system" | "on" | "off" | "curve"
 
 [monitor]
 enabled = true

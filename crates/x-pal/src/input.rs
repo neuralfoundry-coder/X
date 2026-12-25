@@ -18,8 +18,10 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use arc_swap::ArcSwap;
 use serde::{Deserialize, Serialize};
 
-use crate::capability::{Capability, PalResult};
+use crate::capability::{Capability, PalError, PalResult};
 use crate::services::DeviceClass;
+
+pub use crate::input_transform::*;
 
 // ───────────────────────────── 키와 조합 ─────────────────────────────
 
@@ -375,6 +377,10 @@ pub enum RawEvent {
         button: u8,
         down: bool,
     },
+    /// 추가 버튼(가운데 이상)을 누른 채 움직임 (FR-INP-055). 좌표는 [`EventMeta`]에 있다.
+    ExtraButtonDrag {
+        button: u8,
+    },
 }
 
 /// 콜백이 OS에 돌려줄 결정.
@@ -386,6 +392,16 @@ pub enum Decision {
     ReplaceScroll {
         dx: f32,
         dy: f32,
+    },
+    /// 수식키 동작을 적용한 스크롤 (FR-INP-031). 축이 바뀔 수 있고 `clear`의 수식키 표시를 뺀다.
+    RewriteScroll {
+        dx: f32,
+        dy: f32,
+        clear: Mods,
+    },
+    /// 다른 마우스 버튼으로 바꿔 통과 (FR-INP-053).
+    ReplaceButton {
+        button: u8,
     },
 }
 
@@ -405,7 +421,10 @@ pub enum HookMsg {
         dx: f32,
         dy: f32,
         at_us: u64,
-        device: DeviceClass,
+        /// 보간 매개변수 번호 ([`Resolved::profile`]).
+        profile: u32,
+        /// 합성 이벤트에 남길 수식키.
+        mods: Mods,
     },
     /// 부드러운 스크롤 취소 조건 (FR-INP-029).
     CancelSmooth,
@@ -413,6 +432,33 @@ pub enum HookMsg {
     Bypassed,
     /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
     HookReinstalled,
+    /// 가로챈 단축키(키보드·마우스 버튼)를 뗐다.
+    HotkeyReleased {
+        slot: u32,
+    },
+    /// 버튼에 배정한 동작의 누름과 뗌 (FR-INP-051, 052).
+    ButtonAct {
+        id: u32,
+        down: bool,
+    },
+    /// 배정한 동작을 한 번 (제스처, FR-INP-055).
+    ButtonTap {
+        id: u32,
+    },
+    /// 원래 클릭을 다시 낸다 (FR-INP-056).
+    ButtonClick {
+        button: u8,
+    },
+    /// 확대(양수)·축소(음수) 단계 (FR-INP-031).
+    Zoom {
+        steps: i8,
+    },
+    /// 포인터가 다른 디스플레이로 갔다. 값은 [`InputTable::displays`]의 칸 (FR-INP-043).
+    DisplayChanged {
+        slot: u16,
+    },
+    /// 뗌을 큐에 넣지 못했다. 눌린 채 남은 합성 입력을 모두 뗀다 (FR-INP-069).
+    ReleaseHeld,
 }
 
 /// 스크롤 방향 설정. 값은 "최종 방향"이다 (FR-INP-023).
@@ -449,24 +495,6 @@ impl Default for ScrollParams {
     }
 }
 
-/// 장치 종류 → 파라미터.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct ScrollRule {
-    pub mouse: ScrollParams,
-    pub trackpad: ScrollParams,
-    pub other: ScrollParams,
-}
-
-impl ScrollRule {
-    pub fn for_device(&self, d: DeviceClass) -> &ScrollParams {
-        match d {
-            DeviceClass::Mouse | DeviceClass::Trackball => &self.mouse,
-            DeviceClass::Trackpad => &self.trackpad,
-            _ => &self.other,
-        }
-    }
-}
-
 /// 미리 컴파일한 판정 테이블. 설정이 바뀌면 코어가 새로 만들어 원자적으로 교체한다.
 #[derive(Clone, Debug, Default)]
 pub struct HookTable {
@@ -481,17 +509,16 @@ pub struct HookTable {
     pub hotkeys_paused: bool,
     /// 앱 슬롯별 통과시킬 조합 (FR-CMD-024, FR-WIN-012). `None` 조합은 전부.
     pub passthrough: HashSet<(u32, Option<Chord>)>,
-    /// 스크롤 변환이 켜져 있는가 (입력 모듈).
-    pub scroll_enabled: bool,
-    pub scroll_default: ScrollRule,
-    /// 앱 슬롯별 스크롤 규칙. 예외 앱은 항등 규칙으로 들어간다.
-    pub scroll_by_app: HashMap<u32, ScrollRule>,
+    /// 수식키 + 마우스 버튼 단축키 (FR-INP-057).
+    pub mouse_hotkeys: HashMap<MouseChord, u32>,
+    /// 입력 모듈의 변환 표. 바꿀 것이 없으면 `None`.
+    pub input: Option<InputTable>,
 }
 
 impl HookTable {
     /// 이벤트를 바꾸거나 막는 구독이 하나라도 있는가. 없으면 훅을 제거한다(07 §6.1 규칙 6).
     pub fn needs_hook(&self) -> bool {
-        !self.hotkeys.is_empty() || !self.sequences.is_empty() || self.scroll_enabled
+        !self.hotkeys.is_empty() || !self.sequences.is_empty() || !self.mouse_hotkeys.is_empty() || self.input.is_some()
     }
 }
 
@@ -524,6 +551,18 @@ pub struct HookShared {
     pub over_budget: AtomicU64,
     pub max_callback_ns: AtomicU64,
     pub dropped: AtomicU64,
+    /// 합성 스레드가 아직 처리하지 않은 가장 오래된 요청의 시각. 0이면 비어 있음 (FR-INP-066).
+    pub synth_pending_us: AtomicU64,
+    /// 바꿔 누른 채 남아 있는 버튼 비트 (FR-INP-069).
+    pub held_buttons: AtomicU32,
+    /// 뗌을 큐에 넣지 못했다. 소비자가 큐를 비운 뒤 확인한다.
+    pub release_needed: AtomicBool,
+    /// 스크롤·버튼 변환을 잠시 멈춤 (전체 화면 앱, FR-INP-034).
+    pub suspended: AtomicBool,
+    /// 포인터가 있는 디스플레이를 따라간다. 켜져 있을 때만 포인터 이동을 구독한다 (FR-INP-043).
+    pub track_display: AtomicBool,
+    /// 장치 조건이 있다. 켜져 있을 때만 PAL이 이벤트의 출처 장치를 알아낸다 (FR-INP-003).
+    pub track_device: AtomicBool,
 }
 
 /// 훅과 코어가 함께 쓰는 단조 시계 (µs). 같은 원점을 써야 정체 판정과 시각 비교가 맞는다.
@@ -556,6 +595,12 @@ impl HookShared {
             over_budget: AtomicU64::new(0),
             max_callback_ns: AtomicU64::new(0),
             dropped: AtomicU64::new(0),
+            synth_pending_us: AtomicU64::new(0),
+            held_buttons: AtomicU32::new(0),
+            release_needed: AtomicBool::new(false),
+            suspended: AtomicBool::new(false),
+            track_display: AtomicBool::new(false),
+            track_device: AtomicBool::new(false),
         })
     }
 
@@ -568,6 +613,22 @@ impl HookShared {
     pub fn mark_drained(&self, now_us: u64) {
         self.drained_at_us.store(now_us, Ordering::Release);
         self.oldest_pending_us.store(0, Ordering::Release);
+    }
+
+    /// 합성 스레드에 일을 넘길 때 부른다.
+    pub fn synth_queued(&self, now_us: u64) {
+        let _ = self.synth_pending_us.compare_exchange(0, now_us.max(1), Ordering::AcqRel, Ordering::Relaxed);
+    }
+
+    /// 합성 스레드가 받은 일을 모두 처리한 뒤 부른다.
+    pub fn synth_drained(&self) {
+        self.synth_pending_us.store(0, Ordering::Release);
+    }
+
+    /// 소비자나 합성 스레드가 100 ms 넘게 멈췄는가 (FR-INP-066).
+    fn stalled(&self, oldest: &AtomicU64, now_us: u64) -> bool {
+        let t = oldest.load(Ordering::Acquire);
+        t != 0 && now_us.saturating_sub(t) > STALL_US
     }
 
     /// 콜백 처리 시간을 기록한다. PAL이 콜백 끝에서 부른다.
@@ -613,6 +674,10 @@ pub struct HookCore {
     /// 순차 단축키의 다음 키를 기다리는 중: (앞 번호, 첫 조합, 마감 시각).
     pending: Option<(u32, Chord, u64)>,
     waker: Option<std::thread::Thread>,
+    /// 가로챈 단축키 중 아직 떼지 않은 것. 슬롯이 없으면(순차 단축키의 첫 키) 알리지 않는다.
+    blocked_keys: [Option<(Key, Option<u32>)>; 8],
+    buttons: ButtonTracker,
+    display: Option<u16>,
 }
 
 impl std::fmt::Debug for HookCore {
@@ -644,7 +709,17 @@ impl HookCore {
             esc_index: 0,
             pending: None,
             waker: None,
+            blocked_keys: [None; 8],
+            buttons: ButtonTracker::default(),
+            display: None,
         }
+    }
+
+    /// 스레드마다 한 번 생기는 할당(표를 읽는 손잡이, 단조 시계)을 미리 끝낸다.
+    /// PAL이 훅 스레드에서 콜백을 켜기 전에 부른다.
+    pub fn prepare(&self) {
+        let _ = monotonic_us();
+        drop(self.shared.table.load());
     }
 
     /// 큐에 넣은 뒤 깨울 소비자 스레드. `unpark`는 할당하거나 락을 기다리지 않는다.
@@ -660,6 +735,12 @@ impl HookCore {
     /// 콜백 본체. `synthetic`은 X가 합성한 이벤트 표식이 있는지 (FR-INP-067).
     /// `now_us`는 단조 시계.
     pub fn on_event(&mut self, ev: &RawEvent, synthetic: bool, now_us: u64) -> Decision {
+        let origin = if synthetic { EventOrigin::Own } else { EventOrigin::Hardware };
+        self.on_event_with(ev, &EventMeta { origin, ..Default::default() }, now_us)
+    }
+
+    /// 수식키·출처 장치·좌표를 함께 받는 본체.
+    pub fn on_event_with(&mut self, ev: &RawEvent, meta: &EventMeta, now_us: u64) -> Decision {
         // (1) 비상 해제 판정. 테이블·설정·코어에 의존하지 않는다.
         if self.shared.bypass.load(Ordering::Acquire) {
             return Decision::Pass;
@@ -674,16 +755,25 @@ impl HookCore {
             return Decision::Pass;
         }
         // (2) X가 합성한 이벤트는 다시 변환하지 않는다.
-        if synthetic {
+        if meta.origin == EventOrigin::Own {
             return Decision::Pass;
         }
-        // (3) 포인터 이동은 조회 없이 통과.
+        // (3) 포인터 이동은 조회 없이 통과. 디스플레이 조건이 있는 포인터 설정이 있을 때만 위치를 본다.
         if matches!(ev, RawEvent::MouseMove) {
+            if self.shared.track_display.load(Ordering::Relaxed) {
+                self.track_display(meta, now_us);
+            }
             return Decision::Pass;
+        }
+        // 누를 때 정한 동작은 소비자가 멈췄거나 표가 바뀌어도 뗄 때까지 끝낸다.
+        if let Some(d) = self.finish_held(ev, meta, now_us) {
+            return d;
         }
         // 소비자가 멈췄으면 변환하지 않는다 (FR-INP-066).
-        let oldest = self.shared.oldest_pending_us.load(Ordering::Acquire);
-        if oldest != 0 && now_us.saturating_sub(oldest) > STALL_US {
+        if self.shared.stalled(&self.shared.oldest_pending_us, now_us) {
+            if let RawEvent::MouseButton { button, down: true } = *ev {
+                self.buttons.forget(button);
+            }
             return Decision::Pass;
         }
         // (4) 테이블과 문맥 단어를 한 번씩 읽는다.
@@ -710,6 +800,7 @@ impl HookCore {
                         && let Some(&slot) = table.sequence_next.get(&(prefix, key))
                         && self.push(HookMsg::Hotkey { slot, repeat: false }, now_us)
                     {
+                        self.remember_key(key, Some(slot));
                         return Decision::Block;
                     }
                     // 해당 없는 키면 취소하고 평소대로 처리한다. 삼킨 첫 키는 재생하지 않는다.
@@ -722,6 +813,7 @@ impl HookCore {
                     if !self.push(HookMsg::SequenceStart { prefix }, now_us) {
                         return Decision::Pass;
                     }
+                    self.remember_key(key, None);
                     self.pending = Some((prefix, chord, now_us + table.sequence_timeout_us));
                     return Decision::Block;
                 }
@@ -731,34 +823,31 @@ impl HookCore {
                 if passes(&table, app_slot, chord) {
                     return Decision::Pass;
                 }
-                if self.push(HookMsg::Hotkey { slot, repeat }, now_us) { Decision::Block } else { Decision::Pass }
+                if self.push(HookMsg::Hotkey { slot, repeat }, now_us) {
+                    if !repeat {
+                        self.remember_key(key, Some(slot));
+                    }
+                    Decision::Block
+                } else {
+                    Decision::Pass
+                }
             }
             RawEvent::Scroll { dx, dy, continuous, device } => {
-                if !table.scroll_enabled {
+                let Some(r) = self.transform(&table, device, app_slot, meta, now_us) else {
                     return Decision::Pass;
+                };
+                let v = self.buttons.scroll(dx, dy, continuous, meta, now_us, r);
+                match v.msg {
+                    Some(m) if self.push(m, now_us) => Decision::Block,
+                    _ => v.decision,
                 }
-                let rule = table.scroll_by_app.get(&app_slot).unwrap_or(&table.scroll_default);
-                let p = rule.for_device(device);
-                if p.is_identity() {
-                    return Decision::Pass;
-                }
-                let sx = if p.invert_h { -dx } else { dx } * p.speed;
-                let sy = if p.invert_v { -dy } else { dy } * p.speed;
-                // 연속 입력(트랙패드)에는 보간을 하지 않는다 (FR-INP-027).
-                if p.smooth && !continuous {
-                    if self.push(HookMsg::SmoothScroll { dx: sx, dy: sy, at_us: now_us, device }, now_us) {
-                        return Decision::Block;
-                    }
-                    return Decision::ReplaceScroll { dx: sx, dy: sy };
-                }
-                Decision::ReplaceScroll { dx: sx, dy: sy }
             }
-            RawEvent::MouseButton { down: true, .. } => {
+            RawEvent::MouseButton { button, down: true } => {
                 // 버튼을 누르면 진행 중인 부드러운 스크롤을 멈춘다 (FR-INP-029).
-                if table.scroll_enabled {
+                if table.input.is_some() {
                     self.push(HookMsg::CancelSmooth, now_us);
                 }
-                Decision::Pass
+                self.extra_button_down(&table, button, app_slot, meta, now_us)
             }
             _ => Decision::Pass,
         }
@@ -768,6 +857,106 @@ impl HookCore {
     pub fn on_reinstalled(&mut self, now_us: u64) {
         self.shared.reinstall_count.fetch_add(1, Ordering::Relaxed);
         self.push(HookMsg::HookReinstalled, now_us);
+    }
+
+    /// 변환할 표의 행. 변환하면 안 되는 상황이면 `None`.
+    fn transform<'t>(
+        &self,
+        table: &'t HookTable,
+        class: DeviceClass,
+        app_slot: u32,
+        meta: &EventMeta,
+        now_us: u64,
+    ) -> Option<&'t Resolved> {
+        if meta.origin == EventOrigin::Foreign
+            || self.shared.suspended.load(Ordering::Relaxed)
+            || self.shared.stalled(&self.shared.synth_pending_us, now_us)
+        {
+            return None;
+        }
+        table.input.as_ref()?.lookup(class, app_slot, meta)
+    }
+
+    /// 추가 버튼(가운데 이상)을 눌렀을 때. 왼쪽·오른쪽 버튼은 언제나 통과한다.
+    fn extra_button_down(
+        &mut self,
+        table: &HookTable,
+        button: u8,
+        app_slot: u32,
+        meta: &EventMeta,
+        now_us: u64,
+    ) -> Decision {
+        if button < FIRST_EXTRA_BUTTON {
+            return Decision::Pass;
+        }
+        let chord = MouseChord { mods: meta.mods, button };
+        let hotkey = table.mouse_hotkeys.get(&chord).copied().filter(|_| {
+            meta.origin == EventOrigin::Hardware
+                && !table.hotkeys_paused
+                && !table.passthrough.contains(&(app_slot, None))
+        });
+        let resolved = self.transform(table, DeviceClass::Mouse, app_slot, meta, now_us);
+        let v = self.buttons.down(button, meta, hotkey, resolved);
+        if let Some(m) = v.msg
+            && !self.push(m, now_us)
+        {
+            self.buttons.forget(button);
+            return Decision::Pass;
+        }
+        if let Some(b) = v.press {
+            self.shared.held_buttons.fetch_or(1 << b, Ordering::AcqRel);
+        }
+        v.decision
+    }
+
+    /// 가로챈 키·버튼의 뗌과 끌기. 해당이 없으면 `None`.
+    fn finish_held(&mut self, ev: &RawEvent, meta: &EventMeta, now_us: u64) -> Option<Decision> {
+        let v = match *ev {
+            RawEvent::KeyDown { key, repeat: false, .. } => {
+                // 뗌을 놓쳤던 키다. 다음 뗌을 잘못 삼키지 않게 지운다.
+                self.take_key(key);
+                return None;
+            }
+            RawEvent::KeyUp { key, .. } => {
+                if let Some(slot) = self.take_key(key)? {
+                    self.push(HookMsg::HotkeyReleased { slot }, now_us);
+                }
+                return Some(Decision::Block);
+            }
+            RawEvent::ExtraButtonDrag { button } => self.buttons.drag(button, meta),
+            RawEvent::MouseButton { button, down: false } => {
+                let shared = &self.shared;
+                self.buttons.up(button, |b| shared.held_buttons.fetch_and(!(1 << b), Ordering::AcqRel) & (1 << b) != 0)
+            }
+            _ => return None,
+        };
+        if let Some(m) = v.msg
+            && !self.push(m, now_us)
+            && matches!(m, HookMsg::ButtonAct { .. } | HookMsg::HotkeyReleased { .. })
+        {
+            self.shared.release_needed.store(true, Ordering::Release);
+        }
+        Some(v.decision)
+    }
+
+    fn remember_key(&mut self, key: Key, slot: Option<u32>) {
+        if let Some(e) = self.blocked_keys.iter_mut().find(|e| e.is_none()) {
+            *e = Some((key, slot));
+        }
+    }
+
+    fn take_key(&mut self, key: Key) -> Option<Option<u32>> {
+        let e = self.blocked_keys.iter_mut().find(|e| e.is_some_and(|(k, _)| k == key))?;
+        e.take().map(|(_, slot)| slot)
+    }
+
+    /// 포인터가 있는 디스플레이가 바뀌면 알린다 (FR-INP-043).
+    fn track_display(&mut self, meta: &EventMeta, now_us: u64) {
+        let table = self.shared.table.load();
+        let Some(slot) = table.input.as_ref().map(|t| t.display_slot(meta.x, meta.y)) else { return };
+        if self.display != Some(slot) && self.push(HookMsg::DisplayChanged { slot }, now_us) {
+            self.display = Some(slot);
+        }
     }
 
     fn push(&mut self, msg: HookMsg, now_us: u64) -> bool {
@@ -828,6 +1017,30 @@ pub trait InputHub: Send + Sync {
     fn synthesize_scroll(&self, dx_px: f64, dy_px: f64) -> PalResult<()>;
     /// 멈출 때 눌린 채 남은 합성 키·버튼을 모두 놓는다 (FR-INP-069).
     fn release_synthesized(&self);
+    /// 수식키 표시를 정해 스크롤을 합성한다. `mods`에 없는 수식키는 눌려 있어도 표시하지 않는다 (FR-INP-031).
+    fn synthesize_scroll_with(&self, dx_px: f64, dy_px: f64, _mods: Mods) -> PalResult<()> {
+        self.synthesize_scroll(dx_px, dy_px)
+    }
+    /// 키 조합을 누르거나 뗀다 (FR-INP-051).
+    fn synthesize_chord(&self, _chord: Chord, _down: bool) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 포인터 위치에서 마우스 버튼을 한 번 누르고 뗀다 (FR-INP-056).
+    fn synthesize_click(&self, _button: u8) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 훅이 설치돼 있고 OS가 끊지 않았는가. 잠자기에서 깨어난 뒤 한 번 확인한다 (§11).
+    fn alive(&self) -> bool {
+        self.installed()
+    }
+    /// 포인터가 있는 디스플레이의 한 프레임 (FR-INP-028). 모르면 `None`.
+    fn frame_interval_us(&self) -> Option<u64> {
+        None
+    }
+    /// 포인터 아래 창의 식별자 (FR-INP-029). 모르면 `None`.
+    fn window_under_pointer(&self) -> Option<u64> {
+        None
+    }
 }
 
 #[cfg(test)]
@@ -838,6 +1051,11 @@ mod tests {
         let shared = HookShared::new(table);
         let (p, c) = hook_queue();
         (HookCore::new(shared.clone(), p, EmergencyCombo::BothShiftEsc), c, shared)
+    }
+
+    fn mouse_scroll(p: ScrollParams) -> InputTable {
+        let r = Resolved { scroll: p, ..Default::default() };
+        InputTable::by_class(r, Resolved::default(), Resolved::default())
     }
 
     fn left_half() -> Chord {
@@ -908,8 +1126,7 @@ mod tests {
     #[test]
     fn emergency_release_stops_all_interception() {
         let mut t = table_with_hotkey();
-        t.scroll_enabled = true;
-        t.scroll_default.mouse = ScrollParams { invert_v: true, ..ScrollParams::IDENTITY };
+        t.input = Some(mouse_scroll(ScrollParams { invert_v: true, ..ScrollParams::IDENTITY }));
         let (mut core, mut rx, shared) = setup(t);
         let m = Mods::SHIFT;
         core.on_event(&RawEvent::Modifier { key: Key::LeftShift, down: true, mods: m }, false, 1);
@@ -979,9 +1196,8 @@ mod tests {
 
     #[test]
     fn synthetic_events_are_not_transformed() {
-        let mut t = HookTable { scroll_enabled: true, ..Default::default() };
-        t.scroll_default.mouse = ScrollParams { invert_v: true, ..ScrollParams::IDENTITY };
-        let (mut core, _rx, _) = setup(t);
+        let input = Some(mouse_scroll(ScrollParams { invert_v: true, ..ScrollParams::IDENTITY }));
+        let (mut core, _rx, _) = setup(HookTable { input, ..Default::default() });
         let scroll = RawEvent::Scroll { dx: 0.0, dy: 1.0, continuous: false, device: DeviceClass::Mouse };
         assert_eq!(core.on_event(&scroll, true, 1), Decision::Pass);
         assert_eq!(core.on_event(&scroll, false, 2), Decision::ReplaceScroll { dx: 0.0, dy: -1.0 });
@@ -1000,10 +1216,9 @@ mod tests {
 
     #[test]
     fn smooth_scroll_blocks_wheel_but_not_trackpad() {
-        let mut t = HookTable { scroll_enabled: true, ..Default::default() };
-        let smooth = ScrollParams { smooth: true, ..ScrollParams::IDENTITY };
-        t.scroll_default = ScrollRule { mouse: smooth, trackpad: smooth, other: smooth };
-        let (mut core, mut rx, _) = setup(t);
+        let smooth = Resolved { scroll: ScrollParams { smooth: true, ..ScrollParams::IDENTITY }, ..Default::default() };
+        let input = Some(InputTable::by_class(smooth, smooth, smooth));
+        let (mut core, mut rx, _) = setup(HookTable { input, ..Default::default() });
         let wheel = RawEvent::Scroll { dx: 0.0, dy: 2.0, continuous: false, device: DeviceClass::Mouse };
         assert_eq!(core.on_event(&wheel, false, 10), Decision::Block);
         assert!(matches!(rx.pop().unwrap(), HookMsg::SmoothScroll { dy, .. } if dy == 2.0));

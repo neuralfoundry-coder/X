@@ -14,6 +14,7 @@ pub mod accounting;
 pub mod args;
 pub mod bus;
 pub mod command;
+pub mod input_store;
 pub mod manager;
 pub mod module;
 pub mod progress;
