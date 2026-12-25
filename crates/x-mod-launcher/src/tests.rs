@@ -69,7 +69,7 @@ struct RecInvoker {
 impl Invoker for RecInvoker {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError> {
         self.calls.lock().push(inv);
-        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false })
+        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false, undo_token: None })
     }
 }
 

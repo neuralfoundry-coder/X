@@ -720,6 +720,7 @@ impl Agent {
                     result: None,
                     message: None,
                     undoable: false,
+                    undo_token: None,
                 });
             }
         }
