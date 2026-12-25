@@ -1,0 +1,460 @@
+[module.launcher]
+title = "Lanzador"
+
+[cmd."launcher.palette.toggle"]
+title = "Abrir/cerrar paleta"
+desc = "Busca y ejecuta apps, archivos y comandos desde cualquier lugar"
+
+[cmd."launcher.palette.open"]
+title = "Abrir paleta con búsqueda"
+desc = "Abre la paleta con una búsqueda ya escrita"
+
+[cmd."launcher.clipboard.show"]
+title = "Historial del portapapeles"
+desc = "Busca algo que copiaste y lo pega"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "Pegar como texto sin formato"
+desc = "Pega el portapapeles actual como texto sin formato"
+
+[cmd."launcher.clipboard.pause"]
+title = "Pausar/reanudar historial del portapapeles"
+desc = "Deja de registrar el portapapeles durante un rato"
+
+[cmd."launcher.clipboard.clear"]
+title = "Borrar historial del portapapeles"
+desc = "Borra la última hora, hoy o todo"
+
+[cmd."launcher.snippets.show"]
+title = "Buscar fragmentos"
+desc = "Busca un fragmento guardado y lo pega"
+
+[cmd."launcher.snippets.create"]
+title = "Crear fragmento"
+desc = "Crea un fragmento nuevo"
+
+[cmd."launcher.snippets.pause"]
+title = "Pausar/reanudar expansión de fragmentos"
+desc = "Pausa la expansión automática de fragmentos"
+
+[cmd."launcher.files.search"]
+title = "Buscar archivos"
+desc = "Busca archivos y carpetas por nombre"
+
+[cmd."launcher.window.switch"]
+title = "Cambiar de ventana"
+desc = "Busca una ventana abierta por título o app y la trae al frente"
+
+[cmd."launcher.selection.actions"]
+title = "Acciones para la selección"
+desc = "Muestra acciones para el texto o los archivos seleccionados en la app activa"
+
+[cmd."launcher.quicklink.open"]
+title = "Abrir enlace rápido"
+desc = "Abre un enlace rápido guardado"
+
+[cmd."launcher.quicklink.create"]
+title = "Crear enlace rápido"
+desc = "Crea un enlace rápido nuevo"
+
+[cmd."launcher.calculator.update-rates"]
+title = "Actualizar tipos de cambio ahora"
+desc = "Vuelve a descargar la tabla de tipos de cambio"
+
+[cmd."launcher.index.rebuild"]
+title = "Reconstruir índice"
+desc = "Reconstruye el índice de apps y comandos"
+
+[cmd."launcher.history.clear"]
+title = "Restablecer aprendizaje de búsqueda"
+desc = "Borra los elementos frecuentes y las elecciones aprendidas"
+
+[cmd."launcher.history.hidden"]
+title = "Restaurar resultados ocultos"
+desc = "Consulta los resultados ocultos y vuelve a mostrarlos"
+
+[cmd."launcher.system.lock"]
+title = "Bloquear pantalla"
+desc = "Bloquea la pantalla"
+
+[cmd."launcher.system.sleep"]
+title = "Reposo"
+desc = "Pone el ordenador en reposo"
+
+[cmd."launcher.system.mute"]
+title = "Silenciar/activar sonido"
+desc = "Desactiva o reactiva el sonido"
+
+[cmd."launcher.system.restart"]
+title = "Reiniciar"
+desc = "Reinicia el ordenador"
+
+[cmd."launcher.system.shutdown"]
+title = "Apagar"
+desc = "Apaga el ordenador"
+
+[cmd."launcher.system.logout"]
+title = "Cerrar sesión"
+desc = "Cierra la sesión del usuario actual"
+
+[cmd."launcher.system.empty-trash"]
+title = "Vaciar papelera"
+desc = "Elimina definitivamente los elementos de la papelera"
+
+[launcher.arg]
+query = "Búsqueda"
+duration = "Duración"
+range = "Intervalo"
+text = "Texto"
+name = "Nombre"
+url = "URL"
+target = "Destino"
+keyword = "Palabra clave"
+expand = "Expandir"
+
+[launcher.source]
+calc = "Calculadora"
+command = "Comando"
+app = "App"
+window = "Ventana"
+file = "Archivo"
+clipboard = "Portapapeles"
+fallback = "Búsqueda web"
+arg = "Argumento"
+snippet = "Fragmento"
+quicklink = "Enlace rápido"
+provider = "Función"
+
+[launcher.section]
+calc = "Calculadora"
+recent = "Recientes"
+commands = "Comandos"
+apps = "Apps"
+windows = "Ventanas"
+files = "Archivos"
+pinned = "Fijados"
+clipboard = "Historial"
+fallback = "Buscar con"
+args = "Elige un valor"
+suggested = "Sugerencias"
+snippets = "Fragmentos"
+links = "Enlaces"
+provider = "Otras funciones"
+actions = "Acciones"
+hidden = "Resultados ocultos"
+
+[launcher.sub]
+clipboard = "Portapapeles"
+files = "Archivos"
+windows = "Ventanas"
+snippets = "Fragmentos"
+selection = "Selección"
+open_with = "Abrir con"
+confirm_link = "Confirmar enlace"
+hidden = "Resultados ocultos"
+
+[launcher.palette]
+placeholder = "Busca cualquier cosa…"
+empty_hint = "Busca apps, comandos y archivos, o escribe un cálculo"
+hidden = "Este resultado se ocultó de la búsqueda"
+forgot = "Se borró lo aprendido de este resultado"
+
+[launcher.windows]
+placeholder = "Buscar ventanas…"
+empty = "No hay ventanas abiertas"
+
+[launcher.files]
+placeholder = "Buscar nombres de archivo…"
+prompt = "Escribe un nombre de archivo"
+searching = "Buscando…"
+empty = "No hay archivos que coincidan"
+
+[launcher.calc]
+date = "{wd}, {y}-{m}-{d}"
+days_left = "Quedan {n} días"
+days_ago = "Hace {n} días"
+days_between = "{n} días de diferencia"
+currency_off = "La conversión de divisas está desactivada"
+currency_off_hint = "Actívala en Ajustes › Lanzador › Calculadora para descargar los tipos una vez al día"
+rates_as_of = "a fecha de {time}"
+rates_as_of_stale = "a fecha de {time}, desactualizado"
+rates_failed = "No se pudieron obtener los tipos de cambio"
+rates_failed_hint = "Inténtalo de nuevo con Actualizar tipos de cambio ahora"
+rates_updated = "Tipos de cambio actualizados"
+rates_no_provider = "No hay ninguna fuente de tipos de cambio"
+rates_insecure = "La fuente de tipos de cambio debe usar https"
+
+[launcher.calc.weekday]
+0 = "Lun"
+1 = "Mar"
+2 = "Mié"
+3 = "Jue"
+4 = "Vie"
+5 = "Sáb"
+6 = "Dom"
+
+[launcher.fallback]
+web = "Buscar «{query}» en {site}"
+files = "Buscar archivos llamados «{query}»"
+
+[launcher.clipboard]
+placeholder = "Buscar…"
+locked = "El historial del portapapeles está bloqueado porque no se puede leer su clave de cifrado. Para empezar de nuevo, borra todo el historial"
+started_over = "Se inició un historial del portapapeles nuevo. El bloqueado se conservó como archivo"
+disabled = "El historial del portapapeles está desactivado"
+oversize = "No se guardó: demasiado grande"
+image = "Imagen"
+empty = "Aún no hay nada registrado"
+copied = "Copiado"
+paste_manually = "Copiado. Pégalo tú"
+no_text = "No hay texto en el portapapeles"
+paused = "Historial del portapapeles en pausa"
+resumed = "Historial del portapapeles reanudado"
+cleared = "Historial del portapapeles borrado"
+concealed = "Oculto mientras se comparte la pantalla"
+concealed_hint = "El contenido vuelve a mostrarse al terminar de compartir o grabar"
+grace = "Se ocultaron {n} elementos de más de 90 días. Se eliminarán después del {date}"
+
+[launcher.clipboard.kind]
+text = "Texto"
+image = "Imagen"
+files = "Archivos"
+color = "Color"
+
+[launcher.args]
+no_match = "No hay elementos que coincidan"
+invalid = "No se puede usar este valor"
+on = "Activado"
+off = "Desactivado"
+prompt = "Introduce: {arg}"
+skip = "Omitir"
+
+[launcher.action]
+right_click = "Clic derecho"
+run = "Ejecutar"
+copy_id = "Copiar ID del comando"
+hide = "Ocultar de la búsqueda"
+forget = "Borrar aprendizaje"
+open = "Abrir"
+reveal = "Mostrar en carpeta"
+copy_path = "Copiar ruta"
+quit = "Salir"
+force_quit = "Forzar salida"
+focus = "Activar"
+paste = "Pegar"
+paste_plain = "Pegar como texto sin formato"
+copy = "Copiar"
+pin = "Fijar"
+unpin = "No fijar"
+delete = "Eliminar"
+copy_with_expr = "Copiar con la expresión"
+copy_url = "Copiar URL"
+choose = "Elegir"
+open_with = "Abrir con…"
+universal = "Más acciones…"
+save_snippet = "Guardar como fragmento"
+edit = "Editar en el archivo"
+unhide = "Volver a mostrar"
+copy_hex = "Copiar como HEX"
+copy_rgb = "Copiar como RGB"
+copy_hsl = "Copiar como HSL"
+assign_shortcut = "Asignar atajo"
+cancel = "Cancelar"
+
+[launcher.hint]
+actions = "Acciones"
+actions_placeholder = "Buscar acciones"
+close = "Cerrar"
+back = "Atrás"
+
+[launcher.preview]
+kind = "Tipo"
+time = "Hora"
+source = "Origen"
+chars = "Caracteres"
+tags = "Etiquetas"
+size = "Tamaño"
+modified = "Modificado"
+path = "Localización"
+folder = "Carpeta"
+
+[launcher.error]
+launch = "No se pudo abrir la app"
+open = "No se pudo abrir el archivo"
+focus = "No se pudo activar la ventana"
+clipboard = "No se pudo escribir en el portapapeles"
+
+[launcher.index]
+rebuilt = "Índice reconstruido"
+
+[launcher.history]
+cleared = "Aprendizaje de búsqueda borrado"
+
+[launcher.system]
+muted = "Se cambió el silencio"
+trash_emptied = "Papelera vaciada"
+
+[launcher.badge]
+off = "Desactivado"
+pro = "Pro"
+permission = "Necesita permiso"
+unavailable = "No disponible"
+
+[launcher.url]
+open = "Abrir {url}"
+
+[launcher.provider]
+no_response = "{name} no responde"
+
+[launcher.hidden]
+placeholder = "Buscar resultados ocultos…"
+empty = "No hay resultados ocultos"
+
+[launcher.selection]
+unavailable = "No se puede obtener la selección de esta app"
+no_action = "No hay acciones disponibles"
+no_app = "No hay apps que coincidan"
+app_placeholder = "Buscar apps…"
+link = "Buscar en {site}"
+save_link = "Guardar como enlace rápido"
+calculate = "Copiar resultado:"
+
+[launcher.snippets]
+placeholder = "Buscar nombres, palabras clave y texto…"
+empty = "Aún no hay fragmentos. Añade uno con Crear fragmento"
+no_match = "No hay fragmentos que coincidan"
+no_input = "La expansión automática necesita el permiso Monitorización de entrada. Aún puedes pegar desde aquí"
+broken = "No se pudieron leer {n} entradas de snippets.toml. {name}: {reason}"
+saved = "Fragmento guardado"
+paused_hud = "Expansión de fragmentos en pausa"
+resumed = "Expansión de fragmentos reanudada"
+
+[launcher.snippets.expand]
+immediate = "Inmediatamente"
+delimiter = "Tras un espacio o signo de puntuación"
+
+[launcher.snippets.error]
+name = "Escribe un nombre para el fragmento"
+body = "Escribe el texto del fragmento"
+duplicate_name = "Ya existe un fragmento con este nombre"
+duplicate_keyword = "La palabra clave {keyword} ya se usa"
+keyword = "No se puede usar la palabra clave {keyword}. Usa letras coreanas o inglesas sin espacios, no ambas"
+hangul = "La palabra clave {keyword} termina en coreano, así que solo se expande tras un espacio o puntuación"
+placeholder = "Marcador desconocido: {name}. Pon \\ antes de la llave para usarla como texto"
+unclosed = "A un marcador le falta la llave de cierre"
+file = "No se pudo leer o escribir snippets.toml"
+
+[launcher.snippets.warn]
+prefix = "Guardado. Se solapa con {keyword}, así que uno puede expandirse antes que el otro"
+common = "Guardado. {keyword} es una palabra común y puede expandirse sin querer. Es más seguro empezar por un símbolo como ;"
+
+[launcher.quicklinks]
+saved = "Enlace rápido guardado"
+confirm = "{name} no abre una dirección web. Confírmalo una vez"
+no_file = "Aún no has creado enlaces rápidos. Para cambiar una búsqueda integrada, crea uno con el mismo nombre"
+
+[launcher.quicklinks.error]
+name = "Escribe un nombre para el enlace rápido"
+duplicate_name = "Ya existe un enlace rápido con este nombre"
+duplicate_keyword = "Esta palabra clave ya se usa"
+keyword = "Las palabras clave no pueden tener espacios"
+url = "No se puede abrir esta dirección. Usa una dirección web, un enlace de app o una ruta de archivo"
+placeholder = "Los marcadores disponibles son query, clipboard y selection"
+file = "No se pudo leer o escribir quicklinks.toml"
+missing = "No se encontró el enlace rápido {name}"
+unconfirmed = "Abre primero este enlace rápido desde la paleta, porque no es una dirección web"
+query = "Hace falta una búsqueda"
+
+[settings.key.launcher.palette]
+display = "Mostrar paleta en"
+close_on_blur = "Cerrar al hacer clic fuera"
+restore_within = "Recuperar lo escrito durante"
+show_preview = "Mostrar vista previa"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "Vida media de la clasificación (días)"
+layout_correction = "Corregir distribución de teclado equivocada"
+choseong = "Buscar por consonantes iniciales coreanas"
+transliteration_aliases = "Buscar por pronunciación coreana"
+fallbacks = "Elementos alternativos"
+app_aliases = "Alias de apps"
+
+[settings.key.launcher.files]
+include = "Carpetas donde buscar"
+exclude = "Carpetas que omitir"
+hidden = "Incluir archivos ocultos"
+
+[settings.key.launcher.clipboard]
+enabled = "Historial del portapapeles"
+retention_days = "Días que conservar"
+max_text_kb = "Texto más grande (KB)"
+max_image_mb = "Imagen más grande (MB)"
+max_total_mb = "Límite de tamaño total (MB)"
+default_action = "Al elegir un elemento"
+exclude_apps = "Apps que ignorar"
+hide_when_sharing = "Ocultar al compartir la pantalla"
+
+[settings.key.launcher.snippets]
+auto_expand = "Expandir fragmentos automáticamente"
+match_across_layouts = "Expandir en cualquier distribución de teclado"
+exclude_apps = "Apps sin expansión de fragmentos"
+
+[settings.key.launcher.calculator]
+currency = "Conversión de divisas"
+rates_url = "Fuente de tipos de cambio"
+decimal_places = "Decimales"
+
+[settings.key.launcher.sources.apps]
+enabled = "Buscar apps"
+in_root = "Apps en resultados principales"
+max_in_root = "Máx. de apps en la búsqueda principal"
+
+[settings.key.launcher.sources.files]
+enabled = "Buscar archivos"
+in_root = "Archivos en resultados principales"
+max_in_root = "Número de archivos en resultados principales"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "Buscar en el portapapeles"
+in_root = "Portapapeles en resultados principales"
+max_in_root = "Máx. del portapapeles en la búsqueda principal"
+
+[settings.key.launcher.sources.windows]
+enabled = "Buscar ventanas"
+in_root = "Ventanas en resultados principales"
+max_in_root = "Número de ventanas en resultados principales"
+
+[settings.key.launcher.sources.snippets]
+enabled = "Buscar fragmentos"
+in_root = "Incluir fragmentos en la búsqueda principal"
+max_in_root = "Máx. de fragmentos en la búsqueda principal"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "Buscar enlaces rápidos"
+in_root = "Incluir enlaces rápidos en la búsqueda principal"
+max_in_root = "Máx. de enlaces rápidos en la búsqueda principal"
+
+[settings.key.launcher.sources.providers]
+enabled = "Buscar otras funciones"
+in_root = "Incluir otras funciones en la búsqueda principal"
+max_in_root = "Máx. de otras funciones en la búsqueda principal"
+
+[settings.section.launcher]
+palette = "Paleta"
+search = "Búsqueda"
+files = "Archivos"
+clipboard = "Portapapeles"
+snippets = "Fragmentos"
+calculator = "Calculadora"
+
+[settings.section.launcher.sources]
+apps = "Fuentes de búsqueda · Apps"
+files = "Fuentes de búsqueda · Archivos"
+clipboard = "Fuentes de búsqueda · Portapapeles"
+windows = "Fuentes de búsqueda · Ventanas"
+snippets = "Fuentes de búsqueda · Fragmentos"
+quicklinks = "Fuentes de búsqueda · Enlaces rápidos"
+providers = "Fuentes de búsqueda · Otras funciones"
+
+[settings.desc.launcher.calculator]
+currency = "Descarga la tabla completa una vez al día. Tus importes y divisas nunca se envían"

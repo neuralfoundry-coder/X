@@ -1,0 +1,45 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "No se encontró el comando {id}"
+needs_confirmation = "Esta acción necesita confirmación"
+pro_required = "Disponible en Pro"
+cancelled = "Cancelado"
+ignored = "Ya se está ejecutando"
+
+[error.module]
+disabled = "El módulo {module} está desactivado"
+faulted = "El módulo {module} tuvo un problema y se pausó"
+system = "Los módulos del sistema no se pueden desactivar"
+
+[error.pal]
+not_found = "No se encontró el objetivo"
+timeout = "Se detuvo porque no hubo respuesta"
+os = "El sistema operativo no pudo procesar la solicitud"
+
+[error.arg]
+unknown = "Argumento desconocido"
+missing = "Falta un argumento obligatorio"
+type = "El argumento tiene un formato incorrecto"
+range = "El argumento está fuera de rango"
+
+[pal.windows]
+app_not_allowed = "X no tiene permiso para controlar esta app. Concédelo en Permisos"
+wayland_unsupported = "Este compositor no permite mover ventanas de otras apps"
+not_movable = "Esta ventana no se puede mover"
+accessibility = "Mover ventanas necesita el permiso Accesibilidad"
+
+[pal.input]
+swipe_unsupported = "Aquí no se pueden usar gestos del trackpad como atajos"
+permission = "Los atajos y la transformación de entrada necesitan Monitorización de entrada y Accesibilidad"
+
+[pal.sensors]
+unsupported = "Este sensor no se puede leer en este dispositivo"
+
+[pal.pointer]
+per_device = "Este sistema no tiene ajustes de puntero por dispositivo"
+curve = "Este sistema no ofrece un modo público de definir una curva de aceleración propia"
+
+[pal.common]
+unsupported = "No compatible con este sistema operativo"

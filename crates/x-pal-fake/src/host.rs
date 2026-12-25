@@ -20,6 +20,13 @@ pub struct HostWorld {
     pub installed: Vec<PathBuf>,
     pub rolled_back: bool,
     pub unregistered: bool,
+    /// 호환 표가 통제하는 백엔드와 코어의 결정.
+    pub gated: Vec<x_pal::compat::GatedBackend>,
+    pub allowed: HashMap<String, bool>,
+    pub app_control: Option<x_pal::app_control::AppControl>,
+    pub control_requests: Vec<String>,
+    /// `None`이면 27.2.
+    pub os_version: Option<String>,
 }
 
 impl Host for Fake {
@@ -44,7 +51,21 @@ impl Host for Fake {
         self.with(|w| w.host.versions.get(app_path).cloned())
     }
     fn os_version(&self) -> Option<String> {
-        Some("27.2".into())
+        self.with(|w| w.host.os_version.clone()).or(Some("27.2".into()))
+    }
+    fn app_control(&self, _apps: &[String]) -> PalResult<x_pal::app_control::AppControl> {
+        self.with(|w| w.host.app_control.clone()).ok_or_else(|| PalError::unsupported("pal.common.unsupported"))
+    }
+    fn request_app_control(&self, app_id: &str) -> PalResult<()> {
+        self.app_control(&[])?;
+        self.with(|w| w.host.control_requests.push(app_id.into()));
+        Ok(())
+    }
+    fn gated_backends(&self) -> Vec<x_pal::compat::GatedBackend> {
+        self.with(|w| w.host.gated.clone())
+    }
+    fn allow_backend(&self, id: &str, on: bool) {
+        self.with(|w| w.host.allowed.insert(id.into(), on));
     }
     fn autostart(&self) -> PalResult<bool> {
         self.check("autostart")?;

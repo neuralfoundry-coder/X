@@ -1,0 +1,460 @@
+[module.launcher]
+title = "Launcher"
+
+[cmd."launcher.palette.toggle"]
+title = "Palette öffnen/schließen"
+desc = "Findet und startet Apps, Dateien und Befehle von überall"
+
+[cmd."launcher.palette.open"]
+title = "Palette mit Suchtext öffnen"
+desc = "Öffnet die Palette mit bereits eingegebenem Suchtext"
+
+[cmd."launcher.clipboard.show"]
+title = "Zwischenablageverlauf"
+desc = "Findet Kopiertes und setzt es ein"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "Als reinen Text einsetzen"
+desc = "Setzt die aktuelle Zwischenablage als reinen Text ein"
+
+[cmd."launcher.clipboard.pause"]
+title = "Zwischenablageverlauf anhalten/fortsetzen"
+desc = "Zeichnet die Zwischenablage eine Zeit lang nicht auf"
+
+[cmd."launcher.clipboard.clear"]
+title = "Zwischenablageverlauf löschen"
+desc = "Löscht die letzte Stunde, heute oder alles"
+
+[cmd."launcher.snippets.show"]
+title = "Snippets suchen"
+desc = "Findet ein gesichertes Snippet und setzt es ein"
+
+[cmd."launcher.snippets.create"]
+title = "Snippet erstellen"
+desc = "Erstellt ein neues Snippet"
+
+[cmd."launcher.snippets.pause"]
+title = "Snippet-Erweiterung anhalten/fortsetzen"
+desc = "Hält die automatische Snippet-Erweiterung an"
+
+[cmd."launcher.files.search"]
+title = "Dateien suchen"
+desc = "Findet Dateien und Ordner nach Namen"
+
+[cmd."launcher.window.switch"]
+title = "Fenster wechseln"
+desc = "Findet ein offenes Fenster nach Titel oder App und holt es nach vorn"
+
+[cmd."launcher.selection.actions"]
+title = "Aktionen für die Auswahl"
+desc = "Zeigt Aktionen für Text oder Dateien, die in der aktiven App ausgewählt sind"
+
+[cmd."launcher.quicklink.open"]
+title = "Quicklink öffnen"
+desc = "Öffnet einen gesicherten Quicklink"
+
+[cmd."launcher.quicklink.create"]
+title = "Quicklink erstellen"
+desc = "Erstellt einen neuen Quicklink"
+
+[cmd."launcher.calculator.update-rates"]
+title = "Wechselkurse jetzt aktualisieren"
+desc = "Lädt die Wechselkurstabelle erneut"
+
+[cmd."launcher.index.rebuild"]
+title = "Index neu aufbauen"
+desc = "Baut den App- und Befehlsindex neu auf"
+
+[cmd."launcher.history.clear"]
+title = "Suchverhalten zurücksetzen"
+desc = "Löscht häufig genutzte Objekte und gelernte Auswahlen"
+
+[cmd."launcher.history.hidden"]
+title = "Ausgeblendete Ergebnisse wiederherstellen"
+desc = "Zeigt aus der Suche ausgeblendete Ergebnisse und holt sie zurück"
+
+[cmd."launcher.system.lock"]
+title = "Bildschirm sperren"
+desc = "Sperrt den Bildschirm"
+
+[cmd."launcher.system.sleep"]
+title = "Ruhezustand"
+desc = "Versetzt den Computer in den Ruhezustand"
+
+[cmd."launcher.system.mute"]
+title = "Ton aus/ein"
+desc = "Schaltet den Ton aus oder wieder ein"
+
+[cmd."launcher.system.restart"]
+title = "Neustart"
+desc = "Startet den Computer neu"
+
+[cmd."launcher.system.shutdown"]
+title = "Ausschalten"
+desc = "Schaltet den Computer aus"
+
+[cmd."launcher.system.logout"]
+title = "Abmelden"
+desc = "Meldet den aktuellen Benutzer ab"
+
+[cmd."launcher.system.empty-trash"]
+title = "Papierkorb entleeren"
+desc = "Löscht Objekte im Papierkorb endgültig"
+
+[launcher.arg]
+query = "Suchtext"
+duration = "Dauer"
+range = "Bereich"
+text = "Text"
+name = "Name"
+url = "URL"
+target = "Ziel"
+keyword = "Kürzel"
+expand = "Erweitern"
+
+[launcher.source]
+calc = "Rechner"
+command = "Befehl"
+app = "App"
+window = "Fenster"
+file = "Datei"
+clipboard = "Zwischenablage"
+fallback = "Websuche"
+arg = "Argument"
+snippet = "Snippet"
+quicklink = "Quicklink"
+provider = "Funktion"
+
+[launcher.section]
+calc = "Rechner"
+recent = "Zuletzt"
+commands = "Befehle"
+apps = "Apps"
+windows = "Fenster"
+files = "Dateien"
+pinned = "Angeheftet"
+clipboard = "Verlauf"
+fallback = "Suchen mit"
+args = "Wert wählen"
+suggested = "Vorschläge"
+snippets = "Snippets"
+links = "Links"
+provider = "Weitere Funktionen"
+actions = "Aktionen"
+hidden = "Ausgeblendete Ergebnisse"
+
+[launcher.sub]
+clipboard = "Zwischenablage"
+files = "Dateien"
+windows = "Fenster"
+snippets = "Snippets"
+selection = "Auswahl"
+open_with = "Öffnen mit"
+confirm_link = "Link bestätigen"
+hidden = "Ausgeblendete Ergebnisse"
+
+[launcher.palette]
+placeholder = "Alles durchsuchen …"
+empty_hint = "Apps, Befehle und Dateien suchen oder Rechnung eingeben"
+hidden = "Dieses Ergebnis aus der Suche ausgeblendet"
+forgot = "Gelerntes für dieses Ergebnis gelöscht"
+
+[launcher.windows]
+placeholder = "Fenster suchen …"
+empty = "Keine offenen Fenster"
+
+[launcher.files]
+placeholder = "Dateinamen suchen …"
+prompt = "Gib einen Dateinamen ein"
+searching = "Suche läuft …"
+empty = "Keine passenden Dateien"
+
+[launcher.calc]
+date = "{wd}, {y}-{m}-{d}"
+days_left = "Noch {n} Tage"
+days_ago = "Vor {n} Tagen"
+days_between = "{n} Tage Unterschied"
+currency_off = "Währungsumrechnung ist aus"
+currency_off_hint = "Aktiviere sie unter Einstellungen › Launcher › Rechner, um Kurse einmal täglich zu laden"
+rates_as_of = "Stand {time}"
+rates_as_of_stale = "Stand {time}, veraltet"
+rates_failed = "Wechselkurse konnten nicht geladen werden"
+rates_failed_hint = "Versuche es erneut mit „Wechselkurse jetzt aktualisieren“"
+rates_updated = "Wechselkurse aktualisiert"
+rates_no_provider = "Keine Wechselkursquelle festgelegt"
+rates_insecure = "Die Wechselkursquelle muss https verwenden"
+
+[launcher.calc.weekday]
+0 = "Mo"
+1 = "Di"
+2 = "Mi"
+3 = "Do"
+4 = "Fr"
+5 = "Sa"
+6 = "So"
+
+[launcher.fallback]
+web = "„{query}“ auf {site} suchen"
+files = "Dateien namens „{query}“ suchen"
+
+[launcher.clipboard]
+placeholder = "Suchen …"
+locked = "Der Zwischenablageverlauf ist gesperrt, weil sein Schlüssel nicht lesbar ist. Lösche zum Neustart den gesamten Verlauf"
+started_over = "Neuer Zwischenablageverlauf begonnen. Der gesperrte bleibt als Datei erhalten"
+disabled = "Zwischenablageverlauf ist aus"
+oversize = "Nicht gesichert: zu groß"
+image = "Bild"
+empty = "Noch nichts aufgezeichnet"
+copied = "Kopiert"
+paste_manually = "Kopiert. Setze es selbst ein"
+no_text = "In der Zwischenablage ist kein Text"
+paused = "Zwischenablageverlauf angehalten"
+resumed = "Zwischenablageverlauf fortgesetzt"
+cleared = "Zwischenablageverlauf gelöscht"
+concealed = "Während der Bildschirmfreigabe ausgeblendet"
+concealed_hint = "Inhalte erscheinen wieder, wenn Freigabe oder Aufzeichnung endet"
+grace = "{n} Objekte älter als 90 Tage ausgeblendet. Sie werden nach dem {date} gelöscht"
+
+[launcher.clipboard.kind]
+text = "Text"
+image = "Bild"
+files = "Dateien"
+color = "Farbe"
+
+[launcher.args]
+no_match = "Keine passenden Objekte"
+invalid = "Dieser Wert ist nicht verwendbar"
+on = "Ein"
+off = "Aus"
+prompt = "{arg} eingeben"
+skip = "Überspringen"
+
+[launcher.action]
+right_click = "Rechtsklick"
+run = "Ausführen"
+copy_id = "Befehls-ID kopieren"
+hide = "Aus Suche ausblenden"
+forget = "Gelerntes löschen"
+open = "Öffnen"
+reveal = "Im Ordner zeigen"
+copy_path = "Pfad kopieren"
+quit = "Beenden"
+force_quit = "Sofort beenden"
+focus = "Aktivieren"
+paste = "Einsetzen"
+paste_plain = "Als reinen Text einsetzen"
+copy = "Kopieren"
+pin = "Anheften"
+unpin = "Lösen"
+delete = "Löschen"
+copy_with_expr = "Mit Rechnung kopieren"
+copy_url = "URL kopieren"
+choose = "Auswählen"
+open_with = "Öffnen mit …"
+universal = "Weitere Aktionen …"
+save_snippet = "Als Snippet sichern"
+edit = "In Datei bearbeiten"
+unhide = "Wieder anzeigen"
+copy_hex = "Als HEX kopieren"
+copy_rgb = "Als RGB kopieren"
+copy_hsl = "Als HSL kopieren"
+assign_shortcut = "Kurzbefehl zuweisen"
+cancel = "Abbrechen"
+
+[launcher.hint]
+actions = "Aktionen"
+actions_placeholder = "Aktionen suchen"
+close = "Schließen"
+back = "Zurück"
+
+[launcher.preview]
+kind = "Art"
+time = "Uhrzeit"
+source = "Quelle"
+chars = "Zeichen"
+tags = "Tags"
+size = "Größe"
+modified = "Geändert"
+path = "Ortung"
+folder = "Ordner"
+
+[launcher.error]
+launch = "App konnte nicht gestartet werden"
+open = "Datei konnte nicht geöffnet werden"
+focus = "Fenster konnte nicht aktiviert werden"
+clipboard = "Schreiben in die Zwischenablage fehlgeschlagen"
+
+[launcher.index]
+rebuilt = "Index neu aufgebaut"
+
+[launcher.history]
+cleared = "Suchverhalten gelöscht"
+
+[launcher.system]
+muted = "Stummschaltung umgeschaltet"
+trash_emptied = "Papierkorb entleert"
+
+[launcher.badge]
+off = "Aus"
+pro = "Pro"
+permission = "Berechtigung nötig"
+unavailable = "Nicht verfügbar"
+
+[launcher.url]
+open = "{url} öffnen"
+
+[launcher.provider]
+no_response = "{name} reagiert nicht"
+
+[launcher.hidden]
+placeholder = "Ausgeblendete Ergebnisse suchen …"
+empty = "Keine ausgeblendeten Ergebnisse"
+
+[launcher.selection]
+unavailable = "Auswahl aus dieser App nicht abrufbar"
+no_action = "Keine verfügbaren Aktionen"
+no_app = "Keine passenden Apps"
+app_placeholder = "Apps suchen …"
+link = "Auf {site} suchen"
+save_link = "Als Quicklink sichern"
+calculate = "Ergebnis kopieren:"
+
+[launcher.snippets]
+placeholder = "Namen, Kürzel und Text suchen …"
+empty = "Noch keine Snippets. Füge eines mit „Snippet erstellen“ hinzu"
+no_match = "Keine passenden Snippets"
+no_input = "Automatische Erweiterung braucht „Eingabeüberwachung“. Von hier kannst du weiterhin einsetzen"
+broken = "{n} Einträge in snippets.toml nicht lesbar. {name}: {reason}"
+saved = "Snippet gesichert"
+paused_hud = "Snippet-Erweiterung angehalten"
+resumed = "Snippet-Erweiterung fortgesetzt"
+
+[launcher.snippets.expand]
+immediate = "Sofort"
+delimiter = "Nach Leerzeichen oder Satzzeichen"
+
+[launcher.snippets.error]
+name = "Gib einen Snippet-Namen ein"
+body = "Gib den Snippet-Text ein"
+duplicate_name = "Ein Snippet mit diesem Namen existiert bereits"
+duplicate_keyword = "Das Kürzel {keyword} wird bereits verwendet"
+keyword = "Das Kürzel {keyword} ist nicht verwendbar. Nimm koreanische oder lateinische Buchstaben ohne Leerzeichen, nicht beides"
+hangul = "Das Kürzel {keyword} endet koreanisch und kann nur nach Leer- oder Satzzeichen erweitert werden"
+placeholder = "Unbekannter Platzhalter: {name}. Setze \\ vor die Klammer, um sie als Text zu verwenden"
+unclosed = "Einem Platzhalter fehlt die schließende Klammer"
+file = "snippets.toml konnte nicht gelesen oder geschrieben werden"
+
+[launcher.snippets.warn]
+prefix = "Gesichert. Es überschneidet sich mit {keyword}, eines kann zuerst erweitert werden"
+common = "Gesichert. {keyword} ist ein gängiges Wort und kann versehentlich erweitert werden. Ein Zeichen wie ; am Anfang ist sicherer"
+
+[launcher.quicklinks]
+saved = "Quicklink gesichert"
+confirm = "{name} öffnet keine Webadresse. Bestätige es einmal"
+no_file = "Noch keine Quicklinks erstellt. Um eine eingebaute Suche zu ändern, erstelle einen mit gleichem Namen"
+
+[launcher.quicklinks.error]
+name = "Gib einen Quicklink-Namen ein"
+duplicate_name = "Ein Quicklink mit diesem Namen existiert bereits"
+duplicate_keyword = "Dieses Kürzel wird bereits verwendet"
+keyword = "Kürzel dürfen keine Leerzeichen enthalten"
+url = "Diese Adresse kann nicht geöffnet werden. Verwende Webadresse, App-Link oder Dateipfad"
+placeholder = "Verfügbare Platzhalter: query, clipboard und selection"
+file = "quicklinks.toml konnte nicht gelesen oder geschrieben werden"
+missing = "Quicklink {name} nicht gefunden"
+unconfirmed = "Öffne diesen Quicklink zuerst einmal über die Palette, da er keine Webadresse ist"
+query = "Ein Suchtext ist erforderlich"
+
+[settings.key.launcher.palette]
+display = "Palette anzeigen auf"
+close_on_blur = "Beim Klicken außerhalb schließen"
+restore_within = "Eingabe wiederherstellen innerhalb von"
+show_preview = "Vorschau anzeigen"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "Halbwertszeit der Rangfolge (Tage)"
+layout_correction = "Falsche Tastaturbelegung korrigieren"
+choseong = "Nach koreanischen Anlauten suchen"
+transliteration_aliases = "Nach koreanischer Aussprache suchen"
+fallbacks = "Ausweichobjekte"
+app_aliases = "App-Aliasse"
+
+[settings.key.launcher.files]
+include = "Zu durchsuchende Ordner"
+exclude = "Auszulassende Ordner"
+hidden = "Unsichtbare Dateien einbeziehen"
+
+[settings.key.launcher.clipboard]
+enabled = "Zwischenablageverlauf"
+retention_days = "Aufbewahrung in Tagen"
+max_text_kb = "Größter Text (KB)"
+max_image_mb = "Größtes Bild (MB)"
+max_total_mb = "Gesamtlimit (MB)"
+default_action = "Bei Auswahl eines Objekts"
+exclude_apps = "Zu ignorierende Apps"
+hide_when_sharing = "Bei Bildschirmfreigabe ausblenden"
+
+[settings.key.launcher.snippets]
+auto_expand = "Snippets automatisch erweitern"
+match_across_layouts = "In jeder Tastaturbelegung erweitern"
+exclude_apps = "Apps ohne Snippet-Erweiterung"
+
+[settings.key.launcher.calculator]
+currency = "Währungsumrechnung"
+rates_url = "Wechselkursquelle"
+decimal_places = "Nachkommastellen"
+
+[settings.key.launcher.sources.apps]
+enabled = "Apps durchsuchen"
+in_root = "Apps in Hauptergebnissen"
+max_in_root = "Max. Apps in der Hauptsuche"
+
+[settings.key.launcher.sources.files]
+enabled = "Dateien durchsuchen"
+in_root = "Dateien in Hauptergebnissen"
+max_in_root = "Anzahl Dateien in Hauptergebnissen"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "Zwischenablage durchsuchen"
+in_root = "Zwischenablage in Hauptergebnissen"
+max_in_root = "Max. Zwischenablage in der Hauptsuche"
+
+[settings.key.launcher.sources.windows]
+enabled = "Fenster durchsuchen"
+in_root = "Fenster in Hauptergebnissen"
+max_in_root = "Anzahl Fenster in Hauptergebnissen"
+
+[settings.key.launcher.sources.snippets]
+enabled = "Snippets suchen"
+in_root = "Snippets in der Hauptsuche"
+max_in_root = "Max. Snippets in der Hauptsuche"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "Quicklinks durchsuchen"
+in_root = "Quicklinks in der Hauptsuche"
+max_in_root = "Max. Quicklinks in der Hauptsuche"
+
+[settings.key.launcher.sources.providers]
+enabled = "Weitere Funktionen durchsuchen"
+in_root = "Weitere Funktionen in der Hauptsuche"
+max_in_root = "Max. weitere Funktionen in der Hauptsuche"
+
+[settings.section.launcher]
+palette = "Palette"
+search = "Suche"
+files = "Dateien"
+clipboard = "Zwischenablage"
+snippets = "Snippets"
+calculator = "Rechner"
+
+[settings.section.launcher.sources]
+apps = "Suchquellen · Apps"
+files = "Suchquellen · Dateien"
+clipboard = "Suchquellen · Zwischenablage"
+windows = "Suchquellen · Fenster"
+snippets = "Suchquellen · Snippets"
+quicklinks = "Suchquellen · Quicklinks"
+providers = "Suchquellen · Weitere Funktionen"
+
+[settings.desc.launcher.calculator]
+currency = "Lädt einmal täglich die ganze Kurstabelle. Deine Beträge und Währungen werden nie gesendet"

@@ -1152,6 +1152,10 @@ pub trait InputHub: Send + Sync {
     fn synthesize_click(&self, _button: u8) -> PalResult<()> {
         Err(PalError::unsupported("pal.common.unsupported"))
     }
+    /// 트랙패드 쓸기를 듣는다 (FR-CMD-019). `None`이면 그만둔다. 알리기만 하고 시스템 제스처를 막지 않는다.
+    fn watch_swipes(&self, sink: Option<crate::touch::SwipeSink>) -> PalResult<()> {
+        if sink.is_some() { Err(PalError::unsupported("pal.input.swipe_unsupported")) } else { Ok(()) }
+    }
     /// 훅이 설치돼 있고 OS가 끊지 않았는가. 잠자기에서 깨어난 뒤 한 번 확인한다 (§11).
     fn alive(&self) -> bool {
         self.installed()

@@ -12,7 +12,7 @@ use tokio::sync::{broadcast, mpsc};
 use tokio::time::Instant;
 use x_core::bus::CoreEvent;
 use x_core::metrics::{Point, Sample};
-use x_core::module::SIGNAL_PRO;
+use x_core::module::{SIGNAL_ARGS_WANTED, SIGNAL_PRO};
 use x_core::sampler::{Batch, Demand, Group, Groups, SharedSampler, SubscriptionId};
 use x_core::scheduler::TimerId;
 use x_core::{CmdResult, Invocation, ModuleContext, ModuleError, ModuleInstance, PowerHint};
@@ -28,7 +28,7 @@ use crate::metrics::{Hub, ProcInfo, ProcSort, sig2, top_processes};
 use crate::receipt::{Snapshots, rows};
 use crate::runner::{Conditions, Steps, view as runner_view};
 use crate::sheets::{self, Confirm, Ctx, Open};
-use crate::widgets::{Access, AccessMap, Rings, menus, percent, status_items, tiles, visible};
+use crate::widgets::{Access, AccessMap, Rings, Text, menus, percent, status_items, tiles, visible};
 use crate::{MODULE_ID, STATE_OVERLAY};
 
 /// 한 번 읽기에서 속도 계산용 두 표본 사이 간격.
@@ -43,6 +43,10 @@ const CHART_TTL: Duration = Duration::from_secs(60);
 pub const BUS_STATUS: &str = "ui.status.monitor";
 pub const BUS_TILES: &str = "ui.tiles.monitor";
 pub const SIGNAL_ALERTS: &str = "monitor.alert.active";
+/// 팔레트의 프로세스 인자 후보 (FR-MON-074).
+pub const ARGS_PROCESS: &str = "ui.args.monitor.process";
+/// 후보로 낼 프로세스 수.
+const CANDIDATES: usize = 200;
 const SIGNAL_PANEL: &str = "ui.panel.visible";
 /// 메뉴바에서 접힌 상태 항목 ID 목록 (메뉴바 모듈이 올린다).
 const SIGNAL_COLLAPSED: &str = "menubar.own.collapsed";
@@ -97,6 +101,8 @@ pub(crate) struct State {
     collapsed: bool,
     icon_shown: bool,
     wanted: Groups,
+    /// 팔레트가 프로세스 인자를 받는 중이다.
+    picking: bool,
     pub access: AccessMap,
     pub hub: Hub,
     rings: Rings,
@@ -169,6 +175,9 @@ impl State {
                 for m in cfg.tiles.order.iter().filter(|m| !cfg.tiles.hidden.contains(m) && self.has(**m)) {
                     groups_of(*m).iter().for_each(|g| want(*g, cfg.panel_interval));
                 }
+                want(Group::Processes, cfg.panel_interval);
+            }
+            if self.picking {
                 want(Group::Processes, cfg.panel_interval);
             }
             match &self.open {
@@ -284,6 +293,7 @@ impl MonitorInstance {
                 pro,
                 collapsed: bus.get(SIGNAL_COLLAPSED) == Some(json!(true)),
                 icon_shown: bus.get(SIGNAL_ICON) != Some(json!(false)),
+                picking: bus.get(SIGNAL_ARGS_WANTED).is_some_and(picking),
                 wanted: bus.get(SIGNAL_WANTED).map(wanted).unwrap_or_default(),
                 access,
                 hub: Hub::default(),
@@ -330,8 +340,15 @@ impl MonitorInstance {
             loop {
                 match bus_rx.recv().await {
                     Ok(CoreEvent::Signal { id, value })
-                        if [SIGNAL_PANEL, SIGNAL_COLLAPSED, SIGNAL_ICON, SIGNAL_WANTED, SIGNAL_PRO]
-                            .contains(&id.as_str()) =>
+                        if [
+                            SIGNAL_PANEL,
+                            SIGNAL_COLLAPSED,
+                            SIGNAL_ICON,
+                            SIGNAL_WANTED,
+                            SIGNAL_PRO,
+                            SIGNAL_ARGS_WANTED,
+                        ]
+                        .contains(&id.as_str()) =>
                     {
                         if tx.send(Event::Signal(id, value)).is_err() {
                             break;
@@ -360,6 +377,10 @@ impl MonitorInstance {
 
 fn strings(v: Value) -> BTreeSet<String> {
     serde_json::from_value(v).unwrap_or_default()
+}
+
+fn picking(v: Value) -> bool {
+    v.as_str().is_some_and(|v| ARGS_PROCESS.strip_prefix("ui.args.") == Some(v))
 }
 
 fn wanted(v: Value) -> Groups {
@@ -413,6 +434,12 @@ impl Inner {
                     SIGNAL_COLLAPSED => s.collapsed = v == json!(true),
                     SIGNAL_ICON => s.icon_shown = v != json!(false),
                     SIGNAL_WANTED => s.wanted = wanted(v),
+                    SIGNAL_ARGS_WANTED => {
+                        let was = std::mem::replace(&mut s.picking, picking(v));
+                        if was && !s.picking {
+                            self.ctx.env.bus.set(ARGS_PROCESS, json!([]));
+                        }
+                    }
                     _ => s.pro = v == json!(true),
                 }
             }
@@ -492,6 +519,7 @@ impl Inner {
             (fired, dropped, redraw)
         };
         self.publish_signals(&groups);
+        self.publish_candidates(&groups);
         self.publish();
         if !fired.is_empty() || !dropped.is_empty() {
             self.publish_alerts();
@@ -599,6 +627,35 @@ impl Inner {
         for (k, v) in out {
             bus.set(k, v);
         }
+    }
+
+    /// 종료할 프로세스 후보. 팔레트가 묻는 동안에만 낸다 (FR-MON-074).
+    /// 값은 PID와 시작 시각이라 고르는 사이 PID가 재사용돼도 다른 프로세스를 끝내지 않는다.
+    fn publish_candidates(&self, groups: &Groups) {
+        let (list, cfg) = {
+            let s = self.s.lock();
+            if !s.picking || !groups.contains(&Group::Processes) {
+                return;
+            }
+            let all = s.hub.processes.as_deref().unwrap_or_default();
+            let cfg = s.cfg();
+            (top_processes(all, ProcSort::Cpu, usize::MAX, cfg.group_by_app), cfg)
+        };
+        let text = Text { loc: &self.ctx.env.localizer, cfg: &cfg };
+        let list: Vec<Value> = list
+            .iter()
+            .filter(|p| p.killable)
+            .take(CANDIDATES)
+            .map(|p| {
+                let cpu = p.cpu_percent.map(|v| format!("{v:.1}% · ")).unwrap_or_default();
+                json!({
+                    "value": format!("{}@{}", p.pid, p.started_us),
+                    "label": p.name,
+                    "detail": format!("{cpu}{}", p.resident_bytes.map(|b| text.size(b)).unwrap_or_default()),
+                })
+            })
+            .collect();
+        self.ctx.env.bus.set(ARGS_PROCESS, json!(list));
     }
 
     /// 판정을 그만둔 알림의 OS 알림을 내린다.
@@ -1099,6 +1156,8 @@ impl ModuleInstance for MonitorInstance {
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {
         let cfg = MonitorConfig::parse(config).map_err(ModuleError::Other)?;
+        // 호환 표가 바뀌면 코어가 이 경로로 다시 알린다.
+        let access = self.inner.ctx.blocking(read_access).await;
         {
             let mut s = self.inner.s.lock();
             // 설정에서 주기를 고치면 커맨드로 정한 주기보다 그것이 먼저다.
@@ -1106,6 +1165,7 @@ impl ModuleInstance for MonitorInstance {
                 s.overlay.interval_s = None;
             }
             s.base = cfg;
+            s.access = access;
         }
         self.inner.persist_overlay();
         self.inner.refresh_all().await;
@@ -1148,6 +1208,7 @@ impl ModuleInstance for MonitorInstance {
         let bus = &me.ctx.env.bus;
         bus.set(BUS_STATUS, json!([]));
         bus.set(BUS_TILES, json!([]));
+        bus.set(ARGS_PROCESS, json!([]));
         // 꺼진 모듈의 신호는 값이 없다 (specs/05 §9).
         for id in crate::SIGNALS {
             if bus.get(id).is_some() {

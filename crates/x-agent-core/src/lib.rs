@@ -8,8 +8,10 @@
 //! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
 #![forbid(unsafe_code)]
 
+mod app_control;
 mod archive;
 mod cloud;
+mod compat;
 mod conflicts;
 mod context;
 mod context_ui;
@@ -17,6 +19,7 @@ mod control;
 mod core_cmds;
 mod core_views;
 mod data;
+pub mod extensions;
 mod hud;
 mod import;
 mod input_page;
@@ -30,6 +33,7 @@ mod rows;
 mod scripts;
 mod settings_ui;
 mod setup;
+pub mod shell_calc;
 mod status;
 
 use std::sync::Arc;
@@ -101,9 +105,11 @@ pub struct Agent {
     pub(crate) hud: Arc<hud::HudRouter>,
     pub(crate) views: core_views::CoreViews,
     pub(crate) scripts: scripts::Scripts,
+    pub(crate) extensions: extensions::Extensions,
     pub(crate) perms: perms::PermWatch,
     pub(crate) importer: import::Importer,
     pub(crate) conflicts: conflicts::Conflicts,
+    pub(crate) compat: compat::Compat,
     pub(crate) setup: setup::Setup,
     pub(crate) keys: keymap_page::KeymapUi,
     pub(crate) data: data::DataUi,
@@ -161,6 +167,38 @@ pub const PROTECTED_KEYS: &[&str] = &[
     "settings.telemetry",
     "settings.update",
 ];
+
+fn config_store(dirs: Dirs, os_key: &str) -> ConfigStore {
+    ConfigStore::new(dirs, default_config(), os_key)
+        .with_ranges(config_ranges())
+        .with_open_prefixes(&[
+            "input.scheme",
+            "input.scheme_enabled",
+            "input.exceptions",
+            "input.default.buttons",
+            "input.default.gesture",
+            "input.default.scroll.modifier",
+            "input.default.pointer.curve",
+            "window.quirk",
+            "window.zone_set",
+            "window.rule",
+            "monitor.alerts",
+            "settings.diagnostics.module_log_levels",
+            "capture.upload",
+            "power.charge.schedule",
+            "context.settle",
+            "menubar.items",
+            "menubar.appearance.tint",
+            "menubar.appearance.item_spacing",
+        ])
+        .with_protected(PROTECTED_KEYS)
+        .with_choices(settings_ui::choices(&default_config()))
+}
+
+/// 공개하는 설정 JSON Schema (09 §2.3). `cargo xtask schema`가 `docs/config.schema.json`과 대조한다.
+pub fn config_schema() -> serde_json::Value {
+    config_store(Dirs::with_root("/"), "macos").schema_json()
+}
 
 /// 숫자 범위 (각 명세 §6).
 pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
@@ -288,31 +326,7 @@ impl Agent {
         let launch = launch::on_start(&dirs.data, &dirs.safe_mode_marker());
         let os = opts.platform.os;
 
-        let config = Arc::new(
-            ConfigStore::new(dirs.clone(), default_config(), os.config_key())
-                .with_ranges(config_ranges())
-                .with_open_prefixes(&[
-                    "input.scheme",
-                    "input.scheme_enabled",
-                    "input.exceptions",
-                    "input.default.buttons",
-                    "input.default.gesture",
-                    "input.default.scroll.modifier",
-                    "input.default.pointer.curve",
-                    "window.quirk",
-                    "window.zone_set",
-                    "window.rule",
-                    "monitor.alerts",
-                    "settings.diagnostics.module_log_levels",
-                    "capture.upload",
-                    "power.charge.schedule",
-                    "context.settle",
-                    "menubar.items",
-                    "menubar.appearance.tint",
-                    "menubar.appearance.item_spacing",
-                ])
-                .with_protected(PROTECTED_KEYS),
-        );
+        let config = Arc::new(config_store(dirs.clone(), os.config_key()));
         config.reload();
         let lang_setting =
             config.get("settings.language").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
@@ -417,9 +431,11 @@ impl Agent {
             hud,
             views: Default::default(),
             scripts: Default::default(),
+            extensions: Default::default(),
             perms: Default::default(),
             importer: Default::default(),
             conflicts: Default::default(),
+            compat: Default::default(),
             setup: Default::default(),
             keys: Default::default(),
             data: Default::default(),
@@ -468,6 +484,7 @@ impl Agent {
         for c in menubar_host::FALLBACKS {
             d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
         }
+        extensions::start(&agent);
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         d.register_core("context", Arc::new(context::ContextHandler(Arc::downgrade(&a))));
@@ -548,6 +565,7 @@ impl Agent {
         self.watch_os_events();
         self.apply_core_settings();
         self.reload_scripts();
+        extensions::refresh(&self);
         self.apply_user_commands();
         self.apply_keymap();
         self.on_focus_changed();
@@ -570,6 +588,7 @@ impl Agent {
         if let Some(m) = blamed {
             settings_ui::set_module_enabled(&self, &m, false).await;
         }
+        compat::apply(&self);
         self.manager.start_eager().await;
         // 화면에서 켠 알림은 설정이 아니라 상태에 있어 로드 조건이 보지 못한다 (specs/05 로드 방식).
         if x_core::store::StateStore::get(self.db.as_ref(), "monitor", "overlay").is_some()
@@ -799,6 +818,13 @@ impl Agent {
                 slots.push(id);
             }
         }
+        let mut swipes = std::collections::HashMap::new();
+        for (chord, id) in km.swipe_map() {
+            if self.dispatcher.availability(&id).is_ok() {
+                swipes.insert(chord, slots.len() as u32);
+                slots.push(id);
+            }
+        }
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
             x_core::manager::Sequences { timeout_us: self.sequence_timeout_ms() * 1000, ..Default::default() };
@@ -830,6 +856,9 @@ impl Agent {
         *self.hotkey_slots.write() = slots;
         *self.hud.undo_key.write() = km.display_for(&"command.history.undo".into(), platform.os);
         *self.keymap.write() = km;
+        if let Err(e) = self.input.set_swipe_hotkeys(swipes) {
+            tracing::warn!(error = %e, "트랙패드 쓸기 단축키 등록 실패");
+        }
         if let Err(e) = self.input.set_mouse_hotkeys(mouse) {
             tracing::warn!(error = %e, "마우스 단축키 등록 실패");
         }
@@ -953,8 +982,22 @@ impl Agent {
                         a.apply_keymap();
                         a.settings.refresh(&a);
                     }
+                    // 후보를 내는 모듈이 아직 안 떴으면 올린다. 목록은 그 모듈이 곧 낸다 (FR-MON-074, FR-PWR-015).
+                    CoreEvent::Signal { id, value } if id == x_core::module::SIGNAL_ARGS_WANTED => {
+                        let module = value.as_str().and_then(|v| v.split('.').next()).map(String::from);
+                        if let Some(m) = module.filter(|m| a.manager.is_available(m)) {
+                            let _ = a.manager.ensure_loaded(&m).await;
+                        }
+                    }
+                    CoreEvent::Signal { id, value } if id == x_core::ext_view::SIGNAL_EXT_EVENT => {
+                        a.extensions.on_signal(value)
+                    }
+                    CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") || id.starts_with("ui.ext.") => {}
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
+                    }
+                    CoreEvent::Signal { id, value } if id == x_mod_window::CONTROL_OBSERVED => {
+                        app_control::on_observed(&a, &value)
                     }
                     CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
                     CoreEvent::CommandReleased { command } => a.views.on_released(&a, &command),
@@ -1037,6 +1080,8 @@ impl Agent {
                     self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
                     self.apply_core_settings();
                     self.sync_autostart();
+                    compat::on_settings(self).await;
+                    extensions::on_settings(self);
                     self.status.publish(self);
                 }
                 "input" => {
@@ -1226,6 +1271,17 @@ impl Agent {
         &self.localizer
     }
 
+    /// 버스 신호의 지금 값.
+    #[doc(hidden)]
+    pub fn signal(&self, id: &str) -> Option<serde_json::Value> {
+        self.manager.env().bus.get(id)
+    }
+
+    #[doc(hidden)]
+    pub fn signal_set(&self, id: &str, v: serde_json::Value) {
+        self.manager.env().bus.set(id, v);
+    }
+
     #[doc(hidden)]
     pub fn db(&self) -> &Arc<StateDb> {
         &self.db
@@ -1250,6 +1306,7 @@ impl Agent {
     pub fn shutdown(&self) {
         let m = self.manager.clone();
         let input = self.input.clone();
+        self.extensions.host.stop();
         if let Some(e) = self.context.engine() {
             e.stop();
         }

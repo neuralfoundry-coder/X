@@ -1,0 +1,77 @@
+[cmd."command.run.cancel"]
+title = "取消正在运行的命令"
+desc = "停止仍在运行的命令"
+
+[arg]
+run = "运行编号"
+menu = "菜单"
+
+[command.run]
+cancel = "取消"
+finished = "该命令已结束"
+
+[command.confirm]
+client = "程序 {source} 想要运行“{command}”"
+
+[command.trust.kind]
+client = "程序：{source}"
+ext = "扩展：{source}"
+
+[command.cheatsheet]
+search = "搜索快捷键"
+
+[command.radial]
+none = "没有可显示的环形菜单，请在设置的 command.radial 中添加"
+bad_name = "环形菜单名称为空或重复（{name}）"
+bad_direction = "环形菜单 {menu}：{item} 不是方向"
+unknown_command = "环形菜单 {menu}：找不到 {item} 的命令"
+bad_args = "环形菜单 {menu}：{item} 的参数无效"
+
+[command.secure_input]
+badge = "输入密码时快捷键不起作用"
+
+[command.panel]
+automation_now = "规则刚刚运行了“{command}”"
+automation_minutes = "规则在 {n} 分钟前运行了“{command}”"
+automation_hours = "规则在 {n} 小时前运行了“{command}”"
+automation_days = "规则在 {n} 天前运行了“{command}”"
+
+[command.system_shortcut]
+next_window = "将焦点移到下一个窗口"
+screenshot = "截屏"
+mission_control = "调度中心"
+app_windows = "应用程序窗口"
+dock = "打开/关闭程序坞隐藏"
+input_source = "选择输入法"
+spotlight = "聚焦搜索"
+finder_search = "访达搜索"
+space = "在空间之间移动"
+accessibility = "辅助功能快捷键"
+app_switcher = "切换应用"
+force_quit = "强制退出"
+lock = "锁定屏幕"
+
+[command.script]
+desc = "脚本命令"
+bad_header = "无法读取第 {line} 行的 x: 声明"
+bad_name = "文件名至少需要一个字母或数字"
+not_text = "这不是以 #! 开头且不超过 1 MB 的文本脚本"
+duplicate = "另一个脚本已使用此名称"
+missing = "无法读取脚本文件，请重新载入脚本命令"
+failed_start = "脚本无法启动，请检查首行的解释器路径"
+timeout = "脚本超过时限，已停止"
+failed = "脚本失败（退出代码 {code}）{detail}"
+needs_trust = "此脚本是新的或已更改，请先检查并允许"
+trust_title = "运行脚本“{name}”吗？"
+trust_text = "此脚本以你的账户权限运行，允许前请检查内容。文件更改后会再次询问。"
+trust_changed = "自上次允许后文件已更改，请先检查新内容再允许。"
+trust_truncated = "文件较长，仅显示开头，其余部分请在编辑器中检查。"
+output_truncated = "输出较长，仅显示开头"
+copied = "已拷贝到剪贴板"
+reloaded = "已载入 {count} 个脚本命令（{skipped} 个文件无法使用）"
+
+[sheet.button]
+cancel = "取消"
+close = "关闭"
+copy = "拷贝"
+trust = "信任并运行"

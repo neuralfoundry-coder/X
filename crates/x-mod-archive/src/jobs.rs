@@ -13,7 +13,7 @@ use x_i18n::LocalizedText;
 use x_ipc::Sender;
 use x_ipc::archive::{Progress, ToWorker};
 use x_viewmodel::archive::{JobVm, JobsVm, VIEW_JOBS};
-use x_viewmodel::{ActionVm, TileState, TileVm};
+use x_viewmodel::{ActionVm, TileState, TileUpdate};
 
 use crate::ask::size;
 
@@ -422,17 +422,8 @@ impl Jobs {
             },
             many => self.text(LocalizedText::new("archive.tile.jobs").arg("n", many.len())),
         };
-        let tile = TileVm {
-            id: "archive".into(),
-            title: l.text("module.archive.title"),
-            subtitle,
-            icon: "icon.archive".into(),
-            state: if live.is_empty() { TileState::Off } else { TileState::Busy },
-            command: "archive.job.show".into(),
-            args_json: String::new(),
-            cols: 1,
-            rows: 1,
-        };
+        let state = if live.is_empty() { TileState::Off } else { TileState::Busy };
+        let tile = TileUpdate::new("archive", subtitle, state);
         bus.set("ui.tiles.archive", json!([tile]));
         if self.window.load(Ordering::SeqCst) {
             self.send(false);

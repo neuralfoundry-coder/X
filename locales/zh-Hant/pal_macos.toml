@@ -1,0 +1,37 @@
+[pal.macos]
+paste_accessibility = "貼上需要「輔助使用」權限"
+screen_recording = "截取螢幕需要「螢幕錄製」權限"
+microphone = "錄製麥克風需要「麥克風」權限"
+camera = "使用攝影機需要「攝影機」權限"
+no_media_device = "未連接裝置"
+menubar_accessibility = "讀取和按一下選單列項需要「輔助使用」權限"
+menubar_hide = "macOS 27 沒有公開的方式來隱藏其他 App 的選單列項，搜尋和按一下仍可使用"
+menubar_reorder = "macOS 沒有公開的方式來移動其他 App 的選單列項，你可以自行按住 ⌘ 拖移"
+menubar_spacing = "macOS 沒有公開的項目間距設定"
+menubar_image = "此版本以 App 圖像代替項目圖片"
+menubar_pointer = "此版本不會隱藏任何內容，因此沒有可用指標顯示的項目"
+menubar_locked = "macOS 鎖定了此項，無法代為按一下"
+menubar_offscreen_click = "不可見的項目僅支援普通按一下"
+
+[pal.sensors]
+no_hardware = "此裝置沒有該硬體"
+unverified_os = "尚未在此作業系統版本上驗證"
+
+[pal.processes]
+not_permitted = "你無權結束此程序"
+
+[pal.power]
+nudge_accessibility = "移動指標需要「輔助使用」權限"
+
+[pal.notifications]
+not_bundled = "僅在作為 App 執行時才能使用系統通知"
+denied = "X 的通知已在系統設定中關閉"
+
+[pal.charge]
+no_battery = "此裝置沒有電池"
+intel = "無法在 Intel Mac 上更改充電上限"
+os_too_old = "充電上限需要更新版本的 macOS"
+shortcuts_missing = "缺少用於設定充電上限的捷徑"
+shortcuts_howto = "請在「捷徑」App 中，用設定充電上限的操作製作名為 X Charge 80、85、90、95 和 100 的捷徑"
+value_not_supported = "此裝置不支援該上限"
+lid_helper = "闔蓋保持喚醒需要特權輔助程式"

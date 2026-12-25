@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "issued_at": 0,
+  "entries": [
+    { "backend": "macos-ax", "min": [27, 2, 1], "max": [27, 2, 1], "builds": ["26B131"] },
+    { "backend": "macos-thermal", "min": [27, 2, 0], "max": [27, 2, 99] },
+    { "backend": "macos-battlimit", "min": [27, 2, 0], "max": [27, 2, 99] }
+  ]
+}

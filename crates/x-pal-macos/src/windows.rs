@@ -29,6 +29,8 @@ use crate::ws;
 
 const AX_ERR_INVALID_ELEMENT: i32 = -25202;
 const AX_ERR_CANNOT_COMPLETE: i32 = -25204;
+/// 이 대상 앱에 접근성 요청을 보낼 수 없다 (27.3부터 앱마다 다를 수 있다).
+const AX_ERR_API_DISABLED: i32 = -25211;
 
 /// 목록을 만들 때 앱 하나를 기다리는 시간(초). 창 모듈의 요청당 시한 500 ms보다 짧아야 한다.
 const LIST_TIMEOUT_S: f32 = 0.2;
@@ -247,6 +249,10 @@ fn map_ax(err: i32) -> PalError {
     match err {
         AX_ERR_INVALID_ELEMENT => PalError::NotFound,
         -25200 /* kAXErrorFailure */ | AX_ERR_CANNOT_COMPLETE => PalError::Timeout,
+        AX_ERR_API_DISABLED => PalError::Blocked {
+            reason: x_i18n::LocalizedText::new(x_pal::app_control::NOT_ALLOWED),
+            remedy: Remedy::GrantPermission(Permission::Accessibility),
+        },
         e => PalError::Os(format!("AXError {e}")),
     }
 }
@@ -349,6 +355,7 @@ impl Windows for MacWindows {
         let Some(app) = AxElem::app(front.pid) else { return Ok(None) };
         let win = match app.attr("AXFocusedWindow") {
             Ok(v) => AxElem::from_borrowed(v.as_CFTypeRef()),
+            Err(AX_ERR_API_DISABLED) => return Err(map_ax(AX_ERR_API_DISABLED)),
             Err(_) => None,
         };
         let Some(win) = win else { return Ok(None) };

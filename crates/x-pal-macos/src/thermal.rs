@@ -4,7 +4,7 @@
 //! 호환 표로 막지 않는다 (§11: 표 밖에서는 온도·팬·전력만 꺼진다). 온도·팬·시스템 전력은 공개 API가 없어
 //! ADR-011의 조건으로 쓴다:
 //! - 이 파일 안에만 있고, 심볼이나 서비스가 없으면 그 값만 `Unsupported`가 된다.
-//! - 호환 표([`VERIFIED`]) 밖의 OS에서는 읽지 않고 이유를 돌려준다.
+//! - 호환 표([`crate::compat`]) 밖의 OS에서는 읽지 않고 이유를 돌려준다.
 //! - **읽기 전용**이다. SMC에 쓰는 명령은 이 코드에 없다 (ADR-012). 시스템 상태를 바꾸지 않으므로 복원할 것도 없다.
 //! - 관리자 권한과 헬퍼가 필요 없다(일반 사용자 프로세스에서 읽힌다).
 
@@ -22,9 +22,6 @@ use x_pal::{Capability, GpuSample, PalError, PalResult, SensorGroup, SensorKind,
 
 use crate::cf;
 use crate::ffi::*;
-
-/// 검증한 macOS 버전 범위 (주, 부). 새 OS는 확인한 뒤 넓힌다 (08 §6).
-const VERIFIED: ((u32, u32), (u32, u32)) = ((27, 2), (27, 2));
 
 pub fn os_version() -> (u32, u32) {
     static V: OnceLock<(u32, u32)> = OnceLock::new();
@@ -45,10 +42,6 @@ pub fn os_version() -> (u32, u32) {
         let mut p = s.split('.').map(|x| x.parse().unwrap_or(0));
         (p.next().unwrap_or(0), p.next().unwrap_or(0))
     })
-}
-
-pub fn verified(v: (u32, u32)) -> bool {
-    v >= VERIFIED.0 && v <= VERIFIED.1
 }
 
 // ───────────────────────────── GPU ─────────────────────────────
@@ -368,7 +361,7 @@ fn unverified() -> Capability {
 }
 
 fn require_verified() -> PalResult<()> {
-    if verified(os_version()) { Ok(()) } else { unverified().require() }
+    if crate::compat::allowed(crate::compat::THERMAL) { Ok(()) } else { unverified().require() }
 }
 
 /// 비공개 방법으로 읽어 호환 표가 있어야 하는 묶음.
@@ -378,7 +371,7 @@ fn needs_table(group: SensorGroup) -> bool {
 
 /// 이 기기가 무엇을 가졌는지는 처음 한 번만 확인한다.
 pub fn capability(group: SensorGroup) -> Capability {
-    if needs_table(group) && !verified(os_version()) {
+    if needs_table(group) && !crate::compat::allowed(crate::compat::THERMAL) {
         return unverified();
     }
     static GPU: OnceLock<bool> = OnceLock::new();
@@ -489,15 +482,6 @@ mod tests {
     fn implausible_values_are_dropped() {
         assert!(plausible("t", 40.0, 0.0, 130.0));
         assert!(!plausible("t", 0.0, 0.0, 130.0) && !plausible("t", f32::NAN, 0.0, 130.0));
-    }
-
-    /// 호환 표 밖의 OS에서는 꺼진다.
-    #[test]
-    fn compat_range() {
-        assert!(verified((27, 2)));
-        assert!(!verified((27, 3)));
-        assert!(!verified((26, 6)));
-        assert!(!verified((28, 0)));
     }
 
     /// 읽기만 한다. 값이 있으면 그럴듯한 범위여야 한다.

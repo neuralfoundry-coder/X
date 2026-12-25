@@ -142,6 +142,16 @@ fn init_logging() -> Option<x_agent_core::LogLevelFn> {
     }))
 }
 
+/// 셸이 그릴 때 바로 필요한 순수 계산. 입력이 잘못되면 빈 문자열.
+#[uniffi::export]
+pub fn shell_calc(op: String, json: String) -> String {
+    let run = || {
+        let v = serde_json::from_str(&json).ok()?;
+        x_agent_core::shell_calc::run(&op, v).map(|v| v.to_string())
+    };
+    catch_unwind(AssertUnwindSafe(run)).ok().flatten().unwrap_or_default()
+}
+
 #[derive(uniffi::Object)]
 pub struct XCore {
     agent: Option<Arc<Agent>>,

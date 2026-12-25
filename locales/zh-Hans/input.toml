@@ -1,0 +1,126 @@
+[module.input]
+title = "输入"
+
+[cmd."input.transform.toggle"]
+title = "开关输入转换"
+desc = "打开或关闭所有滚动和指针转换，不更改配置文件"
+
+[cmd."input.transform.resume"]
+title = "恢复输入转换"
+desc = "在紧急解除或自动停止后重新打开输入转换"
+
+[cmd."input.smooth.toggle"]
+title = "开关平滑滚动"
+desc = "对滚轮鼠标的滚动进行平滑插值"
+
+[cmd."input.direction.set"]
+title = "设置滚动方向"
+desc = "选择系统、自然或标准方向"
+
+[cmd."input.pointer.set"]
+title = "设置指针速度和加速度"
+desc = "更改指针速度和加速度，原始值会保留并还原"
+
+[cmd."input.scheme.toggle"]
+title = "开关输入方案"
+desc = "按名称打开或关闭方案"
+
+[cmd."input.scheme.show"]
+title = "显示当前输入方案"
+desc = "显示匹配的方案以及每个值的来源"
+
+[cmd."input.exception.toggle"]
+title = "切换滚动例外"
+desc = "对当前应用关闭或重新打开滚动转换"
+
+[cmd."input.device.list"]
+title = "列出输入设备"
+desc = "显示已连接的鼠标和触控板"
+
+[cmd."input.device.alias"]
+title = "设置输入设备别名"
+desc = "给设备起一个易识别的名称，留空则移除"
+
+[cmd."input.device.forget"]
+title = "忘记输入设备"
+desc = "移除以往设备的记录和别名"
+
+[cmd."input.button.set"]
+title = "分配鼠标按键"
+desc = "分配后退、前进、按键、命令或其他按键，或停用该按键"
+
+[input.arg]
+button = "按键"
+action = "操作"
+device = "设备"
+alias = "别名"
+on = "开"
+scheme = "方案"
+direction = "方向"
+speed = "速度"
+acceleration = "加速度"
+name = "名称"
+app = "应用"
+
+[input.feedback]
+transform_on = "输入转换已打开"
+transform_off = "输入转换已关闭"
+resumed = "输入转换已恢复"
+smooth_on = "平滑滚动已打开"
+smooth_off = "平滑滚动已关闭"
+direction_set = "滚动方向已更改"
+pointer_set = "指针设置已更改"
+scheme_on = "方案 {name} 已打开"
+scheme_off = "方案 {name} 已关闭"
+exception_added = "已在 {app} 中关闭滚动转换"
+exception_removed = "已在 {app} 中重新打开滚动转换"
+button_set = "按键分配已更改"
+alias_set = "设备别名已更改"
+device_forgotten = "设备记录已移除"
+
+[input.undo]
+transform = "撤销输入转换状态"
+settings = "撤销输入设置"
+
+[input.hud]
+bypassed = "输入转换已关闭"
+tripped = "输入钩子反复断开，已停止输入转换"
+resume = "重新打开"
+tripped_again = "输入钩子再次断开，请收集诊断信息以查找原因"
+invalid = "已跳过输入设置“{scheme}”：{field}：{reason}"
+other_tool = "{app} 也在运行，滚动可能被转换两次，请关闭其中一个"
+
+[input.error]
+unknown_scheme = "没有该名称的方案"
+no_app = "目标应用未知，请指定应用"
+nothing_to_set = "请至少指定一个要更改的值"
+unknown_device = "没有此设备"
+
+[input.invalid]
+primary_click = "左键必须保留为主点按"
+button = "只能分配中键和按键 4–16"
+cycle = "按键互相指向"
+action = "未知操作"
+keys = "无法读取组合键"
+command = "不是命令 ID"
+range = "值超出范围"
+curve = "请按速度顺序使用 2–16 个点"
+condition = "无法读取条件"
+name = "名称为空或已被使用"
+value = "无法读取值"
+
+[input.page]
+devices = "设备"
+applied = "当前生效的方案"
+connected = "已连接"
+disconnected = "未连接"
+ambiguous = "两台以上没有序列号的同型号设备无法分别设置"
+origin = "{key}：{scheme}"
+imported = "已导入"
+emergency = "紧急解除"
+both-shift-esc = "按住两个 Shift 键并按 Esc"
+esc-x5 = "2 秒内按 5 次 Esc"
+
+[input.class]
+mouse = "鼠标"
+trackpad = "触控板"

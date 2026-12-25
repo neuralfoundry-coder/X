@@ -32,7 +32,7 @@ use parking_lot::{Mutex, RwLock};
 use serde::Deserialize;
 use x_core::{
     CmdResult, Invocation, LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance, ModuleManifest,
-    PowerHint, RecoveryContext, RecoveryReason,
+    PowerHint, RecoveryContext, RecoveryReason, TileSpec,
 };
 
 use crate::ask::{Asks, Reply};
@@ -75,6 +75,7 @@ impl ModuleFactory for ArchiveModule {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.archive");
         m.commands = commands::specs();
         m.signals = vec!["archive.job.active", "archive.job.count"];
+        m.tiles = vec![TileSpec::new("archive", "module.archive.title", "icon.archive", "archive.job.show")];
         // 패널 타일이 파일을 받아야 하고 시작할 때 고아 스테이징을 지워야 해서 바로 로드한다.
         // 작업이 없으면 태스크도 타이머도 워커도 없다.
         m.load = LoadPolicy::Eager;

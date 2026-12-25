@@ -14,7 +14,8 @@ note = "여닫기는 테스트함. 창을 미리 만들어 두는 것과 첫 프
 ["FR-LAU-002"]
 status = "implemented"
 device = false
-note = "위치와 즉시 입력은 셸(AppKit) 코드라 자동 테스트가 없다"
+tests = ["fr_lau_002_palette_place", "fr_lau_002_palette_keeps_its_top_and_stays_on_screen"]
+note = "디스플레이 고르기와 자리는 코어에서 시험했다. 즉시 입력을 받는 것과 전체 화면 앱 위에 뜨는 것은 창 속성이라 실기 확인이 필요하다"
 
 ["FR-LAU-003"]
 status = "implemented"
@@ -191,10 +192,10 @@ device = false
 tests = ["providers_are_sources_fr_lau_047_011", "silent_provider_is_dropped_and_warned_fr_lau_047"]
 
 ["FR-LAU-048"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048"]
-note = "ext.* 소스의 응답 시한과 순서는 구현함. 확장 호스트가 없어 확장의 검색 소스와 목록 뷰는 없다"
+tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048", "fr_lau_048_extension_list_view_in_the_palette", "fr_lau_048_extension_results_in_root_search", "fr_lau_048_live_extension_view_forwards_queries"]
+note = "직접 넣은 확장의 커맨드, 검색 소스, 목록·상세 화면이 된다. 폼·격자 화면과 네트워크 등 나머지 능력, 스토어는 docs/10 §1.1대로 아직 없다"
 
 ["FR-LAU-049"]
 status = "tested"
@@ -624,10 +625,10 @@ device = false
 tests = ["fr_win_060_zone_set_is_saved_to_config", "fr_win_061_editor_saves_zone_set"]
 
 ["FR-WIN-061"]
-status = "implemented"
+status = "tested"
 device = false
-tests = ["fr_win_061_editor_saves_zone_set"]
-note = '저장·검증은 테스트했다. 칸 끌기·경계 끌기·지우기는 Overlay.swift에 있고 자동으로 확인하지 못한다'
+tests = ["fr_win_061_editor_saves_zone_set", "fr_win_061_drag_makes_a_zone_and_click_selects", "fr_win_061_edges_resize", "fr_win_061_shrinking_the_grid_clips_zones", "fr_win_061_edits_stay_valid", "fr_win_061_grid_editor_round_trip"]
+note = "끌기·크기 바꾸기·지우기 규칙은 코어에 있고 셸은 받은 사각형을 그린다. 오버레이가 실제로 보이는 모습은 실기 확인이 필요하다"
 
 ["FR-WIN-062"]
 status = "tested"
@@ -695,10 +696,10 @@ device = false
 tests = ["fr_win_077_layout_list_rename_delete"]
 
 ["FR-WIN-080"]
-status = "partial"
+status = "external"
 device = false
-tests = ["fr_win_080_quirk_table_merges_user_over_builtin", "fr_win_080_quirks_reach_executor"]
-note = '내장 표와 사용자 덮어쓰기는 된다. 서명된 표를 앱 업데이트 없이 받는 배포 경로가 없다'
+tests = ["fr_win_080_quirk_table_merges_user_over_builtin", "fr_win_080_quirks_reach_executor", "fr_win_080_fr_set_090_signed_compat_table_client"]
+note = "내장 표, 사용자 덮어쓰기, 서명된 표를 앱 업데이트 없이 받는 클라이언트를 모의 서버로 시험했다. 실제 배포 서버와 공개 키가 있어야 새 표가 온다"
 
 ["FR-WIN-081"]
 status = "tested"
@@ -717,9 +718,10 @@ device = false
 tests = ["fr_win_083_unsupported_environment_disables_placement", "wayland_is_unavailable"]
 
 ["FR-WIN-084"]
-status = "external"
+status = "tested"
 device = false
-note = "macOS 27.3 이상의 앱별 권한 API"
+tests = ["fr_win_084_app_not_allowed_is_blocked_and_reported", "fr_set_034_app_control_states"]
+note = "대상 앱의 거부는 SDK 27.3 헤더에 적힌 kAXErrorAPIDisabled로 판정한다. 가짜 PAL로 시험했고 27.3 실기에서는 확인하지 못했다"
 
 ["FR-WIN-085"]
 status = "n/a"
@@ -1754,10 +1756,9 @@ device = false
 tests = ["fr_mon_073_protected_processes", "fr_mon_073_what_can_be_ended"]
 
 ["FR-MON-074"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_mon_070_search_and_choose"]
-note = "이름이 여럿이면 목록에서 고른다. 팔레트의 인자 후보는 런처가 `monitor.process.quit`에 프로세스 목록을 붙여야 한다."
+tests = ["fr_mon_070_search_and_choose", "fr_mon_074_palette_candidates_only_while_asking", "typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074"]
 
 ["FR-MON-080"]
 status = "tested"
@@ -1885,10 +1886,9 @@ device = false
 tests = ["extend_and_shorten"]
 
 ["FR-PWR-015"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_pwr_015_presets_on_tile_and_sheet"]
-note = "패널과 화면에는 나온다. 팔레트의 기간 후보는 런처가 `power.awake.presets` 신호를 써야 한다."
+tests = ["fr_pwr_015_presets_on_tile_and_sheet", "fr_pwr_015_palette_duration_candidates", "typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074"]
 
 ["FR-PWR-016"]
 status = "tested"
@@ -2769,7 +2769,7 @@ tests = ["fr_ctx_001_entry_keeps_value_time_and_capability"]
 status = "partial"
 device = false
 tests = ["fr_ctx_002_all_env_signals_are_readable_on_a_full_device", "fr_ctx_002_every_env_signal_has_a_source_group", "fr_ctx_002_network_and_peripherals_can_be_read"]
-note = '집중 모드(env.focus.active)는 별도 자격이 필요해 지원하지 않음으로 돌려준다. 블루투스는 권한 없이 보이는 입력·소리 장치만 나온다'
+note = "집중 모드(env.focus.active)는 지원하지 않음으로 돌려준다. INFocusStatusCenter는 사용자 승인이 필요하고, 알림 통신 자격이 없으면 늘 꺼짐으로 답한다는 개발자 포럼 보고가 있다(Apple의 답은 없음). 다른 공개 API로 SetFocusFilterIntent(macOS 13)가 있으나, 사용자가 집중 모드마다 X 필터를 넣어야 하고 설치한 앱에서만 확인되어 넣지 않았다. 블루투스는 권한 없이 보이는 입력·소리 장치만 나온다"
 
 ["FR-CTX-003"]
 status = "tested"
@@ -3149,9 +3149,10 @@ device = false
 tests = ["fr_cmd_016_parses_menus", "fr_cmd_016_radial_menu", "fr_cmd_040_edit_user_commands"]
 
 ["FR-CMD-017"]
-status = "missing"
+status = "external"
 device = false
-note = "파일 관리자 확장(Finder Sync, 서비스)이 없다. 압축 담당(fr/archive)과 앱 확장 타깃이 필요하다"
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_080_081_document_types_and_services", "fr_arc_080_083_extension_bundles_are_well_formed"]
+note = "서비스 메뉴와 Finder Sync 확장이 고른 파일을 압축 커맨드로 넘긴다. 컴파일, .appex 구조, Info.plist까지 시험했다. Finder에 메뉴가 뜨는 것은 서명한 앱을 설치하고 사용자가 확장을 켜야 확인된다"
 
 ["FR-CMD-018"]
 status = "tested"
@@ -3159,10 +3160,10 @@ device = false
 tests = ["fr_cmd_018_sequence", "fr_cmd_018_sequence_shows_hint_and_runs", "fr_cmd_018_sequences_parse_and_conflict"]
 
 ["FR-CMD-019"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_019_mouse_button_binding_and_hold", "fr_cmd_019_mouse_chords", "fr_cmd_019_hotkey_release_event"]
-note = "마우스 버튼과 수식키 조합은 실행까지 된다. 트랙패드 제스처를 단축키로 쓰는 표기와 훅 메시지가 없다"
+tests = ["fr_cmd_019_mouse_button_binding_and_hold", "fr_cmd_019_mouse_chords", "fr_cmd_019_hotkey_release_event", "fr_cmd_019_swipe_chords", "fr_cmd_019_swipe_directions_and_finger_counts", "fr_cmd_019_at_most_one_per_contact", "fr_cmd_019_pinch_and_late_finger_are_not_swipes", "fr_cmd_019_reads_touches_from_gesture_events_only", "fr_cmd_019_trackpad_swipe_binding"]
+note = "트랙패드는 쓸기를 듣기만 한다. OS가 같은 제스처를 쓰면 둘 다 움직인다. 실제 트랙패드의 제스처 이벤트는 실기 확인이 필요하다"
 
 ["FR-CMD-020"]
 status = "tested"
@@ -3284,10 +3285,9 @@ device = false
 tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_045_identifies_this_process", "fr_cmd_034_045_control_api", "fr_cmd_045_other_clients_ask_before_writing_settings", "fr_cmd_045_other_clients_need_approval_for_private_signals", "fr_cmd_045_repeat_uses_the_callers_context"]
 
 ["FR-CMD-044"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_044_extensions_declare_then_ask"]
-note = "선언과 허용 검사는 있다. 부르는 쪽인 확장 호스트가 아직 없다"
+tests = ["fr_cmd_044_extensions_declare_then_ask", "fr_cmd_044_extension_calls_only_what_was_allowed", "fr_cmd_044_risky_commands_ask_and_core_commands_are_closed", "fr_cmd_044_extensions_run_in_a_sandboxed_process"]
 
 ["FR-CMD-050"]
 status = "tested"
@@ -3310,10 +3310,9 @@ device = false
 tests = ["fr_cmd_062_063_064_066_panel"]
 
 ["FR-CMD-061"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_061_065_tiles_and_automation_line", "fr_mon_041_panel_tiles_follow_module"]
-note = "크기·커맨드·상태를 가진 타일과 꺼진 모듈의 타일 빼기는 된다. 타일은 매니페스트가 아니라 실행 중 신호로 선언하고, 상세 화면 유무는 선언하지 않는다"
+tests = ["fr_cmd_061_065_tiles_and_automation_line", "fr_mon_041_panel_tiles_follow_module", "fr_cmd_061_tiles_are_declared_in_manifests"]
 
 ["FR-CMD-062"]
 status = "tested"
@@ -3427,7 +3426,7 @@ tests = ["fr_set_016_import_preview_apply_undo", "fr_set_021_068_restore_is_byte
 status = "partial"
 device = false
 tests = ["fr_set_022_version_range", "fr_set_016_import_parser_runs_in_its_own_process"]
-note = "버전 범위 검사와 경고는 있으나 실제 앱으로 검증한 범위가 비어 있어 모든 버전에서 경고한다. 해석은 x-worker가 아니라 따로 띄운 xctl __import 프로세스에서 한다"
+note = "해석은 고른 경로만 읽을 수 있게 격리한 x-worker에서 한다. 버전 범위 검사와 경고는 있으나, 실제 앱으로 검증한 범위가 비어 있어 모든 버전에서 경고한다"
 
 ["FR-SET-023"]
 status = "tested"
@@ -3455,14 +3454,16 @@ device = false
 tests = ["fr_set_032_permission_revoked_once", "fr_set_033_every_permission_links_to_os_settings"]
 
 ["FR-SET-034"]
-status = "missing"
+status = "tested"
 device = false
-note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
+tests = ["fr_set_034_app_control_states", "fr_set_034_target_check_needs_27_3"]
+note = "SDK 27.3 헤더의 공개 API(AXIsProcessTrustedWithOptions의 대상 앱 옵션)로 구현하고 가짜 PAL로 시험했다. 개발 기기가 27.2.1이라 실제 OS의 답은 보지 못했다. API가 '매번 묻기'와 '허용한 앱 없음'을 구분하지 않아 한 문구로 보인다"
 
 ["FR-SET-035"]
-status = "missing"
+status = "tested"
 device = false
-note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
+tests = ["fr_set_034_app_control_states", "fr_set_035_os_answer_wins_over_observation"]
+note = "SDK 27.3 헤더의 공개 API(AXIsProcessTrustedWithOptions의 대상 앱 옵션)로 구현하고 가짜 PAL로 시험했다. 개발 기기가 27.2.1이라 실제 OS의 답과 확인 창은 보지 못했다. API가 허용 여부만 답해, 거부와 아직 묻지 않음은 X의 호출 결과로 나눈다"
 
 ["FR-SET-036"]
 status = "tested"
@@ -3494,10 +3495,9 @@ device = false
 tests = ["fr_set_045_conflicts_with_running_apps", "fr_set_047_every_switch_warns_before_enabling", "fr_set_047_onboarding_warns_before_enabling"]
 
 ["FR-SET-050"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_051_search_and_links"]
-note = "사이드바와 화면 이동, 자동화 화면은 된다. 확장 화면은 확장 호스트가 없어 아직 없다"
+tests = ["fr_set_051_search_and_links", "fr_set_050_extension_page_asks_before_turning_on", "fr_set_050_broken_extensions_are_listed_with_reasons"]
 
 ["FR-SET-051"]
 status = "tested"
@@ -3526,9 +3526,9 @@ tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once", "f
 note = "보조 앱 설치기가 없어, 보조 앱이 필요한 줄은 설치 버튼 대신 이유만 보인다"
 
 ["FR-SET-056"]
-status = "partial"
+status = "tested"
 device = false
-note = "메뉴바는 호환 표 밖이면 이유를 보이고 설명을 확인한 뒤 강제로 켠다. 모든 백엔드에 공통인 표시는 없다"
+tests = ["fr_set_056_builtin_ranges", "fr_set_056_force_unverified_backend"]
 
 ["FR-SET-057"]
 status = "tested"
@@ -3566,10 +3566,10 @@ device = false
 tests = ["fr_set_065_enabled_key_applies_live", "set_preserves_comments_and_is_deterministic", "watch_reloads_and_ignores_own_writes"]
 
 ["FR-SET-066"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_077_local_layer_and_errors", "syntax_error_uses_last_good", "type_and_range_errors_fall_back_to_default"]
-note = "파일·키·이유를 위쪽과 항목에 보이고 값은 기본값으로 동작한다. 편집기에서 해당 줄로 바로 가지는 못하고 파일만 연다"
+tests = ["fr_set_066_error_opens_its_line", "fr_set_066_documented_editors"]
+note = "줄까지 여는 것은 여는 방법이 문서로 확인된 편집기(VS Code, Zed, Sublime Text, TextMate, BBEdit, Xcode)뿐이다. 그 밖에는 파일만 연다"
 
 ["FR-SET-067"]
 status = "tested"
@@ -3654,8 +3654,8 @@ note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기�
 ["FR-SET-090"]
 status = "external"
 device = false
-tests = ["fr_set_090_update_is_signed_and_never_goes_back", "fr_set_091_update_shows_notes_and_waits"]
-note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 서버, 서명 키, 공증이 필요하다. 호환 표의 갱신 시각과 꺼진 백엔드 목록은 업데이트 화면에 없다"
+tests = ["fr_set_090_update_is_signed_and_never_goes_back", "fr_set_091_update_shows_notes_and_waits", "fr_win_080_fr_set_090_signed_compat_table_client"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 서버, 서명 키, 공증이 필요하다"
 
 ["FR-SET-091"]
 status = "external"
@@ -3738,12 +3738,12 @@ device = false
 tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
 
 ["FR-SET-121"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english"]
-note = "여섯 언어를 고를 수 있고 자주 보는 화면의 문구만 번역했다. 나머지는 영어로 보인다. 원어민 검수가 없었다"
+tests = ["fr_set_121_every_language_has_every_string"]
+note = "한국어·영어 말고 6개 언어도 모든 문구가 있다. 6개 언어는 기계 번역이고 원어민 검수 전이다. 번체는 간체에서 변환하고 대만 어휘로 바꿨다"
 
 ["FR-SET-122"]
 status = "tested"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]

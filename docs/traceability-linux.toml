@@ -4166,11 +4166,11 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-121"]
 status = "partial"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english"]
+tests = ["fr_set_122_missing_string_falls_back_to_english"]
 note = "여섯 언어를 고를 수 있고 자주 보는 화면의 문구만 번역했다. 나머지는 영어로 보인다. 원어민 검수가 없었다. 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-SET-122"]
 status = "implemented"
 device = false
-tests = ["fr_set_121_122_extra_languages_fall_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"

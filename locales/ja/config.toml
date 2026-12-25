@@ -1,0 +1,31 @@
+[config.issue]
+syntax = "{file}の{line}行目に構文エラーがあります: {detail}"
+syntax_last_good = "{file}の{line}行目に構文エラーがあるため、最後の正常な内容を使っています: {detail}"
+type = "{key}の型が違うため、デフォルト値を使っています（必要: {expected}、実際: {found}）"
+range = "{key}が範囲外（{min}〜{max}）のため、デフォルト値を使っています"
+unknown = "不明な設定です: {key}"
+unknown_suggest = "不明な設定です: {key}。{suggestion}のことですか？"
+protected = "プロファイル「{profile}」の{key}を無視しました: プロファイルはこの設定を変更できません"
+newer_schema = "{file}は新しいバージョンの{product}が書いたため、読み取り専用で開きます"
+
+[config.error]
+edit = "{file}を編集できません"
+io = "設定ファイルを読み書きできませんでした"
+watch = "設定ファイルの変更を監視できませんでした"
+
+[xctl]
+not_running = "{product}は起動していません"
+starting = "{product}を起動中…"
+start_failed = "{product}を起動できませんでした"
+safe_mode_set = "次回はセーフモードで起動します"
+check_ok = "設定に問題はありません"
+stdin_failed = "標準入力を読み取れませんでした"
+bad_arg = "引数は「名前=値」の形で指定します: {arg}"
+io_error = "制御ソケットと通信できませんでした: {detail}"
+rpc_error = "要求に失敗しました: {message}"
+store_error = "状態データベースを開けませんでした: {detail}"
+
+[xctl.recover]
+none = "復元するものはありません"
+listed = "復元記録が{count}件あります。元に戻すには{product}を--recover付きで起動してください"
+done = "元の設定に戻しました"

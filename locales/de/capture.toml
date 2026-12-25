@@ -1,0 +1,433 @@
+[module.capture]
+title = "Aufnahme"
+
+[cmd."capture.screenshot.area"]
+title = "Bereich aufnehmen"
+desc = "Nimmt den aufgezogenen Bereich auf"
+
+[cmd."capture.screenshot.window"]
+title = "Fenster aufnehmen"
+desc = "Nimmt ein Fenster samt verdeckter Teile auf"
+
+[cmd."capture.screenshot.screen"]
+title = "Bildschirm aufnehmen"
+desc = "Nimmt den Bildschirm unter dem Zeiger auf"
+
+[cmd."capture.screenshot.repeat"]
+title = "Letzten Bereich erneut aufnehmen"
+desc = "Nimmt den vorherigen Bereich ohne Auswahl auf"
+
+[cmd."capture.screenshot.scroll"]
+title = "Scrollaufnahme"
+desc = "Scrollt einen Bereich und fügt ihn zu einem Bild zusammen"
+
+[cmd."capture.record.toggle"]
+title = "Aufzeichnung starten/stoppen"
+desc = "Zeichnet Bildschirm, Fenster oder Bereich auf"
+
+[cmd."capture.record.pause"]
+title = "Aufzeichnung anhalten/fortsetzen"
+desc = "Hält die Aufzeichnung an oder setzt sie fort"
+
+[cmd."capture.record.discard"]
+title = "Aufzeichnung verwerfen"
+desc = "Stoppt die Aufzeichnung und verwirft die Datei"
+
+[cmd."capture.text.recognize"]
+title = "Text erkennen"
+desc = "Liest Text und QR-Codes in einem Bild"
+
+[cmd."capture.color.pick"]
+title = "Farbe aufnehmen"
+desc = "Kopiert die Farbe eines Pixels auf dem Bildschirm"
+
+[cmd."capture.ruler.show"]
+title = "Bildschirmlineal"
+desc = "Misst den Abstand zweier Punkte in Pixeln"
+
+[cmd."capture.pin.area"]
+title = "Bereich anheften"
+desc = "Hält den aufgenommenen Bereich über anderen Fenstern"
+
+[cmd."capture.pin.clipboard"]
+title = "Bild aus Zwischenablage anheften"
+desc = "Hält das Bild aus der Zwischenablage über anderen Fenstern"
+
+[cmd."capture.pin.close-all"]
+title = "Alle angehefteten Bilder schließen"
+desc = "Schließt jedes angeheftete Bild"
+
+[cmd."capture.pin.click-through"]
+title = "Klickdurchlass angehefteter Bilder umschalten"
+desc = "Lässt Klicks durch angeheftete Bilder hindurch oder nicht mehr"
+
+[cmd."capture.last.copy"]
+title = "Letzte Aufnahme kopieren"
+desc = "Kopiert die letzte Aufnahme in die Zwischenablage"
+
+[cmd."capture.last.annotate"]
+title = "Letzte Aufnahme beschriften"
+desc = "Öffnet die letzte Aufnahme im Editor"
+
+[cmd."capture.last.pin"]
+title = "Letzte Aufnahme anheften"
+desc = "Heftet die letzte Aufnahme an den Bildschirm"
+
+[cmd."capture.last.save"]
+title = "Letzte Aufnahme sichern"
+desc = "Sichert die letzte Aufnahme als Datei"
+
+[cmd."capture.last.reveal"]
+title = "Letzte Aufnahme anzeigen"
+desc = "Zeigt, wo die letzte Aufnahme liegt"
+
+[cmd."capture.last.upload"]
+title = "Letzte Aufnahme hochladen"
+desc = "Lädt zu deinem Ziel hoch und kopiert den Link"
+
+[cmd."capture.editor.open"]
+title = "Bild im Editor öffnen"
+desc = "Beschriftet ein Bild aus Datei oder Zwischenablage"
+
+[cmd."capture.history.show"]
+title = "Aufnahmeverlauf anzeigen"
+desc = "Durchsucht frühere Aufnahmen"
+
+[cmd."capture.history.clear"]
+title = "Aufnahmeverlauf löschen"
+desc = "Löscht den Verlauf außer behaltenen Objekten"
+
+[cmd."capture.upload.file"]
+title = "Datei hochladen"
+desc = "Lädt eine Datei zu deinem Ziel hoch"
+
+[cmd."capture.upload.cancel"]
+title = "Upload abbrechen"
+desc = "Stoppt den laufenden Upload"
+
+[cmd."capture.upload.retry"]
+title = "Upload wiederholen"
+desc = "Versucht den fehlgeschlagenen Upload erneut"
+
+[arg]
+capture-delay = "Verzögerung"
+capture-after = "Nach der Aufnahme"
+capture-display = "Bildschirm (Nummer oder alle)"
+scroll-mode = "Scrollmodus"
+record-target = "Aufzeichnungsziel"
+record-format = "Aufzeichnungsformat"
+ocr-source = "Bildquelle"
+color-format = "Farbformat"
+upload-target = "Upload-Ziel"
+capture-path = "Dateipfad"
+history-query = "Suchtext"
+history-age = "Nur älter als"
+
+[pal.capture]
+unsupported = "In dieser Umgebung nicht unterstützt"
+
+[capture.mode]
+area = "Bereich"
+window = "Fenster"
+screen = "Bildschirm"
+scroll = "Scrollen"
+record = "Aufzeichnung"
+import = "Importiert"
+picker = "Auswahl"
+
+[capture.action]
+copy = "Kopieren"
+save = "Sichern"
+annotate = "Beschriften"
+pin = "Anheften"
+ocr = "Text erkennen"
+record = "Aufzeichnen"
+upload = "Hochladen"
+reveal = "Datei anzeigen"
+open = "Öffnen"
+close = "Schließen"
+delete = "Löschen"
+keep = "Behalten"
+undo = "Widerrufen"
+redo = "Wiederholen"
+original-size = "Originalgröße"
+click-through = "Klickdurchlass"
+
+[capture.ask]
+allow = "Erlauben"
+cancel = "Abbrechen"
+approve = "Dieses Ziel verwenden"
+open-settings = "Systemeinstellungen öffnen"
+use-picker = "Systemauswahl verwenden"
+open-capture-settings = "Einstellungen öffnen"
+
+[capture.external]
+title = "Bildschirmaufnahme erlauben?"
+body = "{who} möchte mit {product} den Bildschirm aufnehmen. Wenn du es erlaubst, wirst du nicht erneut gefragt. Bei jeder Aufnahme erscheint ein Hinweis; Bilder und erkannter Text werden nie weitergegeben."
+denied = "Bildschirmaufnahme wurde nicht erlaubt"
+cli = "Das Befehlszeilenwerkzeug"
+url = "Ein Link aus einer anderen App"
+
+[capture.permission]
+title = "Berechtigung zum Lesen des Bildschirms erforderlich"
+body = "{product} braucht die Berechtigung „Bildschirmaufnahme“, um Bereiche und Fenster direkt aufzunehmen. Aktiviere sie unter Systemeinstellungen → Datenschutz & Sicherheit → Bildschirmaufnahme. Vorerst kannst du Fenster oder Bildschirm auch mit der Systemauswahl wählen."
+
+[capture.hint]
+area = "Ziehen zum Auswählen · Leertaste: Fenster · C: Farbe kopieren · R: Verhältnis · Esc: Abbrechen"
+color = "Klicken kopiert die Farbe · F: Format ändern · Esc: Abbrechen"
+ruler = "Ziehen zum Messen · Esc: Beenden"
+
+[capture.ratio]
+free = "Frei"
+
+[capture.done]
+copied = "In die Zwischenablage kopiert"
+saved = "Als Datei gesichert"
+copied_saved = "Kopiert und gesichert"
+recorded = "Zum Aufnahmeverlauf hinzugefügt"
+text = "{line} · {n} Zeichen kopiert"
+color = "{value} kopiert"
+cleared = "{n} Aufnahmen aus dem Verlauf gelöscht"
+unpinned = "{n} angeheftete Bilder geschlossen"
+uploaded = "Hochgeladen. Der Link ist in der Zwischenablage"
+click_through_on = "Angeheftete Bilder lassen Klicks durch"
+click_through_off = "Angeheftete Bilder reagieren wieder auf Klicks"
+
+[capture.undo]
+pins = "Angeheftete Bilder wieder öffnen"
+
+[capture.pin]
+label = "Angeheftetes Bild"
+turn_off = "Ausschalten"
+
+[capture.thumb]
+label = "Aufnahme {w} × {h}"
+
+[capture.error]
+after = "Verwende copy, save, editor, thumbnail oder pin"
+delay = "Die Verzögerung muss zwischen 1 und 60 Sekunden liegen"
+no_display = "Der Bildschirm wurde nicht gefunden"
+no_area = "Es gibt keinen vorherigen Bereich. Nimm zuerst einen Bereich auf"
+area_gone = "Der Bildschirm mit dem letzten Bereich fehlt oder hat sich geändert. Wähle den Bereich erneut"
+empty = "Es wurde nichts aufgenommen. Wähle einen größeren Bereich"
+copy = "Schreiben in die Zwischenablage fehlgeschlagen. Versuche es erneut"
+save = "Schreiben in den Sicherungsordner fehlgeschlagen. Prüfe ihn in den Einstellungen"
+history = "Der Aufnahmeverlauf ist nicht verfügbar. Prüfe, ob der Schlüsselbund entsperrt ist"
+gone = "Diese Aufnahme gibt es nicht mehr"
+no_last = "Es wurde noch nichts aufgenommen"
+no_file = "Es gibt keine gesicherte Datei"
+not_image = "Aufzeichnungen können nicht beschriftet werden"
+no_clipboard_image = "In der Zwischenablage ist kein Bild"
+open_image = "Bild konnte nicht geöffnet werden. Prüfe, ob die Datei existiert und ein Bild ist"
+no_text = "Kein Text gefunden"
+needs_permission = "Diese Funktion braucht die Berechtigung „Bildschirmaufnahme“"
+too_many_pins = "Du kannst bis zu 20 Bilder anheften. Schließe eines und versuche es erneut"
+no_pins = "Es gibt keine angehefteten Bilder"
+not_recording = "Es läuft keine Aufzeichnung"
+no_space = "Weniger als 500 MB Speicherplatz frei, die Aufzeichnung kann nicht starten"
+record_unsaved = "Sichere oder verwirf zuerst die gerade beendete Aufzeichnung"
+record_empty = "Es wurde nichts aufgezeichnet"
+no_target = "Es gibt kein Upload-Ziel. Füge eines unter capture.upload.targets in der Konfigurationsdatei hinzu"
+read_file = "Datei konnte nicht gelesen werden"
+upload = "Upload fehlgeschlagen. Deine Aufnahme ist noch da"
+upload_busy = "Ein anderer Upload läuft bereits"
+no_upload = "Diesen Upload gibt es nicht"
+
+[capture.warn]
+black = "Der größte Teil der Aufnahme ist schwarz. Das System verbirgt geschützte Inhalte"
+auto_paused = "Aufzeichnung angehalten, weil der Mac im Ruhezustand oder gesperrt war"
+target_gone = "Aufzeichnung gestoppt, weil Fenster oder Bildschirm verschwunden ist"
+record_failed = "Aufzeichnung unterbrochen. Das Video bis dahin bleibt erhalten"
+space_stopped = "Aufzeichnung gestoppt, weil weniger als 500 MB Speicherplatz frei sind"
+rescued = "Eine unvollständige Aufzeichnung wurde wiederhergestellt und gesichert"
+rescue_failed = "Eine unvollständige Aufzeichnung konnte nicht wiederhergestellt werden"
+gif_failed = "Umwandlung in GIF fehlgeschlagen, daher als MP4 gesichert"
+no_effects = "Klicks und Tasten werden nicht gezeigt, weil die Eingabeberechtigung fehlt"
+bad_pattern = "Ungültiges Schwärzungsmuster: {pattern}"
+
+[capture.scroll]
+stop = "Fertig"
+auto = "Scrollen und Aufnehmen"
+manual = "Scrolle langsam. Klicke auf „Fertig“, wenn du so weit bist"
+progress = "{h} px hoch"
+slow = "Keine Überlappung gefunden. Scrolle etwas zurück und langsamer"
+lost = "Weiteres Zusammenfügen nicht möglich, bei {h} px gestoppt"
+full = "Bei der maximalen Höhe (32.000 px) gestoppt"
+
+[capture.record]
+start = "Aufzeichnung starten"
+stop = "Stopp"
+resume = "Fortsetzen"
+pause_short = "Pause"
+paused = "Angehalten"
+recording = "Aufzeichnung"
+discard = "Verwerfen"
+range = "Zu behaltender Bereich"
+converting = "Umwandlung in GIF"
+
+[capture.record.option]
+system-audio = "Systemton"
+microphone = "Mikrofon"
+gif = "Als GIF sichern"
+webcam = "Webcam"
+clicks = "Klicks anzeigen"
+keys = "Tasten anzeigen"
+
+[capture.upload]
+approve_title = "Zu diesem Ziel hochladen?"
+approve_body = "Das Upload-Ziel „{id}“ ist auf diesem Gerät neu oder wurde geändert. Aufnahmen werden an {host} gesendet."
+progress = "Wird hochgeladen"
+cancelled = "Upload abgebrochen"
+retry = "Erneut versuchen"
+bad_target = "Der Wert {field} des Upload-Ziels ist ungültig. Adressen müssen https verwenden"
+no_secret = "Die Upload-Zugangsdaten fehlen im Geheimnisspeicher"
+network = "Server nicht erreichbar. Prüfe dein Netzwerk"
+status = "Der Server hat den Upload abgelehnt ({code}) {body}"
+no_link = "Hochgeladen, aber die Antwort enthielt keinen Link: {body}"
+
+[capture.tool]
+select = "Auswählen"
+arrow = "Pfeil"
+line = "Linie"
+rect = "Rechteck"
+ellipse = "Ellipse"
+text = "Text"
+bubble = "Sprechblase"
+step = "Schrittnummer"
+redact = "Weichzeichnen und Schwärzen"
+pen = "Stift"
+highlighter = "Textmarker"
+crop = "Zuschneiden"
+
+[capture.editor]
+title = "Aufnahme bearbeiten"
+width = "Breite"
+size = "Größe"
+strength = "Stärke"
+
+[capture.editor.option]
+fill = "Füllen"
+bold = "Fett"
+redact-fill = "Deckend"
+redact-pixelate = "Verpixeln"
+redact-blur = "Weichzeichnen"
+step-less = "Startnummer verringern"
+step-more = "Startnummer erhöhen"
+step-alpha = "Buchstaben verwenden"
+crop-apply = "Zuschnitt anwenden"
+crop-reset = "Zuschnitt zurücksetzen"
+front = "Nach vorne"
+back = "Nach hinten"
+duplicate = "Duplizieren"
+delete = "Löschen"
+
+[capture.redact]
+found = "{n} möglicherweise vertrauliche Stellen gefunden"
+accept_all = "Alles schwärzen"
+
+[capture.redact.kind]
+email = "E-Mail"
+card = "Kartennummer"
+phone = "Telefonnummer"
+api-key = "API-Schlüssel"
+custom = "Eigenes Muster"
+
+[capture.history]
+title = "Aufnahmeverlauf"
+search = "Erkannten Text, Titel und Apps durchsuchen"
+all_apps = "Alle Apps"
+all_modes = "Alle Arten"
+all_dates = "Beliebiges Datum"
+today = "Heute"
+week = "Letzte 7 Tage"
+month = "Letzte 30 Tage"
+empty = "Noch keine Aufnahmen"
+no_match = "Keine passenden Aufnahmen"
+off = "Der Aufnahmeverlauf ist aus. Du kannst ihn in den Einstellungen einschalten"
+
+[settings.key.capture]
+after_capture = "Nach der Aufnahme"
+save_dir = "Sicherungsordner"
+name_template = "Dateinamenvorlage"
+format = "Bildformat"
+quality = "Qualität (JPEG und WebP)"
+scale = "Auflösung"
+shutter_sound = "Auslöseton"
+
+[settings.key.capture.area]
+confirm = "Auswahl abschließen"
+freeze = "Bildschirm beim Auswählen einfrieren"
+magnifier = "Lupe"
+snap = "Einrasten an"
+color_format = "Farbformat"
+ratios = "Verhältnisse und feste Größen"
+
+[settings.key.capture.include]
+cursor = "Zeiger"
+window_shadow = "Fensterschatten"
+desktop_icons = "Schreibtischsymbole"
+pins = "Angeheftete Bilder"
+
+[settings.key.capture.thumbnail]
+corner = "Ecke der Miniatur"
+timeout = "Miniatur schließen nach"
+
+[settings.key.capture.record]
+format = "Aufzeichnungsformat"
+codec = "Videocodec"
+fps = "Bilder pro Sekunde"
+gif_fps = "GIF-Bilder pro Sekunde"
+gif_max_width = "Maximale GIF-Breite"
+system_audio = "Systemton"
+microphone = "Mikrofon"
+cursor = "Zeiger"
+countdown = "Countdown"
+show_clicks = "Klicks anzeigen (Pro)"
+show_keys = "Tasten anzeigen (Pro)"
+webcam = "Webcam (Pro)"
+scale = "Aufzeichnungsauflösung"
+webcam_shape = "Webcam-Form"
+webcam_corner = "Webcam-Ecke"
+webcam_size = "Webcam-Größe (%)"
+webcam_mirror = "Webcam spiegeln"
+
+[settings.key.capture.ocr]
+languages = "Sprachen"
+merge_lines = "Zeilen verbinden"
+
+[settings.key.capture.history]
+enabled = "Aufnahmeverlauf behalten"
+retention_days = "Aufbewahrung in Tagen (0 für unbegrenzt)"
+max_size_mb = "Maximale Größe (MB)"
+
+[settings.key.capture.redact]
+suggest = "Vertrauliche Inhalte vorschlagen (Pro)"
+patterns = "Gesuchte Arten"
+style = "Schwärzungsstil"
+discard_original = "Original nach dem Export verwerfen"
+custom = "Eigene Muster (Regex)"
+
+[settings.section.capture]
+area = "Bereichsauswahl"
+include = "In Aufnahmen einschließen"
+thumbnail = "Miniatur"
+record = "Aufzeichnung"
+ocr = "Texterkennung"
+history = "Verlauf"
+redact = "Schwärzung"
+
+[settings.option]
+release = "Beim Loslassen"
+adjust = "Nach dem Anpassen"
+window = "Fenster"
+element = "Oberflächenelement"
+native = "Nativ"
+bottom-right = "Unten rechts"
+bottom-left = "Unten links"
+top-right = "Oben rechts"
+top-left = "Oben links"
+circle = "Kreis"
+rounded = "Abgerundet"
+fill = "Deckend"
+pixelate = "Verpixeln"
+blur = "Weichzeichnen"

@@ -1,0 +1,37 @@
+[pal.macos]
+paste_accessibility = "Zum Einsetzen ist die Berechtigung „Bedienungshilfen“ nötig"
+screen_recording = "Zum Aufnehmen des Bildschirms ist „Bildschirmaufnahme“ nötig"
+microphone = "Zum Aufzeichnen des Mikrofons ist die Berechtigung „Mikrofon“ nötig"
+camera = "Die Webcam braucht die Berechtigung „Kamera“"
+no_media_device = "Kein Gerät verbunden"
+menubar_accessibility = "Zum Lesen und Anklicken von Menüleistenobjekten ist „Bedienungshilfen“ nötig"
+menubar_hide = "macOS 27 bietet keinen öffentlichen Weg, Menüleistenobjekte anderer Apps auszublenden. Suche und Klick funktionieren"
+menubar_reorder = "macOS bietet keinen öffentlichen Weg, Menüleistenobjekte anderer Apps zu bewegen. Du kannst sie selbst mit ⌘ ziehen"
+menubar_spacing = "macOS hat keine öffentliche Einstellung für den Objektabstand"
+menubar_image = "Diese Version zeigt App-Symbole statt Objektbildern"
+menubar_pointer = "In dieser Version ist nichts ausgeblendet, daher gibt es nichts einzublenden"
+menubar_locked = "macOS sperrt dieses Objekt, daher ist kein stellvertretender Klick möglich"
+menubar_offscreen_click = "Bei nicht sichtbaren Objekten geht nur ein normaler Klick"
+
+[pal.sensors]
+no_hardware = "Dieses Gerät hat diese Hardware nicht"
+unverified_os = "Auf dieser Systemversion noch nicht geprüft"
+
+[pal.processes]
+not_permitted = "Du darfst diesen Prozess nicht beenden"
+
+[pal.power]
+nudge_accessibility = "Zum Bewegen des Zeigers ist „Bedienungshilfen“ nötig"
+
+[pal.notifications]
+not_bundled = "Systemmitteilungen funktionieren nur, wenn X als App läuft"
+denied = "Mitteilungen für X sind in den Systemeinstellungen aus"
+
+[pal.charge]
+no_battery = "Dieses Gerät hat keine Batterie"
+intel = "Auf Intel-Macs lässt sich das Ladelimit nicht ändern"
+os_too_old = "Für das Ladelimit ist ein neueres macOS nötig"
+shortcuts_missing = "Die Kurzbefehle zum Setzen des Ladelimits fehlen"
+shortcuts_howto = "Erstelle in der App „Kurzbefehle“ mit der Aktion zum Festlegen des Ladelimits Kurzbefehle namens X Charge 80, 85, 90, 95 und 100"
+value_not_supported = "Dieses Gerät unterstützt dieses Limit nicht"
+lid_helper = "Wachhalten bei geschlossenem Deckel braucht ein privilegiertes Hilfsprogramm"

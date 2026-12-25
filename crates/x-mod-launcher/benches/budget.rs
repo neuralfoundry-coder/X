@@ -22,14 +22,7 @@ const NAMES: [&str; 8] =
 
 /// 앱 500개, 커맨드 2,000개
 fn engine() -> Engine {
-    let cmds: Vec<CommandEntry> = (0..2000)
-        .map(|i| {
-            let mut s = CommandSpec::new(&format!("bench.group-{}.action-{i}", i % 37), "icon.test");
-            s.title = LocalizedText::new(format!("{} {} {} {i}", EN[i % 10], EN[(i / 10) % 10], KO[(i / 3) % 10]));
-            s.keywords = vec![KO[i % 10].into(), EN[(i * 7) % 10].into()];
-            CommandEntry { spec: s, disabled_reason: None, shortcut: None, aliases: Vec::new() }
-        })
-        .collect();
+    let mut e = commands_only();
     let apps: Vec<AppEntry> = (0..500)
         .map(|i| AppEntry {
             id: format!("com.bench.app{i}"),
@@ -39,9 +32,21 @@ fn engine() -> Engine {
             running: false,
         })
         .collect();
+    e.set_apps(&apps, Lang::Ko);
+    e
+}
+
+fn commands_only() -> Engine {
+    let cmds: Vec<CommandEntry> = (0..2000)
+        .map(|i| {
+            let mut s = CommandSpec::new(&format!("bench.group-{}.action-{i}", i % 37), "icon.test");
+            s.title = LocalizedText::new(format!("{} {} {} {i}", EN[i % 10], EN[(i / 10) % 10], KO[(i / 3) % 10]));
+            s.keywords = vec![KO[i % 10].into(), EN[(i * 7) % 10].into()];
+            CommandEntry { spec: s, disabled_reason: None, shortcut: None, aliases: Vec::new() }
+        })
+        .collect();
     let mut e = Engine::new();
     e.set_commands(&cmds, &Localizer::new(Catalog::builtin(), Lang::Ko));
-    e.set_apps(&apps, Lang::Ko);
     e
 }
 
@@ -52,6 +57,18 @@ fn search(c: &mut Criterion) {
     let opts = SearchOpts { now: 1_000_000, ..Default::default() };
     let mut g = c.benchmark_group("search_2500");
     for q in ["w", "window snap", "ㅋㅋㅇ", "zkzkdh", "캌", "초개ㅡㄷ", "vsc", "xyzq"] {
+        g.bench_function(q, |b| b.iter(|| black_box(e.search(black_box(q), &u, &opts))));
+    }
+    g.finish();
+}
+
+/// 레지스트리 전체 검색 (커맨드 2,000개): p95 2 ms (specs/10 §10)
+fn registry(c: &mut Criterion) {
+    let e = commands_only();
+    let u = Usage::default();
+    let opts = SearchOpts { now: 1_000_000, ..Default::default() };
+    let mut g = c.benchmark_group("registry_2000");
+    for q in ["w", "window snap", "창 왼쪽", "xyzq"] {
         g.bench_function(q, |b| b.iter(|| black_box(e.search(black_box(q), &u, &opts))));
     }
     g.finish();
@@ -126,5 +143,5 @@ fn calculator(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, search, clipboard, snippets, calculator);
+criterion_group!(benches, search, registry, clipboard, snippets, calculator);
 criterion_main!(benches);

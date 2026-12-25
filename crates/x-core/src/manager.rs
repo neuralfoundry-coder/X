@@ -13,6 +13,7 @@ use x_pal::input::{
     CLASS_SLOTS, Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, InputTable,
     MouseChord, hook_queue,
 };
+use x_pal::touch::SwipeChord;
 use x_pal::{Capability, PalResult};
 
 use crate::bus::CoreEvent;
@@ -50,6 +51,9 @@ impl ModuleState {
 /// 재시도 한도. 넘으면 끄고 알린다 (07 §10).
 pub const MAX_RETRIES: u32 = 3;
 
+/// 마지막으로 쓴 뒤 이만큼 지나면 언로드한다 (`unload_when_idle`인 모듈만, 07 §5.3).
+pub const UNLOAD_AFTER: Duration = Duration::from_secs(300);
+
 struct Slot {
     factory: Arc<dyn ModuleFactory>,
     manifest: ModuleManifest,
@@ -64,6 +68,10 @@ struct Slot {
     configured: bool,
     /// 안전 모드에서 사용자가 다시 켠 모듈 (FR-SET-103).
     safe_allowed: bool,
+    /// 처리 중인 호출 수와 마지막으로 쓴 때. 유휴 언로드가 본다.
+    in_flight: u32,
+    used_at: tokio::time::Instant,
+    unload_armed: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -119,6 +127,9 @@ impl ModuleManager {
                     load_lock: Arc::default(),
                     configured: enabled,
                     safe_allowed: false,
+                    in_flight: 0,
+                    used_at: tokio::time::Instant::now(),
+                    unload_armed: false,
                 },
             );
         }
@@ -257,6 +268,82 @@ impl ModuleManager {
 
     /// 모듈이 로드돼 있지 않으면 로드한다.
     pub async fn ensure_loaded(&self, id: &str) -> Result<Arc<dyn ModuleInstance>, CommandError> {
+        let r = self.load(id).await;
+        if r.is_ok() {
+            self.used(id);
+        }
+        r
+    }
+
+    /// 방금 썼다. 언로드할 수 있는 모듈이면 유휴 타이머를 건다. 타이머는 모듈마다 하나고, 내려가 있으면 없다.
+    fn used(&self, id: &str) {
+        let mut slots = self.slots.lock();
+        let Some(s) = slots.get_mut(id).filter(|s| s.manifest.unload_when_idle) else { return };
+        s.used_at = tokio::time::Instant::now();
+        if s.instance.is_some() && !s.unload_armed {
+            s.unload_armed = true;
+            self.arm_unload(s.manifest.id, UNLOAD_AFTER);
+        }
+    }
+
+    fn arm_unload(&self, id: &'static str, after: Duration) {
+        let weak = self.self_ref.lock().clone().expect("self_ref");
+        let rt = self.env.runtime.clone();
+        self.env.scheduler.after(
+            after,
+            None,
+            Arc::new(move || {
+                if let Some(m) = weak.upgrade() {
+                    rt.spawn(async move { m.unload_idle(id).await });
+                }
+            }),
+        );
+    }
+
+    /// 유휴 시간이 지났으면 내린다. 상태는 `Enabled`로 돌아가고 다음 호출이 다시 올린다.
+    async fn unload_idle(&self, id: &'static str) {
+        let lock = {
+            let slots = self.slots.lock();
+            slots[id].load_lock.clone()
+        };
+        // 내리는 동안 온 호출은 여기서 기다렸다가 새로 올린다.
+        let _guard = lock.lock().await;
+        let (instance, tasks) = {
+            let mut slots = self.slots.lock();
+            let s = slots.get_mut(id).expect("슬롯은 지워지지 않는다");
+            let Some(i) = s.instance.clone() else {
+                s.unload_armed = false;
+                return;
+            };
+            let left = UNLOAD_AFTER.saturating_sub(s.used_at.elapsed());
+            if !left.is_zero() || s.in_flight > 0 || !i.idle() {
+                self.arm_unload(id, if left.is_zero() { UNLOAD_AFTER } else { left });
+                return;
+            }
+            s.unload_armed = false;
+            s.state = ModuleState::Enabled;
+            (s.instance.take(), s.tasks.take())
+        };
+        if let Some(i) = instance
+            && let Err(p) = AssertUnwindSafe(i.stop()).catch_unwind().await
+        {
+            tracing::error!(module = id, error = panic_message(p.as_ref()), "언로드 중 패닉");
+        }
+        if let Some(t) = tasks {
+            t.abort_all();
+        }
+        self.env.bus.emit(CoreEvent::ModuleState { module: id.into(), state: "enabled".into() });
+    }
+
+    /// 호출이 끝날 때까지 언로드를 막는다.
+    fn hold(&self, id: &str) -> InFlight<'_> {
+        if let Some(s) = self.slots.lock().get_mut(id) {
+            s.in_flight += 1;
+        }
+        InFlight { manager: self, id: id.to_string() }
+    }
+
+    async fn load(&self, id: &str) -> Result<Arc<dyn ModuleInstance>, CommandError> {
         let lock = {
             let mut slots = self.slots.lock();
             let s = slots.get_mut(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
@@ -352,6 +439,7 @@ impl ModuleManager {
     /// 커맨드를 모듈에 넘긴다. 패닉은 여기서 잡아 해당 모듈만 Faulted로 보낸다.
     pub async fn invoke(&self, inv: Invocation) -> CmdResult {
         let module = inv.command.module().to_string();
+        let _busy = self.hold(&module);
         let instance = self.ensure_loaded(&module).await?;
         let account = self.env.accounting.account(&module);
         let start = Instant::now();
@@ -378,6 +466,7 @@ impl ModuleManager {
 
     /// 화면 의도를 모듈에 넘긴다.
     pub async fn intent(&self, module: &str, surface: &str, intent: serde_json::Value) -> Result<(), CommandError> {
+        let _busy = self.hold(module);
         let instance = self.ensure_loaded(module).await?;
         let r = AssertUnwindSafe(instance.on_intent(surface, intent)).catch_unwind().await;
         if let Err(p) = r {
@@ -525,6 +614,20 @@ impl ModuleManager {
     }
 }
 
+struct InFlight<'a> {
+    manager: &'a ModuleManager,
+    id: String,
+}
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        if let Some(s) = self.manager.slots.lock().get_mut(self.id.as_str()) {
+            s.in_flight -= 1;
+            s.used_at = tokio::time::Instant::now();
+        }
+    }
+}
+
 // ───────────────────────────── 입력 허브 서비스 ─────────────────────────────
 
 /// 훅 메시지 구독자. 소비 스레드에서 불리므로 빨리 돌아와야 한다(채널로 넘긴다).
@@ -539,6 +642,8 @@ struct Contrib {
     /// 키 사본을 받을 때의 제외 앱. `None`이면 사본을 만들지 않는다 (FR-LAU-096).
     key_copy: Option<Vec<String>>,
     mouse_hotkeys: HashMap<MouseChord, u32>,
+    swipe_hotkeys: Arc<HashMap<SwipeChord, u32>>,
+    swipe_error: Option<x_pal::PalError>,
     /// 입력 모듈이 켜져 있는가. 마우스 단축키는 그때만 동작한다 (FR-CMD-019).
     input_active: bool,
     input: Option<InputTable>,
@@ -664,6 +769,48 @@ impl InputService {
         self.apply()
     }
 
+    /// 트랙패드 쓸기 단축키 (FR-CMD-019). 슬롯과 입력 모듈 조건은 [`Self::set_mouse_hotkeys`]와 같다.
+    /// 배정이 없으면 듣지 않는다.
+    pub fn set_swipe_hotkeys(&self, hotkeys: HashMap<SwipeChord, u32>) -> PalResult<()> {
+        {
+            let mut c = self.contrib.lock();
+            if *c.swipe_hotkeys == hotkeys {
+                return Ok(());
+            }
+            c.swipe_hotkeys = Arc::new(hotkeys);
+        }
+        self.apply_swipes()
+    }
+
+    fn apply_swipes(&self) -> PalResult<()> {
+        let map = {
+            let c = self.contrib.lock();
+            if c.input_active { c.swipe_hotkeys.clone() } else { Arc::default() }
+        };
+        if map.is_empty() {
+            self.contrib.lock().swipe_error = None;
+            return self.hub.watch_swipes(None);
+        }
+        let (subs, shared) = (self.subscribers.clone(), self.shared.clone());
+        let r = self.hub.watch_swipes(Some(Box::new(move |chord| {
+            let Some(&slot) = map.get(&chord) else { return };
+            if shared.bypass.load(Ordering::Acquire) || shared.table.load().hotkeys_paused {
+                return;
+            }
+            let list = subs.lock().clone();
+            for s in &list {
+                s(HookMsg::Hotkey { slot, repeat: false });
+            }
+        })));
+        self.contrib.lock().swipe_error = r.as_ref().err().cloned();
+        r
+    }
+
+    /// 배정한 쓸기를 들을 수 없는 이유. 입력 모듈이 나중에 켜질 때의 실패도 여기 남는다.
+    pub fn swipe_error(&self) -> Option<x_pal::PalError> {
+        self.contrib.lock().swipe_error.clone()
+    }
+
     /// 키 사본 받기 (스니펫 자동 확장). `None`이면 구독을 해제하고, 다른 구독이 없으면 훅도 제거한다.
     pub fn set_key_listener(&self, listener: Option<HookSubscriber>, excluded_apps: Vec<String>) -> PalResult<()> {
         self.contrib.lock().key_copy = listener.is_some().then_some(excluded_apps);
@@ -727,7 +874,10 @@ impl InputService {
 
     /// 입력 모듈이 변환을 맡고 있는가. 꺼지면 마우스 단축키도 멈춘다.
     pub fn set_input_active(&self, active: bool) -> PalResult<()> {
-        self.contrib.lock().input_active = active;
+        let changed = std::mem::replace(&mut self.contrib.lock().input_active, active) != active;
+        if changed && let Err(e) = self.apply_swipes() {
+            tracing::warn!(error = %e, "트랙패드 쓸기를 들을 수 없음");
+        }
         self.apply()
     }
 

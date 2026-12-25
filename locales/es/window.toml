@@ -1,0 +1,396 @@
+[module.window]
+title = "Gestión de ventanas"
+
+[window]
+no_window = "No hay ninguna ventana que colocar"
+ignored = "{app} está en la lista de ignoradas, así que sus ventanas no se colocan"
+partial = "La ventana no aceptó el tamaño pedido; se colocó lo más cerca posible (aplicado en parte)"
+
+[window.refuse]
+fullscreen = "Las ventanas a pantalla completa no se pueden colocar. Sal de ese modo e inténtalo de nuevo"
+dialog = "Los diálogos y hojas no se colocan"
+not_movable = "Esta ventana no se puede mover ni cambiar de tamaño"
+
+[window.restore]
+no_free_frame = "No hay tamaño original que restaurar. {product} no ha colocado esta ventana"
+
+[window.undo]
+closed = "La ventana ya está cerrada"
+label = "Deshacer colocación de ventana"
+
+[window.display]
+only_one = "No hay otra pantalla a la que mover"
+none = "No se pudo leer la información de pantallas"
+unknown = "No se encontró esa pantalla"
+
+[window.desktop]
+unsupported = "macOS no tiene una API pública para mover ventanas entre espacios, así que no es compatible"
+
+[window.ignore]
+added = "{app} se añadió a la lista de ignoradas"
+removed = "{app} se quitó de la lista de ignoradas"
+no_app = "No se pudo saber qué app es. Pasa su identificador en el argumento app"
+undo = "Deshacer cambio en la lista de ignoradas"
+
+[window.zone]
+unknown_set = "No hay ningún conjunto de zonas con ese nombre"
+no_active = "No hay ningún conjunto de zonas activo en esta pantalla. Activa o crea uno primero"
+no_index = "No hay ninguna zona con ese número"
+invalid = "No se pudo guardar el conjunto de zonas. Necesita un nombre y al menos una zona"
+activated = "El conjunto de zonas {set} está activo"
+deactivated = "Se desactivó el conjunto de zonas en esta pantalla"
+saved = "Conjunto de zonas {set} guardado y activado"
+undo = "Deshacer cambio del conjunto de zonas"
+new_name = "Conjunto de zonas"
+
+[window.zone.editor]
+title = "Editar zonas"
+hint = "Arrastra en la cuadrícula para añadir una zona. Arrastra un borde para cambiar su tamaño. Selecciona una zona y pulsa Suprimir para quitarla"
+name = "Nombre"
+columns = "Columnas"
+rows = "Filas"
+gap = "Espacio"
+gap_outer = "Espacio exterior"
+delete = "Eliminar zona"
+save = "Guardar"
+cancel = "Cancelar"
+
+[window.rule]
+none = "No hay reglas de apps. Añádelas en window.rule en el archivo de configuración"
+done = "Se colocaron {moved} ventanas según las reglas ({failed} con error)"
+
+[window.layout]
+section = "Disposiciones guardadas"
+row = "{count} ventanas. Edita para renombrar, deja vacío para eliminar"
+exists = "Ya existe una disposición llamada {name}. Activa sobrescribir para reemplazarla"
+empty = "No hay ventanas que guardar"
+saved = "Disposición {name} guardada ({count} ventanas)"
+unknown = "No hay ninguna disposición con ese nombre"
+unreadable = "No se pudo leer layouts.toml. Corrige el archivo e inténtalo de nuevo"
+write_failed = "No se pudo guardar layouts.toml"
+bad_name = "No se puede usar ese nombre. Usa de 1 a 64 caracteres; auto está reservado"
+no_auto = "No hay ninguna disposición recordada para esta configuración de pantallas"
+applied = "Se colocaron {moved} ventanas"
+applied_partly = "Se colocaron {moved} ventanas y se omitieron {skipped}: {reason}"
+deleted = "Disposición {name} eliminada"
+renamed = "La disposición ahora se llama {name}"
+undo_rename = "Deshacer cambio de nombre de la disposición"
+list = "Disposiciones guardadas: {names}"
+list_empty = "No hay disposiciones guardadas"
+
+[window.layout.skip]
+ignored = "la app está en la lista de ignoradas"
+no_window = "no hay ninguna ventana que coincida"
+other_space = "la ventana está en otro espacio"
+launch_failed = "no se pudo abrir la app"
+launch_timeout = "no apareció ninguna ventana a tiempo"
+failed = "la ventana no se movió"
+
+[window.drag]
+enabled = "El ajuste al arrastrar está activado"
+disabled = "El ajuste al arrastrar está desactivado"
+undo = "Deshacer cambio del ajuste al arrastrar"
+
+[window.native]
+title = "¿Cuál debe encargarse de arrastrar ventanas a los bordes?"
+body = "El mosaico en los bordes del sistema está activado. Usar ambos mostraría dos vistas previas, así que elige uno"
+unreadable = "No se pudo leer el ajuste del sistema. Elige una opción"
+
+[window.native.x]
+label = "Usar {product}"
+detail = "Abre Ajustes del Sistema. El ajuste al arrastrar de {product} empieza cuando el mosaico del sistema esté desactivado"
+turn_off = "Desactiva el mosaico de ventanas en Ajustes del Sistema para empezar a usar el ajuste al arrastrar"
+
+[window.native.os]
+label = "Dejarlo en manos del sistema"
+detail = "Desactiva solo el ajuste al arrastrar de {product}. Los atajos y menús siguen funcionando"
+done = "El sistema gestiona el ajuste al arrastrar"
+
+[window.radial]
+cancel = "Cancelar"
+
+[window.focus]
+none = "No hay ninguna ventana en esa dirección"
+
+[arg]
+generation = "Generación"
+zone = "Zona"
+item = "Elemento"
+delta = "Variación"
+definition = "Definición"
+choice = "Elección"
+menu = "Menú"
+to = "Nombre nuevo"
+window = "Ventana"
+app = "App"
+index = "Número de zona"
+set = "Conjunto de zonas"
+display = "Pantalla"
+name = "Nombre"
+overwrite = "Sobrescribir"
+launch = "Abrir apps"
+on = "Activado"
+
+[cmd."window.snap.left-half"]
+title = "Mitad izquierda"
+desc = "Coloca la ventana en la mitad izquierda. Repite para alternar 2/3 y 1/3"
+
+[cmd."window.snap.right-half"]
+title = "Mitad derecha"
+desc = "Coloca la ventana en la mitad derecha. Repite para alternar 2/3 y 1/3"
+
+[cmd."window.snap.top-half"]
+title = "Mitad superior"
+desc = "Coloca la ventana en la mitad superior"
+
+[cmd."window.snap.bottom-half"]
+title = "Mitad inferior"
+desc = "Coloca la ventana en la mitad inferior"
+
+[cmd."window.snap.top-left"]
+title = "Cuarto superior izquierdo"
+desc = "Coloca la ventana en el cuarto superior izquierdo"
+
+[cmd."window.snap.top-right"]
+title = "Cuarto superior derecho"
+desc = "Coloca la ventana en el cuarto superior derecho"
+
+[cmd."window.snap.bottom-left"]
+title = "Cuarto inferior izquierdo"
+desc = "Coloca la ventana en el cuarto inferior izquierdo"
+
+[cmd."window.snap.bottom-right"]
+title = "Cuarto inferior derecho"
+desc = "Coloca la ventana en el cuarto inferior derecho"
+
+[cmd."window.snap.first-third"]
+title = "Primer tercio"
+desc = "Coloca la ventana en el primer tercio"
+
+[cmd."window.snap.center-third"]
+title = "Tercio central"
+desc = "Coloca la ventana en el tercio central"
+
+[cmd."window.snap.last-third"]
+title = "Último tercio"
+desc = "Coloca la ventana en el último tercio"
+
+[cmd."window.snap.first-two-thirds"]
+title = "Primeros dos tercios"
+desc = "Coloca la ventana en los primeros dos tercios"
+
+[cmd."window.snap.last-two-thirds"]
+title = "Últimos dos tercios"
+desc = "Coloca la ventana en los últimos dos tercios"
+
+[cmd."window.snap.top-left-sixth"]
+title = "Sexto superior izquierdo"
+desc = "Coloca la ventana en el sexto superior izquierdo"
+
+[cmd."window.snap.top-center-sixth"]
+title = "Sexto superior central"
+desc = "Coloca la ventana en el sexto superior central"
+
+[cmd."window.snap.top-right-sixth"]
+title = "Sexto superior derecho"
+desc = "Coloca la ventana en el sexto superior derecho"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "Sexto inferior izquierdo"
+desc = "Coloca la ventana en el sexto inferior izquierdo"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "Sexto inferior central"
+desc = "Coloca la ventana en el sexto inferior central"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "Sexto inferior derecho"
+desc = "Coloca la ventana en el sexto inferior derecho"
+
+[cmd."window.snap.maximize"]
+title = "Maximizar"
+desc = "Llena el área de trabajo (no es pantalla completa)"
+
+[cmd."window.snap.almost-maximize"]
+title = "Casi maximizar"
+desc = "Centra la ventana ocupando casi toda el área de trabajo"
+
+[cmd."window.snap.center"]
+title = "Centrar"
+desc = "Mueve la ventana al centro sin cambiar su tamaño"
+
+[cmd."window.snap.restore"]
+title = "Restauración"
+desc = "Devuelve la ventana a la posición y el tamaño previos a {product}"
+
+[cmd."window.display.previous"]
+title = "Pantalla anterior"
+desc = "Mueve la ventana a la pantalla anterior"
+
+[cmd."window.display.next"]
+title = "Pantalla siguiente"
+desc = "Mueve la ventana a la pantalla siguiente"
+
+[cmd."window.desktop.previous"]
+title = "Escritorio anterior"
+desc = "Mueve la ventana al escritorio virtual anterior"
+
+[cmd."window.desktop.next"]
+title = "Escritorio siguiente"
+desc = "Mueve la ventana al escritorio virtual siguiente"
+
+[cmd."window.radial.show"]
+title = "Menú radial de ventanas"
+desc = "Abre el menú radial para colocar la ventana según la dirección"
+
+[cmd."window.zone.snap"]
+title = "Ajustar a zona"
+desc = "Coloca la ventana en una zona del conjunto activo"
+
+[cmd."window.zone.activate"]
+title = "Activar conjunto de zonas"
+desc = "Elige el conjunto de zonas de una pantalla"
+
+[cmd."window.zone.edit"]
+title = "Editar zonas"
+desc = "Edita un conjunto de zonas en una cuadrícula"
+
+[cmd."window.rule.apply"]
+title = "Aplicar reglas de apps de nuevo"
+desc = "Vuelve a aplicar las reglas de colocación a las ventanas abiertas"
+
+[cmd."window.layout.save"]
+title = "Guardar disposición"
+desc = "Guarda con un nombre la posición de las ventanas visibles"
+
+[cmd."window.layout.apply"]
+title = "Aplicar disposición"
+desc = "Coloca las ventanas según una disposición guardada"
+
+[cmd."window.layout.delete"]
+title = "Eliminar disposición"
+desc = "Elimina una disposición guardada"
+
+[cmd."window.drag.toggle"]
+title = "Alternar ajuste al arrastrar"
+desc = "Activa o desactiva el ajuste al arrastrar a los bordes de la pantalla"
+
+[cmd."window.ignore.toggle"]
+title = "Alternar ignorar app"
+desc = "Añade o quita la app actual de la lista de ignoradas"
+
+[cmd."window.layout.list"]
+title = "Mostrar disposiciones"
+desc = "Muestra los nombres de las disposiciones guardadas"
+
+[cmd."window.layout.rename"]
+title = "Renombrar disposición"
+desc = "Cambia el nombre de una disposición guardada"
+
+[cmd."window.focus.left"]
+title = "Enfocar a la izquierda"
+desc = "Activa la ventana más cercana a la izquierda"
+
+[cmd."window.focus.right"]
+title = "Enfocar a la derecha"
+desc = "Activa la ventana más cercana a la derecha"
+
+[cmd."window.focus.up"]
+title = "Enfocar arriba"
+desc = "Activa la ventana más cercana encima"
+
+[cmd."window.focus.down"]
+title = "Enfocar abajo"
+desc = "Activa la ventana más cercana debajo"
+
+[cmd."window.drag.drop"]
+title = "Aplicar ajuste al arrastrar"
+desc = "Coloca la ventana donde se soltó"
+
+[cmd."window.zone.drop"]
+title = "Soltar en zona"
+desc = "Coloca la ventana en la zona donde se soltó"
+
+[cmd."window.radial.choose"]
+title = "Elegir elemento radial"
+desc = "Ejecuta el elemento elegido en el menú radial"
+
+[cmd."window.radial.size"]
+title = "Cambiar tamaño radial"
+desc = "Alterna el tamaño de los elementos del menú radial"
+
+[cmd."window.zone.save"]
+title = "Guardar conjunto de zonas"
+desc = "Guarda el conjunto de zonas editado"
+
+[cmd."window.drag.native"]
+title = "Responsable del ajuste al arrastrar"
+desc = "Elige si {product} o el sistema gestiona el ajuste a los bordes"
+
+[settings.key]
+"window.gap" = "Espacio entre ventanas"
+"window.gap_outer" = "Espacio en los bordes de la pantalla"
+"window.ignore" = "Apps ignoradas"
+"window.snap.cycle" = "Alternar tamaños"
+"window.snap.almost_maximize" = "Tamaño de Casi maximizar"
+"window.snap.cross_display" = "Pasar a la siguiente pantalla tras el ciclo"
+"window.snap.restore_on_drag" = "Restaurar tamaño al alejarla"
+"window.drag.enabled" = "Ajuste al arrastrar"
+"window.drag.native" = "Si el mosaico del sistema está activado"
+"window.drag.edge" = "Grosor del borde"
+"window.drag.corner" = "Longitud de la esquina"
+"window.drag.zone_modifier" = "Modificador de zona"
+"window.drag.edges.top" = "Borde superior"
+"window.drag.edges.left" = "Borde izquierdo"
+"window.drag.edges.right" = "Borde derecho"
+"window.drag.edges.bottom" = "Borde inferior"
+"window.drag.edges.corners" = "Esquinas"
+"window.preview.motion" = "Movimiento de la vista previa"
+"window.animation.enabled" = "Animar el movimiento de ventanas"
+"window.animation.duration_ms" = "Duración de la animación"
+"window.radial.dead_zone" = "Radio central de cancelación"
+"window.radial.items.left" = "Izquierda"
+"window.radial.items.right" = "Derecha"
+"window.radial.items.up" = "Subida"
+"window.radial.items.down" = "Bajada"
+"window.radial.items.up_left" = "Arriba a la izquierda"
+"window.radial.items.up_right" = "Arriba a la derecha"
+"window.radial.items.down_left" = "Abajo a la izquierda"
+"window.radial.items.down_right" = "Abajo a la derecha"
+"window.modifier_drag.enabled" = "Mover ventanas arrastrando con un modificador"
+"window.modifier_drag.modifier" = "Modificador"
+"window.modifier_drag.ignore" = "Apps que omitir"
+"window.layout.launch" = "Abrir apps que no se ejecutan"
+"window.layout.launch_timeout_s" = "Tiempo de espera de las apps"
+"window.layout.remember_per_display" = "Recordar disposiciones por configuración de pantallas"
+
+[settings.section]
+"window.snap" = "Ajuste"
+"window.drag" = "Arrastre"
+"window.drag.edges" = "Arrastre: bordes"
+"window.preview" = "Vista previa"
+"window.animation" = "Animación"
+"window.radial" = "Menú radial"
+"window.radial.items" = "Menú radial: direcciones"
+"window.modifier_drag" = "Arrastre con modificador"
+"window.layout" = "Disposiciones"
+
+[settings.option]
+ask = "Preguntar"
+x = "{product}"
+os = "Sistema"
+full = "Completa"
+reduced = "Reducido"
+quarters = "Cuartos"
+thirds = "Tercios"
+none = "Ninguno"
+maximize = "Maximizar"
+almost-maximize = "Casi maximizar"
+left-half = "Mitad izquierda"
+right-half = "Mitad derecha"
+top-half = "Mitad superior"
+bottom-half = "Mitad inferior"
+first-third = "Primer tercio"
+last-third = "Último tercio"
+first-two-thirds = "Primeros dos tercios"
+last-two-thirds = "Últimos dos tercios"

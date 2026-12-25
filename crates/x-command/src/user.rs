@@ -10,6 +10,8 @@ use crate::registry::Registry;
 
 /// 레지스트리에서 사용자 커맨드가 속하는 모듈 이름.
 pub const USER_MODULE: &str = "user";
+/// 확장 커맨드의 모듈 이름.
+pub const EXT_MODULE: &str = "ext";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Step {

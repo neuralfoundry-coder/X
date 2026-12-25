@@ -2,10 +2,10 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use x_core::Localizer;
+use x_core::{Localizer, TileSpec};
 use x_i18n::LocalizedText;
 use x_viewmodel::sheet::{ActionVm, ActionsVm};
-use x_viewmodel::{Level, StatusItemVm, TileState, TileVm, WidgetStyle};
+use x_viewmodel::{Level, StatusItemVm, TileState, TileUpdate, WidgetStyle};
 
 use crate::config::{Layout, MemUnit, Metric, MonitorConfig, NetUnit, TempUnit, Widget};
 use crate::metrics::{Hub, human_bytes};
@@ -330,8 +330,27 @@ pub fn menus(cfg: &MonitorConfig, loc: &Localizer, access: &AccessMap) -> Vec<Ac
     metrics.into_iter().map(menu).collect()
 }
 
+fn tile_id(m: Metric) -> String {
+    format!("monitor.{}", m.id())
+}
+
+/// 지표마다 하나씩 선언한다 (FR-CMD-061).
+pub fn tile_specs() -> Vec<TileSpec> {
+    let spec = |m: Metric| {
+        TileSpec::new(
+            tile_id(m),
+            LocalizedText::new(format!("monitor.metric.{}", m.id())),
+            format!("icon.monitor.{}", m.id()),
+            "monitor.detail.show",
+        )
+        .args(serde_json::json!({ "metric": m.id() }))
+        .with_detail()
+    };
+    Metric::ALL.into_iter().map(spec).collect()
+}
+
 /// 대시보드 타일 (FR-MON-041, 042). 값을 얻을 수 없는 지표는 이유를 보이거나 숨긴다 (§7.3).
-pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) -> Vec<TileVm> {
+pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) -> Vec<TileUpdate> {
     let t = Text { loc, cfg };
     let mut out = Vec::new();
     for m in cfg.tiles.order.iter().copied().filter(|m| !cfg.tiles.hidden.contains(m)) {
@@ -350,17 +369,7 @@ pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) 
                 (subtitle, if l == Level::Normal { TileState::On } else { TileState::Attention })
             }
         };
-        out.push(TileVm {
-            id: format!("monitor.{}", m.id()),
-            title: t.metric(m),
-            subtitle,
-            icon: format!("icon.monitor.{}", m.id()),
-            state,
-            command: "monitor.detail.show".into(),
-            args_json: serde_json::json!({ "metric": m.id() }).to_string(),
-            cols: 1,
-            rows: 1,
-        });
+        out.push(TileUpdate::new(tile_id(m), subtitle, state));
     }
     out
 }

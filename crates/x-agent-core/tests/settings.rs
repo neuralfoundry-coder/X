@@ -608,6 +608,60 @@ fn strings(v: &serde_json::Value, out: &mut Vec<(String, String)>, at: &str) {
     }
 }
 
+/// FR-SET-034, 035: 세 상태를 구분하고, 앱별 현황은 OS의 답이나 관찰한 결과로 채운다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_034_app_control_states() {
+    use x_pal::app_control::AppControl;
+    let fake = with_apps(&[("com.example.web", "Web", true)]);
+    let r = rig_with("appctl", fake, None).await;
+    let text = |p: &SettingsPageVm| serde_json::to_string(&p.sections).unwrap();
+    r.a.signal_set("window.control.observed", json!({"app": "com.example.web", "ok": true}));
+    settle().await;
+    assert!(!text(&r.page("permissions").await).contains("다른 앱 제어"), "27.2에는 없는 권한이다");
+    r.fake.with(|w| w.host.os_version = Some("27.3".into()));
+    let p = r.page("permissions").await;
+    assert!(text(&p).contains("사용 기록으로 확인 중"));
+    assert!(row(&p.sections, "app-control:com.example.web").description.contains("아직 묻지"));
+    r.a.signal_set("window.control.observed", json!({"app": "com.example.web", "ok": false}));
+    settle().await;
+    let p = r.page("permissions").await;
+    assert!(row(&p.sections, "app-control:com.example.web").description.contains("거부"));
+    for (mode, want) in [
+        ((true, None), "모든 앱에 허용"),
+        ((false, Some("com.example.web")), "일부 앱에 허용"),
+        ((false, None), "규칙이 창을 옮길 때도"),
+    ] {
+        let (all, allowed) = (mode.0, mode.1.into_iter().map(String::from).collect());
+        r.fake.with(|w| w.host.app_control = Some(AppControl { all, allowed }));
+        let p = r.page("permissions").await;
+        assert!(text(&p).contains(want) && p.errors.is_empty(), "{want}");
+    }
+    r.set("app-control:com.example.web", "true").await;
+    assert_eq!(r.fake.with(|w| w.host.control_requests.clone()), ["com.example.web"]);
+    r.a.shutdown();
+}
+
+/// FR-SET-066: 오류 옆 버튼이 그 파일의 그 줄을 연다. 모르는 편집기면 셸이 파일을 연다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_066_error_opens_its_line() {
+    let r = rig_with("errline", with_apps(&[]), Some("[window]\n\ngap = 2\n")).await;
+    std::fs::write(r.dirs.config.join("config.toml"), "[window]\n\ngap = \"넓게\"\n").unwrap();
+    r.run("settings.config.reload", json!({}), Origin::Cli).await.unwrap();
+    let p = r.page("window").await;
+    assert_eq!((p.errors.len(), p.error_args.len()), (1, 1), "{:?}", p.errors);
+    let args: serde_json::Value = serde_json::from_str(&p.error_args[0]).unwrap();
+    r.run("settings.config.edit", args.clone(), Origin::Settings).await.unwrap();
+    let asked = r.rec.requests.lock().last().cloned();
+    assert!(matches!(asked, Some(ShellRequest::EditFile { line: Some(3), .. })), "{asked:?}");
+    r.fake.with(|w| w.knows_editor = true);
+    let n = r.rec.requests.lock().len();
+    r.run("settings.config.edit", args, Origin::Settings).await.unwrap();
+    let hit = |c: &x_pal_fake::Call| matches!(c, x_pal_fake::Call::EditAt(p, 3) if p.ends_with("config.toml"));
+    assert!(r.fake.calls().iter().any(hit) && r.rec.requests.lock().len() == n);
+    assert!(r.page("power").await.errors.is_empty(), "다른 화면에는 보이지 않는다");
+    r.a.shutdown();
+}
+
 /// 어느 화면에도 번역되지 않은 키가 보이지 않는다 (FR-SET-120, 122).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_120_every_page_is_translated() {

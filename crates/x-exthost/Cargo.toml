@@ -1,0 +1,20 @@
+[package]
+name = "x-exthost"
+description = "확장 호스트: WASM 컴포넌트를 능력 허용 목록과 시한·메모리 한도 안에서 실행한다 (ADR-005). x-exthost 프로세스에서만 쓴다"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-ipc.workspace = true
+# 기계어를 만들지 않는 Pulley 해석기만 쓴다. 실행 가능한 메모리가 필요 없어 자격과 샌드박스 예외도 필요 없다.
+wasmtime = { version = "52", default-features = false, features = ["std", "runtime", "cranelift", "component-model", "pulley"] }
+
+[dev-dependencies]
+wat = "1"
+wit-parser = "0.264"
+wit-component = "0.264"
+
+[lints]
+workspace = true

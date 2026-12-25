@@ -42,6 +42,29 @@ pub fn format_mouse_config(c: &MouseChord) -> String {
     format!("{}Mouse{}", &k[..k.len() - 1], c.button)
 }
 
+/// 트랙패드 쓸기 (FR-CMD-019). `Swipe3Left`처럼 손가락 수(3–5)와 방향을 적는다. 입력 모듈이 켜져 있을 때만 동작한다.
+pub use x_pal::touch::{SwipeChord, SwipeDir};
+
+const SWIPES: [(&str, SwipeDir); 4] =
+    [("up", SwipeDir::Up), ("down", SwipeDir::Down), ("left", SwipeDir::Left), ("right", SwipeDir::Right)];
+
+/// `Mod+Swipe3Left` 해석.
+pub fn parse_swipe_chord(s: &str, os: OsKind) -> Option<SwipeChord> {
+    use x_pal::touch::{MAX_FINGERS, MIN_FINGERS};
+    let (mods, name) = s.trim().rsplit_once('+').unwrap_or(("", s.trim()));
+    let name = name.trim().to_ascii_lowercase();
+    let mut rest = name.strip_prefix("swipe")?.chars();
+    let fingers = rest.next()?.to_digit(10)? as u8;
+    let (_, dir) = SWIPES.into_iter().find(|(n, _)| *n == rest.as_str())?;
+    let mods = if mods.is_empty() { Mods::NONE } else { parse_chord(&format!("{mods}+A"), os)?.mods };
+    (MIN_FINGERS..=MAX_FINGERS).contains(&fingers).then_some(SwipeChord { mods, fingers, dir })
+}
+
+pub fn format_swipe_config(c: &SwipeChord) -> String {
+    let k = format_chord_config(&Chord { mods: c.mods, key: Key::A });
+    format!("{}Swipe{}{:?}", &k[..k.len() - 1], c.fingers, c.dir)
+}
+
 /// `Mod+Left`, `Cmd+Shift+4`, `⌥Space`, `Alt+Space` 해석.
 pub fn parse_chord(s: &str, os: OsKind) -> Option<Chord> {
     let s = s.trim();
@@ -226,6 +249,8 @@ pub struct Keymap {
     pub sequences: BTreeMap<Chord, BTreeMap<Key, CommandId>>,
     /// 마우스 버튼 배정. 입력 모듈이 켜져 있을 때만 유효하다.
     pub mouse: BTreeMap<CommandId, Vec<MouseChord>>,
+    /// 트랙패드 쓸기 배정. 조건은 마우스와 같다.
+    pub swipes: BTreeMap<CommandId, Vec<SwipeChord>>,
     pub aliases: BTreeMap<String, CommandId>,
     pub exceptions: Vec<Exception>,
     pub issues: Vec<KeymapIssue>,
@@ -269,12 +294,18 @@ impl Keymap {
         }
         let mut by_chord: HashMap<Chord, Vec<String>> = HashMap::new();
         let mut by_mouse: BTreeMap<MouseChord, Vec<String>> = BTreeMap::new();
+        let mut by_swipe: BTreeMap<SwipeChord, Vec<String>> = BTreeMap::new();
         for (cmd, vals) in raw {
             let mut chords = Vec::new();
             for v in vals {
                 if let Some(m) = parse_mouse_chord(&v, os) {
                     by_mouse.entry(m).or_default().push(cmd.clone());
                     km.mouse.entry(CommandId::new(&cmd)).or_default().push(m);
+                    continue;
+                }
+                if let Some(m) = parse_swipe_chord(&v, os) {
+                    by_swipe.entry(m).or_default().push(cmd.clone());
+                    km.swipes.entry(CommandId::new(&cmd)).or_default().push(m);
                     continue;
                 }
                 match parse_chord(&v, os) {
@@ -318,10 +349,10 @@ impl Keymap {
                 km.issues.push(KeymapIssue::Duplicate { chord: format_chord_config(&chord), commands: cmds });
             }
         }
-        for (m, cmds) in by_mouse {
-            if cmds.len() > 1 {
-                km.issues.push(KeymapIssue::Duplicate { chord: format_mouse_config(&m), commands: cmds });
-            }
+        let mouse = by_mouse.into_iter().map(|(m, cmds)| (format_mouse_config(&m), cmds));
+        let swipes = by_swipe.into_iter().map(|(m, cmds)| (format_swipe_config(&m), cmds));
+        for (chord, commands) in mouse.chain(swipes).filter(|(_, cmds)| cmds.len() > 1) {
+            km.issues.push(KeymapIssue::Duplicate { chord, commands });
         }
         if let Some(toml::Value::Table(a)) = file.get("aliases") {
             for (alias, cmd) in a {
@@ -419,6 +450,16 @@ impl Keymap {
             .iter()
             .flat_map(|(id, v)| v.iter().map(move |m| (*m, id.clone())))
             .filter(|(m, _)| !dup.contains(&format_mouse_config(m)))
+            .collect()
+    }
+
+    /// 쓸 수 있는 쓸기 배정. 중복은 어느 쪽도 쓰지 않는다.
+    pub fn swipe_map(&self) -> BTreeMap<SwipeChord, CommandId> {
+        let dup = self.duplicates();
+        self.swipes
+            .iter()
+            .flat_map(|(id, v)| v.iter().map(move |m| (*m, id.clone())))
+            .filter(|(m, _)| !dup.contains(&format_swipe_config(m)))
             .collect()
     }
 
@@ -561,6 +602,26 @@ passthrough = ["Mod+Left", "*"]
         assert_eq!(map[&parse_mouse_chord("Mouse4", os).unwrap()].as_str(), "window.snap.left-half");
         assert!(km.bindings[&CommandId::new("window.snap.left-half")].len() == 1, "키보드 배정은 그대로");
         assert!(km.issues.iter().any(|i| matches!(i, KeymapIssue::Duplicate { chord, .. } if chord == "Mouse5")));
+    }
+
+    #[test]
+    fn fr_cmd_019_swipe_chords() {
+        let os = OsKind::Macos;
+        let s = parse_swipe_chord("Mod+swipe4up", os).unwrap();
+        assert_eq!((s.mods, s.fingers, s.dir), (Mods::CTRL | Mods::ALT, 4, SwipeDir::Up));
+        assert_eq!(format_swipe_config(&s), "Ctrl+Alt+Swipe4Up");
+        assert_eq!(parse_swipe_chord(&format_swipe_config(&s), os), Some(s));
+        for bad in ["Swipe2Left", "Swipe6Left", "Swipe3", "Swipe3Diagonal", "Swipe", "Hyper+Swipe3Up", "S"] {
+            assert_eq!(parse_swipe_chord(bad, os), None, "{bad}");
+        }
+        let f: toml::Table =
+            "[bindings]\n\"a.b\" = \"Swipe3Left\"\n\"a.c\" = [\"Swipe3Up\", \"Mod+K\"]\n\"a.d\" = \"Swipe3Up\"\n\"a.e\" = \"Swipe9Up\"\n"
+                .parse()
+                .unwrap();
+        let km = Keymap::build(&f, os, true);
+        assert_eq!(km.swipe_map().into_values().collect::<Vec<_>>(), [CommandId::new("a.b")], "겹친 것은 쓰지 않는다");
+        assert!(km.issues.iter().any(|i| matches!(i, KeymapIssue::Duplicate { chord, .. } if chord == "Swipe3Up")));
+        assert!(km.issues.iter().any(|i| matches!(i, KeymapIssue::Unparsable { value, .. } if value == "Swipe9Up")));
     }
 
     #[test]

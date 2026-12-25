@@ -179,7 +179,7 @@ consent_text = "Limits below 80% may use a method the vendor or OS does not offi
 "closed-lid" = "Closed-lid mode"
 "min-battery" = "Minimum battery"
 "limit" = "Limit"
-"to" = "Target level"
+"discharge_to" = "Target level"
 
 [cmd."power.awake.toggle"]
 title = "Toggle Keep Awake"

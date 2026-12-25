@@ -1,6 +1,6 @@
 //! 밖에서 온 설정을 X의 설정 파일 모양으로 바꾼다 (FR-SET-015–022, 069, 070).
 //!
-//! 입력은 신뢰하지 않는다. 에이전트는 [`Request`]를 별도 프로세스(`xctl __import`)에 넘기고
+//! 입력은 신뢰하지 않는다. 에이전트는 [`Request`]를 격리된 작업 프로세스(`x-worker import`)에 넘기고
 //! [`Response`]만 받는다. 이 크레이트는 파일을 읽기만 하며 다른 앱의 파일을 고치지 않는다.
 #![forbid(unsafe_code)]
 
@@ -144,9 +144,24 @@ pub fn handle(req: &Request) -> Response {
 }
 
 /// 별도 프로세스의 본문: 표준 입력으로 요청 하나를 받고 표준 출력으로 답 하나를 낸다.
-pub fn serve(input: impl Read, mut output: impl Write) -> std::io::Result<()> {
+/// `isolate`는 이 경로만 읽을 수 있게 프로세스를 가두고, 링크를 푼 경로를 돌려준다.
+/// 실패하면 파일을 열지 않는다.
+pub fn serve(
+    input: impl Read,
+    mut output: impl Write,
+    isolate: impl FnOnce(&Path) -> Result<PathBuf, String>,
+) -> std::io::Result<()> {
     let r = match serde_json::from_reader::<_, Request>(input.take(64 * 1024)) {
-        Ok(req) => handle(&req),
+        Ok(mut req) => {
+            let (Request::App { path, .. } | Request::Bundle { path }) = &mut req;
+            match isolate(path) {
+                Ok(real) => {
+                    *path = real;
+                    handle(&req)
+                }
+                Err(_) => Response::Err(bad("import.error.helper")),
+            }
+        }
         Err(_) => Response::Err(bad("import.error.format")),
     };
     output.write_all(&serde_json::to_vec(&r)?)?;

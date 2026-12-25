@@ -1,0 +1,275 @@
+[menubar.state]
+active = "Actif"
+limited = "Limité"
+unverified = "Non vérifié"
+paused = "En pause"
+off = "Désactivé"
+
+[menubar.detail]
+active = "Gestion des éléments d’autres apps"
+limited = "Seules certaines fonctions sont disponibles sur ce système"
+unverified = "Pas encore vérifié sur cette version du système"
+
+[menubar.paused]
+user = "Tous les éléments sont affichés"
+failed = "Résultat inattendu : modifications annulées. Tous les éléments sont affichés"
+crash = "X s’est arrêté pendant la dernière application des modifications. Tous les éléments sont affichés"
+
+[menubar.off]
+disabled = "La gestion des éléments d’autres apps est désactivée"
+consent = "Lisez l’explication avant d’activer"
+read_failed = "Impossible de lire les éléments de la barre des menus"
+
+[menubar.error]
+button = "Ce type de clic n’est pas pris en charge"
+duration = "La durée doit être supérieure à zéro"
+gone = "Cet élément n’est plus dans la barre des menus"
+item_format = "Un élément s’écrit « app#item »"
+locked = "Cet élément est fixé par le système et ne peut pas être modifié"
+section = "Section inconnue"
+simple_mode = "Toujours masqués n’existe qu’en mode sections"
+
+[menubar.hud]
+applied = "Sections réappliquées"
+shown_all = "Tous les éléments sont affichés. Rien ne sera masqué avant une nouvelle application"
+clipped = "Certains éléments ne tiennent pas. Vous les trouverez dans la barre secondaire"
+divider = "Le séparateur a été remis. Pour le désactiver, utilisez les réglages"
+restore_failed = "Certains éléments n’ont pas pu être rétablis. Fermez puis rouvrez la session"
+verify_failed = "Les modifications de la barre des menus n’ont pas fonctionné comme prévu : annulées et suspendues"
+spacing = "L’espacement peut ne s’appliquer qu’à la prochaine ouverture de session"
+spacing_failed = "Impossible de modifier l’espacement"
+
+[menubar.action]
+bar = "Ouvrir la barre secondaire"
+resume = "Réappliquer"
+edit = "Modifier les sections"
+os_settings = "Ouvrir les réglages du système"
+
+[menubar.zone]
+shown = "Affichés"
+hidden = "Masqués"
+always-hidden = "Toujours masqués"
+
+[menubar.item]
+unknown = "Élément inconnu"
+
+[menubar.bar]
+empty = "Aucun élément masqué"
+
+[menubar.tile]
+hidden = "{count} masqués"
+
+[menubar.search]
+placeholder = "Rechercher des éléments"
+empty = "Aucun élément correspondant"
+hint = "↵ Clic   ⌘↵ Clic droit   ⌥↵ Option-clic"
+
+[menubar.preset]
+title = "Élément de la barre des menus : {app}"
+
+[menubar.undo]
+section = "Définir la section de l’élément"
+
+[menubar.editor]
+title = "Modifier les sections de la barre des menus"
+empty = "Aucun élément"
+shortcut = "Raccourci"
+locked = "Fixé par le système"
+unstable = "Cette app ne fournit pas d’identifiant : les éléments sont distingués par leur ordre. S’il change, les sections peuvent s’inverser"
+note_drag = "Faites glisser les éléments pour changer leur section et leur ordre"
+note_cmd_drag = "Déplacez les éléments de la barre des menus par ⌘-glisser"
+note_read_only = "Impossible de masquer ou déplacer des éléments sur ce système. Recherche, clic et raccourcis fonctionnent"
+
+[menubar.consent]
+decline = "Ne pas activer"
+private_api = "Cette méthode n’est pas prise en charge par Apple. Elle peut cesser de fonctionner après une mise à jour"
+other_manager = "Un autre gestionnaire de barre des menus est ouvert. Utiliser les deux peut masquer les éléments de l’un ou l’autre"
+
+[menubar.consent.manage]
+title = "Gérer les éléments d’autres apps dans la barre des menus ?"
+body = "X lit le nom et la position des éléments d’autres apps. Rien ne quitte votre appareil"
+os_first = "Pour retirer totalement un élément, le réglage du système est plus sûr"
+accept = "Activer"
+
+[menubar.consent.unverified]
+title = "Activer sur une version du système non vérifiée ?"
+body = "Cette version du système n’a pas été testée. Des éléments peuvent mal s’afficher ou disparaître. Dans ce cas, exécutez « Afficher tous les éléments »"
+accept = "Activer quand même"
+
+[menubar.template]
+battery-low = "Afficher seulement si la batterie est à {percent} % ou moins"
+app-running = "Afficher seulement quand une app est ouverte"
+external-display = "Tout afficher avec un écran externe"
+
+[menubar.own]
+icon_hidden = "L’icône X est masquée dans la barre des menus. Autorisez-la dans les réglages du système. Le panneau X reste accessible depuis la palette"
+
+[menubar.os]
+title = "Ce que le système fait déjà"
+macos = "Réglages Système > Barre des menus permet de désactiver les éléments par app, et macOS 27 regroupe ceux qui débordent sous le bouton «. X ajoute le choix des éléments à masquer, une barre secondaire et la recherche"
+windows = "Windows regroupe les icônes dans la fenêtre de dépassement. X ajoute le choix de ce qui est masqué"
+linux = "Votre environnement de bureau gère la zone de notification. Modifiez-la dans ses réglages"
+
+[menubar.pointer]
+title = "Clic à votre place"
+body = "Sur ce système, le pointeur se déplace brièvement (clic droit et ⌥-clic)"
+
+[menubar.data]
+heading = "Données lues par ce module (ne quittent jamais votre appareil)"
+
+[menubar.data.identity]
+what = "App, position et taille de l’élément"
+why = "Attribution des sections et vérification. Autorisation Accessibilité"
+kept = "Seulement l’identifiant de l’app, dans le fichier de configuration"
+
+[menubar.data.title]
+what = "Titres des éléments"
+why = "Recherche et affichage de l’éditeur. Autorisation Accessibilité"
+kept = "Mémoire"
+
+[menubar.data.image]
+what = "Images des éléments"
+why = "Images de la barre secondaire et de l’éditeur. Autorisation Enregistrement de l’écran"
+kept = "Mémoire"
+
+[menubar.data.pointer]
+what = "Mouvements du pointeur et clics sur la barre des menus"
+why = "Affichage des éléments masqués"
+kept = "Non conservé"
+
+[settings.preset]
+failed = "Impossible d’enregistrer le préréglage"
+bad_chord = "Ce raccourci est inutilisable"
+
+[settings.section.menubar]
+own = "Éléments X"
+reveal = "Éléments d’autres apps · Affichage"
+bar = "Éléments d’autres apps · Barre secondaire"
+appearance = "Apparence"
+"appearance.border" = "Apparence · Bordure"
+others = "Éléments d’autres apps"
+
+[settings.key.menubar]
+manage_others = "Gérer les éléments d’autres apps"
+mode = "Mode"
+new_item_section = "Nouveaux éléments"
+allow_unverified_os = "Utiliser sur les versions non vérifiées"
+pin_order = "Conserver l’ordre enregistré"
+
+[settings.key.menubar.own]
+collapsed = "Réduire les widgets"
+icon = "Icône X"
+order = "Ordre des widgets"
+
+[settings.key.menubar.reveal]
+on_click = "Afficher en cliquant sur une zone vide"
+on_hover = "Afficher au survol"
+hover_delay_ms = "Délai de survol (ms)"
+on_scroll = "Afficher au défilement"
+rehide_after = "Masquer à nouveau après"
+rehide_on_app_switch = "Masquer à nouveau en changeant d’app"
+always_hidden_modifier = "Touche pour afficher Toujours masqués"
+
+[settings.key.menubar.bar]
+use = "Utiliser la barre secondaire"
+show_images = "Afficher les images des éléments"
+
+[settings.key.menubar.appearance]
+enabled = "Personnaliser la barre des menus"
+tint = "Couleur"
+opacity = "Opacité"
+shape = "Forme"
+shadow = "Ombre"
+item_spacing = "Espacement des éléments"
+
+[settings.key.menubar.appearance.border]
+color = "Couleur de la bordure"
+width = "Épaisseur de la bordure"
+
+[settings.desc.menubar.bar]
+show_images = "Demande l’autorisation Enregistrement de l’écran à l’activation"
+
+[arg]
+value = "Valeur"
+name = "Nom"
+title = "Titre"
+args = "Arguments"
+chord = "Raccourci"
+item = "Élément"
+button = "Clic"
+query = "Recherche"
+
+[cmd."menubar.hidden.toggle"]
+title = "Afficher/masquer les éléments masqués"
+desc = "Affiche les éléments masqués ou les masque à nouveau"
+
+[cmd."menubar.hidden.show"]
+title = "Afficher les éléments masqués"
+desc = "Affiche les éléments masqués de la barre des menus"
+
+[cmd."menubar.hidden.hide"]
+title = "Masquer à nouveau les éléments"
+desc = "Masque à nouveau les éléments affichés"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "Afficher/masquer la section Toujours masqués"
+desc = "Affiche ou masque la section Toujours masqués"
+
+[cmd."menubar.bar.toggle"]
+title = "Ouvrir/fermer la barre secondaire"
+desc = "Montre sous la barre des menus les éléments masqués ou coupés"
+
+[cmd."menubar.items.search"]
+title = "Rechercher des éléments de la barre des menus"
+desc = "Trouve un élément par nom ou app et clique dessus"
+
+[cmd."menubar.item.activate"]
+title = "Cliquer sur un élément de la barre des menus"
+desc = "Clique à votre place sur un élément"
+
+[cmd."menubar.item.set-section"]
+title = "Définir la section d’un élément"
+desc = "Place un élément dans Affichés, Masqués ou Toujours masqués"
+
+[cmd."menubar.item.show"]
+title = "Afficher temporairement un élément"
+desc = "Affiche un élément sans changer sa section"
+
+[cmd."menubar.item.hide"]
+title = "Masquer temporairement un élément"
+desc = "Masque un élément sans changer sa section"
+
+[cmd."menubar.item.reset"]
+title = "Annuler l’affichage/masquage temporaire"
+desc = "Remet les éléments dans leur section attribuée"
+
+[cmd."menubar.items.show-all"]
+title = "Afficher tous les éléments (urgence)"
+desc = "Affiche tous les éléments et cesse de masquer"
+
+[cmd."menubar.items.apply"]
+title = "Réappliquer les sections"
+desc = "Reprend la gestion suspendue de la barre des menus"
+
+[cmd."menubar.layout.edit"]
+title = "Ouvrir l’éditeur de sections"
+desc = "Modifie les sections et raccourcis des éléments"
+
+[cmd."menubar.appearance.toggle"]
+title = "Activer/désactiver le style de la barre des menus"
+desc = "Active ou désactive la teinte et la forme de la barre des menus"
+
+[cmd."menubar.widgets.toggle"]
+title = "Réduire/déployer les widgets X"
+desc = "Réduit les widgets à la seule icône X, ou les déploie"
+
+[cmd."menubar.system.open-settings"]
+title = "Ouvrir les réglages de barre des menus du système"
+desc = "Ouvre les réglages du système pour la barre des menus ou la zone de notification"
+
+[cmd."settings.preset.bind"]
+title = "Attribuer un raccourci de préréglage"
+desc = "Utilisé par les modules pour créer des préréglages"
+
+[error.command]
+internal_only = "Cette commande est réservée à un usage interne"

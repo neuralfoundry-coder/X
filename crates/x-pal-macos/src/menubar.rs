@@ -63,7 +63,7 @@ fn need_ax<T>() -> Capability<T> {
     Capability::blocked(ACCESSIBILITY, Remedy::GrantPermission(Permission::Accessibility))
 }
 
-fn os_version() -> ([u32; 3], String) {
+pub(crate) fn os_version() -> ([u32; 3], String) {
     static V: OnceLock<([u32; 3], String)> = OnceLock::new();
     V.get_or_init(|| {
         let v = NSProcessInfo::processInfo().operatingSystemVersion();

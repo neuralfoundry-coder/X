@@ -12,10 +12,15 @@ serde.workspace = true
 thiserror.workspace = true
 arc-swap.workspace = true
 rtrb.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
-serde_json.workspace = true
+criterion = { version = "0.8", default-features = false }
 proptest.workspace = true
+
+[[bench]]
+name = "budget"
+harness = false
 
 [lints]
 workspace = true

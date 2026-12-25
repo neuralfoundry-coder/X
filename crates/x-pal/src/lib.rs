@@ -6,11 +6,14 @@
 //! - 가장 좁은 공통분모로 깎지 않는다.
 #![forbid(unsafe_code)]
 
+pub mod app_control;
 pub mod capability;
 pub mod capture;
 pub mod capture_mix;
 pub mod charge;
+pub mod compat;
 pub mod drag;
+pub mod editor;
 pub mod file_ops;
 pub mod geom;
 pub mod host;
@@ -22,6 +25,7 @@ pub mod notifications;
 pub mod peripherals;
 pub mod selection;
 pub mod services;
+pub mod touch;
 pub mod unsupported;
 
 pub use capability::*;

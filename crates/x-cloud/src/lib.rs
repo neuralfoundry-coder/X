@@ -2,6 +2,7 @@
 //! 없으면 모든 호출이 [`NetError::NotConfigured`]로 끝난다. 받은 것은 서명이나 암호로 확인한 뒤에만 쓴다.
 #![forbid(unsafe_code)]
 
+pub mod compat;
 pub mod http;
 pub mod license;
 #[cfg(feature = "mock-server")]
