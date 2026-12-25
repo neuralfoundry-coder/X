@@ -12,11 +12,13 @@
 pub mod calc;
 pub mod clipboard;
 pub mod config;
+pub mod expand;
 pub mod index;
 mod instance;
 pub mod matcher;
 pub mod palette;
 pub mod rates;
+pub mod snippets;
 pub mod usage;
 
 #[cfg(test)]
