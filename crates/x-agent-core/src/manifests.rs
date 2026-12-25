@@ -60,7 +60,12 @@ pub fn settings_manifest() -> ModuleManifest {
     let module = || {
         ArgSpec::new(
             "module",
-            ArgKind::Enum { values: crate::module_factories().iter().map(|f| f.manifest().id.to_string()).collect() },
+            ArgKind::Enum {
+                values: ["launcher", "window", "power", "input", "monitor", "menubar", "capture", "archive"]
+                    .iter()
+                    .map(|s| s.to_string())
+                    .collect(),
+            },
         )
         .required()
     };

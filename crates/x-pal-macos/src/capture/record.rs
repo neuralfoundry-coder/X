@@ -24,9 +24,9 @@ use parking_lot::Mutex;
 use x_pal::*;
 
 use super::image::{rasterize, rect, srgb, to_cg};
-use super::mix::{Mixer, Timeline, to_stereo};
 use super::sck::{Moved, Picks, sck_error, source, window_frame};
 use super::video::{Encoder, EncoderSpec, fit_size, ns_error, wait, with_bgra};
+use x_pal::capture_mix::{Mixer, Timeline, to_stereo};
 
 /// 물결이 퍼지는 시간과 키 표기가 남는 시간.
 const RIPPLE_S: f64 = 0.5;

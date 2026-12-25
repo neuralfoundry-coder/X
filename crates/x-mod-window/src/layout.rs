@@ -119,7 +119,7 @@ pub fn find_display<'a>(displays: &'a [Display], saved: &SavedDisplay) -> Option
 }
 
 /// 저장된 항목마다 맞는 창 번호 (FR-WIN-072). 창 하나는 한 항목에만 쓰인다.
-/// `windows`는 창 식별자 순서다.
+/// `windows`는 보이는 창 먼저, 그 안에서 식별자 순서다.
 pub fn match_windows(saved: &[SavedWindow], windows: &[WindowInfo]) -> Vec<Option<usize>> {
     let mut used = HashSet::new();
     let mut out = vec![None; saved.len()];
@@ -248,15 +248,17 @@ impl Inner {
         )))
     }
 
+    /// 저장할 때는 보이는 창만 세었으므로 보이는 창이 먼저다 (FR-WIN-072).
     async fn windows_by_id(&self) -> Result<Vec<WindowInfo>, CommandError> {
         let mut v = self
             .pal(|p| {
                 p.windows.capabilities().require()?;
-                p.windows.list()
+                let mut v = p.windows.list()?;
+                v.sort_by_cached_key(|w| (!p.windows.is_visible(w.id).unwrap_or(true), w.id));
+                Ok(v)
             })
             .await?;
         v.retain(|w| refusal(w).is_none());
-        v.sort_by_key(|w| w.id);
         Ok(v)
     }
 
@@ -312,6 +314,10 @@ impl Inner {
         let gaps = self.cfg.read().gaps;
         let mut moved: Vec<(WindowId, Rect, crate::WinMem)> = Vec::new();
         for (s, hit) in saved.iter().zip(match_windows(&saved, &windows)) {
+            // 취소하면 지금까지 옮긴 만큼으로 끝내 되돌릴 수 있게 한다.
+            if inv.context.progress.is_cancelled() {
+                break;
+            }
             if self.is_ignored(&s.app) {
                 skipped.push(Skipped { app: s.app.clone(), reason: "ignored" });
                 continue;

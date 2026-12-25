@@ -72,6 +72,7 @@ struct PanelView: View {
     let settings: () -> Void
     let pick: (MenuItemVm) -> Void
     let sheetIntent: (SheetVm, String, String) -> Void
+    let drop: ([String]) -> Void
 
     var body: some View {
         if let sheet = model.sheet {
@@ -151,6 +152,7 @@ struct PanelView: View {
                         .opacity(t.state == "unavailable" ? 0.6 : 1)
                     }
                     .buttonStyle(.plain)
+                    .modifier(FileDrop(enabled: t.id == "archive" && !model.editing, drop: drop))
                     .disabled(t.state == "unavailable" || model.editing)
                     .help(t.subtitle)
                     .accessibilityLabel("\(t.title) \(t.subtitle)")
@@ -226,7 +228,7 @@ final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             bridge?.invoke(a.command, argsJson: a.argsJson, origin: "panel")
         }, sheetIntent: { [weak bridge] vm, id, value in
             bridge?.sheet(vm, id: id, value: value)
-        }))
+        }, drop: { [weak bridge] paths in bridge.map { ArchiveController.drop(paths, bridge: $0) } }))
         super.init()
         popover.behavior = .transient
         popover.animates = false

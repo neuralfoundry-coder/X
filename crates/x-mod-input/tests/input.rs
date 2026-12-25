@@ -20,7 +20,7 @@ fn pad(dy: f32) -> RawEvent {
 }
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    InputModule.start(h.ctx("input", cfg)).await.expect("start")
+    h.start(cfg).await
 }
 
 async fn run(m: &Arc<dyn ModuleInstance>, inv: Invocation) -> x_core::Done {
@@ -203,6 +203,7 @@ async fn three_reinstalls_trip() {
     }
     assert!(wait_until(|| state(&h) == Some(json!("tripped"))).await);
     assert!(!h.env.input.installed());
+    assert!(h.env.input.bypassed(), "단축키와 창 드래그도 함께 멈춘다");
     assert_eq!(x_core::store::StateStore::get(h.store.as_ref(), "input", STATE_SAFETY), Some(json!("tripped")));
     assert!(wait_until(|| !h.sink.huds.lock().is_empty()).await);
     assert_eq!(h.sink.huds.lock()[0].action.as_ref().unwrap().command, "input.transform.resume");
@@ -213,9 +214,11 @@ async fn three_reinstalls_trip() {
     let m2 = start(&h2, cfg).await;
     assert_eq!(state(&h2), Some(json!("tripped")));
     assert!(!h2.env.input.installed());
+    assert!(h2.env.input.bypassed());
     run(&m2, Invocation::new("input.transform.resume", Origin::Palette)).await;
     assert_eq!(state(&h2), Some(json!("on")));
     assert!(h2.env.input.installed());
+    assert!(!h2.env.input.bypassed());
 }
 
 /// 두 번은 차단하지 않는다.
@@ -342,4 +345,101 @@ async fn fr_inp_045_restores_absent_pointer_value() {
     assert_eq!(h.fake.with(|w| w.pointer.speed), Some(0.8));
     run(&m, Invocation::new("input.transform.toggle", Origin::Palette)).await;
     assert_eq!(h.fake.with(|w| w.pointer), absent);
+}
+
+fn cmd(id: &str, args: &[(&str, ArgValue)]) -> Invocation {
+    args.iter().fold(Invocation::new(id, Origin::Palette), |i, (k, v)| i.with_arg(k, v.clone()))
+}
+
+fn s(v: &str) -> ArgValue {
+    ArgValue::Str(v.into())
+}
+
+/// §5: 커맨드로 바꾼 값은 설정 파일에 적힌다. 뒤에 설정 창에서 바꾸면 그 값이 이긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_040_commands_write_config_and_settings_win() {
+    let h = Harness::new();
+    let m = start(&h, "").await;
+    let speed = || h.fake.with(|w| w.pointer.speed);
+    let done = run(&m, cmd("input.pointer.set", &[("speed", ArgValue::Float(0.3))])).await;
+    assert_eq!(speed(), Some(0.3));
+    assert_eq!(h.invoker.config.lock()["default"]["pointer"]["speed"].as_float(), Some(0.3));
+    assert!(x_core::store::StateStore::get(h.store.as_ref(), "input", "overlay").is_none());
+    h.invoker.set("input.default.pointer.speed", "0.7").await;
+    assert_eq!(speed(), Some(0.7), "설정 창의 값이 옛 커맨드 값에 가려지면 안 된다");
+    (done.undo.unwrap().run)().await.unwrap();
+    assert_eq!(h.invoker.config.lock()["default"]["pointer"]["speed"].as_str(), Some("system"));
+    assert_eq!(speed(), Some(0.5));
+
+    // 적지 못하면 값도 그대로이고 이유를 알린다.
+    *h.invoker.reject.lock() = Some("input.default.pointer.acceleration");
+    let both = cmd("input.pointer.set", &[("speed", ArgValue::Float(0.9)), ("acceleration", ArgValue::Bool(false))]);
+    assert!(m.handle(both).await.is_err());
+    assert_eq!(speed(), Some(0.5));
+}
+
+/// 스킴을 가리킨 커맨드는 그 스킴만 고친다. 프로필이 덮어쓰는 `scheme_enabled`가 있으면 그것을 고친다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_010_scheme_commands_write_config() {
+    let h = Harness::new();
+    let cfg = r#"
+[[scheme]]
+name = "사무실 1.0"
+if = { device-class = "mouse" }
+scroll = { speed = 2.0 }
+[[scheme]]
+name = "other"
+if = { device-class = "trackpad" }
+"#;
+    let m = start(&h, cfg).await;
+    let scheme = |i: usize| h.invoker.config.lock()["scheme"][i].clone();
+    let name = ("name", s("사무실 1.0"));
+    let done = run(&m, cmd("input.scheme.toggle", std::slice::from_ref(&name))).await;
+    assert_eq!(scheme(0)["enabled"].as_bool(), Some(false));
+    assert_eq!(scheme(0)["scroll"]["speed"].as_float(), Some(2.0));
+    assert_eq!(scheme(1).get("enabled"), None);
+    assert_eq!(h.fake.inject(wheel(1.0), 1), Decision::Pass);
+    run(&m, cmd("input.smooth.toggle", &[("scheme", s("other")), ("on", ArgValue::Bool(true))])).await;
+    (done.undo.unwrap().run)().await.unwrap();
+    assert_eq!(scheme(0).get("enabled"), None);
+    assert_eq!(scheme(1)["scroll"]["smooth"].as_bool(), Some(true), "뒤에 한 변경은 되돌리지 않는다");
+    assert_eq!(h.fake.inject(wheel(1.0), 2), Decision::ReplaceScroll { dx: 0.0, dy: 2.0 });
+
+    h.invoker.set("input.scheme_enabled", "{ \"사무실 1.0\" = true }").await;
+    run(&m, cmd("input.scheme.toggle", &[name])).await;
+    assert_eq!(h.invoker.config.lock()["scheme_enabled"]["사무실 1.0"].as_bool(), Some(false));
+    assert_eq!(h.fake.inject(wheel(1.0), 3), Decision::Pass);
+}
+
+/// 내장 예외도 뺄 수 있고, 다른 내장 예외는 남는다. 되돌리면 내장 목록을 다시 쓴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_033_exceptions_are_written_to_config() {
+    let h = Harness::new();
+    let m = start(&h, "").await;
+    let list = || h.invoker.config.lock()["exceptions"].as_array().unwrap().clone();
+    run(&m, cmd("input.exception.toggle", &[("app", s("com.example.a"))])).await;
+    assert_eq!(list(), [toml::Value::from("com.example.a")]);
+    let done = run(&m, cmd("input.exception.toggle", &[("app", s("com.utmapp.UTM"))])).await;
+    assert!(!list().contains(&"com.utmapp.UTM".into()));
+    assert!(list().contains(&"com.vmware.fusion".into()) && list().contains(&"com.example.a".into()));
+    assert_eq!(h.invoker.config.lock()["builtin_exceptions"].as_bool(), Some(false));
+    (done.undo.unwrap().run)().await.unwrap();
+    assert_eq!(list(), [toml::Value::from("com.example.a")]);
+    assert_eq!(h.invoker.config.lock()["builtin_exceptions"].as_bool(), Some(true));
+}
+
+/// 예전 판이 상태 저장소에 둔 값은 설정 파일로 옮기고 지운다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_040_old_overlay_moves_to_config() {
+    let h = Harness::new();
+    let old = json!({ "default_pointer": { "speed": 0.3 }, "exceptions": { "com.example.a": true } });
+    x_core::store::StateStore::set(h.store.as_ref(), "input", "overlay", old);
+    let _m = start(&h, "").await;
+    assert_eq!(h.fake.with(|w| w.pointer.speed), Some(0.3));
+    let left = || x_core::store::StateStore::get(h.store.as_ref(), "input", "overlay");
+    assert!(wait_until(|| left().is_none()).await);
+    assert_eq!(h.invoker.config.lock()["default"]["pointer"]["speed"].as_float(), Some(0.3));
+    assert_eq!(h.invoker.config.lock()["exceptions"][0].as_str(), Some("com.example.a"));
+    h.invoker.set("input.default.pointer.speed", "0.7").await;
+    assert_eq!(h.fake.with(|w| w.pointer.speed), Some(0.7));
 }

@@ -1,7 +1,6 @@
 //! 화면 캡처와 녹화 (specs/08 §8.1). ScreenCaptureKit, Vision, AVFoundation만 쓴다.
 
 mod image;
-mod mix;
 mod record;
 mod sck;
 mod video;
@@ -72,10 +71,6 @@ impl ScreenCapture for MacCapture {
 
     fn fonts(&self) -> PalResult<Vec<String>> {
         Ok(image::fonts())
-    }
-
-    fn decode_image(&self, bytes: &[u8]) -> PalResult<PixelImage> {
-        image::decode(bytes)
     }
 
     fn media_capabilities(&self, kind: MediaKind) -> Capability {

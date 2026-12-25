@@ -86,23 +86,56 @@ impl HudRouter {
         targets.iter().flat_map(|(id, args, _)| of(id, args)).collect()
     }
 
+    /// 확인 문구에 적을 경로와 선택지. 목록이 길면 앞의 셋만 적고 몇 개가 더 있는지 밝힌다.
+    /// 놓을 자리(`dest`)처럼 하나짜리 경로는 긴 목록에 묻히지 않게 줄을 나눈다.
+    fn details(&self, inv: &Invocation) -> Vec<String> {
+        use x_core::{ArgKind, ArgValue};
+        const SHOWN: usize = 3;
+        let Some(d) = self.dispatcher.upgrade() else { return vec![] };
+        let targets = d.targets_with_args(&inv.command, &inv.args);
+        let reg = d.registry();
+        let mut out = Vec::new();
+        for (id, args, _) in &targets {
+            let Some(e) = reg.get(id) else { continue };
+            for a in e.spec.args.iter().filter(|a| !a.sensitive) {
+                let Some(v) = args.get(&a.name) else { continue };
+                let one = x_core::CommandSpec { args: vec![a.clone()], ..e.spec.clone() };
+                let paths = x_command::given_paths(&one, args);
+                if !paths.is_empty() {
+                    let mut t = paths.iter().take(SHOWN).cloned().collect::<Vec<_>>().join(", ");
+                    if paths.len() > SHOWN {
+                        let more = LocalizedText::new("command.confirm.more").arg("n", paths.len() - SHOWN);
+                        t = format!("{t} {}", self.localizer.render(&more));
+                    }
+                    out.push(self.localizer.render(&LocalizedText::new("command.confirm.paths").arg("paths", t)));
+                    continue;
+                }
+                // 덮어쓰기나 원본 지우기처럼 결과를 바꾸는 선택도 보인다.
+                let value = match (&a.kind, v) {
+                    (ArgKind::Bool, ArgValue::Bool(true)) => None,
+                    (ArgKind::Enum { .. }, ArgValue::Str(s)) => Some(s),
+                    _ => continue,
+                };
+                let label = self.localizer.render(&a.label);
+                out.push(value.map_or(label.clone(), |v| format!("{label}: {v}")));
+            }
+        }
+        out
+    }
+
     /// 확인하고 실행하는 HUD로 바꾼다. 안전한 커맨드이고 출처를 알면 "항상 허용"도 준다 (§4.5 표).
     /// `detail`은 커맨드가 스스로 적은 문구(무엇을 어떻게 바꾸는지)로, 누가 부르는지 뒤에 붙인다.
     fn ask(&self, vm: &mut HudVm, inv: &Invocation, detail: Option<String>, text: &str, kind: &str, source: &str) {
         let who = LocalizedText::new(text).arg("source", source).arg("command", self.title(inv));
-        let paths = self.paths(inv);
         let mut lines = vec![self.localizer.render(&who)];
         lines.extend(detail);
-        if !paths.is_empty() {
-            let t = LocalizedText::new("command.confirm.paths").arg("paths", paths.join(", "));
-            lines.push(self.localizer.render(&t));
-        }
+        lines.extend(self.details(inv));
         vm.text = lines.join("\n");
         vm.duration_ms = 10_000;
         let safe =
             self.dispatcher.upgrade().is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
         // 허용은 커맨드에 묶인다. 경로를 받는 호출은 다음에 어떤 경로가 올지 모르므로 권하지 않는다.
-        let always = (safe && source != UNKNOWN_SOURCE && paths.is_empty())
+        let always = (safe && source != UNKNOWN_SOURCE && self.paths(inv).is_empty())
             .then(|| self.again(inv, "command.trust.always", &[("__trust", format!("{kind}:{source}").into())]))
             .filter(|_| !ALWAYS_ASK.contains(&inv.command.as_str()));
         if inv.command.as_str() == READ_PRIVATE {
@@ -153,7 +186,16 @@ impl FeedbackSink for HudRouter {
                 self.shell.hud(vm);
                 return;
             }
-            self.show(&f);
+            let mut vm = self.vm(&f);
+            if undoable && inv.origin != Origin::Hud {
+                // 결과를 보는 버튼이 이미 있으면 되돌리기는 둘째 버튼이다 (FR-ARC-066).
+                vm.secondary = Some(ActionVm {
+                    label: self.localizer.text("command.history.undo_action"),
+                    command: "command.history.undo".into(),
+                    args_json: "{}".into(),
+                });
+            }
+            self.shell.hud(vm);
         }
     }
 
@@ -229,5 +271,53 @@ impl FeedbackSink for HudRouter {
             _ => {}
         }
         self.shell.hud(vm);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Weak;
+    use x_i18n::{Catalog, Lang};
+    use x_viewmodel::*;
+
+    #[derive(Default)]
+    struct Huds(parking_lot::Mutex<Vec<HudVm>>);
+
+    impl ShellSink for Huds {
+        fn palette(&self, _: PaletteVm) {}
+        fn hud(&self, vm: HudVm) {
+            self.0.lock().push(vm);
+        }
+        fn status_items(&self, _: StatusItemsVm) {}
+        fn panel(&self, _: PanelVm) {}
+        fn settings(&self, _: SettingsVm) {}
+        fn safe_mode(&self, _: SafeModeVm) {}
+        fn request(&self, _: ShellRequest) {}
+    }
+
+    #[test]
+    fn fr_arc_066_result_button_and_undo_are_both_offered() {
+        let shell = Arc::new(Huds::default());
+        let hud = HudRouter {
+            shell: shell.clone(),
+            localizer: Arc::new(Localizer::new(Catalog::builtin(), Lang::Ko)),
+            dispatcher: Weak::new(),
+            undo_key: Default::default(),
+        };
+        let inv = |o| Invocation::new("archive.extract.smart", o);
+        let plain = Feedback::success("icon.archive", "a");
+        let with = plain.clone().with_action("archive.hud.reveal", "archive.job.reveal");
+        hud.done(&inv(Origin::Panel), Some(&with), true);
+        hud.done(&inv(Origin::Panel), Some(&with), false);
+        hud.done(&inv(Origin::Panel), Some(&plain), true);
+        hud.done(&inv(Origin::Cli), Some(&with), true);
+        let v = shell.0.lock();
+        let cmds = |h: &HudVm| [&h.action, &h.secondary].map(|a| a.as_ref().map(|a| a.command.clone()));
+        let (reveal, undo) = (Some("archive.job.reveal".to_string()), Some("command.history.undo".to_string()));
+        assert_eq!(
+            v.iter().map(cmds).collect::<Vec<_>>(),
+            [[reveal.clone(), undo.clone()], [reveal, None], [undo, None]]
+        );
     }
 }

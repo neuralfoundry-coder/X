@@ -139,6 +139,8 @@ pub struct PaletteState {
     pub file_hits: Option<(u64, Vec<Hit>)>,
     /// 진행 중인 메모리 검색 (FR-LAU-021).
     pub scan: Option<Scan>,
+    /// 이어 돌리는 작업이 떠 있는 세대.
+    pub scanning: Option<u64>,
     /// 클립보드 전체 검색 결과 (세대, 결과).
     pub clips: Option<(u64, Vec<ClipMeta>)>,
     /// 제공자별 결과 (세대, 결과).
@@ -172,6 +174,7 @@ impl Default for PaletteState {
             failure: None,
             file_hits: None,
             scan: None,
+            scanning: None,
             clips: None,
             provider_hits: BTreeMap::new(),
             file_info: None,
@@ -263,9 +266,16 @@ pub enum Action {
     CopyRgb,
     CopyHsl,
     AssignShortcut,
+    Close,
+    Minimize,
+    /// 고른 창에 창 모듈의 배치 커맨드를 쓴다.
+    Snap(&'static str),
     /// 제공자가 정의한 보조 액션.
     Extra(usize),
 }
+
+/// 창 결과의 액션 패널에 내는 배치 커맨드 (§7.2).
+pub const WINDOW_SNAPS: [&str; 3] = ["window.snap.left-half", "window.snap.right-half", "window.snap.maximize"];
 
 impl Action {
     pub fn label_key(self) -> &'static str {
@@ -301,8 +311,10 @@ impl Action {
             Action::CopyRgb => "launcher.action.copy_rgb",
             Action::CopyHsl => "launcher.action.copy_hsl",
             Action::AssignShortcut => "launcher.action.assign_shortcut",
-            // 이름은 제공자가 준다.
-            Action::Extra(_) => "launcher.action.run",
+            Action::Close => "launcher.action.close",
+            Action::Minimize => "launcher.action.minimize",
+            // 이름은 제공자나 커맨드가 준다.
+            Action::Extra(_) | Action::Snap(_) => "launcher.action.run",
         }
     }
 
@@ -332,7 +344,7 @@ pub fn actions_for(hit: &Hit, paste_default: bool, clip: ClipState) -> Vec<Actio
         Target::File { .. } => {
             vec![Action::Open, Action::OpenWith, Action::Reveal, Action::CopyPath, Action::Universal]
         }
-        Target::Window { .. } => vec![Action::Focus],
+        Target::Window { .. } => vec![Action::Focus, Action::Close, Action::Minimize],
         Target::Clip { .. } => {
             let mut v = if paste_default {
                 vec![Action::Paste, Action::PastePlain, Action::Copy]
@@ -399,14 +411,22 @@ impl Apply {
 /// 창 안 단축키 표시 (FR-LAU-060).
 pub fn action_shortcut(os: OsKind, index: usize, action: Action) -> String {
     let m = if os == OsKind::Macos { "⌘" } else { "Ctrl+" };
-    match (index, action) {
+    match (index, action_key(action)) {
         (0, _) => "↵".into(),
         (1, _) => format!("{m}↵"),
-        (_, Action::CopyId | Action::CopyPath | Action::CopyUrl | Action::CopyWithExpr) => format!("{m}⇧C"),
-        (_, Action::Delete) => format!("{m}⌫"),
-        (_, Action::Pin | Action::Unpin) => format!("{m}⇧P"),
-        (_, Action::Reveal) => format!("{m}⇧F"),
+        (_, Some(k)) => format!("{m}{k}"),
         _ => String::new(),
+    }
+}
+
+/// `⌘`(`Ctrl`)와 함께 누르는 액션의 키. 셸이 [`x_viewmodel::PaletteIntent::Shortcut`]으로 그대로 보낸다.
+pub fn action_key(action: Action) -> Option<&'static str> {
+    match action {
+        Action::CopyId | Action::CopyPath | Action::CopyUrl | Action::CopyWithExpr => Some("⇧C"),
+        Action::Delete => Some("⌫"),
+        Action::Pin | Action::Unpin => Some("⇧P"),
+        Action::Reveal => Some("⇧F"),
+        _ => None,
     }
 }
 

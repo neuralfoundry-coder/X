@@ -35,6 +35,8 @@ pub use peripherals::PeripheralWorld;
 
 pub use capture::{CaptureWorld, pattern as screen_pattern};
 
+pub use file_ops::FakeFileOps;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
@@ -137,6 +139,7 @@ pub struct World {
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
     pub host: host::HostWorld,
+    pub file_ops: FakeFileOps,
     pub capture: capture::CaptureWorld,
     /// GPU·온도·팬·전력. `None`이면 지원하지 않는 기기다.
     pub sensors: FakeSensors,
@@ -484,6 +487,16 @@ impl Windows for Fake {
         self.check("windows")?;
         self.log(Call::Focus(id));
         self.focus_window(Some(id));
+        Ok(())
+    }
+    fn close(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.close_window(id);
+        Ok(())
+    }
+    fn minimize(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.world.lock().window_extra.hidden.insert(id);
         Ok(())
     }
     fn watch(&self, listener: Listener<WindowEvent>) {

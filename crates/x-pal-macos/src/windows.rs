@@ -30,6 +30,37 @@ use crate::ws;
 const AX_ERR_INVALID_ELEMENT: i32 = -25202;
 const AX_ERR_CANNOT_COMPLETE: i32 = -25204;
 
+/// 목록을 만들 때 앱 하나를 기다리는 시간(초). 창 모듈의 요청당 시한 500 ms보다 짧아야 한다.
+const LIST_TIMEOUT_S: f32 = 0.2;
+/// 창 하나에 묻거나 쓰는 시간(초).
+const WINDOW_TIMEOUT_S: f32 = 0.5;
+
+/// 항목마다 스레드 하나로 동시에 묻고 순서대로 모은다.
+fn ask_each<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> Vec<R> + Sync) -> Vec<Vec<R>> {
+    std::thread::scope(|s| {
+        let f = &f;
+        let all: Vec<_> = items.iter().map(|i| s.spawn(move || f(i))).collect();
+        all.into_iter().map(|h| h.join().unwrap_or_default()).collect()
+    })
+}
+
+/// 실행됐다고 알려졌지만 아직 붙지 못한 앱. 그사이 온 활성화 알림이 먼저 붙어도
+/// 이미 열린 창을 새 창으로 알린다 (FR-WIN-065).
+#[derive(Default)]
+struct Launched(HashSet<i32>);
+
+impl Launched {
+    fn note(&mut self, pid: i32, launched: bool) {
+        if launched {
+            self.0.insert(pid);
+        }
+    }
+    /// 붙었거나 포기했다. 새로 뜬 앱이었으면 참.
+    fn take(&mut self, pid: i32) -> bool {
+        self.0.remove(&pid)
+    }
+}
+
 /// 소유한(+1) AXUIElement.
 pub struct AxElem(AXUIElementRef);
 
@@ -340,17 +371,28 @@ impl Windows for MacWindows {
 
     fn list(&self) -> PalResult<Vec<WindowInfo>> {
         require_trusted()?;
-        let mut out = Vec::new();
-        let mut seen = Vec::new();
-        for app in ws::running_apps().into_iter().filter(|a| a.regular) {
-            let Some(ax) = AxElem::app(app.pid) else { continue };
+        let apps: Vec<_> = ws::running_apps().into_iter().filter(|a| a.regular).collect();
+        // 앱마다 따로 묻는다. 응답 없는 앱이 있어도 그 앱의 창만 빠진다.
+        let found = ask_each(&apps, |app| {
+            let Some(ax) = AxElem::app(app.pid) else { return Vec::new() };
+            ax.set_timeout(LIST_TIMEOUT_S);
+            let mut v = Vec::new();
             for w in ax.elements("AXWindows") {
+                w.set_timeout(LIST_TIMEOUT_S);
                 let id = self.register(app.pid, &w);
-                seen.push(id.0);
-                if let Ok(info) = self.info(id, &w, app.pid, app.bundle_id.clone()) {
-                    out.push(info);
+                v.push((id.0, self.info(id, &w, app.pid, app.bundle_id.clone())));
+                w.set_timeout(WINDOW_TIMEOUT_S);
+                if matches!(v.last(), Some((_, Err(PalError::Timeout)))) {
+                    break;
                 }
             }
+            v
+        });
+        let mut out = Vec::new();
+        let mut seen = Vec::new();
+        for (id, info) in found.into_iter().flatten() {
+            seen.push(id);
+            out.extend(info.ok());
         }
         // 닫힌 창의 요소를 정리한다.
         self.reg.map.lock().retain(|k, _| seen.contains(k));
@@ -364,6 +406,11 @@ impl Windows for MacWindows {
     fn set_frame_ordered(&self, id: WindowId, frame: Rect, order: FrameOrder) -> PalResult<()> {
         require_trusted()?;
         let el = self.lookup(id)?;
+        // 응답 없는 앱에 보낸 쓰기는 앱이 깨어난 뒤에 적용된다. 실패로 알린 창이 뒤늦게 움직이지 않게 먼저 묻는다.
+        el.set_timeout(LIST_TIMEOUT_S);
+        let alive = el.attr("AXPosition").map_err(map_ax);
+        el.set_timeout(WINDOW_TIMEOUT_S);
+        alive?;
         if !el.settable("AXPosition") && !el.settable("AXSize") {
             return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.windows.not_movable") });
         }
@@ -464,6 +511,17 @@ impl Windows for MacWindows {
         let pid = el.pid().unwrap_or((id.0 >> 32) as i32);
         ws::activate_pid(pid);
         Ok(())
+    }
+
+    fn close(&self, id: WindowId) -> PalResult<()> {
+        require_trusted()?;
+        let button = self.lookup(id)?.element("AXCloseButton").ok_or(PalError::NotFound)?;
+        button.perform("AXPress").map_err(map_ax)
+    }
+
+    fn minimize(&self, id: WindowId) -> PalResult<()> {
+        require_trusted()?;
+        self.lookup(id)?.set_cf("AXMinimized", &CFBoolean::true_value().as_CFType()).map_err(map_ax)
     }
 
     /// 접근성 권한이 없어도 알 수 있다.
@@ -625,6 +683,7 @@ impl Observer {
         let me = std::process::id() as i32;
         let mut apps: HashMap<i32, ObserverRef> = HashMap::new();
         let mut retrying: HashSet<i32> = HashSet::new();
+        let mut fresh = Launched::default();
         while let Ok(t) = rx.recv() {
             match t {
                 Task::Attach { pid, .. } if pid == me || apps.contains_key(&pid) => {}
@@ -632,12 +691,14 @@ impl Observer {
                     if tries > 0 {
                         retrying.remove(&pid);
                     }
+                    fresh.note(pid, launched);
                     if !trusted() {
+                        fresh.take(pid);
                         continue;
                     }
                     if let Some(obs) = self.attach(rl, pid) {
                         apps.insert(pid, obs);
-                        self.adopt(pid, launched, &apps);
+                        self.adopt(pid, fresh.take(pid), &apps);
                     } else if tries < 5 && retrying.insert(pid) {
                         // 막 뜬 앱은 접근성 서버가 준비되기 전일 수 있다. 몇 번만 다시 시도한다.
                         let o = self.clone();
@@ -645,10 +706,13 @@ impl Observer {
                             std::thread::sleep(std::time::Duration::from_millis(300 << tries));
                             o.task(Task::Attach { pid, launched, tries: tries + 1 });
                         });
+                    } else if !retrying.contains(&pid) {
+                        fresh.take(pid);
                     }
                 }
                 Task::Detach(pid) => {
                     apps.remove(&pid);
+                    fresh.take(pid);
                     let gone: Vec<WindowId> = {
                         let mut open = self.open.lock();
                         let gone =
@@ -815,6 +879,32 @@ mod tests {
             assert!(matches!(cap, Capability::Blocked { .. }));
             assert!(w.focused().is_err());
         }
+    }
+
+    #[test]
+    fn fr_win_065_launch_survives_an_earlier_activation() {
+        let mut l = Launched::default();
+        l.note(7, true);
+        // 다시 붙기를 기다리는 사이에 활성화 알림이 왔다.
+        l.note(7, false);
+        assert!(l.take(7), "새 창으로 알린다");
+        l.note(8, false);
+        assert!(!l.take(7) && !l.take(8));
+    }
+
+    /// 한 앱이 늦어도 다른 앱의 답을 잃지 않고, 늦는 앱이 여럿이어도 시간이 더해지지 않는다.
+    #[test]
+    fn fr_win_071_slow_apps_do_not_add_up() {
+        let t = std::time::Instant::now();
+        let r = ask_each(&[1, 2, 3, 4, 5], |i| {
+            if *i > 1 {
+                std::thread::sleep(std::time::Duration::from_millis(200));
+                return Vec::new();
+            }
+            vec![*i]
+        });
+        assert_eq!(r.concat(), [1]);
+        assert!(t.elapsed() < std::time::Duration::from_millis(700));
     }
 
     /// 읽기만 한다: 창 서버 목록과 OS 타일링 설정.

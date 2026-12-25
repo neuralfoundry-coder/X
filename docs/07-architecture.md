@@ -106,6 +106,7 @@ crates/
   x-pal/             PAL 트레이트 정의 (OS 의존 코드 없음)
   x-pal-fake/        가짜 PAL: 테스트와 OS 없는 개발용 (15-qa-strategy §2.3)
   x-pal-macos/       macOS 구현
+  x-pal-image/       이미지 해독 (macOS ImageIO). x-worker만 링크한다
   x-pal-windows/     Windows 구현
   x-pal-linux/       Linux 구현 (X11, Wayland 컴포지터별 백엔드)
   x-mod-launcher/    기능 모듈 (각각 독립 크레이트)
@@ -119,6 +120,7 @@ crates/
   x-hangul/          한글 처리: 초성 추출, 한/영 자판 변환, 자모 정규화 (런처와 압축이 공유)
   x-viewmodel/       셸에 넘기는 뷰 모델 타입 (모든 셸 공통)
   x-ffi/             UniFFI 바인딩 정의 (Swift, C#)
+  x-ffi-preview/     Quick Look 확장이 링크하는 압축 목록 읽기 (C ABI)
   x-license/         Pro 라이선스 검증
   x-telemetry/       선택적 익명 통계, 크래시 리포트
 bins/

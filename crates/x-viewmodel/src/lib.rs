@@ -6,6 +6,7 @@
 //! - 색과 간격은 디자인 토큰 이름으로만 가리킨다.
 #![forbid(unsafe_code)]
 
+pub mod archive;
 pub mod capture;
 pub mod capture_select;
 mod context;
@@ -194,6 +195,10 @@ pub enum PaletteIntent {
     },
     /// Tab: 인자 입력으로 들어가거나 제목으로 완성한다 (FR-LAU-005).
     Complete,
+    /// ⌘(Ctrl)과 함께 누른 액션 키 (FR-LAU-060). 표시한 그대로다: `⇧C`, `⌫`.
+    Shortcut {
+        key: String,
+    },
     /// ⌘K
     ToggleActions,
     Back,

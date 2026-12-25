@@ -111,7 +111,7 @@ FR-CMD-023의 `B`: 다른 앱의 등록 단축키를 조회하는 공식 API가 
 | `confirm` | 매번 확인 | 규칙별 사전 승인 | 커맨드별 사전 허용이 있어야 실행, 없으면 거부 | 매번 확인 | 처음 쓸 때 확인 |
 | `privileged` | 헬퍼가 설치·승인돼 있으면 바로 실행. 없으면 설치 안내 | 규칙별 사전 승인 | 커맨드별 사전 허용이 있어야 실행 | 매번 확인. "항상 허용" 없음 | 호출 불가 |
 
-- 신뢰하지 않은 출처(URL, `xctl` 외의 클라이언트)가 X의 자료를 쓸 **경로**를 주면 위험도와 상관없이 매번 확인한다. 확인 문구에 그 경로를 보이고 "항상 허용"은 제공하지 않는다.
+- 신뢰하지 않은 출처(URL, `xctl` 외의 클라이언트)가 파일 **경로** 인자를 주면(내보내기뿐 아니라 압축·해제처럼 읽는 것도) 위험도와 상관없이 매번 확인한다. 확인 문구에 그 경로와 덮어쓰기·원본 지우기 같은 선택을 보이고 "항상 허용"은 제공하지 않는다. 경로가 많으면 앞의 셋과 나머지 개수를 적고, 놓을 자리는 따로 적는다.
 - 되돌리기(`command.history.undo`)와 반복(`command.history.repeat`)도 같은 검사를 거친다. 반복은 이전 실행에서 커맨드와 인자만 가져오고, 호출자는 지금 부른 쪽이다.
 - `privileged`가 사용자 표면에서 바로 실행되는 이유: 값의 범위는 헬퍼가 스스로 검증하고, 사용자는 헬퍼 설치 때 이미 승인했다. X 패널의 충전 상한 조절이 매번 묻지 않는 근거다.
 - 규칙의 사전 승인과 CLI의 사전 허용은 기기별이다. 동기화나 가져오기로 넘어오지 않는다([../09-data-config.md](../09-data-config.md) §7.2).
@@ -257,7 +257,7 @@ pub struct CommandSpec {
     pub risk: Risk,                    // Safe | Confirm | Privileged
     pub tier: Tier,                    // Free | Pro
     pub undo: UndoSupport,             // None | Supported | OwnerScoped (이 호출이 만든 변경만 되돌림. 상태 규칙의 이탈에 쓴다)
-    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious
+    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious | Parallel(모듈이 스스로 줄을 세운다)
     pub availability: Availability,    // OS별 지원 등급과 조건
     pub permissions: Vec<Permission>,  // 실행에 필요한 OS 권한
     pub uses_os_grants: bool,          // X의 OS 권한을 쓰는가 (FR-CMD-045)

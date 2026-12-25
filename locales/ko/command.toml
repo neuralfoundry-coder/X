@@ -13,6 +13,7 @@ cancel = "취소"
 finished = "이미 끝난 실행입니다"
 [command.confirm]
 paths = "파일: {paths}"
+more = "외 {n}개"
 client = "{source} 프로그램이 ‘{command}’을(를) 실행하려 합니다"
 [command.trust.kind]
 client = "프로그램: {source}"

@@ -13,6 +13,7 @@ cancel = "Cancel"
 finished = "That command has already finished"
 [command.confirm]
 paths = "File: {paths}"
+more = "and {n} more"
 client = "The program {source} wants to run “{command}”"
 [command.trust.kind]
 client = "Program: {source}"

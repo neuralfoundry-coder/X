@@ -11,7 +11,7 @@ use x_cloud::mock::{GOOD_KEY, MockServer};
 use x_control::ControlClient;
 use x_core::signal::{MODULE_SIGNALS, SignalType};
 use x_core::store::Ledger;
-use x_core::{CommandError, Origin};
+use x_core::{ArgKind, CommandError, Origin, Tier};
 use x_pal::{Capability, ProcessIdentity, Remedy};
 use x_pal_fake::{Fake, Profile};
 use x_viewmodel::*;
@@ -755,5 +755,52 @@ async fn fr_cmd_020_recording_holds_global_shortcuts() {
     record(true).await;
     record(false).await;
     assert!(paused(), "사용자가 멈춘 것은 풀지 않는다");
+    r.a.shutdown();
+}
+
+/// 경로를 받는 커맨드는 모듈이 무엇이든 밖에서 부르면 매번 묻는다. 허용해 둔 적이 있어도 같다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_cmd_042_every_path_command_asks_outside_callers() {
+    let r = api_rig("a-paths", "[archive]\nenabled = true\n", false).await;
+    settle().await;
+    let is_path =
+        |k: &ArgKind| matches!(k, ArgKind::Path) || matches!(k, ArgKind::List { item } if **item == ArgKind::Path);
+    let specs: Vec<_> = {
+        let reg = r.a.dispatcher().registry();
+        let hidden = reg.get(&"archive.browse.list".into()).map(|e| e.spec.clone());
+        reg.visible(x_pal::OsKind::Macos).map(|e| e.spec.clone()).chain(hidden).collect()
+    };
+    let mut seen = Vec::new();
+    for s in specs.iter().filter(|s| s.tier == Tier::Free && r.a.dispatcher().availability(&s.id).is_ok()) {
+        let paths: Vec<_> = s.args.iter().filter(|a| is_path(&a.kind)).collect();
+        if paths.is_empty() {
+            continue;
+        }
+        let id = s.id.as_str();
+        r.a.db().trust_add("url", "web", id).unwrap();
+        r.a.db().trust_add("client", OTHER, id).unwrap();
+        let args: serde_json::Map<_, _> = paths
+            .iter()
+            .map(|a| (a.name.clone(), if a.kind == ArgKind::Path { json!("/tmp/x-a") } else { json!(["/tmp/x-a"]) }))
+            .collect();
+        let e = r.run(id, Value::Object(args.clone()), Origin::Url("web".into())).await;
+        assert!(matches!(e, Err(CommandError::NeedsConfirmation)), "{id}: {e:?}");
+        assert!(r.rec.hud().text.contains("/tmp/x-a") && r.rec.hud().secondary.is_none(), "{id}: {}", r.rec.hud().text);
+        let e = call(&r, "command.run", json!({ "id": id, "args": args })).await.unwrap_err();
+        assert!(e.contains("needs_confirmation"), "{id}: {e}");
+        seen.push(id.to_string());
+    }
+    for want in ["archive.extract.to", "archive.create.custom", "archive.browse.list", "settings.bundle.export"] {
+        assert!(seen.iter().any(|s| s == want), "{want}: {seen:?}");
+    }
+    // 긴 목록 뒤에 놓을 자리와 덮어쓰기를 숨길 수 없다.
+    let many: Vec<_> = (0..40).map(|n| format!("/tmp/x-{n}.zip")).collect();
+    let args = json!({ "path": many, "dest": "/tmp/target", "conflict": "overwrite", "delete_source": true, "password": "hunter2" });
+    let _ = r.run("archive.extract.to", args, Origin::Url("web".into())).await;
+    let t = r.rec.hud().text;
+    for want in ["/tmp/x-0.zip", "37", "/tmp/target", "overwrite", "휴지통"] {
+        assert!(t.contains(want), "{want}: {t}");
+    }
+    assert!(t.lines().count() < 9 && !t.contains("hunter2"), "{t}");
     r.a.shutdown();
 }

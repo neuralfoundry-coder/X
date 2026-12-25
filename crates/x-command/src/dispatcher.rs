@@ -440,6 +440,10 @@ impl Dispatcher {
             self.manager.env().bus.set("command.last.id", serde_json::Value::String(inv.command.to_string()));
             // 규칙이 뒤에서 실행한 것은 사용자가 "다시" 하려는 것이 아니다 (FR-CMD-036).
             if !matches!(inv.origin, Origin::Rule(_) | Origin::Internal) {
+                // 암호 같은 민감한 인자를 메모리에 남기지 않는다 (FR-ARC-058). 다시 실행하면 새로 묻는다.
+                if let Some(e) = self.registry.read_recursive().get(&inv.command) {
+                    x_core::args::strip_sensitive(&e.spec.args, &mut inv.args);
+                }
                 *self.last.lock() = Some(inv);
             }
         }
@@ -589,6 +593,7 @@ impl Dispatcher {
                 let _g = q.lock().await;
                 exec.await
             }
+            Concurrency::Parallel => exec.await,
             Concurrency::CancelPrevious => {
                 let handle = tokio::spawn(exec);
                 // 취소로 이 실행을 버릴 때 떼어 낸 태스크도 멈춘다.

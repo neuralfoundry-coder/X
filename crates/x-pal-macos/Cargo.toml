@@ -29,11 +29,11 @@ objc2-core-media = "0.3"
 objc2-core-video = "0.3"
 objc2-core-graphics = "0.3"
 objc2-core-audio-types = "0.3"
-objc2-image-io = "0.3"
 objc2-core-foundation = "0.3"
 dispatch2 = "0.3"
 
 [dev-dependencies]
+x-pal-image.workspace = true
 rtrb.workspace = true
 
 [lints]
