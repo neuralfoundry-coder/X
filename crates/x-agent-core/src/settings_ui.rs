@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use parking_lot::Mutex;
 use x_config::{Source, Target};
-use x_core::CommandId;
+use x_core::{CommandId, Invocation, Origin, ProviderHit};
 use x_i18n::LocalizedText;
 use x_pal::{Permission, PermissionState};
 use x_viewmodel::*;
@@ -83,6 +83,8 @@ struct St {
     visible: bool,
     page: String,
     search: String,
+    /// 보여 줄 설정 키.
+    focus: Option<String>,
 }
 
 fn flatten(prefix: &str, v: &toml::Value, out: &mut Vec<(String, toml::Value)>) {
@@ -104,7 +106,13 @@ impl SettingsUi {
             let mut s = self.st.lock();
             s.visible = true;
             if let Some(p) = path.filter(|p| !p.is_empty()) {
-                s.page = p.split(['/', '.']).next().unwrap_or("general").to_string();
+                s.page = match p.split(['/', '.']).next().unwrap_or("general") {
+                    // 이 두 구획의 설정은 "일반" 화면에 있다.
+                    "settings" | "command" if p.contains('.') => "general".into(),
+                    other => other.to_string(),
+                };
+                s.focus = p.contains('.').then(|| p.to_string());
+                s.search.clear();
             }
             if s.page.is_empty() {
                 s.page = "general".into();
@@ -125,6 +133,7 @@ impl SettingsUi {
             SettingsIntent::Navigate { page } => {
                 let mut s = self.st.lock();
                 s.page = page.split('.').next().unwrap_or(&page).to_string();
+                s.focus = None;
                 s.search.clear();
             }
             SettingsIntent::Search { text } => self.st.lock().search = text,
@@ -559,9 +568,9 @@ impl SettingsUi {
     }
 
     fn push(&self, a: &Arc<Agent>) {
-        let (visible, page, search) = {
+        let (visible, page, search, focus) = {
             let s = self.st.lock();
-            (s.visible, s.page.clone(), s.search.clone())
+            (s.visible, s.page.clone(), s.search.clone(), s.focus.clone())
         };
         let nav = NAV
             .iter()
@@ -579,7 +588,7 @@ impl SettingsUi {
             other => Self::module_page(a, other),
         };
         let search_results = if search.trim().is_empty() { vec![] } else { self.search(a, &search) };
-        a.shell.settings(SettingsVm { visible, nav, page: page_vm, search, search_results });
+        a.shell.settings(SettingsVm { visible, nav, page: page_vm, search, search_results, focus });
     }
 
     /// 설정 검색 (FR-SET-051): 런처와 같은 한글 규칙.
@@ -617,6 +626,31 @@ impl SettingsUi {
         }
         out
     }
+}
+
+/// 팔레트의 설정 항목 검색 (FR-LAU-049). 순위는 런처가 매기므로 이름과 키를 모든 언어로 넘긴다.
+pub(crate) fn provider_hits(a: &Arc<Agent>, _query: &str) -> Vec<ProviderHit> {
+    let mut leaves = Vec::new();
+    flatten("", &toml::Value::Table(a.config.effective_all()), &mut leaves);
+    leaves
+        .into_iter()
+        .filter(|(k, _)| k.contains('.'))
+        .map(|(key, _)| {
+            let named = LocalizedText::new(format!("settings.key.{key}"));
+            let mut keywords = a.localizer.all_langs(&named);
+            keywords.extend([key.clone(), key.replace(['.', '_'], " ")]);
+            ProviderHit {
+                id: key.clone(),
+                title: SettingsUi::label(a, &key),
+                subtitle: key.clone(),
+                icon: "icon.settings".into(),
+                keywords,
+                command: Invocation::new("settings.window.open", Origin::Palette)
+                    .with_arg("path", x_core::ArgValue::Str(key)),
+                actions: Vec::new(),
+            }
+        })
+        .collect()
 }
 
 fn cap_vm(a: &Agent, cap: x_pal::Capability, _perm: Permission) -> AvailabilityVm {

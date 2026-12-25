@@ -306,7 +306,9 @@ impl Inner {
             HookMsg::Hotkey { .. }
             | HookMsg::HotkeyReleased { .. }
             | HookMsg::SequenceStart { .. }
-            | HookMsg::Drag(_) => {}
+            | HookMsg::Drag(_)
+            | HookMsg::Key { .. }
+            | HookMsg::KeyReset => {}
         }
     }
 

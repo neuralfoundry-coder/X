@@ -24,6 +24,9 @@ mod hid_source;
 mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
+#[cfg(target_os = "macos")]
+mod launcher;
+#[cfg(target_os = "macos")]
 mod menubar;
 #[cfg(target_os = "macos")]
 mod notifications;
@@ -79,7 +82,7 @@ pub fn platform() -> x_pal::Platform {
         charge: Arc::new(charge::MacCharge::default()),
         network: Arc::new(context::MacNetwork),
         peripherals: Arc::new(context::MacPeripherals),
-        selection: Arc::new(x_pal::unsupported::Unsupported),
+        selection: Arc::new(launcher::MacSelection),
         file_ops: Arc::new(x_pal::unsupported::Unsupported),
     }
 }

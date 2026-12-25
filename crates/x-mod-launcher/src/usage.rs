@@ -27,6 +27,8 @@ pub struct Usage {
     pub learned: BTreeMap<String, Learned>,
     /// 검색에서 숨긴 결과.
     pub hidden: BTreeSet<String>,
+    /// 색인에서 사라진 대상 → 처음 알아챈 시각. 30일이 지나면 기록을 지운다 (§8.7).
+    pub missing: BTreeMap<String, i64>,
 }
 
 /// 학습 키: 정규화 후 64자.
@@ -115,6 +117,32 @@ impl Usage {
         self.learned.retain(|_, l| l.result != result);
     }
 
+    /// 사라진 대상의 기록을 정리한다. `exists`는 색인에 있는지, 판단할 수 없으면 `None`을 준다.
+    pub fn sweep(&mut self, now: i64, exists: impl Fn(&str) -> Option<bool>) -> bool {
+        const KEEP: i64 = 30 * 86_400;
+        let before = (self.missing.clone(), self.hidden.len());
+        let ids: BTreeSet<String> =
+            self.frecency.keys().chain(self.learned.values().map(|l| &l.result)).chain(&self.hidden).cloned().collect();
+        self.missing.retain(|id, _| ids.contains(id));
+        for id in ids {
+            match exists(&id) {
+                Some(true) => {
+                    self.missing.remove(&id);
+                }
+                Some(false) => {
+                    let since = *self.missing.entry(id.clone()).or_insert(now);
+                    if now - since >= KEEP {
+                        self.forget(&id);
+                        self.hidden.remove(&id);
+                        self.missing.remove(&id);
+                    }
+                }
+                None => {}
+            }
+        }
+        before != (self.missing.clone(), self.hidden.len())
+    }
+
     pub fn clear(&mut self) {
         self.frecency.clear();
         self.learned.clear();
@@ -144,6 +172,26 @@ mod tests {
             u.record("a", "y", now);
         }
         assert_eq!(u.frecency("y", now, 14.0), 1.0);
+    }
+
+    #[test]
+    fn records_of_missing_targets_expire_fr_lau_027() {
+        const DAY: i64 = 86_400;
+        let mut u = Usage::default();
+        u.record("a", "app:gone", 0);
+        u.record("b", "app:here", 0);
+        u.record("c", "file:/x", 0);
+        let exists = |id: &str| id.starts_with("app:").then(|| id == "app:here");
+        assert!(u.sweep(DAY, exists));
+        assert!(!u.sweep(30 * DAY, exists), "30일이 되기 전에는 그대로다");
+        assert!(u.frecency.contains_key("app:gone"));
+        // 다시 설치하면 처음부터 센다.
+        let mut back = u.clone();
+        back.sweep(20 * DAY, |_| Some(true));
+        assert!(back.missing.is_empty());
+        assert!(u.sweep(31 * DAY, exists));
+        assert_eq!(u.frecency.keys().collect::<Vec<_>>(), ["app:here", "file:/x"]);
+        assert!(!u.learned.contains_key("a"));
     }
 
     #[test]

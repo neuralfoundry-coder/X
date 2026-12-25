@@ -629,7 +629,7 @@ unsafe extern "C" fn run_boxed(ctx: *mut c_void) {
 }
 
 /// 메인 스레드에서 실행한다. 셸이 메인 런루프를 돌린다.
-fn on_main(f: Box<dyn FnOnce() + Send>) {
+pub(crate) fn on_main(f: Box<dyn FnOnce() + Send>) {
     let ctx = Box::into_raw(Box::new(f)) as *mut c_void;
     // SAFETY: 메인 큐는 항상 있고 ctx의 소유권은 run_boxed로 넘어간다.
     unsafe { dispatch_async_f(&raw const _dispatch_main_q, ctx, run_boxed) };

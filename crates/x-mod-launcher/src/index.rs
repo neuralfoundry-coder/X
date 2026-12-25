@@ -5,13 +5,16 @@
 
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Instant;
 
 use x_core::args::match_tokens;
-use x_core::{ArgValues, CommandEntry, CommandSpec, Localizer};
+use x_core::{ArgValues, CommandEntry, CommandSpec, Invocation, Localizer, ProviderHit};
 use x_i18n::{Lang, LocalizedText};
 use x_pal::{AppEntry, FileHit, WindowId, WindowInfo};
 
-use crate::matcher::{Matcher, Prepared, PreparedQuery, TieredMatcher};
+use crate::matcher::{Matcher, Prepared, PreparedQuery, Tier, TieredMatcher};
+use crate::quicklinks::Quicklink;
+use crate::snippets::Snippet;
 use crate::usage::{Usage, learn_key};
 
 /// 결과 출처. 순서가 동점 시 우선순위다.
@@ -20,9 +23,13 @@ pub enum Source {
     Calc,
     Command,
     App,
+    Snippet,
+    Quicklink,
     Window,
     File,
     Clipboard,
+    /// 다른 모듈과 확장의 검색 제공자 (FR-LAU-047).
+    Provider,
     Fallback,
     Arg,
 }
@@ -32,7 +39,8 @@ impl Source {
     pub fn weight(self) -> f32 {
         match self {
             Source::Calc | Source::Command | Source::App | Source::Arg => 1.0,
-            Source::Window => 0.8,
+            Source::Snippet | Source::Quicklink => 0.9,
+            Source::Window | Source::Provider => 0.8,
             Source::File => 0.7,
             Source::Clipboard => 0.6,
             Source::Fallback => 0.5,
@@ -43,6 +51,9 @@ impl Source {
             Source::Calc => "launcher.source.calc",
             Source::Command => "launcher.source.command",
             Source::App => "launcher.source.app",
+            Source::Snippet => "launcher.source.snippet",
+            Source::Quicklink => "launcher.source.quicklink",
+            Source::Provider => "launcher.source.provider",
             Source::Window => "launcher.source.window",
             Source::File => "launcher.source.file",
             Source::Clipboard => "launcher.source.clipboard",
@@ -85,7 +96,56 @@ pub enum Target {
     ArgValue {
         value: x_core::ArgValue,
     },
+    /// 선택 인자를 비워 두고 넘어간다.
+    SkipArg,
+    Snippet {
+        name: String,
+    },
+    /// 퀵링크. `query`가 있으면 "키워드 검색어"로 친 것이다.
+    Link {
+        name: String,
+        query: Option<String>,
+    },
+    /// 질의가 URL이다 (FR-LAU-108).
+    Url {
+        url: String,
+    },
+    Provider {
+        /// 제공자 이름 (출처 칸에 보인다).
+        label: String,
+        command: Box<Invocation>,
+        actions: Vec<(String, Invocation)>,
+    },
+    /// 선택한 대상에 적용할 내장 액션 (FR-LAU-063).
+    Apply(Apply),
+    /// 검색에서 숨긴 결과 (FR-LAU-027).
+    Hidden {
+        id: String,
+    },
     None,
+}
+
+/// 내장 범용 액션 (FR-LAU-063).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Apply {
+    /// 이 퀵링크에 글을 넣어 연다. 웹 검색도 퀵링크다.
+    Link(String),
+    SaveSnippet,
+    SaveLink,
+    Calculate {
+        copy: String,
+    },
+    OpenUrl,
+    CopyText,
+    OpenFiles,
+    /// 앱 고르기 화면으로.
+    OpenWith,
+    /// 고른 앱으로 연다.
+    OpenIn(String),
+    Reveal,
+    /// 처음 여는 비웹 링크를 열어도 된다고 확인했다 (§12).
+    ConfirmLink,
+    Cancel,
 }
 
 /// 화면에 보일 결과 한 줄의 고정 정보.
@@ -111,13 +171,21 @@ pub struct Entry {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Section {
     Calc,
+    Suggested,
     Recent,
     Commands,
     Apps,
+    Snippets,
+    Links,
     Windows,
     Files,
     Pinned,
     Clipboard,
+    Provider,
+    /// 시한을 넘겨 도착한 확장 결과. 늘 아래쪽에 붙는다 (FR-LAU-048).
+    LateProvider,
+    Actions,
+    Hidden,
     Fallback,
     Args,
 }
@@ -126,6 +194,12 @@ impl Section {
     pub fn title_key(self) -> &'static str {
         match self {
             Section::Calc => "launcher.section.calc",
+            Section::Suggested => "launcher.section.suggested",
+            Section::Snippets => "launcher.section.snippets",
+            Section::Links => "launcher.section.links",
+            Section::Provider | Section::LateProvider => "launcher.section.provider",
+            Section::Actions => "launcher.section.actions",
+            Section::Hidden => "launcher.section.hidden",
             Section::Recent => "launcher.section.recent",
             Section::Commands => "launcher.section.commands",
             Section::Apps => "launcher.section.apps",
@@ -142,6 +216,9 @@ impl Section {
             Source::Calc => Section::Calc,
             Source::Command => Section::Commands,
             Source::App => Section::Apps,
+            Source::Snippet => Section::Snippets,
+            Source::Quicklink => Section::Links,
+            Source::Provider => Section::Provider,
             Source::Window => Section::Windows,
             Source::File => Section::Files,
             Source::Clipboard => Section::Clipboard,
@@ -220,6 +297,10 @@ pub struct SearchOpts {
     pub apps_max: usize,
     pub windows: bool,
     pub windows_max: usize,
+    pub snippets: bool,
+    pub snippets_max: usize,
+    pub links: bool,
+    pub links_max: usize,
 }
 
 impl Default for SearchOpts {
@@ -234,6 +315,10 @@ impl Default for SearchOpts {
             apps_max: usize::MAX,
             windows: false,
             windows_max: usize::MAX,
+            snippets: true,
+            snippets_max: usize::MAX,
+            links: true,
+            links_max: usize::MAX,
         }
     }
 }
@@ -241,11 +326,37 @@ impl Default for SearchOpts {
 /// (점수, 키 번호, 강조 위치)
 type KeyMatch = (f32, usize, Vec<(u32, u32)>);
 
+/// 스니펫 본문에서 색인하는 앞부분과 그 가중.
+const BODY_CHARS: usize = 500;
+const BODY_WEIGHT: f32 = 0.6;
+/// 시간 확인 간격 (항목 수).
+const SLICE: usize = 64;
+
+/// 진행 중인 메모리 검색 (FR-LAU-021). 시간 조각마다 이어서 매칭한다.
+#[derive(Debug)]
+pub struct Scan {
+    pub generation: u64,
+    revision: u64,
+    pq: PreparedQuery,
+    qkey: String,
+    pos: usize,
+    hits: Vec<Hit>,
+    pub done: bool,
+}
+
 pub struct Engine {
     matcher: Box<dyn Matcher>,
     pub commands: Vec<Entry>,
     pub apps: Vec<Entry>,
     pub windows: Vec<Entry>,
+    pub snippets: Vec<Entry>,
+    pub links: Vec<Entry>,
+    /// 음차 별칭 내장 표를 쓰는가 (FR-LAU-037).
+    pub transliteration: bool,
+    /// 사용자가 더한 앱 별칭: 앱 ID → 이름들.
+    pub app_aliases: HashMap<String, Vec<String>>,
+    /// 색인이 바뀐 횟수. 진행 중인 검색은 바뀐 뒤 처음부터 다시 한다.
+    revision: u64,
     /// 커맨드 키 캐시: ID → (서명, 키). 사전 문자열이 같으면 다시 만들지 않는다.
     cmd_cache: HashMap<String, (String, Vec<(Prepared, f32)>)>,
 }
@@ -256,6 +367,8 @@ impl std::fmt::Debug for Engine {
             .field("commands", &self.commands.len())
             .field("apps", &self.apps.len())
             .field("windows", &self.windows.len())
+            .field("snippets", &self.snippets.len())
+            .field("links", &self.links.len())
             .finish()
     }
 }
@@ -279,6 +392,11 @@ impl Engine {
             commands: Vec::new(),
             apps: Vec::new(),
             windows: Vec::new(),
+            snippets: Vec::new(),
+            links: Vec::new(),
+            transliteration: true,
+            app_aliases: HashMap::new(),
+            revision: 0,
             cmd_cache: HashMap::new(),
         }
     }
@@ -332,13 +450,15 @@ impl Engine {
                     title,
                     subtitle: loc.render(&e.spec.description),
                     icon: e.spec.icon.clone(),
-                    shortcut: e.shortcut.clone().unwrap_or_default(),
+                    // 배정된 단축키 뒤에 별칭을 적는다 (FR-LAU-006).
+                    shortcut: e.shortcut.iter().chain(&aliases).cloned().collect::<Vec<_>>().join("  "),
                     target: Target::Command { spec: Arc::new(e.spec.clone()), disabled: e.disabled_reason.clone() },
                 }),
                 keys,
             });
         }
         self.commands = out;
+        self.revision += 1;
     }
 
     /// 앱 색인: 표시 이름 + 언어별 이름 (FR-LAU-034).
@@ -357,8 +477,16 @@ impl Engine {
                 for (_, n) in &a.localized_names {
                     dedup_push(&mut names, n.clone());
                 }
+                let mut keys: Vec<_> = names.iter().map(|n| (self.matcher.prepare(n), 1.0)).collect();
+                if self.transliteration {
+                    let alias = names.iter().flat_map(|n| crate::translit::aliases(n));
+                    keys.extend(alias.map(|n| (self.matcher.prepare(&n), 0.95)));
+                }
+                if let Some(user) = self.app_aliases.get(&a.id) {
+                    keys.extend(user.iter().map(|n| (self.matcher.prepare(n), 1.0)));
+                }
                 Entry {
-                    keys: names.iter().map(|n| (self.matcher.prepare(n), 1.0)).collect(),
+                    keys,
                     data: Arc::new(RowData {
                         id: format!("app:{}", a.id),
                         source: Source::App,
@@ -371,6 +499,107 @@ impl Engine {
                 }
             })
             .collect();
+        self.revision += 1;
+    }
+
+    pub fn remove_app(&mut self, id: &str) {
+        self.apps.retain(|e| !matches!(&e.data.target, Target::App { id: i, .. } if i == id));
+        self.revision += 1;
+    }
+
+    /// 스니펫 색인: 이름, 키워드, 태그, 본문 앞부분 (FR-LAU-090).
+    pub fn set_snippets(&mut self, items: &[Snippet]) {
+        self.snippets = items
+            .iter()
+            .map(|s| {
+                let mut keys = vec![(self.matcher.prepare(&s.name), 1.0)];
+                keys.extend(s.keyword.iter().map(|k| (self.matcher.prepare(k), 1.0)));
+                keys.extend(s.tags.iter().map(|t| (self.matcher.prepare(t), 0.9)));
+                let body: String = s.body.chars().take(BODY_CHARS).collect();
+                keys.push((self.matcher.prepare(&body), BODY_WEIGHT));
+                let first = s.body.lines().next().unwrap_or_default().chars().take(80).collect();
+                Entry {
+                    keys,
+                    data: Arc::new(RowData {
+                        id: format!("snip:{}", s.name),
+                        source: Source::Snippet,
+                        title: s.name.clone(),
+                        subtitle: first,
+                        icon: "icon.launcher.snippet".into(),
+                        shortcut: s.keyword.clone().unwrap_or_default(),
+                        target: Target::Snippet { name: s.name.clone() },
+                    }),
+                }
+            })
+            .collect();
+        self.revision += 1;
+    }
+
+    /// 퀵링크와 웹 검색 색인 (FR-LAU-106, 107).
+    pub fn set_links(&mut self, items: &[Quicklink]) {
+        self.links = items
+            .iter()
+            .map(|l| {
+                let mut keys = vec![(self.matcher.prepare(&l.name), 1.0)];
+                keys.extend(l.keyword.iter().map(|k| (self.matcher.prepare(k), 1.0)));
+                keys.extend(l.builtin.iter().map(|k| (self.matcher.prepare(k), 0.95)));
+                Entry {
+                    keys,
+                    data: Arc::new(RowData {
+                        id: l.row_id(),
+                        source: Source::Quicklink,
+                        title: l.name.clone(),
+                        subtitle: l.url.clone(),
+                        icon: "icon.launcher.link".into(),
+                        shortcut: l.keyword.clone().unwrap_or_default(),
+                        target: Target::Link { name: l.name.clone(), query: None },
+                    }),
+                }
+            })
+            .collect();
+        self.revision += 1;
+    }
+
+    /// 제공자 결과에 점수를 매긴다. 맞지 않는 것은 버린다. 빈 질의면 받은 순서대로 모두.
+    pub fn provider_hits(
+        &self,
+        (provider, label): (&str, &str),
+        found: Vec<ProviderHit>,
+        query: &str,
+        usage: &Usage,
+        opts: &SearchOpts,
+    ) -> Vec<Hit> {
+        let pq = self.matcher.prepare_query(query, opts.layout_correction, opts.choseong);
+        let mut out = Vec::new();
+        for f in found {
+            let keys = std::iter::once((self.matcher.prepare(&f.title), 1.0))
+                .chain(f.keywords.iter().map(|k| (self.matcher.prepare(k), 0.95)))
+                .collect();
+            let e = Entry {
+                keys,
+                data: Arc::new(RowData {
+                    id: format!("prov:{provider}:{}", f.id),
+                    source: Source::Provider,
+                    title: f.title,
+                    subtitle: f.subtitle,
+                    icon: f.icon,
+                    shortcut: String::new(),
+                    target: Target::Provider {
+                        label: label.to_string(),
+                        command: Box::new(f.command),
+                        actions: f.actions,
+                    },
+                }),
+            };
+            if pq.is_empty() {
+                if !usage.hidden.contains(&e.data.id) {
+                    out.push(Hit::plain(e.data, 0.0, Section::Suggested));
+                }
+            } else {
+                out.extend(self.score_one((&pq, &learn_key(query)), &e, usage, opts));
+            }
+        }
+        out
     }
 
     /// 창 목록 (FR-LAU-045). 제목과 앱 이름으로 찾는다. 제목은 로그에 남기지 않는다.
@@ -400,6 +629,7 @@ impl Engine {
                 }
             })
             .collect();
+        self.revision += 1;
     }
 
     /// 파일 결과를 점수와 함께 만든다. OS 색인은 이름 외의 이유로도 맞출 수 있어 M 하한을 둔다.
@@ -427,66 +657,115 @@ impl Engine {
             .collect()
     }
 
-    fn score_entries(
+    fn score_one(
         &self,
         (pq, qkey): (&PreparedQuery, &str),
-        entries: &[Entry],
+        e: &Entry,
         usage: &Usage,
         opts: &SearchOpts,
-        max: usize,
-        out: &mut Vec<Hit>,
-    ) {
-        let start = out.len();
-        for e in entries {
-            if usage.hidden.contains(&e.data.id) {
-                continue;
-            }
-            let mut best: Option<KeyMatch> = None;
-            for (i, (k, w)) in e.keys.iter().enumerate() {
-                if let Some(m) = self.matcher.score(pq, k) {
-                    let s = m.score * w;
-                    if best.as_ref().is_none_or(|b| s > b.0) {
-                        best = Some((s, i, m.ranges));
-                    }
+    ) -> Option<Hit> {
+        if usage.hidden.contains(&e.data.id) {
+            return None;
+        }
+        let mut best: Option<KeyMatch> = None;
+        for (i, (k, w)) in e.keys.iter().enumerate() {
+            if let Some(m) = self.matcher.score(pq, k) {
+                // 긴 본문에서 흩어진 글자가 맞는 것은 우연이다.
+                if *w <= BODY_WEIGHT && m.tier == Tier::Subsequence {
+                    continue;
+                }
+                let s = m.score * w;
+                if best.as_ref().is_none_or(|b| s > b.0) {
+                    best = Some((s, i, m.ranges));
                 }
             }
-            let Some((m, key_idx, ranges)) = best else { continue };
-            let f = usage.frecency(&e.data.id, opts.now, opts.half_life);
-            let s = e.data.source.weight() * (0.7 * m + 0.3 * f) + usage.learned_bonus(qkey, &e.data.id);
-            out.push(Hit {
-                data: e.data.clone(),
-                score: s,
-                section: Section::of(e.data.source),
-                ranges: if key_idx == 0 { ranges } else { Vec::new() },
-                args: None,
-                learn_query: pq.raw.clone(),
-            });
         }
-        if out.len() - start > max {
-            sort_hits(&mut out[start..]);
-            out.truncate(start + max);
+        let (m, key_idx, ranges) = best?;
+        let f = usage.frecency(&e.data.id, opts.now, opts.half_life);
+        let s = e.data.source.weight() * (0.7 * m + 0.3 * f) + usage.learned_bonus(qkey, &e.data.id);
+        Some(Hit {
+            data: e.data.clone(),
+            score: s,
+            section: Section::of(e.data.source),
+            ranges: if key_idx == 0 { ranges } else { Vec::new() },
+            args: None,
+            learn_query: pq.raw.clone(),
+        })
+    }
+
+    /// 켜진 메모리 소스와 소스별 최대 개수.
+    fn sources(&self, o: &SearchOpts) -> [(&[Entry], usize); 5] {
+        let on = |b: bool, v: &'_ [Entry]| -> usize { if b { v.len() } else { 0 } };
+        [
+            (&self.commands[..on(o.commands, &self.commands)], usize::MAX),
+            (&self.apps[..on(o.apps, &self.apps)], o.apps_max),
+            (&self.snippets[..on(o.snippets, &self.snippets)], o.snippets_max),
+            (&self.links[..on(o.links, &self.links)], o.links_max),
+            (&self.windows[..on(o.windows, &self.windows)], o.windows_max),
+        ]
+    }
+
+    pub fn begin(&self, query: &str, generation: u64, opts: &SearchOpts) -> Scan {
+        let pq = self.matcher.prepare_query(query, opts.layout_correction, opts.choseong);
+        Scan {
+            generation,
+            revision: self.revision,
+            done: pq.is_empty(),
+            qkey: learn_key(query),
+            pq,
+            pos: 0,
+            hits: Vec::new(),
         }
     }
 
-    /// 메모리 소스 검색 (커맨드, 앱, 창).
+    /// `deadline`까지 이어서 매칭한다. 한 번 부르면 적어도 한 묶음은 나아간다.
+    pub fn advance(&self, scan: &mut Scan, usage: &Usage, opts: &SearchOpts, deadline: Option<Instant>) {
+        if scan.revision != self.revision {
+            scan.revision = self.revision;
+            scan.pos = 0;
+            scan.hits.clear();
+            scan.done = scan.pq.is_empty();
+        }
+        if scan.done {
+            return;
+        }
+        let sources = self.sources(opts);
+        for (i, e) in sources.iter().flat_map(|(v, _)| v.iter()).enumerate().skip(scan.pos) {
+            if i > scan.pos && i % SLICE == 0 && deadline.is_some_and(|d| Instant::now() >= d) {
+                scan.pos = i;
+                return;
+            }
+            scan.hits.extend(self.score_one((&scan.pq, &scan.qkey), e, usage, opts));
+        }
+        scan.done = true;
+    }
+
+    /// 지금까지 찾은 결과를 소스별 최대 개수로 자르고 정렬한다.
+    pub fn collect(&self, scan: &Scan, opts: &SearchOpts) -> Vec<Hit> {
+        let mut hits = scan.hits.clone();
+        sort_hits(&mut hits);
+        let mut left = HashMap::from([
+            (Source::App, opts.apps_max),
+            (Source::Snippet, opts.snippets_max),
+            (Source::Quicklink, opts.links_max),
+            (Source::Window, opts.windows_max),
+        ]);
+        hits.retain(|h| match left.get_mut(&h.data.source) {
+            Some(0) => false,
+            Some(n) => {
+                *n -= 1;
+                true
+            }
+            None => true,
+        });
+        hits
+    }
+
+    /// 메모리 소스를 끝까지 검색한다.
     pub fn search(&self, query: &str, usage: &Usage, opts: &SearchOpts) -> Vec<Hit> {
-        let pq = self.matcher.prepare_query(query, opts.layout_correction, opts.choseong);
-        if pq.is_empty() {
-            return Vec::new();
-        }
-        let qkey = learn_key(query);
-        let mut out = Vec::new();
-        if opts.commands {
-            self.score_entries((&pq, &qkey), &self.commands, usage, opts, usize::MAX, &mut out);
-        }
-        if opts.apps {
-            self.score_entries((&pq, &qkey), &self.apps, usage, opts, opts.apps_max, &mut out);
-        }
-        if opts.windows {
-            self.score_entries((&pq, &qkey), &self.windows, usage, opts, opts.windows_max, &mut out);
-        }
-        sort_hits(&mut out);
-        out
+        let mut scan = self.begin(query, 0, opts);
+        self.advance(&mut scan, usage, opts, None);
+        self.collect(&scan, opts)
     }
 
     /// "awake 2h": 앞 토큰으로 커맨드를 찾고 나머지를 인자로 대어 본다 (FR-LAU-007, specs/10 §8.3).
@@ -498,8 +777,9 @@ impl Engine {
         for k in (1..tokens.len()).rev() {
             let head = tokens[..k].join(" ");
             let pq = self.matcher.prepare_query(&head, opts.layout_correction, opts.choseong);
-            let mut hits = Vec::new();
-            self.score_entries((&pq, &learn_key(&head)), &self.commands, usage, opts, usize::MAX, &mut hits);
+            let key = learn_key(&head);
+            let mut hits: Vec<Hit> =
+                self.commands.iter().filter_map(|e| self.score_one((&pq, &key), e, usage, opts)).collect();
             sort_hits(&mut hits);
             for h in hits.into_iter().take(3) {
                 let Target::Command { spec, .. } = &h.data.target else { continue };
@@ -527,8 +807,7 @@ impl Engine {
             if usage.hidden.contains(&id) {
                 continue;
             }
-            let found = self.commands.iter().chain(self.apps.iter()).find(|e| e.data.id == id);
-            if let Some(e) = found {
+            if let Some(e) = self.find(&id) {
                 out.push(Hit::plain(e.data.clone(), usage.frecency(&id, opts.now, opts.half_life), Section::Recent));
             }
             if out.len() >= n {
@@ -539,7 +818,10 @@ impl Engine {
     }
 
     pub fn find(&self, id: &str) -> Option<&Entry> {
-        self.commands.iter().chain(self.apps.iter()).chain(self.windows.iter()).find(|e| e.data.id == id)
+        [&self.commands, &self.apps, &self.snippets, &self.links, &self.windows]
+            .into_iter()
+            .flatten()
+            .find(|e| e.data.id == id)
     }
 }
 

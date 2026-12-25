@@ -23,7 +23,7 @@ struct State {
     selected: usize,
 }
 
-const MAX_ROWS: usize = 8;
+const MAX_ROWS: usize = 9;
 const ITEM_ROW: &str = "menubar.item:";
 
 impl MinimalPalette {
@@ -157,6 +157,7 @@ impl MinimalPalette {
             actions: None,
             keep_on_blur: false,
             on_pointer_display: false,
+            handoff: false,
         };
         drop(s);
         a.shell.palette(vm);

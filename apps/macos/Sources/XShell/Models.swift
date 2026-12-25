@@ -39,6 +39,8 @@ struct PreviewVm: Codable, Hashable {
     var body: String
     var imagePng: [UInt8]?
     var meta: [[String]]
+    var thumbnailPath: String?
+    var swatch: String?
 }
 
 struct HintVm: Codable, Hashable { var keys: String; var label: String }
@@ -58,6 +60,7 @@ struct PaletteVm: Codable {
     var actions: [RowVm]?
     var keepOnBlur: Bool
     var onPointerDisplay: Bool
+    var handoff: Bool
 
     var rows: [RowVm] { sections.flatMap { $0.rows } }
 }
@@ -153,6 +156,7 @@ struct SettingsVm: Codable {
     var page: SettingsPageVm
     var search: String
     var searchResults: [RowVm]
+    var focus: String?
 }
 
 struct SafeModeModuleVm: Codable, Hashable, Identifiable { var id: String; var title: String; var suspect: Bool; var enabled: Bool }
