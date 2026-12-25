@@ -96,6 +96,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         return w.contentView
     }
 
+    private var labels: [String: String] = [:]
     /// 시트를 붙일 상태 항목.
     func button(for id: String) -> NSStatusBarButton? { widgets[id]?.0.button }
 
@@ -121,12 +122,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func mainClicked(_ sender: NSStatusBarButton) {
         if NSApp.currentEvent?.type == .rightMouseUp {
             let menu = NSMenu()
-            menu.addItem(withTitle: "팔레트", action: #selector(openPalette), keyEquivalent: "").target = self
-            menu.addItem(withTitle: "설정…", action: #selector(openSettings), keyEquivalent: ",").target = self
+            menu.addItem(withTitle: labels["palette"] ?? "Palette", action: #selector(openPalette), keyEquivalent: "").target = self
+            menu.addItem(withTitle: labels["settings"] ?? "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
             menu.addItem(.separator())
-            menu.addItem(withTitle: "입력 변환 다시 켜기", action: #selector(resume), keyEquivalent: "").target = self
+            menu.addItem(withTitle: labels["resume_input"] ?? "Resume", action: #selector(resume), keyEquivalent: "").target = self
             menu.addItem(.separator())
-            menu.addItem(withTitle: "X 종료", action: #selector(quit), keyEquivalent: "q").target = self
+            menu.addItem(withTitle: labels["quit"] ?? "Quit", action: #selector(quit), keyEquivalent: "q").target = self
             main.menu = menu
             main.button?.performClick(nil)
             main.menu = nil
@@ -141,6 +142,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     @objc private func quit() { bridge.invoke("settings.app.quit", origin: "panel", confirmed: true) }
 
     func apply(_ vm: StatusItemsVm) {
+        labels = vm.labels ?? [:]
         mainIcon = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
         drawMain()
         main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"

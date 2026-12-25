@@ -13,12 +13,28 @@ history_days = 90             # 7–365
 
 [settings.diagnostics]
 log_level = "info"
+module_log_levels = {}        # { launcher = "debug" }
+
+[settings.permissions]
+notify_on_revoke = true
+
+[settings.update]
+channel = "stable"            # "stable" | "beta"
+auto_check = true
+auto_download = true
+
+[settings.telemetry]
+usage = false
+crash_reports = false
 
 [command]
 key_mode = "physical"
 chord_timeout_ms = 1500       # 500–5000
 pause_in_fullscreen = false
 activity_retention_days = 30  # 1–365
+script_dirs = ["scripts"]
+script_timeout_s = 30         # 1–600
+radial = []
 
 [command.panel]
 tiles = ["power.awake", "power.battery", "monitor.cpu", "monitor.memory", "input.transform", "window.layout", "launcher.clipboard"]

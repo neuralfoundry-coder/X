@@ -5,6 +5,8 @@
 #![allow(unsafe_code)]
 
 #[cfg(target_os = "macos")]
+mod app_bundle;
+#[cfg(target_os = "macos")]
 mod apps;
 #[cfg(target_os = "macos")]
 mod capture;
@@ -22,6 +24,8 @@ mod displays;
 mod ffi;
 #[cfg(target_os = "macos")]
 mod hid_source;
+#[cfg(target_os = "macos")]
+mod host;
 #[cfg(target_os = "macos")]
 mod input;
 #[cfg(target_os = "macos")]
@@ -86,6 +90,7 @@ pub fn platform() -> x_pal::Platform {
         peripherals: Arc::new(context::MacPeripherals),
         selection: Arc::new(launcher::MacSelection),
         file_ops: Arc::new(x_pal::unsupported::Unsupported),
+        host: Arc::new(host::MacHost),
     }
 }
 

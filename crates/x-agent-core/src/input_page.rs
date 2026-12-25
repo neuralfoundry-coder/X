@@ -15,17 +15,7 @@ const DEVICE: &str = "input-device:";
 const SCHEME: &str = "input-scheme:";
 
 fn row(key: String, label: String, description: String, control: ControlVm) -> SettingRowVm {
-    SettingRowVm {
-        key,
-        label,
-        description,
-        control,
-        modified: false,
-        source: String::new(),
-        show_key: false,
-        disabled_reason: None,
-        pro: false,
-    }
+    SettingRowVm { key, label, description, control, ..Default::default() }
 }
 
 fn text<'a>(v: &'a Value, k: &str) -> &'a str {

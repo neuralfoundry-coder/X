@@ -581,10 +581,9 @@ tests = ["fr_win_045_radial_menu_places_captured_window"]
 note = '방향 판정과 미리보기 표시는 셸이 하고 테스트는 넘긴 표까지 본다'
 
 ["FR-WIN-048"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_win_046_radial_cancel_and_custom_items"]
-note = '방향별 커맨드는 설정값으로 바꾼다. 커맨드 시스템의 방사형 메뉴 편집기 연결이 남았다'
+tests = ["fr_win_046_radial_cancel_and_custom_items", "fr_cmd_040_edit_user_commands"]
 
 ["FR-WIN-049"]
 status = "tested"
@@ -2032,8 +2031,8 @@ tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_ski
 ["FR-INP-011"]
 status = "partial"
 device = false
-note = "LinearMouse 설정을 스킴으로 바꾸는 함수만 있다. 온보딩 화면 연결과 Mos 가져오기(CC BY-NC라 형식을 확인하지 않음)가 없다"
-tests = ["fr_inp_011_broken_file_is_an_error", "fr_inp_011_linearmouse_becomes_schemes"]
+tests = ["fr_inp_011_broken_file_is_an_error", "fr_inp_011_linearmouse_becomes_schemes", "fr_inp_011_linearmouse_uses_os_direction"]
+note = "LinearMouse 설정은 온보딩과 가져오기 미리보기에서 옮긴다. Mos는 CC BY-NC라 형식을 확인하지 않아 옮기지 않는다"
 
 ["FR-INP-012"]
 status = "tested"
@@ -2189,10 +2188,9 @@ device = false
 tests = ["fr_inp_055_056_gesture"]
 
 ["FR-INP-057"]
-status = "partial"
+status = "tested"
 device = false
-note = "훅과 InputService::set_mouse_hotkeys까지 있다. keymap.toml의 버튼 표기와 등록은 커맨드 시스템(FR-CMD-019)이 해야 한다. 왼쪽·오른쪽 버튼은 받지 않는다"
-tests = ["fr_inp_057_mouse_hotkey"]
+tests = ["fr_inp_057_mouse_hotkey", "fr_cmd_019_mouse_button_binding_and_hold"]
 
 ["FR-INP-060"]
 status = "tested"
@@ -2221,10 +2219,9 @@ device = false
 tests = ["emergency_bypass_then_resume"]
 
 ["FR-INP-065"]
-status = "partial"
+status = "tested"
 device = false
-note = "설정 화면 아래쪽에 항상 보인다. 온보딩 화면의 표시가 없다"
-tests = ["fr_inp_009_012_065_settings_page"]
+tests = ["fr_inp_009_012_065_settings_page", "fr_set_001_onboarding_walks_through"]
 
 ["FR-INP-066"]
 status = "tested"
@@ -2972,77 +2969,89 @@ device = false
 tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals"]
 
 ["FR-CMD-001"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared", "all_commands_have_strings"]
 
 ["FR-CMD-002"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared", "all_commands_have_strings"]
 
 ["FR-CMD-003"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_003_unavailable_commands_do_not_take_hotkeys", "fr_set_103_safe_mode_palette_and_module_switch"]
 
 ["FR-CMD-004"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["wayland_reports_unavailable"]
+tests = ["wayland_reports_unavailable", "fr_pwr_036_battery_commands_are_not_listed_without_a_battery"]
 
 ["FR-CMD-005"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_005_alias_comes_first"]
 
 ["FR-CMD-006"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_006_007_parse", "fr_cmd_006_preset_hotkey_search_reload"]
-note = "파일로 정의하면 동작한다. 화면에서 만드는 기능이 남았다"
+tests = ["fr_cmd_006_007_parse", "fr_cmd_006_preset_hotkey_search_reload", "fr_cmd_040_edit_user_commands"]
 
 ["FR-CMD-007"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_006_007_parse", "fr_cmd_007_macro_runs_undoes_and_stops", "fr_cmd_007_rejects_bad_items"]
-note = "파일로 정의하면 동작한다. 편집 화면이 남았다"
+tests = ["fr_cmd_006_007_parse", "fr_cmd_007_macro_runs_undoes_and_stops", "fr_cmd_007_rejects_bad_items", "fr_cmd_040_edit_user_commands"]
 
 ["FR-CMD-046"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_046_tier_depends_on_surface"]
 
 ["FR-CMD-047"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared"]
 
 ["FR-CMD-010"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["left_half_via_three_surfaces", "fr_cmd_hotkey_release_is_reported_once"]
 
 ["FR-CMD-011"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_011_063_required_arguments_are_asked", "fr_set_103_safe_mode_palette_and_module_switch", "fr_lau_012_generation_never_goes_back"]
 
 ["FR-CMD-012"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_mon_041_panel_tiles_follow_module", "fr_cmd_062_063_064_066_panel"]
 
 ["FR-CMD-013"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["run_passes_args_and_exit_codes", "not_running_exits_69", "fr_cmd_037_activity_has_no_argument_values"]
 
 ["FR-CMD-014"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
 
 ["FR-CMD-015"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_cmd_046_tier_depends_on_surface"]
 
 ["FR-CMD-016"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_016_parses_menus", "fr_cmd_016_radial_menu", "fr_cmd_040_edit_user_commands"]
 
 ["FR-CMD-017"]
 status = "missing"
 device = false
+note = "파일 관리자 확장(Finder Sync, 서비스)이 없다. 압축 담당(fr/archive)과 앱 확장 타깃이 필요하다"
 
 ["FR-CMD-018"]
 status = "tested"
@@ -3050,49 +3059,62 @@ device = false
 tests = ["fr_cmd_018_sequence", "fr_cmd_018_sequence_shows_hint_and_runs", "fr_cmd_018_sequences_parse_and_conflict"]
 
 ["FR-CMD-019"]
-status = "missing"
-device = false
-
-["FR-CMD-020"]
 status = "partial"
 device = false
+tests = ["fr_cmd_019_mouse_button_binding_and_hold", "fr_cmd_019_mouse_chords", "fr_cmd_019_hotkey_release_event"]
+note = "마우스 버튼과 수식키 조합은 실행까지 된다. 트랙패드 제스처를 단축키로 쓰는 표기와 훅 메시지가 없다"
+
+["FR-CMD-020"]
+status = "tested"
+device = false
+tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key"]
 
 ["FR-CMD-021"]
 status = "tested"
 device = false
-tests = ["duplicate_detected"]
+tests = ["duplicate_detected", "fr_cmd_020_keymap_page"]
 
 ["FR-CMD-022"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_022_reads_enabled_changed_and_disabled", "fr_cmd_022_system_conflicts"]
 
 ["FR-CMD-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
+note = "등급 B: 실행 중인 앱의 알려진 기본 단축키와 견준다. 다른 앱이 등록한 조합을 묻는 공식 API는 없다"
 
 ["FR-CMD-024"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_024_exceptions_pass_through", "fr_cmd_020_keymap_page"]
 
 ["FR-CMD-025"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_ctx_050_profile_shortcuts_reach_the_input_hook"]
 
 ["FR-CMD-026"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_026_cheatsheet"]
 
 ["FR-CMD-027"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo", "fr_set_019_shortcut_clashes_and_sets", "fr_set_016_raycast_files", "fr_set_016_rectangle_json_and_plist"]
+note = "형식은 공개 자료로 만들었고 실제 앱이 만든 파일로는 확인하지 못했다"
 
 ["FR-CMD-030"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_030_reports_which_argument"]
 
 ["FR-CMD-031"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button"]
 
 ["FR-CMD-032"]
 status = "tested"
@@ -3100,28 +3122,34 @@ device = false
 tests = ["cycle_and_undo"]
 
 ["FR-CMD-033"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_033_stack_keeps_fifty"]
 
 ["FR-CMD-038"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_038_rule_undo_belongs_to_the_rule", "fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user"]
 
 ["FR-CMD-039"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_039_user_change_beats_rule_undo", "fr_cmd_039_macro_undo_tracks_its_steps"]
 
 ["FR-CMD-034"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_034_progress_and_cancel", "fr_cmd_034_unresponsive_handler_is_dropped", "fr_cmd_034_progress_notifications_and_peer", "fr_cmd_034_045_control_api"]
 
 ["FR-CMD-035"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_035_ignore_policy"]
 
 ["FR-CMD-036"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_036_repeat_last", "fr_cmd_041_repeat_asks_again"]
 
 ["FR-CMD-037"]
 status = "tested"
@@ -3129,14 +3157,14 @@ device = false
 tests = ["fr_cmd_037_activity_has_no_argument_values"]
 
 ["FR-CMD-040"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_040_argument_risk_is_enforced", "fr_cmd_040_risk_depends_on_args"]
 
 ["FR-CMD-041"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
-note = "규칙의 사전 허용은 검사만 있다. 규칙 엔진(4단계)에서 연결한다"
+tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke", "fr_ctx_024_approval_is_bound_to_the_arguments"]
 
 ["FR-CMD-042"]
 status = "tested"
@@ -3144,156 +3172,201 @@ device = false
 tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation"]
 
 ["FR-CMD-043"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["round_trip_and_permissions"]
+note = "다른 사용자의 연결을 거부하는 경로는 계정이 둘이어야 해서 시험하지 못했다. 소켓 권한은 시험한다"
 
 ["FR-CMD-045"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_045_identifies_this_process", "fr_cmd_034_045_control_api"]
 
 ["FR-CMD-044"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_cmd_044_extensions_declare_then_ask"]
+note = "선언과 허용 검사는 있다. 부르는 쪽인 확장 호스트가 아직 없다"
 
 ["FR-CMD-050"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_050_header_and_scan", "fr_cmd_051_script_outputs"]
 
 ["FR-CMD-051"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_051_script_outputs"]
 
 ["FR-CMD-052"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_052_script_trust_follows_content", "fr_cmd_052_confirm_is_not_trust", "fr_cmd_052_timeout_kills_children", "fr_cmd_052_runs_the_trusted_content"]
 
 ["FR-CMD-060"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
 
 ["FR-CMD-061"]
 status = "partial"
 device = false
+tests = ["fr_cmd_061_065_tiles_and_automation_line", "fr_mon_041_panel_tiles_follow_module"]
+note = "크기·커맨드·상태를 가진 타일과 꺼진 모듈의 타일 빼기는 된다. 타일은 매니페스트가 아니라 실행 중 신호로 선언하고, 상세 화면 유무는 선언하지 않는다"
 
 ["FR-CMD-062"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
 
 ["FR-CMD-063"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_062_063_064_066_panel", "fr_cmd_011_063_required_arguments_are_asked"]
 
 ["FR-CMD-064"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
 
 ["FR-CMD-065"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_cmd_061_065_tiles_and_automation_line"]
 
 ["FR-CMD-066"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
 
 ["FR-SET-001"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through"]
 
 ["FR-SET-002"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through"]
 
 ["FR-SET-003"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through"]
 
 ["FR-SET-004"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_004_onboarding_resumes"]
 
 ["FR-SET-005"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_004_onboarding_resumes"]
 
 ["FR-SET-006"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through"]
 
 ["FR-SET-007"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through", "fr_set_007_outside_a_bundle_nothing_changes"]
+note = "로그인 항목을 실제로 등록하는 것은 설치한 앱에서만 확인할 수 있다"
 
 ["FR-SET-008"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through"]
 
 ["FR-SET-009"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_001_onboarding_walks_through", "fr_set_016_import_preview_apply_undo"]
 
 ["FR-SET-015"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo"]
+note = "설치 여부와 실행 여부는 알아낸다. 다른 앱의 로그인 시 실행 여부를 묻는 공식 API가 없어 로그인 항목 설정을 열어 준다"
 
 ["FR-SET-016"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_set_016_all_thirteen_apps_are_defined", "fr_set_016_raycast_files", "fr_set_016_alfred_folder_and_archive", "fr_set_016_rectangle_json_and_plist", "fr_set_016_simple_preferences", "fr_set_016_import_preview_apply_undo"]
+note = "13개 앱이 정의돼 있다. 실제 앱이 만든 파일로 확인하지 못했고, Loop·Ice·Mos는 형식을 확인할 수 없어 옮기는 항목이 없다"
 
 ["FR-SET-017"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo"]
 
 ["FR-SET-018"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo", "fr_set_069_070_bundle_round_trip"]
 
 ["FR-SET-019"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_019_shortcut_clashes_and_sets"]
 
 ["FR-SET-020"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo", "fr_set_020_import_errors"]
 
 ["FR-SET-021"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_016_import_preview_apply_undo", "fr_set_021_068_restore_is_byte_identical"]
 
 ["FR-SET-022"]
-status = "missing"
+status = "partial"
 device = false
+tests = ["fr_set_022_version_range", "fr_set_016_import_parser_runs_in_its_own_process"]
+note = "버전 범위 검사와 경고는 있으나 실제 앱으로 검증한 범위가 비어 있어 모든 버전에서 경고한다. 해석은 x-worker가 아니라 따로 띄운 xctl __import 프로세스에서 한다"
 
 ["FR-SET-023"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_019_shortcut_clashes_and_sets"]
 
 ["FR-SET-030"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-031"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-032"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-033"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-034"]
 status = "missing"
 device = false
+note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
 
 ["FR-SET-035"]
 status = "missing"
 device = false
+note = "macOS 27.3의 권한이다. 개발 기기가 27.2.1이라 상태를 읽는 방법과 값을 확인할 수 없다"
 
 ["FR-SET-036"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_032_permission_revoked_once"]
 
 ["FR-SET-037"]
 status = "external"
@@ -3305,204 +3378,252 @@ status = "n/a"
 device = false
 
 ["FR-SET-045"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
 
 ["FR-SET-046"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
 
 ["FR-SET-047"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
 
 ["FR-SET-050"]
 status = "partial"
 device = false
+tests = ["fr_set_051_search_and_links"]
+note = "사이드바와 화면 이동, 자동화 화면은 된다. 확장 화면은 확장 호스트가 없어 아직 없다"
 
 ["FR-SET-051"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_051_search_and_links"]
 
 ["FR-SET-052"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_051_search_and_links"]
 
 ["FR-SET-053"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_053_section_reset"]
+tests = ["fr_set_051_search_and_links", "fr_set_053_section_reset"]
 
 ["FR-SET-054"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_051_search_and_links"]
 
 ["FR-SET-055"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once"]
 
 ["FR-SET-056"]
-status = "missing"
+status = "partial"
 device = false
+note = "메뉴바는 호환 표 밖이면 이유를 보이고 설명을 확인한 뒤 강제로 켠다. 모든 백엔드에 공통인 표시는 없다"
 
 ["FR-SET-057"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated"]
 
 ["FR-SET-058"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_058_disable_shows_impact"]
 
 ["FR-SET-059"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_set_059_core_settings_take_effect", "fr_set_077_local_layer_and_errors"]
 
 ["FR-SET-060"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_077_local_layer_and_errors", "precedence_and_explain", "fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile"]
 
 ["FR-SET-061"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro"]
 
 ["FR-SET-062"]
-status = "partial"
+status = "implemented"
 device = false
+note = "모든 컨트롤이 표준 SwiftUI라 키보드와 화면 낭독기로 다룰 수 있고 이름을 붙였다. 화면 낭독기로 직접 확인하지 못했다"
 
 ["FR-SET-065"]
 status = "tested"
 device = false
-tests = ["fr_set_065_enabled_key_applies_live"]
+tests = ["fr_set_065_enabled_key_applies_live", "set_preserves_comments_and_is_deterministic", "watch_reloads_and_ignores_own_writes"]
 
 ["FR-SET-066"]
 status = "partial"
 device = false
+tests = ["fr_set_077_local_layer_and_errors", "syntax_error_uses_last_good", "type_and_range_errors_fall_back_to_default"]
+note = "파일·키·이유를 위쪽과 항목에 보이고 값은 기본값으로 동작한다. 편집기에서 해당 줄로 바로 가지는 못하고 파일만 연다"
 
 ["FR-SET-067"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_067_points_survive_count_limit", "fr_set_068_backup_compare_and_restore", "backup_rotation"]
 
 ["FR-SET-068"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_068_backup_compare_and_restore", "fr_set_021_068_restore_is_byte_identical"]
 
 ["FR-SET-069"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local"]
 
 ["FR-SET-070"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles"]
 
 ["FR-SET-071"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_053_section_reset"]
 
 ["FR-SET-072"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_095_storage_is_cleared_after_confirm"]
 
 ["FR-SET-075"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_075_move_config_folder"]
 
 ["FR-SET-076"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["set_preserves_comments_and_is_deterministic"]
 
 ["FR-SET-077"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_077_local_layer_and_errors"]
 
 ["FR-SET-078"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_078_conflict_copies", "fr_set_078_conflict_copy_is_resolved", "fr_set_078_conflict_names"]
 
 ["FR-SET-079"]
 status = "external"
 device = false
-note = "동기화 서버"
+tests = ["fr_set_081_sync_between_two_devices", "fr_set_079_082_two_devices_end_to_end", "fr_set_079_approve_by_code_and_reject_rollback"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-081"]
 status = "external"
 device = false
-note = "동기화 서버"
+tests = ["fr_set_081_sync_between_two_devices"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-082"]
 status = "external"
 device = false
-note = "동기화 서버"
+tests = ["fr_set_082_merge_by_key_and_item", "fr_set_082_same_key_keeps_loser", "fr_set_081_sync_between_two_devices"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-083"]
 status = "external"
 device = false
-note = "동기화 서버"
+tests = ["fr_set_081_sync_between_two_devices"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-084"]
 status = "external"
 device = false
-note = "동기화 서버 (폴더 감지는 로컬에서 가능)"
+tests = ["fr_set_084_managed_folders", "fr_set_080_084_approval_and_folder_warning"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
 
 ["FR-SET-090"]
 status = "external"
 device = false
-note = "업데이트 배포 서버와 공증"
+tests = ["fr_set_090_update_is_signed_and_never_goes_back", "fr_set_091_update_shows_notes_and_waits"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 서버, 서명 키, 공증이 필요하다. 호환 표의 갱신 시각과 꺼진 백엔드 목록은 업데이트 화면에 없다"
 
 ["FR-SET-091"]
 status = "external"
 device = false
-note = "업데이트 배포 서버와 공증"
+tests = ["fr_set_091_update_shows_notes_and_waits", "fr_set_091_whats_new_is_shown_once", "fr_set_091_unsigned_update_is_rejected"]
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 배포 서버, 서명 키, 공증이 필요하다"
 
 ["FR-SET-093"]
 status = "external"
 device = false
-note = "라이선스 발급 서버"
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_093_094_activation_devices_and_refresh"]
+note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실제 발급 서버와 공개 키가 필요하다"
 
 ["FR-SET-094"]
 status = "external"
 device = false
-note = "라이선스 발급 서버"
+tests = ["fr_set_094_offline_verification", "fr_set_094_refresh_grace_and_expiry", "fr_set_093_094_activation_devices_and_refresh"]
+note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실제 발급 서버와 공개 키가 필요하다"
 
 ["FR-SET-095"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078"]
 
 ["FR-SET-100"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_101_diagnostics_preview_and_redaction"]
 
 ["FR-SET-101"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden"]
 
 ["FR-SET-103"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_103_blamed_module_is_turned_off"]
 
 ["FR-SET-104"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["safe_mode_writes_marker_and_recover_without_agent", "fr_set_092_update_rejects_tampering_and_rolls_back", "fr_set_103_blamed_module_is_turned_off"]
 
 ["FR-SET-105"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_105_faulted_module_offers_retry"]
 
 ["FR-SET-110"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_111_uninstall_reports_each_item"]
 
 ["FR-SET-111"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+note = "장부에 적힌 것을 모두 되돌린다. 파일 형식의 기본 앱 연결은 압축 모듈이 장부에 적어야 한다"
 
 ["FR-SET-112"]
-status = "missing"
-device = false
-
-["FR-SET-113"]
 status = "partial"
 device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+note = "로그인 시 실행과 URL 등록을 지운다. 특권 헬퍼와 파일 관리자 확장은 아직 없어 지울 것이 없다"
+
+["FR-SET-113"]
+status = "tested"
+device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_103_safe_mode_palette_and_module_switch"]
 
 ["FR-SET-115"]
 status = "external"
@@ -3510,13 +3631,17 @@ device = false
 note = "특권 헬퍼 선행 (FR-SET-037)"
 
 ["FR-SET-120"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
 
 ["FR-SET-121"]
-status = "missing"
-device = false
-
-["FR-SET-122"]
 status = "partial"
 device = false
+tests = ["fr_set_121_122_extra_languages_fall_back_to_english"]
+note = "여섯 언어를 고를 수 있고 자주 보는 화면의 문구만 번역했다. 나머지는 영어로 보인다. 원어민 검수가 없었다"
+
+["FR-SET-122"]
+status = "tested"
+device = false
+tests = ["fr_set_121_122_extra_languages_fall_back_to_english", "fr_set_120_every_page_is_translated"]

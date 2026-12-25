@@ -13,6 +13,7 @@ mod capture;
 mod charge;
 mod context;
 mod file_ops;
+pub mod host;
 pub mod input;
 mod menubar;
 mod network;
@@ -135,6 +136,7 @@ pub struct World {
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
+    pub host: host::HostWorld,
     pub capture: capture::CaptureWorld,
     /// GPU·온도·팬·전력. `None`이면 지원하지 않는 기기다.
     pub sensors: FakeSensors,
@@ -247,6 +249,7 @@ impl Fake {
             peripherals: a.clone(),
             selection: a.clone(),
             file_ops: a.clone(),
+            host: a.clone(),
         }
     }
 

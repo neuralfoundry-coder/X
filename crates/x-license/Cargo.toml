@@ -1,0 +1,24 @@
+[package]
+name = "x-license"
+description = "라이선스 토큰의 오프라인 검증 (ADR-009, specs/11 §4.8)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# 시험용 공개 키를 넣는 통로. 제품에 들어가면 안 되며 `cargo xtask check-deps`가 막는다.
+test-key = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", features = ["rand_core"] }
+parking_lot.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

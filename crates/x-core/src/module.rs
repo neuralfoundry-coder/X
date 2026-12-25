@@ -96,6 +96,18 @@ pub enum PowerHint {
 #[async_trait]
 pub trait Invoker: Send + Sync {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError>;
+
+    /// 규칙이 부른 커맨드 하나를 되돌린다 (`Outcome::undo_token`). 그 뒤에 사용자가 같은 대상을 손으로
+    /// 바꿨으면 아무것도 바꾸지 않고 `Ok(false)`를 준다 (FR-CMD-039).
+    async fn undo(&self, token: u64) -> Result<bool, CommandError> {
+        let _ = token;
+        Err(CommandError::NothingToUndo)
+    }
+
+    /// 되돌리지 않고 표만 버린다 (이탈 시 "그대로 둠").
+    fn forget_undo(&self, token: u64) {
+        let _ = token;
+    }
 }
 
 /// 커맨드 목록 조회 (런처의 커맨드 소스, FR-LAU-040). 구현은 `x-command` 레지스트리.
@@ -184,7 +196,7 @@ impl Localizer {
     }
     /// 모든 언어로 렌더링 (검색 색인용, FR-CMD/NFR-I18N-005).
     pub fn all_langs(&self, t: &LocalizedText) -> Vec<String> {
-        let mut v: Vec<String> = Lang::ALL.iter().map(|l| self.catalog.render(*l, t)).collect();
+        let mut v: Vec<String> = Lang::SUPPORTED.iter().map(|l| self.catalog.render(*l, t)).collect();
         v.dedup();
         v
     }

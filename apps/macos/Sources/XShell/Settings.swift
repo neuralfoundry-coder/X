@@ -12,15 +12,26 @@ final class TextDraft: ObservableObject {
     @Published var text = ""
 }
 
+/// 행이 돌려주는 의도. 시트에는 되돌리기와 기기별 적용이 없다.
+struct SettingRowActions {
+    var set: (String, String) -> Void
+    var run: (String, String) -> Void
+    var reset: ((String) -> Void)?
+    var local: ((String, Bool) -> Void)?
+    var reveal: ((String) -> Void)?
+}
+
 struct SettingRow: View {
     let row: SettingRowVm
-    let set: (String, String) -> Void
-    let reset: (String) -> Void
+    let labels: [String: String]
+    let actions: SettingRowActions
+    var highlighted = false
     @StateObject private var draft = TextDraft()
     private var text: String {
         get { draft.text }
         nonmutating set { draft.text = newValue }
     }
+    private func set(_ key: String, _ value: String) { actions.set(key, value) }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -28,20 +39,33 @@ struct SettingRow: View {
                 HStack(spacing: 4) {
                     Text(row.label)
                     if row.pro { Text("Pro").font(.caption2).padding(.horizontal, 4).background(Capsule().stroke()) }
-                    if row.modified { Circle().fill(Color.accentColor).frame(width: 6, height: 6).accessibilityLabel("modified") }
+                    if row.modified { Circle().fill(Color.accentColor).frame(width: 6, height: 6).accessibilityLabel(labels["modified"] ?? "") }
                 }
                 if !row.description.isEmpty { Text(row.description).font(.caption).foregroundStyle(.secondary) }
-                Text(row.showKey ? "\(row.key) · \(row.source)" : row.source).font(.caption2.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled)
+                let source = row.showKey ? "\(row.key) · \(row.source)" : row.source
+                if !source.isEmpty { Text(source).font(.caption2.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled) }
+                if let b = row.base { Text("\(labels["base"] ?? ""): \(b)").font(.caption).foregroundStyle(.secondary) }
                 if let r = row.disabledReason { Text(r).font(.caption).foregroundStyle(.orange) }
+                if let e = row.error { Label(e, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red) }
+                if let on = row.local, let local = actions.local {
+                    Toggle(labels["local"] ?? "", isOn: Binding(get: { on }, set: { local(row.key, $0) })).toggleStyle(.checkbox).font(.caption)
+                }
             }
             Spacer()
-            control.disabled(row.disabledReason != nil || row.pro)
-            if row.modified {
-                Button { reset(row.key) } label: { Image(systemName: "arrow.uturn.backward") }.buttonStyle(.borderless).help("기본값으로")
+            control.disabled(row.disabledReason != nil || row.pro).accessibilityLabel(row.label)
+            if row.modified, let reset = actions.reset {
+                Button { reset(row.key) } label: { Image(systemName: "arrow.uturn.backward") }
+                    .buttonStyle(.borderless).help(labels["reset"] ?? "").accessibilityLabel("\(row.label), \(labels["reset"] ?? "")")
             }
         }
         .padding(.vertical, 4)
-        .contextMenu { Button("설정 키 복사") { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(row.key, forType: .string) } }
+        .listRowBackground(highlighted ? Color.accentColor.opacity(0.18) : nil)
+        .contextMenu {
+            if let reveal = actions.reveal {
+                Button(labels["copy_key"] ?? "") { copyText(row.key) }
+                Button(labels["reveal"] ?? "") { reveal(row.key) }
+            }
+        }
     }
 
     @ViewBuilder var control: some View {
@@ -61,23 +85,32 @@ struct SettingRow: View {
                 if let u = c.unit, !u.isEmpty { Text(u).foregroundStyle(.secondary) }
             }
         case "choice":
-            Picker("", selection: Binding(get: { c.value?.string ?? "" }, set: { set(row.key, "\"\($0)\"") })) {
+            Picker("", selection: Binding(get: { c.value?.string ?? "" }, set: { set(row.key, VM.toml($0)) })) {
                 ForEach(c.options ?? [], id: \.self) { o in Text(o.count > 1 ? o[1] : o[0]).tag(o[0]) }
             }.labelsHidden().frame(width: 180)
         case "shortcut", "text":
             TextField("", text: Binding(get: { text.isEmpty ? (c.value?.string ?? "") : text }, set: { text = $0 }))
-                .frame(width: 180).onSubmit { set(row.key, "\"\(text.replacingOccurrences(of: "\"", with: "\\\""))\""); text = "" }
+                .frame(width: 180).onSubmit { set(row.key, VM.toml(text)); text = "" }.help(c.kind == "shortcut" ? labels["shortcut_hint"] ?? "" : "")
             if let conflict = c.conflict { Text(conflict).font(.caption).foregroundStyle(.red) }
         case "list":
             TextField("", text: Binding(get: { text.isEmpty ? (c.values ?? []).joined(separator: ", ") : text }, set: { text = $0 }))
                 .frame(width: 220).onSubmit {
-                    let items = text.split(separator: ",").map { "\"\($0.trimmingCharacters(in: .whitespaces))\"" }
+                    let items = text.split(separator: ",").map { VM.toml($0.trimmingCharacters(in: .whitespaces)) }
                     set(row.key, "[\(items.joined(separator: ", "))]"); text = ""
                 }
+        case "button":
+            Button(c.label ?? "", role: c.destructive == true ? .destructive : nil) {
+                if let cmd = c.command { actions.run(cmd, c.argsJson ?? "") } else { set(row.key, "true") }
+            }
         default:
             Text(c.value?.string ?? "").foregroundStyle(.secondary)
         }
     }
+}
+
+func copyText(_ s: String) {
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(s, forType: .string)
 }
 
 struct SettingsView: View {
@@ -87,6 +120,7 @@ struct SettingsView: View {
 
     var body: some View {
         if let vm = model.vm {
+            let labels = vm.labels ?? [:]
             NavigationSplitView {
                 List(selection: Binding(get: { vm.page.id }, set: { if let p = $0 { bridge.settings(["intent": "navigate", "page": p]) } })) {
                     ForEach(vm.nav) { n in
@@ -96,10 +130,10 @@ struct SettingsView: View {
                 }
                 .navigationSplitViewColumnWidth(Tokens.settingsSidebarWidth)
             } detail: {
-                ScrollViewReader { proxy in
+                ScrollViewReader { scroll in
                 Form {
                     if !vm.search.isEmpty {
-                        Section("검색") {
+                        Section(labels["search"] ?? "") {
                             ForEach(vm.searchResults) { r in
                                 Button { bridge.settings(["intent": "navigate", "page": r.id]) } label: {
                                     VStack(alignment: .leading) { Text(r.title); Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
@@ -110,7 +144,9 @@ struct SettingsView: View {
                     if let on = vm.page.moduleEnabled {
                         Section {
                             Toggle(isOn: Binding(get: { on }, set: { bridge.settings(["intent": "set_module_enabled", "module": vm.page.id, "enabled": $0]) })) {
-                                VStack(alignment: .leading) { Text(vm.page.title).font(.headline); Text(vm.page.usage).font(.caption).foregroundStyle(.secondary) }
+                                VStack(alignment: .leading) { Text(vm.page.title).font(.headline); Text(vm.page.usage).font(.caption).foregroundStyle(.secondary)
+                                    if let s = vm.page.summary, !s.isEmpty { Text(s).font(.caption) }
+                                }
                             }.toggleStyle(.switch)
                         }
                     }
@@ -120,35 +156,33 @@ struct SettingsView: View {
                             HStack {
                                 VStack(alignment: .leading) { Text(a.status).bold(); Text(a.reason).font(.caption) }
                                 Spacer()
-                                if let l = a.remedyLabel, let c = a.remedyCommand { Button(l) { bridge.invoke(c, origin: "settings") } }
+                                if let l = a.remedyLabel, let c = a.remedyCommand { Button(l) { bridge.invoke(c, argsJson: a.remedyArgs ?? "", origin: "settings") } }
                             }
                         }
                     }
                     ForEach(vm.page.sections, id: \.self) { s in
                         Section(s.title) {
                             ForEach(s.rows) { r in
-                                SettingRow(row: r, set: { k, v in bridge.settings(["intent": "set_value", "key": k, "toml_value": v]) },
-                                           reset: { k in bridge.settings(["intent": "reset_key", "key": k]) })
-                                    .id(r.key)
-                                    .listRowBackground(r.key == vm.focus ? Color.accentColor.opacity(0.15) : nil)
+                                SettingRow(row: r, labels: labels, actions: actions, highlighted: r.key == vm.page.highlight).id(r.key)
                             }
                         }
                     }
                     Section {
                         HStack {
-                            Button("설정 파일에서 보기") { bridge.settings(["intent": "reveal_config"]) }
+                            Button(labels["reveal"] ?? "") { bridge.settings(["intent": "reveal_config"]) }
+                            if let l = vm.page.link, !l.isEmpty { Button(labels["copy_link"] ?? "") { copyText(l) } }
                             Spacer()
                             if vm.page.id != "permissions", vm.page.moduleEnabled != nil || !vm.page.sections.isEmpty {
-                                Button("이 구획 기본값으로 되돌리기") { bridge.settings(["intent": "reset_section", "section": vm.page.id]) }
+                                Button(labels["reset_section"] ?? "") { bridge.settings(["intent": "reset_section", "section": vm.page.id]) }
                             }
                         }
                     }
                 }
                 .formStyle(.grouped)
                 .navigationTitle(vm.page.title)
-                // 팔레트에서 고른 설정으로 옮긴다 (FR-LAU-049).
-                .onAppear { if let f = vm.focus { proxy.scrollTo(f, anchor: .center) } }
-                .onChange(of: vm.focus) { _, f in if let f { proxy.scrollTo(f, anchor: .center) } }
+                .onChange(of: vm.page.highlight, initial: true) { _, key in
+                    if let key { scroll.scrollTo(key, anchor: .center) }
+                }
                 }
             }
             .searchable(text: $search.text, placement: .sidebar)
@@ -157,6 +191,17 @@ struct SettingsView: View {
         } else {
             ProgressView().frame(width: 300, height: 200)
         }
+    }
+}
+
+extension SettingsView {
+    private var actions: SettingRowActions {
+        SettingRowActions(
+            set: { bridge.settings(["intent": "set_value", "key": $0, "toml_value": $1]) },
+            run: { bridge.invoke($0, argsJson: $1, origin: "settings") },
+            reset: { bridge.settings(["intent": "reset_key", "key": $0]) },
+            local: { bridge.settings(["intent": "set_local", "key": $0, "local": $1]) },
+            reveal: { bridge.settings(["intent": "reveal_key", "key": $0]) })
     }
 }
 
@@ -173,14 +218,14 @@ final class SettingsController: NSObject, NSWindowDelegate {
             if window == nil {
                 let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: Tokens.settingsWidth, height: Tokens.settingsHeight),
                                  styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
-                w.title = "X 설정"
-                w.contentViewController = NSHostingController(rootView: SettingsView(model: model, bridge: bridge))
+                                w.contentViewController = NSHostingController(rootView: SettingsView(model: model, bridge: bridge))
                 w.delegate = self
                 w.isReleasedWhenClosed = false
                 w.setFrameAutosaveName("XSettings")
                 w.center()
                 window = w
             }
+            window?.title = vm.labels?["window"] ?? "X"
             window?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
         } else {

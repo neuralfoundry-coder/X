@@ -483,20 +483,20 @@ async fn fr_win_012_ignored_app_receives_snap_keys() {
     a.shutdown();
 }
 
-/// FR-CMD-021: 아직 구현하지 않은 커맨드는 이유를 알리고 단축키를 가로채지 않는다.
+/// FR-CMD-003, 021: 실행할 수 없는 커맨드(꺼진 모듈)는 이유를 알리고 단축키를 가로채지 않는다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn planned_commands_do_not_take_hotkeys() {
+async fn fr_cmd_003_unavailable_commands_do_not_take_hotkeys() {
     let fake = Fake::new(Profile::Macos);
     let dirs = tmp_dirs("planned");
     dirs.ensure().unwrap();
-    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"command.script.reload\" = \"Ctrl+Alt+Y\"\n")
-        .unwrap();
+    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"monitor.panel.toggle\" = \"Ctrl+Alt+Y\"\n").unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, _) = start_with(&fake, dirs).await;
     let t = x_pal::input::monotonic_us();
     let d = fake.inject(RawEvent::KeyDown { key: Key::Y, mods: Mods::CTRL | Mods::ALT, repeat: false }, t);
     assert_eq!(d, Decision::Pass);
-    let r = a.invoke_async("command.script.reload", NONE(), Origin::Palette, false).await;
-    assert!(matches!(r, Err(x_core::CommandError::Unavailable { .. })), "{r:?}");
+    let r = a.invoke_async("monitor.panel.toggle", NONE(), Origin::Palette, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::ModuleDisabled { .. })), "{r:?}");
     a.shutdown();
 }
 
@@ -660,9 +660,10 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     dirs.ensure().unwrap();
     std::fs::write(
         dirs.config.join("keymap.toml"),
-        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"command.script.reload\" }\n",
+        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"monitor.panel.toggle\" }\n",
     )
     .unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, rec) = start_with(&fake, dirs).await;
     let press = |key, mods| {
         let t = x_pal::input::monotonic_us();
@@ -677,6 +678,35 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     settle().await;
     assert_eq!(fake.frame(x_pal::WindowId(1)), left_half());
     assert_eq!(press(Key::Y, m), Decision::Pass, "실행할 것이 없으면 첫 조합도 놓아 준다");
+    a.shutdown();
+}
+
+/// FR-SET-103: 다시 켠 모듈이 또 크래시하면 그 모듈만 끄고 안전 모드 창에 적는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_103_blamed_module_is_turned_off() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("blamed");
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.safe_mode_marker(), "1").unwrap();
+    let (a, rec) = start_with(&fake, dirs.clone()).await;
+    let ids: Vec<_> = rec.safe_modes.lock().last().unwrap().buttons.iter().map(|b| b.id.clone()).collect();
+    assert_eq!(ids, ["diagnostics", "all", "start"], "되돌릴 이전 버전이 없으면 버튼도 없다");
+    a.on_shell_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true})).await;
+    // 정상 종료 없이 끝난 것처럼 실행 표식과 기록을 되살린다.
+    let state = std::fs::read(dirs.data.join("launches.json")).unwrap();
+    a.shutdown();
+    drop(a);
+    std::fs::write(dirs.data.join("launches.json"), state).unwrap();
+    std::fs::write(dirs.data.join("running"), "1").unwrap();
+    std::fs::create_dir_all(dirs.data.join("previous/X.app")).unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let vm = rec.safe_modes.lock().last().unwrap().clone();
+    assert!(vm.note.as_deref().is_some_and(|n| n.contains("창")), "{:?}", vm.note);
+    assert!(!a.manager().is_enabled("window") && a.manager().is_enabled("power"));
+    assert!(vm.buttons.iter().any(|b| b.id == "rollback"), "FR-SET-104");
+    // 모듈을 하나씩 올리는 일이라 시간이 아니라 처리가 끝나기를 기다린다.
+    a.on_shell_intent(serde_json::json!({"view": "sheet_button", "id": "safe-mode", "button": "all"})).await;
+    assert!(a.manager().is_available("power") && !a.manager().is_available("window"));
     a.shutdown();
 }
 
@@ -784,7 +814,7 @@ async fn settings_are_searchable_from_palette_fr_lau_049_035() {
     settle().await;
     let vm = rec.settings.lock().last().cloned().unwrap();
     assert!(vm.visible);
-    assert_eq!((vm.page.id.as_str(), vm.focus.as_deref()), ("launcher", Some("launcher.search.choseong")));
+    assert_eq!((vm.page.id.as_str(), vm.page.highlight.as_deref()), ("launcher", Some("launcher.search.choseong")));
     assert!(vm.page.sections.iter().flat_map(|s| &s.rows).any(|r| r.key == "launcher.search.choseong"));
     a.shutdown();
 }

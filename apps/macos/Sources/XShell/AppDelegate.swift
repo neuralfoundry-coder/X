@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let bridge = CoreBridge()
@@ -11,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var capture = CaptureController(bridge: bridge)
     lazy var menubar = MenubarController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
+    lazy var dialog = DialogController(bridge: bridge)
+    lazy var cheatsheet = CheatsheetController(bridge: bridge)
     lazy var context = ContextController(bridge: bridge)
     lazy var overlay = OverlayController(bridge: bridge)
 
@@ -39,6 +42,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         termSource = src
         _ = status
         bridge.start()
+        // 자판 배열이 바뀌면 단축키의 물리 키를 다시 계산한다.
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String), object: nil, queue: .main
+        ) { [weak self] _ in self?.bridge.settings(["view": "key_layout_changed"]) }
         let urls = pendingURLs ?? []
         pendingURLs = nil
         urls.forEach(open(_:))
@@ -63,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             var args: [String: Any] = [:]
             for q in url.queryItems ?? [] { args[q.name] = q.value ?? "" }
             bridge.invoke(id, args: args, origin: "url:" + incoming.source)
+        case "import":
+            // 밖에서 온 링크다. 받을지는 코어가 묻고, 받은 뒤에도 미리보기를 거친다 (FR-SET-070).
+            guard let link = url.queryItems?.first(where: { $0.name == "url" })?.value else { return }
+            bridge.invoke("settings.bundle.import", args: ["url": link], origin: "url:" + incoming.source)
         case "settings":
             bridge.invoke("settings.window.open", args: ["path": url.path.trimmingCharacters(in: CharacterSet(charactersIn: "/"))], origin: "settings")
         default: break
@@ -79,6 +90,8 @@ extension AppDelegate: ViewRouter {
         case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.panelAnchor) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
+        case "dialog": if let vm = VM.decode(DialogVm.self, json) { dialog.apply(vm) }
+        case "cheatsheet": if let vm = VM.decode(CheatSheetVm.self, json) { cheatsheet.apply(vm) }
         case "sheet": if let vm = VM.decode(SheetVm.self, json) { sheets.apply(vm, panel: panel, status: status) }
         case "runner": if let vm = VM.decode(RunnerVm.self, json) { status.apply(vm) }
         case "actions":
@@ -99,6 +112,13 @@ extension AppDelegate: ViewRouter {
     private func handle(_ r: ShellRequest) {
         switch r.request {
         case "open_url": if let u = r.url, let url = URL(string: u) { NSWorkspace.shared.open(url) }
+        case "edit_file":
+            // 줄로 바로 가는 공통 방법이 없어 파일만 연다.
+            guard let p = r.path else { return }
+            let file = URL(fileURLWithPath: p)
+            let editor = NSWorkspace.shared.urlForApplication(toOpen: file)
+                ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.TextEdit")
+            if let editor { NSWorkspace.shared.open([file], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration()) }
         case "reveal_file": if let p = r.path { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: p)]) }
         case "open_permission_settings", "request_permission":
             let anchor: String

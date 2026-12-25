@@ -79,7 +79,7 @@ struct StatusItemVm: Codable, Hashable {
     var argsJson: String
 }
 
-struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainVisible: Bool }
+struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainVisible: Bool; var labels: [String: String]? }
 
 struct TileVm: Codable, Hashable, Identifiable {
     var id: String
@@ -93,7 +93,21 @@ struct TileVm: Codable, Hashable, Identifiable {
     var rows: UInt8
 }
 
-struct PanelVm: Codable { var visible: Bool; var tiles: [TileVm]; var recent: [String] }
+struct PanelVm: Codable {
+    var visible: Bool
+    var tiles: [TileVm]
+    var recent: [String]
+    var automation: String?
+    var query: String?
+    var placeholder: String?
+    var results: [RowVm]?
+    var empty: String?
+    /// 더할 수 있는 타일: [ID, 이름].
+    var available: [[String]]?
+    var asWindow: Bool?
+    var focusTile: String?
+    var labels: [String: String]?
+}
 
 struct ControlVm: Codable, Hashable {
     var kind: String
@@ -106,6 +120,10 @@ struct ControlVm: Codable, Hashable {
     var options: [[String]]?
     var values: [String]?
     var conflict: String?
+    var label: String?
+    var command: String?
+    var argsJson: String?
+    var destructive: Bool?
 }
 
 /// 숫자 또는 문자열 값.
@@ -133,12 +151,15 @@ struct SettingRowVm: Codable, Hashable, Identifiable {
     var showKey: Bool
     var disabledReason: String?
     var pro: Bool
+    var local: Bool?
+    var base: String?
+    var error: String?
     var id: String { key }
 }
 
 struct SettingSectionVm: Codable, Hashable { var title: String; var rows: [SettingRowVm] }
 struct NavItemVm: Codable, Hashable, Identifiable { var id: String; var title: String; var icon: String; var badge: String; var groupStart: Bool }
-struct AvailabilityVm: Codable, Hashable { var status: String; var reason: String; var remedyLabel: String?; var remedyCommand: String? }
+struct AvailabilityVm: Codable, Hashable { var status: String; var reason: String; var remedyLabel: String?; var remedyCommand: String?; var remedyArgs: String? }
 
 struct SettingsPageVm: Codable, Hashable {
     var id: String
@@ -148,6 +169,9 @@ struct SettingsPageVm: Codable, Hashable {
     var sections: [SettingSectionVm]
     var availability: [AvailabilityVm]
     var errors: [String]
+    var summary: String?
+    var highlight: String?
+    var link: String?
 }
 
 struct SettingsVm: Codable {
@@ -156,11 +180,47 @@ struct SettingsVm: Codable {
     var page: SettingsPageVm
     var search: String
     var searchResults: [RowVm]
-    var focus: String?
+    var labels: [String: String]?
 }
 
 struct SafeModeModuleVm: Codable, Hashable, Identifiable { var id: String; var title: String; var suspect: Bool; var enabled: Bool }
-struct SafeModeVm: Codable { var visible: Bool; var title: String; var reason: String; var reverted: [String]; var modules: [SafeModeModuleVm] }
+struct SafeModeVm: Codable {
+    var visible: Bool
+    var title: String
+    var reason: String
+    var reverted: [String]
+    var modules: [SafeModeModuleVm]
+    var revertedLabel: String?
+    var suspectLabel: String?
+    var note: String?
+    var buttons: [DialogButtonVm]?
+}
+
+struct DialogButtonVm: Codable, Hashable, Identifiable { var id: String; var label: String; var style: String; var enabled: Bool }
+
+struct DialogVm: Codable {
+    var id: String
+    var visible: Bool
+    var title: String
+    var text: String
+    var step: [Int]?
+    var code: String?
+    var sections: [SettingSectionVm]
+    var buttons: [DialogButtonVm]
+    var error: String?
+    var acceptsDrop: Bool
+}
+
+struct CheatRowVm: Codable, Hashable { var keys: String; var title: String; var command: String }
+struct CheatGroupVm: Codable, Hashable { var title: String; var rows: [CheatRowVm] }
+struct CheatSheetVm: Codable {
+    var visible: Bool
+    var title: String
+    var query: String
+    var placeholder: String
+    var groups: [CheatGroupVm]
+    var empty: String?
+}
 
 struct ShellRequest: Codable {
     var request: String
@@ -168,6 +228,7 @@ struct ShellRequest: Codable {
     var path: String?
     var permission: String?
     var theme: String?
+    var line: Int?
 }
 
 enum VM {
@@ -181,6 +242,21 @@ enum VM {
             NSLog("X: 뷰 모델 해석 실패 \(T.self): \(error)")
             return nil
         }
+    }
+    /// TOML 문자열 리터럴.
+    static func toml(_ s: String) -> String {
+        var out = "\""
+        for u in s.unicodeScalars {
+            switch u {
+            case "\"": out += "\\\""
+            case "\\": out += "\\\\"
+            case "\n": out += "\\n"
+            case "\t": out += "\\t"
+            case _ where u.value < 0x20 || u.value == 0x7F: out += String(format: "\\u%04X", u.value)
+            default: out.unicodeScalars.append(u)
+            }
+        }
+        return out + "\""
     }
     static func json(_ obj: Any) -> String {
         guard let d = try? JSONSerialization.data(withJSONObject: obj), let s = String(data: d, encoding: .utf8) else { return "{}" }

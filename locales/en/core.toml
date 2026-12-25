@@ -182,6 +182,11 @@ command = "Command"
 run = "Run"
 
 [safe_mode]
+reverted = "System changes undone"
+suspect = "Suspect"
+blamed = "X stopped again after you turned on ‘{module}’, so that module was turned off"
+enable_all = "Turn all back on"
+start = "Start normally"
 title = "X is running in safe mode"
 badge = "Safe mode"
 recovered = "Restored system settings changed before the last unexpected exit"
@@ -190,7 +195,7 @@ crashes = "X quit unexpectedly three times in five minutes, so it started in saf
 requested = "Started in safe mode as requested. Only system modules are on."
 
 [settings]
-usage = "{state} · {calls} runs · {wakeups} wakeups"
+usage = "{state} · CPU {cpu} ms · {calls} runs · {wakeups} wakeups"
 [settings.state]
 disabled = "Off"
 enabled = "On (idle)"

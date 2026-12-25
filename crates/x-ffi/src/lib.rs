@@ -93,14 +93,45 @@ fn platform() -> (x_pal::Platform, Option<Arc<dyn x_pal::Permissions>>) {
     (x_pal_linux::platform(), None)
 }
 
+/// 로그 한 파일의 크기. 넘으면 시작할 때 `x.log.1`로 넘긴다.
+const LOG_MAX: u64 = 5 * 1024 * 1024;
+
+fn open_log() -> Option<std::fs::File> {
+    let dir = x_config::Dirs::resolve().logs;
+    std::fs::create_dir_all(&dir).ok()?;
+    let path = dir.join("x.log");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > LOG_MAX) {
+        let _ = std::fs::rename(&path, dir.join("x.log.1"));
+    }
+    std::fs::OpenOptions::new().create(true).append(true).open(path).ok()
+}
+
+/// 표준 오류와 로그 파일에 함께 쓴다. 진단 번들이 이 파일을 담는다 (FR-SET-100).
+struct Tee(Option<Arc<std::sync::Mutex<std::fs::File>>>);
+
+impl std::io::Write for Tee {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        let _ = std::io::stderr().write_all(b);
+        if let Some(mut f) = self.0.as_ref().and_then(|f| f.lock().ok()) {
+            let _ = f.write_all(b);
+        }
+        Ok(b.len())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
 /// 로그를 켜고 수준을 바꾸는 함수를 돌려준다. `X_LOG`가 있으면 설정보다 앞선다.
 fn init_logging() -> Option<x_agent_core::LogLevelFn> {
     use tracing_subscriber::EnvFilter;
+    let file = open_log().map(|f| Arc::new(std::sync::Mutex::new(f)));
     let from_env = EnvFilter::try_from_env("X_LOG").ok();
     let fixed = from_env.is_some();
     let builder = tracing_subscriber::fmt()
         .with_env_filter(from_env.unwrap_or_else(|| EnvFilter::new("info")))
-        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .with_writer(move || Tee(file.clone()))
         .with_filter_reloading();
     let handle = builder.reload_handle();
     if builder.try_init().is_err() || fixed {
