@@ -179,7 +179,8 @@ struct PanelView: View {
                     Text(j.title).font(.caption).lineLimit(1).truncationMode(.middle)
                     Spacer()
                     ForEach(j.buttons, id: \.self) { a in
-                        Button(a.label) { pick(a) }.controlSize(.small).fixedSize()
+                        Button(a.label) { bridge?.invoke(a.command, argsJson: a.argsJson, origin: "panel") }
+                            .controlSize(.small).fixedSize()
                             .accessibilityLabel("\(a.label), \(j.title)")
                     }
                 }
