@@ -247,6 +247,8 @@ struct St {
     search: String,
     /// 강조할 행. 한 번 그리면 지운다.
     highlight: Option<String>,
+    /// 이미 알린 설정 파일 오류. 고치면 빠지므로 다시 생기면 다시 알린다.
+    announced: std::collections::HashSet<i64>,
 }
 
 fn flatten(prefix: &str, v: &toml::Value, out: &mut Vec<(String, toml::Value)>) {
@@ -908,6 +910,14 @@ impl SettingsUi {
         Self::plain(a, "about", vec![section("", rows)])
     }
 
+    /// 아직 알리지 않은 첫 오류. 오류마다 한 번만 알린다 (FR-SET-066).
+    pub(crate) fn first_new_error<'a>(&self, all: &'a [x_config::ConfigIssue]) -> Option<&'a x_config::ConfigIssue> {
+        let errors: Vec<_> = all.iter().filter(|e| e.is_error()).collect();
+        let now = errors.iter().map(|e| issue_id(e)).collect();
+        let before = std::mem::replace(&mut self.st.lock().announced, now);
+        errors.into_iter().find(|e| !before.contains(&issue_id(e)))
+    }
+
     fn push(&self, a: &Arc<Agent>) {
         let (visible, page, search, highlight) = {
             let mut s = self.st.lock();
@@ -1036,9 +1046,17 @@ pub(crate) fn provider_hits(a: &Arc<Agent>, _query: &str) -> Vec<ProviderHit> {
 
 /// [`errors_of`]의 각 줄을 여는 인자.
 fn error_args(a: &Agent, page: &str) -> Vec<String> {
-    let list = a.config.issues().into_iter().enumerate();
-    let here = list.filter(|(_, i)| i.key.as_deref().is_none_or(|k| page_of(k) == page));
-    here.map(|(n, _)| serde_json::json!({ "issue": n }).to_string()).collect()
+    let list = a.config.issues().into_iter();
+    let here = list.filter(|i| i.key.as_deref().is_none_or(|k| page_of(k) == page));
+    here.map(|i| serde_json::json!({ "issue": issue_id(&i) }).to_string()).collect()
+}
+
+/// 오류를 가리키는 번호. 순서로 찾으면 그사이 목록이 바뀌었을 때 다른 줄이 열린다.
+pub(crate) fn issue_id(i: &x_config::ConfigIssue) -> i64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut h = DefaultHasher::new();
+    (&i.file, i.line, &i.key).hash(&mut h);
+    (h.finish() >> 32) as i64
 }
 
 /// 이 화면에 해당하는 설정 파일 오류. 파일 전체의 문법 오류는 어디서나 보인다 (FR-SET-066).

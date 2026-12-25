@@ -177,6 +177,11 @@ impl Palette {
                 self.core.invoke("settings.window.open", json!({}), Origin::Palette);
                 PaletteIntent::Close
             }
+            // 표시한 액션 키 (FR-LAU-060). 글이 있으면 Ctrl+Backspace는 낱말을 지우는 키다.
+            Key::C | Key::P | Key::F if cmd => {
+                PaletteIntent::Shortcut { key: format!("⇧{}", k.to_unicode().unwrap_or_default()) }
+            }
+            Key::BackSpace if cmd && self.text.text().is_empty() => PaletteIntent::Shortcut { key: "⌫".into() },
             k if cmd => {
                 let n = k.to_unicode().and_then(|c| c.to_digit(10)).filter(|n| *n > 0);
                 let id = n.and_then(|n| self.vm.borrow().as_ref()?.rows().nth(n as usize - 1).map(|r| r.id.clone()));

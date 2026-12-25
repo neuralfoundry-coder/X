@@ -404,6 +404,18 @@ pub fn compile(cfg: &InputConfig, env: &Environment<'_>, reg: &mut Registry) -> 
             }
         }
     }
+    let used = |id: u32| {
+        let hit = |r: &Resolved| {
+            r.buttons.contains(&ButtonAction::Act(id)) || r.gesture.is_some_and(|g| g.dirs.contains(&Some(id)))
+        };
+        t.resolved.iter().any(hit)
+    };
+    let chords = reg.actions.iter().enumerate().filter_map(|(i, a)| match a {
+        Action::Keys(c) if used(i as u32) => Some((i as u32, *c)),
+        _ => None,
+    });
+    let chords = chords.collect();
+    t.chords = chords;
     out
 }
 

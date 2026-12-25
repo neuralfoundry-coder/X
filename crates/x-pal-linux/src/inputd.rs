@@ -29,6 +29,8 @@ struct Link {
 pub struct Client {
     path: Option<PathBuf>,
     link: Mutex<Option<Link>>,
+    /// 키 조합을 데몬이 누른다. 화면 서버로 누를 수 없는 Wayland에서만 그렇다.
+    keys: bool,
 }
 
 pub fn missing() -> Capability {
@@ -47,8 +49,8 @@ fn same_user(s: &UnixStream) -> bool {
 }
 
 impl Client {
-    pub fn new(runtime: Option<PathBuf>) -> Self {
-        Self { path: runtime.map(|r| r.join(SOCKET)), link: Mutex::new(None) }
+    pub fn new(runtime: Option<PathBuf>, keys: bool) -> Self {
+        Self { path: runtime.map(|r| r.join(SOCKET)), link: Mutex::new(None), keys }
     }
 
     /// 데몬이 설치돼 있는가 (소켓 활성화라 떠 있지 않아도 소켓은 있다).
@@ -76,7 +78,16 @@ impl Client {
             }
             s.set_read_timeout(Some(Duration::from_secs(1))).map_err(gone)?;
             s.set_write_timeout(Some(Duration::from_millis(200))).map_err(gone)?;
-            write_frame(&mut s, &ToDaemon::Hello { protocol: PROTOCOL, combo }).map_err(gone)?;
+            let nonce = match read_frame(&mut s).map_err(gone)? {
+                FromDaemon::Challenge { nonce } => nonce,
+                FromDaemon::Refused { reason } => {
+                    tracing::warn!(reason, "x-inputd가 연결을 거절했다");
+                    let why = if reason == "busy" { "pal.linux.inputd_busy" } else { "pal.linux.inputd_refused" };
+                    return Capability::<()>::blocked(why, Remedy::InstallCompanion(Companion::InputDaemon)).require();
+                }
+                _ => return Err(PalError::Os("x-inputd protocol".into())),
+            };
+            write_frame(&mut s, &ToDaemon::Hello { protocol: PROTOCOL, nonce, combo }).map_err(gone)?;
             let FromDaemon::Ready { protocol, uinput, .. } = read_frame(&mut s).map_err(gone)? else {
                 return Err(PalError::Os("x-inputd protocol".into()));
             };
@@ -132,7 +143,7 @@ impl Client {
             // 표가 그대로면 비교할 것도 없다.
             if l.sent.as_ref().is_none_or(|t| !Arc::ptr_eq(t, &table)) {
                 l.sent = Some(table.clone());
-                let mut w = WireTable::from_table(&table, 0);
+                let mut w = WireTable::from_table(&table, 0, self.keys);
                 l.generation += 1;
                 w.generation = l.generation;
                 out.push(ToDaemon::Table(w));

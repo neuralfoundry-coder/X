@@ -5,6 +5,8 @@
 //! - 버튼이 눌려 있는 동안에는 그랩하거나 풀지 않는다. 컴포지터가 뗌을 놓치기 때문이다.
 //! - 에이전트의 생존 신호가 3초 끊기거나 소켓이 닫히면 모두 풀고, 눌린 채 합성한 것을 뗀다.
 //! - 받은 표는 범위 검사를 통과해야 쓴다.
+//! - 키와 클릭은 물리 버튼의 이벤트가 표의 동작을 일으킬 때만 낸다. 에이전트가 시켜서 내는 것은
+//!   방금 굴린 물리 휠의 보간 스크롤뿐이고, 그 양도 휠이 정한다 (specs/07 §12).
 #![forbid(unsafe_code)]
 
 #[cfg(target_os = "linux")]
@@ -30,6 +32,8 @@ pub const REL_HWHEEL_HI_RES: u16 = 12;
 pub const BTN_LEFT: u16 = 0x110;
 /// 고해상도 휠의 한 줄.
 const NOTCH: i32 = 120;
+/// 누르자마자 떼는 조합의 번호. 표의 번호와 겹치지 않는다.
+const TAP: u32 = u32::MAX;
 
 /// evdev 이벤트 (종류, 번호, 값).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +95,12 @@ pub struct Engine {
     pressed: BTreeSet<u16>,
     /// 옛 휠 이벤트로 아직 내지 못한 고해상도 거리 (가로, 세로).
     rest: (i32, i32),
+    /// 표가 허락한 조합. 없으면 에이전트가 누른다.
+    chords: Option<BTreeMap<u32, Chord>>,
+    /// 지금 눌러 둔 조합: 동작 번호 → 키 번호.
+    held: BTreeMap<u32, Vec<u16>>,
+    /// 보간 스크롤을 더 낼 수 있는 양(1/120 줄)과 만료 시각.
+    wheel_left: (i32, u64),
     uinput: bool,
     out: Vec<FromDaemon>,
     buf: Vec<Ev>,
@@ -138,6 +148,9 @@ impl Engine {
             event_at: 0,
             pressed: BTreeSet::new(),
             rest: (0, 0),
+            chords: None,
+            held: BTreeMap::new(),
+            wheel_left: (0, 0),
             uinput,
             out: Vec::new(),
             buf: Vec::new(),
@@ -177,7 +190,7 @@ impl Engine {
             return Err("hello first");
         }
         match m {
-            ToDaemon::Hello { protocol, combo } => {
+            ToDaemon::Hello { protocol, combo, .. } => {
                 let mice = self.devs.values().filter(|d| class_slot(d.class) == 0).count() as u32;
                 self.out.push(FromDaemon::Ready { protocol: PROTOCOL, uinput: self.uinput, mice });
                 if protocol != PROTOCOL {
@@ -185,6 +198,7 @@ impl Engine {
                 }
                 self.release(os);
                 (self.core, self.shared, self.queue) = fresh(combo);
+                (self.chords, self.wheel_left) = (None, (0, 0));
                 self.core.prepare();
                 (self.connected, self.expired, self.idle) = (true, false, false);
                 (self.alive_at, self.event_at) = (now, now);
@@ -192,7 +206,10 @@ impl Engine {
             ToDaemon::Table(t) => {
                 let generation = t.generation;
                 match t.check() {
-                    Ok(()) => self.shared.table.store(Arc::new(t.into_table())),
+                    Ok(()) => {
+                        self.chords.clone_from(&t.chords);
+                        self.shared.table.store(Arc::new(t.into_table()));
+                    }
                     Err(reason) => self.out.push(FromDaemon::Rejected { generation, reason: reason.into() }),
                 }
                 self.regrab(os);
@@ -207,11 +224,7 @@ impl Engine {
                     self.regrab(os);
                 }
             }
-            ToDaemon::Synth(list) => {
-                for s in list.into_iter().take(256) {
-                    self.synth(s, os);
-                }
-            }
+            ToDaemon::Wheel { x, y } => self.smooth(x, y, now, os),
             ToDaemon::ReleaseSynth => self.release_pressed(os, false),
             ToDaemon::Resume => {
                 self.shared.bypass.store(false, Ordering::Release);
@@ -221,35 +234,93 @@ impl Engine {
         Ok(())
     }
 
-    fn synth(&mut self, s: Synth, os: &mut dyn Os) {
+    /// 물리 휠이 허락한 만큼만 스크롤을 낸다.
+    fn smooth(&mut self, x: i32, y: i32, now: u64, os: &mut dyn Os) {
         // 물러난 상태에서는 아무것도 내지 않는다 (FR-INP-078).
-        if self.expired || !self.uinput {
+        let (left, until) = self.wheel_left;
+        if self.expired || !self.uinput || now >= until {
             return;
         }
-        match s {
-            Synth::Wheel { x, y } => {
-                let mut b = Vec::new();
-                let max = 100 * NOTCH;
-                self.wheel(&mut b, x.clamp(-max, max), y.clamp(-max, max));
-                os.emit(&b);
+        let x = x.clamp(-left, left);
+        let left = left - x.abs();
+        let y = y.clamp(-left, left);
+        self.wheel_left.0 = left - y.abs();
+        let mut b = Vec::new();
+        self.wheel(&mut b, x, y);
+        if !b.is_empty() {
+            os.emit(&b);
+        }
+    }
+
+    /// 표가 데몬에 맡긴 일이면 하고 참을 돌려준다.
+    fn act(&mut self, m: HookMsg, now: u64, os: &mut dyn Os) -> bool {
+        match m {
+            HookMsg::SmoothScroll { dx, dy, .. } => {
+                let add = ((dx.abs() + dy.abs()).min(100.0) * (WHEEL_PER_TICK * NOTCH) as f32) as i32;
+                let left = if now < self.wheel_left.1 { self.wheel_left.0 } else { 0 };
+                self.wheel_left = ((left + add).min(1000 * NOTCH), now + WHEEL_US);
+                false
             }
-            Synth::Key { code, down } => {
-                if evdev_to_key(code).is_none() {
-                    return;
-                }
-                if down {
-                    self.pressed.insert(code)
-                } else {
-                    self.pressed.remove(&code)
-                };
-                os.emit(&[ev(EV_KEY, code, i32::from(down))]);
-            }
-            Synth::Click { button } if (button as usize) < MAX_BUTTONS => {
+            HookMsg::ButtonClick { button } => {
                 os.emit(&[ev(EV_KEY, code_of(button), 1)]);
                 os.emit(&[ev(EV_KEY, code_of(button), 0)]);
+                true
             }
-            Synth::Click { .. } => {}
+            HookMsg::ButtonAct { id, down: true } => {
+                let Some(c) = self.chord(id) else { return false };
+                self.press(id, c, os);
+                true
+            }
+            HookMsg::ButtonAct { id, down: false } => self.lift(id, os) || self.chord(id).is_some(),
+            HookMsg::ButtonTap { id } => {
+                let Some(c) = self.chord(id) else { return false };
+                self.press(TAP, c, os);
+                self.lift(TAP, os)
+            }
+            HookMsg::Zoom { steps } if self.chords.is_some() => {
+                let key = if steps > 0 { Key::Equal } else { Key::Minus };
+                for _ in 0..steps.unsigned_abs() {
+                    self.press(TAP, Chord { mods: Mods::CTRL, key }, os);
+                    self.lift(TAP, os);
+                }
+                true
+            }
+            _ => false,
         }
+    }
+
+    fn chord(&self, id: u32) -> Option<Chord> {
+        self.chords.as_ref()?.get(&id).copied()
+    }
+
+    fn press(&mut self, id: u32, c: Chord, os: &mut dyn Os) {
+        self.lift(id, os);
+        let mods = [
+            (Mods::CTRL, Key::LeftCtrl),
+            (Mods::ALT, Key::LeftAlt),
+            (Mods::SHIFT, Key::LeftShift),
+            (Mods::CMD, Key::LeftCmd),
+        ];
+        let keys = mods.iter().filter(|m| c.mods.contains(m.0)).map(|m| m.1).chain([c.key]);
+        let codes: Vec<u16> = keys.filter_map(key_to_evdev).collect();
+        // 다른 버튼의 조합이 이미 누르고 있는 키는 다시 누르지 않는다.
+        let e: Vec<Ev> = codes.iter().filter(|c| self.pressed.insert(**c)).map(|c| ev(EV_KEY, *c, 1)).collect();
+        if !e.is_empty() {
+            os.emit(&e);
+        }
+        self.held.insert(id, codes);
+    }
+
+    /// 눌러 둔 조합을 뗀다. 눌러 둔 것이 없으면 거짓.
+    fn lift(&mut self, id: u32, os: &mut dyn Os) -> bool {
+        let Some(codes) = self.held.remove(&id) else { return false };
+        let free = |c: &&u16| !self.held.values().any(|v| v.contains(c));
+        let up: Vec<u16> = codes.iter().rev().filter(free).copied().collect();
+        let e: Vec<Ev> = up.iter().filter(|c| self.pressed.remove(c)).map(|c| ev(EV_KEY, *c, 0)).collect();
+        if !e.is_empty() {
+            os.emit(&e);
+        }
+        true
     }
 
     // ───────────── 장치 ─────────────
@@ -351,6 +422,7 @@ impl Engine {
             os.emit(&e);
             self.pressed.retain(|c| !up.contains(c));
         }
+        self.held.clear();
     }
 
     // ───────────── 이벤트 ─────────────
@@ -375,7 +447,7 @@ impl Engine {
             }
             self.buf = buf;
         }
-        self.drain(now);
+        self.drain(now, os);
         if self.shared.bypass.load(Ordering::Acquire) {
             if self.grabbed() > 0 {
                 self.release(os);
@@ -536,10 +608,13 @@ impl Engine {
         }
     }
 
-    /// 판정 결과를 보낼 목록으로 옮긴다.
-    fn drain(&mut self, now: u64) {
+    /// 판정 결과를 처리한다. 물리 이벤트를 넣은 직후에만 불리므로, 여기서 내는 키와 클릭은
+    /// 모두 사용자가 방금 한 일에서 나온다. 직접 하지 않는 것은 에이전트에 보낸다.
+    fn drain(&mut self, now: u64, os: &mut dyn Os) {
         while let Ok(m) = self.queue.pop() {
-            self.out.push(FromDaemon::Msg(m));
+            if !self.act(m, now, os) {
+                self.out.push(FromDaemon::Msg(m));
+            }
         }
         self.shared.mark_drained(now);
         if self.shared.release_needed.swap(false, Ordering::AcqRel) {

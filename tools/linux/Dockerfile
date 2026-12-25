@@ -23,5 +23,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr t
     && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 # 네트워크 요청(ureq의 native-tls)이 시스템 OpenSSL을 쓴다.
 RUN apt-get update && apt-get install -y --no-install-recommends libssl-dev && rm -rf /var/lib/apt/lists/*
+# 녹화 (있을 때만 쓰는 외부 도구). x264가 든 plugins-ugly는 넣지 않는다.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      gstreamer1.0-tools gstreamer1.0-plugins-base-apps gstreamer1.0-plugins-good gstreamer1.0-plugins-bad \
+      gstreamer1.0-pipewire wireplumber gstreamer1.0-x gstreamer1.0-pulseaudio \
+    && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 USER dev
 WORKDIR /src

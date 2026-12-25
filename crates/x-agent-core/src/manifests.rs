@@ -139,7 +139,7 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
         CommandSpec::new("settings.config.edit", "icon.settings")
             .arg(ArgSpec::new("key", ArgKind::String))
-            .arg(ArgSpec::new("issue", ArgKind::Int { min: Some(0), max: Some(9999) })),
+            .arg(ArgSpec::new("issue", ArgKind::Int { min: Some(0), max: Some(u32::MAX as i64) })),
         CommandSpec::new("settings.config.reload", "icon.settings"),
         CommandSpec::new("settings.extensions.reload", "icon.app").keywords(&["extension", "확장"]),
         CommandSpec::new("settings.extensions.reveal", "icon.app").keywords(&["extension", "확장"]),

@@ -1,10 +1,11 @@
 //! 상태 항목의 내용. 그림은 여기서 그려 [`Tray`]에 넘긴다.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
 
 use gtk::cairo::{Context, Format, ImageSurface};
+use gtk::glib;
 use serde_json::json;
 use x_core::Origin;
 use x_viewmodel::sheet::{ActionsVm, RunnerVm};
@@ -12,6 +13,7 @@ use x_viewmodel::*;
 
 use super::overlay::pangocairo_layout;
 use super::panel::Panel;
+use super::runner;
 use super::style::{self, token};
 use super::widgets::paint_icon;
 use crate::core::Core;
@@ -19,7 +21,7 @@ use crate::tray::{Event, Item, MenuEntry, Pixmap, Tray};
 
 const MAIN: &str = "main";
 /// 그림의 한 변. 트레이는 정사각형 칸이라 넓은 위젯도 이 안에 넣는다.
-const SIDE: i32 = 44;
+pub const SIDE: i32 = 44;
 
 pub struct Status {
     core: Core,
@@ -28,7 +30,17 @@ pub struct Status {
     vm: RefCell<Option<StatusItemsVm>>,
     menus: RefCell<HashMap<String, ActionsVm>>,
     runner: RefCell<Option<RunnerVm>>,
+    /// 도는 애니메이션: 지금 속도와 그 타이머.
+    playing: RefCell<Option<(f32, glib::SourceId)>>,
+    frame: Cell<usize>,
+    frames: RefCell<Option<(FrameKey, Vec<Pixmap>)>>,
 }
+
+/// 미리 그린 프레임을 가르는 것: 캐릭터와 어두운 모드.
+type FrameKey = (String, bool);
+
+/// 트레이는 프레임마다 그림을 D-Bus로 받는다. 코어가 이미 낮추지만 셸에서도 넘지 않게 한다 (specs/05 §8.4).
+const MAX_FPS: f32 = 8.0;
 
 /// X 아이콘 메뉴의 항목: 문구 키, 커맨드. 빈 것은 구분선이다.
 const MAIN_MENU: [(&str, &str); 6] = [
@@ -49,6 +61,9 @@ impl Status {
             vm: RefCell::default(),
             menus: RefCell::default(),
             runner: RefCell::default(),
+            playing: RefCell::default(),
+            frame: Cell::default(),
+            frames: RefCell::default(),
         })
     }
 
@@ -62,14 +77,55 @@ impl Status {
         self.redraw();
     }
 
-    /// 애니메이션은 트레이 규약으로 낼 수 없다(프레임마다 비트맵을 D-Bus로 보내야 한다). 부하 막대만 보인다.
-    pub fn runner(&self, vm: RunnerVm) {
-        let load = |v: &RunnerVm| (v.active, (v.load * 10.0) as i32);
-        let same = self.runner.borrow().as_ref().map(load) == Some(load(&vm));
+    /// 부하 애니메이션 (FR-MON-080–084). 언제 얼마나 빠르게 움직일지는 모듈이 정한다.
+    pub fn runner(self: &Rc<Self>, vm: RunnerVm) {
+        let fps = if vm.active && !vm.still { vm.fps.clamp(0.0, MAX_FPS) } else { 0.0 };
+        let changed = self.runner.borrow().as_ref() != Some(&vm);
         *self.runner.borrow_mut() = Some(vm);
-        if !same {
+        if self.playing.borrow().as_ref().map_or(0.0, |p| p.0) != fps {
+            if let Some((_, id)) = self.playing.take() {
+                id.remove();
+            }
+            if fps > 0.0 {
+                let w = Rc::downgrade(self);
+                let id = glib::timeout_add_local(std::time::Duration::from_secs_f32(1.0 / fps), move || {
+                    let Some(me) = w.upgrade() else { return glib::ControlFlow::Break };
+                    me.frame.set(me.frame.get().wrapping_add(1));
+                    if let Some(p) = me.runner_frame() {
+                        me.tray.icon(MAIN, p);
+                    }
+                    glib::ControlFlow::Continue
+                });
+                *self.playing.borrow_mut() = Some((fps, id));
+            }
+        }
+        if changed {
             self.redraw();
         }
+    }
+
+    /// 지금 보일 애니메이션 그림. 경고나 "깨어 있음" 표시가 있으면 그쪽이 먼저라 `None`이다.
+    fn runner_frame(&self) -> Option<Pixmap> {
+        let vm = self.vm.borrow();
+        let icon = vm.as_ref()?.main_icon.as_str();
+        if !matches!(icon, "" | "icon.x") {
+            return None;
+        }
+        let r = self.runner.borrow();
+        let r = r.as_ref().filter(|r| r.active)?;
+        let c = ink(Level::Normal);
+        if r.still {
+            return Some(render(|cr| runner::still(cr, &r.character, r.load.into(), c)));
+        }
+        let key = (r.character.clone(), style::dark());
+        let mut cache = self.frames.borrow_mut();
+        if cache.as_ref().is_none_or(|f| f.0 != key) {
+            let n = runner::count(&r.character);
+            let all = (0..n).map(|i| render(|cr| runner::frame(cr, &r.character, i as f64 / n as f64, c)));
+            *cache = Some((key, all.collect()));
+        }
+        let all = &cache.as_ref()?.1;
+        all.get(self.frame.get() % all.len().max(1)).cloned()
     }
 
     pub fn redraw(&self) {
@@ -80,8 +136,6 @@ impl Status {
             let name = x_i18n::PRODUCT_NAME;
             let title = if vm.main_badge.is_empty() { name.into() } else { format!("{name} · {}", vm.main_badge) };
             let icon = if vm.main_icon.is_empty() { "icon.x" } else { &vm.main_icon };
-            // 경고나 "깨어 있음" 표시가 부하 막대보다 먼저다.
-            let load = self.runner.borrow().as_ref().filter(|r| r.active && icon == "icon.x").map(|r| r.load);
             let menu = MAIN_MENU
                 .iter()
                 .map(|(k, _)| MenuEntry {
@@ -90,7 +144,9 @@ impl Status {
                     checked: false,
                 })
                 .collect();
-            let pixmap = render(|cr| main_icon(cr, icon, load));
+            let pixmap = self.runner_frame().unwrap_or_else(|| {
+                render(|cr| paint_icon(cr, icon, (4.0, 4.0), f64::from(SIDE) - 8.0, ink(Level::Normal)))
+            });
             items.push(Item { id: MAIN.into(), tooltip: title.clone(), title, pixmap, attention: false, menu });
         }
         let menus = self.menus.borrow();
@@ -166,18 +222,6 @@ fn ink(level: Level) -> [f64; 4] {
         Level::Normal if style::dark() => [1.0, 1.0, 1.0, 0.95],
         Level::Normal => [0.1, 0.1, 0.1, 0.95],
     }
-}
-
-fn main_icon(cr: &Context, icon: &str, load: Option<f32>) {
-    let (side, c) = (f64::from(SIDE), ink(Level::Normal));
-    let Some(load) = load else { return paint_icon(cr, icon, (4.0, 4.0), side - 8.0, c) };
-    paint_icon(cr, icon, (8.0, 2.0), side - 16.0, c);
-    style::set_source(cr, c, 0.3);
-    cr.rectangle(4.0, side - 9.0, side - 8.0, 6.0);
-    let _ = cr.fill();
-    style::set_source(cr, c, 1.0);
-    cr.rectangle(4.0, side - 9.0, (side - 8.0) * f64::from(load.clamp(0.0, 1.0)), 6.0);
-    let _ = cr.fill();
 }
 
 fn widget(cr: &Context, w: &StatusItemVm) {

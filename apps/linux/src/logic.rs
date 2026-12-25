@@ -1,5 +1,7 @@
 //! 셸의 계산. 화면 라이브러리와 OS를 모른다.
 
+use std::ffi::OsString;
+
 use serde_json::{Map, Value, json};
 use x_viewmodel::overlay::*;
 
@@ -352,6 +354,15 @@ fn decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// `x-agent --files <동작> <파일…>`. 파일 관리자의 메뉴가 부른다 (FR-ARC-080).
+/// 어떤 동작이 되는지는 압축 모듈이 가린다.
+pub fn file_action(args: &[OsString]) -> Option<(&str, &[OsString])> {
+    match args {
+        [_, flag, action, paths @ ..] if flag == "--files" && !paths.is_empty() => Some((action.to_str()?, paths)),
+        _ => None,
+    }
+}
+
 pub fn parse_link(url: &str) -> Option<Link> {
     let rest = url.strip_prefix("x://")?.split('#').next()?;
     let (path, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -367,7 +378,11 @@ pub fn parse_link(url: &str) -> Option<Link> {
                 .collect();
             Some(Link::Run { command: path, args: Value::Object(args) })
         }
-        "settings" => Some(Link::Settings { path }),
+        // `x://settings/search?q=말`은 찾는 말을 함께 넘긴다.
+        "settings" => {
+            let q = query.split('&').find_map(|p| p.strip_prefix("q=")).filter(|_| path == "search");
+            Some(Link::Settings { path: q.map_or(path.clone(), |q| format!("search?q={}", decode(q))) })
+        }
         _ => None,
     }
 }
@@ -650,6 +665,10 @@ mod tests {
         let args = json!({"name": "한 글", "flag": ""});
         assert_eq!(l, Link::Run { command: "window.left-half".into(), args });
         assert_eq!(parse_link("x://settings/window/gap"), Some(Link::Settings { path: "window/gap".into() }));
+        assert_eq!(
+            parse_link("x://settings/search?q=%ED%95%9C+a"),
+            Some(Link::Settings { path: format!("search?q={}", decode("%ED%95%9C+a")) })
+        );
         assert_eq!(parse_link("x://settings"), Some(Link::Settings { path: String::new() }));
         for bad in ["x://run/", "https://run/a", "x://other/a", "x:run/a", ""] {
             assert_eq!(parse_link(bad), None, "{bad}");

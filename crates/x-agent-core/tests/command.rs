@@ -405,6 +405,21 @@ async fn fr_cmd_019_trackpad_swipe_binding() {
     assert!(!r.fake.swipe(swipe(MOD(), 3)), "입력 모듈이 꺼지면 듣지 않는다");
     r.a.shutdown();
 
+    // 권한이 없어 실패한 뒤 허용하면, 배정이 그대로여도 다시 듣는다.
+    let d = dirs("swipe-late");
+    std::fs::write(d.config.join("keymap.toml"), keymap).unwrap();
+    let fake = Fake::new(Profile::Macos);
+    let denied = x_pal::Capability::unsupported("pal.input.swipe_unsupported");
+    fake.with(|w| w.caps.insert("input", denied));
+    let r = start(fake, d).await;
+    settle().await;
+    assert!(!r.fake.swipe(swipe(MOD(), 3)));
+    r.fake.with(|w| w.caps.remove("input"));
+    r.run("settings.config.reload", json!({}), Origin::Cli).await.unwrap();
+    settle().await;
+    assert!(r.fake.swipe(swipe(MOD(), 3)), "허용한 뒤에는 듣는다");
+    r.a.shutdown();
+
     let d = dirs("swipe-win");
     std::fs::write(d.config.join("keymap.toml"), keymap).unwrap();
     let r = start(Fake::new(Profile::Windows), d).await;

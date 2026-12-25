@@ -1,7 +1,7 @@
 //! `ScreenCapture` (specs/08): X11은 서버에서 직접, Wayland는 `wlr-screencopy`나 포털로 읽는다.
 //!
 //! 글자 인식과 바코드는 설치된 도구(`tesseract`, `zbarimg`)를 쓴다. 이미지는 표준 입력으로만 넘기고 파일로
-//! 남기지 않는다. 녹화는 아직 없다.
+//! 남기지 않는다. 녹화는 [`crate::record`]가 한다.
 
 use std::io::{Read, Write};
 use std::path::Path;
@@ -14,8 +14,10 @@ use x_pal::*;
 
 use crate::bus::Buses;
 use crate::desktop::AppIndex;
+use crate::portal::Cast;
+use crate::record::{Sources, even, shaped};
 use crate::util::{io_err, run, which};
-use crate::x11::capture::X11Capture;
+use crate::x11::capture::{X11Capture, overlap};
 
 pub enum Screen {
     X11(X11Capture),
@@ -55,6 +57,93 @@ impl LinuxCapture {
         Ok(img)
     }
 
+    /// 화면은 뿌리 창에서, 창은 그 창에서 직접 읽는다. 창은 움직여도 따라간다 (FR-CAP-050).
+    fn x11_source(&self, x: &X11Capture, spec: &RecordSpec) -> PalResult<Sources> {
+        let show = format!("display-name={} use-damage=false show-pointer={}", x.display(), spec.options.cursor);
+        let (windows, displays) = (self.windows.clone(), self.displays.clone());
+        let (source, frame, scale, alive): (_, Rect, f64, Box<dyn Fn() -> bool + Send>) = match &spec.target {
+            CaptureTarget::Display { id, rect } => {
+                let d = self.display(id)?;
+                let r = overlap(rect.map_or(d.frame, whole), d.frame).ok_or(PalError::NotFound)?;
+                let (r1, b1, id) = (r.right() - 1, r.bottom() - 1, id.clone());
+                let s = format!("ximagesrc {show} startx={} starty={} endx={r1} endy={b1}", r.x, r.y);
+                let alive = move || displays.displays().map_or(true, |v| v.iter().any(|d| d.id == id));
+                (s, r, f64::from(d.scale), Box::new(alive))
+            }
+            CaptureTarget::Window(w) => {
+                let id = WindowId((*w).into());
+                let f = self.windows.get(id)?.frame;
+                let w2 = windows.clone();
+                (format!("ximagesrc {show} xid={w}"), f, 1.0, Box::new(move || w2.get(id).is_ok()))
+            }
+            CaptureTarget::Picked(_) => return Err(PalError::unsupported("pal.linux.no_picker")),
+        };
+        let k = if spec.native_scale { 1.0 } else { 1.0 / scale.max(1.0) };
+        let (w, h) = even(f64::from(frame.w) * k, f64::from(frame.h) * k);
+        let window = if let CaptureTarget::Window(w) = &spec.target { Some(WindowId((*w).into())) } else { None };
+        Ok(Sources {
+            video: shaped(&format!("{source} ! video/x-raw,framerate={}/1", spec.fps.max(1)), spec.fps.max(1), w, h),
+            fd: None,
+            audio: Vec::new(),
+            webcam: None,
+            w,
+            h,
+            locate: Box::new(move |p| {
+                let f = match &window {
+                    Some(id) => windows.get(*id).ok()?.frame,
+                    None => frame,
+                };
+                inside(f, p, (w, h))
+            }),
+            alive,
+            shared: false,
+        })
+    }
+
+    /// 포털은 무엇을 녹화할지 사용자에게 다시 묻는다. X가 고른 영역은 같은 화면을 골랐을 때만 자를 수 있다.
+    fn portal_source(&self, spec: &RecordSpec) -> PalResult<Sources> {
+        let (types, want) = match &spec.target {
+            CaptureTarget::Display { id, rect } => (1, Some((self.display(id)?.frame, rect.map(whole)))),
+            CaptureTarget::Window(_) => (2, None),
+            CaptureTarget::Picked(_) => (3, None),
+        };
+        let (cast, fd) = Cast::start(&self.buses, types, spec.options.cursor)?;
+        let size = cast.size.filter(|s| s.0 > 0 && s.1 > 0).ok_or(PalError::NotFound)?;
+        let mut frame = Rect::new(0, 0, size.0, size.1);
+        let mut crop = String::new();
+        if let Some((d, rect)) = want {
+            if cast.at.is_some_and(|at| at != (d.x, d.y)) {
+                return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.linux.other_screen") });
+            }
+            frame = d;
+            if let Some(r) = rect.and_then(|r| overlap(r, d)) {
+                // 스트림의 픽셀은 논리 크기의 정수배가 아닐 수 있다. 먼저 논리 크기로 맞추고 자른다.
+                let (l, t, rr, b) = (r.x - d.x, r.y - d.y, d.right() - r.right(), d.bottom() - r.bottom());
+                crop = format!(
+                    " ! videoconvert ! videoscale ! video/x-raw,width={},height={} \
+                     ! videocrop left={l} top={t} right={rr} bottom={b}",
+                    d.w, d.h
+                );
+                frame = r;
+            }
+        }
+        let (w, h) = even(f64::from(frame.w), f64::from(frame.h));
+        let source =
+            format!("pipewiresrc fd=3 path={} do-timestamp=true keepalive-time=100 ! videoconvert{crop}", cast.node());
+        Ok(Sources {
+            video: shaped(&source, spec.fps.max(1), w, h),
+            fd: Some(fd),
+            audio: Vec::new(),
+            webcam: None,
+            w,
+            h,
+            locate: Box::new(move |p| inside(frame, p, (w, h))),
+            // 세션은 녹화하는 동안 살아 있어야 하므로 여기서 쥐고 있는다.
+            alive: Box::new(move || cast.open()),
+            shared: true,
+        })
+    }
+
     fn display(&self, id: &DisplayId) -> PalResult<Display> {
         self.displays.displays()?.into_iter().find(|d| d.id == *id).ok_or(PalError::NotFound)
     }
@@ -80,6 +169,18 @@ impl LinuxCapture {
             Screen::None => Err(PalError::unsupported("pal.linux.no_capture")),
         }
     }
+}
+
+/// 닿는 픽셀을 모두 담는 사각형.
+fn whole(r: RectF) -> Rect {
+    let (x, y) = (r.x.floor() as i32, r.y.floor() as i32);
+    Rect::new(x, y, (r.x + r.w).ceil() as i32 - x, (r.y + r.h).ceil() as i32 - y)
+}
+
+/// 전역 좌표를 `frame`을 담은 영상의 좌표로.
+fn inside(frame: Rect, p: Point, (w, h): (u32, u32)) -> Option<(f64, f64)> {
+    let at = |v: i32, from: i32, len: i32, out: u32| f64::from(v - from) / f64::from(len.max(1)) * f64::from(out);
+    frame.contains_point(p).then(|| (at(p.x, frame.x, frame.w, w), at(p.y, frame.y, frame.h, h)))
 }
 
 /// 모든 디스플레이를 이어 붙인 그림에서 한 사각형을 자른다.
@@ -261,6 +362,34 @@ fn text_layout(spec: &TextSpec) -> PalResult<(pango::Layout, i32, i32, i32, i32)
     Ok((l, x, y, (r - x).clamp(1, 16_384), (b - y).clamp(1, 16_384)))
 }
 
+/// 투명 바탕에 글자를 그린다.
+pub fn rasterize(spec: &TextSpec) -> PalResult<PixelImage> {
+    let bad = |_| PalError::Os("cairo".into());
+    let (l, x, y, w, h) = text_layout(spec)?;
+    let mut s = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h).map_err(bad)?;
+    {
+        let c = cairo::Context::new(&s).map_err(bad)?;
+        let [r, g, b, a] = spec.color.map(|v| f64::from(v) / 255.0);
+        c.set_source_rgba(r, g, b, a);
+        c.move_to(f64::from(-x), f64::from(-y));
+        pangocairo::functions::show_layout(&c, &l);
+    }
+    s.flush();
+    let stride = s.stride() as usize;
+    let data = s.data().map_err(|_| PalError::Os("cairo".into()))?;
+    let mut img = PixelImage::new(w as u32, h as u32, 1.0);
+    for (d, s) in img.rgba.chunks_exact_mut(w as usize * 4).zip(data.chunks(stride)) {
+        for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
+            let [b, g, r, a] = u32::from_ne_bytes(*s).to_le_bytes();
+            let un = |c: u8| {
+                if a == 0 { 0 } else { ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8 }
+            };
+            *d = [un(r), un(g), un(b), a];
+        }
+    }
+    Ok(img)
+}
+
 impl ScreenCapture for LinuxCapture {
     fn capabilities(&self) -> Capability {
         match self.screen {
@@ -298,10 +427,7 @@ impl ScreenCapture for LinuxCapture {
         match target {
             CaptureTarget::Display { id, rect } => {
                 let d = self.display(id)?;
-                let r = rect.map_or(d.frame, |r| {
-                    let (x, y) = (r.x.floor() as i32, r.y.floor() as i32);
-                    Rect::new(x, y, (r.x + r.w).ceil() as i32 - x, (r.y + r.h).ceil() as i32 - y)
-                });
+                let r = rect.map_or(d.frame, whole);
                 self.shot(&d, r, o)
             }
             CaptureTarget::Window(w) => {
@@ -380,30 +506,7 @@ impl ScreenCapture for LinuxCapture {
     }
 
     fn rasterize_text(&self, spec: &TextSpec) -> PalResult<PixelImage> {
-        let bad = |_| PalError::Os("cairo".into());
-        let (l, x, y, w, h) = text_layout(spec)?;
-        let mut s = cairo::ImageSurface::create(cairo::Format::ARgb32, w, h).map_err(bad)?;
-        {
-            let c = cairo::Context::new(&s).map_err(bad)?;
-            let [r, g, b, a] = spec.color.map(|v| f64::from(v) / 255.0);
-            c.set_source_rgba(r, g, b, a);
-            c.move_to(f64::from(-x), f64::from(-y));
-            pangocairo::functions::show_layout(&c, &l);
-        }
-        s.flush();
-        let stride = s.stride() as usize;
-        let data = s.data().map_err(|_| PalError::Os("cairo".into()))?;
-        let mut img = PixelImage::new(w as u32, h as u32, 1.0);
-        for (d, s) in img.rgba.chunks_exact_mut(w as usize * 4).zip(data.chunks(stride)) {
-            for (d, s) in d.as_chunks_mut::<4>().0.iter_mut().zip(s.as_chunks::<4>().0) {
-                let [b, g, r, a] = u32::from_ne_bytes(*s).to_le_bytes();
-                let un = |c: u8| {
-                    if a == 0 { 0 } else { ((u32::from(c) * 255 + u32::from(a) / 2) / u32::from(a)).min(255) as u8 }
-                };
-                *d = [un(r), un(g), un(b), a];
-            }
-        }
-        Ok(img)
+        rasterize(spec)
     }
 
     fn fonts(&self) -> PalResult<Vec<String>> {
@@ -415,12 +518,52 @@ impl ScreenCapture for LinuxCapture {
         Ok(v)
     }
 
-    fn media_capabilities(&self, _: MediaKind) -> Capability {
-        Capability::unsupported("pal.linux.no_record")
+    fn media_capabilities(&self, kind: MediaKind) -> Capability {
+        crate::record::media(kind)
     }
 
     fn record_capabilities(&self) -> Capability {
-        Capability::unsupported("pal.linux.no_record")
+        // 포털을 거치지 않는 컴포지터(sway 등)의 녹화도 포털이 있어야 한다.
+        if !matches!(self.screen, Screen::X11(_)) && !Cast::available(&self.buses) {
+            return Capability::unsupported("pal.linux.no_screencast");
+        }
+        crate::record::capabilities()
+    }
+
+    fn record(&self, spec: RecordSpec, events: Listener<RecordEvent>) -> PalResult<Box<dyn Recording>> {
+        self.record_capabilities().require()?;
+        if spec.webcam.is_some() {
+            self.media_capabilities(MediaKind::Camera).require()?;
+        }
+        if spec.system_audio || spec.microphone {
+            self.media_capabilities(MediaKind::Microphone).require()?;
+        }
+        let mut s = match &self.screen {
+            Screen::X11(x) => self.x11_source(x, &spec)?,
+            _ => self.portal_source(&spec)?,
+        };
+        s.audio = crate::record::sound(spec.system_audio, spec.microphone);
+        s.webcam = spec.webcam.map(|w| (crate::record::webcam(&w, spec.fps, s.h), w));
+        let draw = Box::new(crate::capture::rasterize);
+        Ok(Box::new(crate::record::start(&spec.path, spec.codec, spec.fps, s, draw, events)?))
+    }
+
+    fn video_info(&self, path: &Path) -> PalResult<VideoInfo> {
+        crate::record::info(path)
+    }
+
+    fn trim(&self, src: &Path, dst: &Path, start_ms: u64, end_ms: u64) -> PalResult<()> {
+        crate::record::trim(src, dst, start_ms, end_ms)
+    }
+
+    fn video_frames(
+        &self,
+        path: &Path,
+        fps: u32,
+        max_width: u32,
+        each: &mut dyn FnMut(PixelImage) -> bool,
+    ) -> PalResult<()> {
+        crate::record::frames(path, fps, max_width, each)
     }
 
     fn free_bytes(&self, path: &Path) -> PalResult<u64> {

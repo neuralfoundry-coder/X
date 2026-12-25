@@ -5,12 +5,14 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+#[cfg(not(windows))]
 use std::process::Stdio;
 use std::sync::Arc;
 use std::time::Duration;
 
 use parking_lot::{Mutex, RwLock};
 use serde_json::json;
+#[cfg(not(windows))]
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use x_command::Keymap;
 use x_config::{PlanItem, Seg};
@@ -27,6 +29,7 @@ use crate::rows::{info, literal, row, section, toggle};
 pub const SHEET: &str = "import";
 const TIMEOUT: Duration = Duration::from_secs(20);
 /// 해석 결과의 상한. 원본보다 클 이유가 없다.
+#[cfg(not(windows))]
 const MAX_OUTPUT: u64 = 2 * x_import::MAX_INPUT_BYTES;
 /// 링크로 받는 파일의 상한.
 const MAX_LINK_BYTES: u64 = 8 * 1024 * 1024;
@@ -95,6 +98,22 @@ fn helper() -> Option<PathBuf> {
     p.is_file().then_some(p)
 }
 
+/// 격리해서 띄운 작업 프로세스에서 해석한다. 격리할 수 없으면 해석하지 않는다.
+#[cfg(windows)]
+async fn parse_in_process(req: &Request) -> Option<Response> {
+    let (exe, body) = (helper()?, serde_json::to_string(req).ok()?);
+    let (mut child, tx, mut rx) = x_ipc::WorkerProcess::spawn_import(&exe).ok()?;
+    let work = tokio::task::spawn_blocking(move || {
+        tx.send(&body).ok()?;
+        rx.recv::<String>().ok()
+    });
+    let out = tokio::time::timeout(TIMEOUT, work).await;
+    // 시간이 넘으면 프로세스를 끝내 기다리던 스레드도 풀어 준다.
+    child.kill();
+    serde_json::from_str(&out.ok()?.ok()??).ok()
+}
+
+#[cfg(not(windows))]
 /// 권한도 환경도 없는 짧은 프로세스에서 해석한다.
 async fn parse_in_process(req: &Request) -> Option<Response> {
     let mut child = tokio::process::Command::new(helper()?)
@@ -442,6 +461,13 @@ pub fn sections(a: &Agent) -> (Vec<SettingSectionVm>, Option<String>) {
         return (vec![section(t("found"), rows)], st.error.clone());
     };
     let mut out: Vec<SettingSectionVm> = Vec::new();
+    // 앱이나 파일을 바로 지정하면 앱 고르기를 거치지 않으므로 여기서도 알린다 (FR-SET-022).
+    let doubtful = st.found.iter().filter(|f| st.chosen.contains(&f.def.id));
+    let doubtful = doubtful.filter(|f| !x_import::version_verified(f.def, f.version.as_deref()));
+    let doubtful: Vec<_> = doubtful.map(|f| info(&f.def.name, t("unverified"))).collect();
+    if !doubtful.is_empty() {
+        out.push(section("", doubtful));
+    }
     for (n, i) in p.items.iter().enumerate() {
         let r = item_row(a, n, i);
         match out.iter_mut().find(|s| s.title == i.source) {

@@ -780,7 +780,86 @@ fn fr_cap_002_004_090_stills_of_displays_and_windows() {
     red.c.unmap_window(red.w).unwrap();
     red.c.sync().unwrap();
     assert_eq!(p.capture.still(&CaptureTarget::Window(red.w), &o), Err(PalError::NotFound));
-    assert!(!p.capture.record_capabilities().is_available());
+}
+
+/// 실제 X 서버의 영역과 창을 GStreamer로 녹화하고 다시 풀어 본다.
+#[test]
+fn fr_cap_050_055_records_an_area_and_a_moving_window() {
+    let (srv, d) = (XServer::start(false), dirs());
+    let p = pal(&srv, &d);
+    assert!(p.capture.record_capabilities().is_available());
+    let win = App::open(&srv, "red", Rect::new(100, 100, 300, 200));
+    win.c.change_window_attributes(win.w, &ChangeWindowAttributesAux::new().background_pixel(0xff_0000)).unwrap();
+    win.c.clear_area(true, win.w, 0, 0, 0, 0).unwrap();
+    win.c.sync().unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    let t = tempfile::tempdir().unwrap();
+    let id = p.displays.displays().unwrap()[0].id.clone();
+    let spec = |target, name: &str| RecordSpec {
+        target,
+        options: CaptureOptions::default(),
+        path: t.path().join(name),
+        codec: VideoCodec::H264,
+        fps: 30,
+        native_scale: true,
+        system_audio: false,
+        microphone: false,
+        webcam: None,
+        effects: false,
+    };
+    let color = |path: &std::path::Path, x: u32, y: u32| {
+        let mut last = None;
+        p.capture
+            .video_frames(path, 10, 4000, &mut |f| {
+                last = Some(f.get(x, y));
+                true
+            })
+            .unwrap();
+        last.unwrap()
+    };
+    let red = |c: [u8; 4]| c[0] > 180 && c[1] < 70 && c[2] < 70;
+    // 영역.
+    let s =
+        spec(CaptureTarget::Display { id: id.clone(), rect: Some(RectF::new(150.0, 150.0, 400.0, 300.0)) }, "area.mp4");
+    let path = s.path.clone();
+    let r = p.capture.record(s, Box::new(|_| {})).unwrap();
+    std::thread::sleep(Duration::from_millis(1200));
+    r.check();
+    r.stop().unwrap();
+    let i = p.capture.video_info(&path).unwrap();
+    assert_eq!((i.w, i.h, i.audio_tracks), (400, 300, 0));
+    assert!((800..2000).contains(&i.duration_ms), "{i:?}");
+    assert!(red(color(&path, 100, 60)) && !red(color(&path, 380, 280)));
+    // 창은 옮겨도 그 창만 담긴다. 닫히면 파일을 마무리하고 알린다.
+    let s = spec(CaptureTarget::Window(win.w), "window.mp4");
+    let path = s.path.clone();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let r = p.capture.record(s, Box::new(move |e| drop(tx.send(e)))).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    win.c.configure_window(win.w, &ConfigureWindowAux::new().x(600).y(400)).unwrap();
+    win.c.sync().unwrap();
+    std::thread::sleep(Duration::from_millis(700));
+    r.check();
+    assert!(rx.try_recv().is_err());
+    win.c.destroy_window(win.w).unwrap();
+    win.c.sync().unwrap();
+    let end = std::time::Instant::now() + Duration::from_secs(5);
+    let got = loop {
+        r.check();
+        match rx.recv_timeout(Duration::from_millis(200)) {
+            Ok(e) => break e,
+            Err(_) => assert!(std::time::Instant::now() < end),
+        }
+    };
+    assert_eq!(got, RecordEvent::TargetGone);
+    r.stop().unwrap();
+    let i = p.capture.video_info(&path).unwrap();
+    assert_eq!((i.w, i.h), (300, 200));
+    assert!(red(color(&path, 150, 100)));
+    // 카메라가 없으면 녹화를 시작하지 않는다.
+    let mut s = spec(CaptureTarget::Display { id, rect: None }, "cam.mp4");
+    s.webcam = Some(WebcamSpec { shape: WebcamShape::Circle, cx: 0.5, cy: 0.5, size: 0.2, mirror: true });
+    assert!(matches!(p.capture.record(s, Box::new(|_| {})), Err(PalError::Unsupported { .. })));
 }
 
 #[test]

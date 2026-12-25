@@ -50,6 +50,8 @@ const RULES: &str = "
 .x-pin { border: 1px solid alpha(currentColor, 0.3); }
 .x-countdown { background: rgba(0,0,0,0.75); color: white; border-radius: 9999px; font-weight: 600;
   font-size: calc(var(--x-capture-countdown-size) / 2); }
+.x-group { padding: var(--x-space-3); border-radius: var(--x-radius-medium);
+  border: 1px solid alpha(currentColor, 0.15); }
 .x-modified { color: var(--x-color-brand); }
 ";
 

@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use crate::geom::{Point, Rect};
-use crate::input::{Decision, HookMsg, Mods, ScrollParams};
+use crate::input::{Chord, Decision, HookMsg, Mods, ScrollParams};
 use crate::services::DeviceClass;
 
 /// 다룰 수 있는 물리 버튼 수. 번호는 0부터이며 0 왼쪽, 1 오른쪽, 2 가운데다.
@@ -127,6 +127,10 @@ pub struct InputTable {
     pub display_slots: u16,
     pub index: Vec<u16>,
     pub resolved: Vec<Resolved>,
+    /// [`ButtonAction::Act`] 번호 가운데 키 조합인 것. 판정기는 쓰지 않는다. 합성까지 맡는
+    /// 다른 프로세스(Linux의 `x-inputd`)가 받은 표 밖의 키를 내지 않게 하려고 함께 보낸다.
+    #[serde(default)]
+    pub chords: HashMap<u32, Chord>,
 }
 
 impl InputTable {

@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 
 use parking_lot::Mutex;
-use x_ipc::inputd::{ALIVE_US, Synth, ToDaemon};
+use x_ipc::inputd::{ALIVE_US, ToDaemon};
 use x_pal::input::*;
 use x_pal::*;
 
@@ -230,9 +230,9 @@ impl Loop {
 impl LinuxInput {
     pub fn new(x11: Option<Arc<X11>>, buses: Buses, roots: &Roots) -> Self {
         Self {
+            daemon: Arc::new(Client::new(roots.runtime.clone(), x11.is_none())),
             x11,
             buses,
-            daemon: Arc::new(Client::new(roots.runtime.clone())),
             running: Mutex::new(None),
             rest: Mutex::default(),
             combo: Mutex::default(),
@@ -246,9 +246,36 @@ impl LinuxInput {
         }
     }
 
+    /// 채워진 칸 수. 남은 거리는 다음에 더한다.
+    fn whole(&self, dx: f64, dy: f64, unit: f64) -> (i32, i32) {
+        let mut r = self.rest.lock();
+        let step = |rest: &mut f64, d: f64| {
+            *rest += d;
+            let n = (*rest / unit).trunc();
+            *rest -= n * unit;
+            n as i32
+        };
+        (step(&mut r.0, dx), step(&mut r.1, dy))
+    }
+
+    /// X11에서는 버튼 한 번이 한 줄이다. 버튼 4 위, 5 아래, 6 왼쪽, 7 오른쪽. 위와 왼쪽이 양수다.
+    fn x_scroll(&self, c: &X11, dx: f64, dy: f64) -> PalResult<()> {
+        let (x, y) = self.whole(dx, dy, LINE);
+        for (n, plus, minus) in [(y, 4, 5), (x, 6, 7)] {
+            for _ in 0..n.unsigned_abs().min(20) {
+                c.fake_button(if n > 0 { plus } else { minus })?;
+            }
+        }
+        Ok(())
+    }
+
     fn portal(&self) -> bool {
         self.x11.is_none() && Shortcuts::available(&self.buses)
     }
+}
+
+fn unsupported(key: &str) -> PalError {
+    PalError::Unsupported { reason: x_i18n::LocalizedText::new(key) }
 }
 
 /// X의 버튼 번호 (0 왼쪽, 1 오른쪽, 2 가운데, 3 뒤로 …) → X11 버튼.
@@ -339,66 +366,36 @@ impl InputHub for LinuxInput {
     }
 
     fn synthesize_scroll(&self, dx: f64, dy: f64) -> PalResult<()> {
-        self.synthesize_scroll_with(dx, dy, Mods::NONE)
+        // 데몬은 사용자가 굴린 휠의 보간만 낸다. 스스로 하는 스크롤(FR-CAP-009)은 화면 서버로만 할 수 있다.
+        match &self.x11 {
+            Some(x) => self.x_scroll(x, dx, dy),
+            None => Err(unsupported("pal.linux.no_synth_scroll")),
+        }
     }
 
     fn synthesize_scroll_with(&self, dx: f64, dy: f64, _mods: Mods) -> PalResult<()> {
-        let hi_res = self.daemon.connected();
-        // 데몬은 1/120 줄, X11은 버튼 한 번이 한 줄이다. 남은 거리는 다음에 더한다.
-        let unit = if hi_res { LINE / 120.0 } else { LINE };
-        let (x, y) = {
-            let mut r = self.rest.lock();
-            let step = |rest: &mut f64, d: f64| {
-                *rest += d;
-                let n = (*rest / unit).trunc();
-                *rest -= n * unit;
-                n as i32
-            };
-            (step(&mut r.0, dx), step(&mut r.1, dy))
-        };
-        if (x, y) == (0, 0) {
-            return Ok(());
+        if !self.daemon.connected() {
+            let Some(x) = &self.x11 else { return missing().require() };
+            return self.x_scroll(x, dx, dy);
         }
-        if hi_res {
-            return self.daemon.send(&ToDaemon::Synth(vec![Synth::Wheel { x: -x, y }]));
+        match self.whole(dx, dy, LINE / 120.0) {
+            (0, 0) => Ok(()),
+            (x, y) => self.daemon.send(&ToDaemon::Wheel { x: -x, y }),
         }
-        let Some(c) = &self.x11 else { return missing().require() };
-        // 버튼 4 위, 5 아래, 6 왼쪽, 7 오른쪽. 위와 왼쪽이 양수다.
-        for (n, plus, minus) in [(y, 4, 5), (x, 6, 7)] {
-            for _ in 0..n.unsigned_abs().min(20) {
-                c.fake_button(if n > 0 { plus } else { minus })?;
-            }
-        }
-        Ok(())
     }
 
+    /// 데몬이 있으면 물리 버튼의 조합과 클릭은 데몬이 직접 낸다. 여기로 오는 것은 X11의 조합뿐이다.
     fn synthesize_chord(&self, chord: Chord, down: bool) -> PalResult<()> {
-        if let Some(x) = &self.x11 {
-            return x.fake_chord(chord, down);
+        match &self.x11 {
+            Some(x) => x.fake_chord(chord, down),
+            None => Err(unsupported("pal.linux.no_synth_keys")),
         }
-        let mods = [
-            (Mods::CTRL, Key::LeftCtrl),
-            (Mods::ALT, Key::LeftAlt),
-            (Mods::SHIFT, Key::LeftShift),
-            (Mods::CMD, Key::LeftCmd),
-        ];
-        let mut keys: Vec<Key> = mods.iter().filter(|(m, _)| chord.mods.contains(*m)).map(|(_, k)| *k).collect();
-        keys.push(chord.key);
-        if !down {
-            keys.reverse();
-        }
-        let s =
-            keys.into_iter().filter_map(x_ipc::inputd::key_to_evdev).map(|code| Synth::Key { code, down }).collect();
-        self.daemon.send(&ToDaemon::Synth(s))
     }
 
     fn synthesize_click(&self, button: u8) -> PalResult<()> {
-        if self.daemon.connected() {
-            return self.daemon.send(&ToDaemon::Synth(vec![Synth::Click { button }]));
-        }
         match &self.x11 {
             Some(x) => x.fake_button(x_button(button)),
-            None => missing().require(),
+            None => Err(unsupported("pal.linux.no_synth_keys")),
         }
     }
 
