@@ -116,7 +116,10 @@ impl Quirk {
     }
 }
 
-/// 앱에 내장한 보정 표. 사용자 값이 우선한다.
+/// 서명된 호환 표에 실려 온 보정 (FR-WIN-080). `{앱: [플래그]}`.
+pub const QUIRKS_SIGNAL: &str = "compat.window.quirks";
+
+/// 앱에 내장한 보정 표. 받은 표, 사용자 값의 순서로 덮는다.
 const BUILTIN_QUIRKS: &str = include_str!("quirks.toml");
 
 /// 표를 읽는다. 한 줄이 잘못돼도 나머지는 쓴다.
@@ -312,6 +315,10 @@ fn parse_ratio(v: &toml::Value) -> Option<f32> {
 impl WindowConfig {
     /// 잘못된 값은 기본값이나 허용 범위로 맞춘다. 설정 검증은 설정 계층이 먼저 한다.
     pub fn from_toml(v: &toml::Value) -> Self {
+        Self::with_quirks(v, None)
+    }
+
+    pub fn with_quirks(v: &toml::Value, remote: Option<serde_json::Value>) -> Self {
         let raw: RawConfig = v.clone().try_into().unwrap_or_else(|e| {
             tracing::warn!(error = %e, "window 설정을 읽지 못해 기본값을 쓴다");
             RawConfig::default()
@@ -325,6 +332,11 @@ impl WindowConfig {
         };
         let almost_maximize = raw.snap.almost_maximize.as_ref().and_then(parse_ratio).unwrap_or(d.almost_maximize);
         let mut quirks = d.quirks;
+        let remote: HashMap<String, Vec<String>> =
+            remote.and_then(|r| serde_json::from_value(r).ok()).unwrap_or_default();
+        for (app, flags) in remote {
+            quirks.insert(app.to_ascii_lowercase(), Quirk::parse(&flags));
+        }
         for (app, q) in raw.quirk {
             quirks.insert(app.to_ascii_lowercase(), Quirk::parse(&q.flags));
         }
@@ -473,6 +485,11 @@ mod tests {
         assert_eq!(q["com.a.b"], Quirk { order: FrameOrder::PositionLast, no_drag: true, ..Default::default() });
         let mut c = WindowConfig { quirks: q, ..Default::default() };
         assert!(c.quirk("COM.a.B").no_drag);
+        let user: toml::Value = toml::from_str("[quirk.\"com.x\"]\nflags=[\"no-drag\"]").unwrap();
+        let remote = serde_json::json!({"com.X": ["position-last"], "com.Y": ["position-last"]});
+        let r = WindowConfig::with_quirks(&user, Some(remote));
+        assert_eq!(r.quirk("com.x"), Quirk::parse(&["no-drag".into()]), "사용자 값이 받은 표보다 먼저다");
+        assert_eq!(r.quirk("com.y"), Quirk::parse(&["position-last".into()]));
         c.quirks.insert("com.a.b".into(), Quirk::parse(&["settle-ms=99999".into()]));
         assert_eq!(c.quirk("com.a.b"), Quirk { settle_ms: 2000, ..Default::default() });
     }

@@ -22,6 +22,7 @@ pub struct InputWorld {
     pub hook_dead: bool,
     pub device_pointer: BTreeMap<String, PointerValues>,
     pub curve: Option<Vec<(f64, f64)>>,
+    pub swipes: Option<std::sync::Arc<x_pal::touch::SwipeSink>>,
     device_listeners: Vec<Listener<()>>,
     natural_listeners: Vec<Listener<()>>,
 }
@@ -36,6 +37,12 @@ impl Fake {
     /// 부가 정보와 함께 입력 이벤트를 주입한다. 훅이 없으면 `Pass`.
     pub fn inject_with(&self, ev: RawEvent, meta: EventMeta, now_us: u64) -> Decision {
         self.with(|w| w.hook.as_mut().map_or(Decision::Pass, |core| core.on_event_with(&ev, &meta, now_us)))
+    }
+
+    /// 트랙패드를 쓴다. 듣는 곳이 없으면 `false`.
+    pub fn swipe(&self, chord: x_pal::touch::SwipeChord) -> bool {
+        let sink = self.with(|w| w.input.swipes.clone());
+        sink.map(|s| s(chord)).is_some()
     }
 
     /// 장치를 꽂거나 뺀다.
@@ -111,6 +118,16 @@ impl InputHub for Fake {
                 w.input.synth.push(Synth::Chord(c, false));
             }
         });
+    }
+    fn watch_swipes(&self, sink: Option<x_pal::touch::SwipeSink>) -> PalResult<()> {
+        if sink.is_some() {
+            if self.profile != Profile::Macos {
+                return Err(x_pal::PalError::unsupported("pal.input.swipe_unsupported"));
+            }
+            self.check("input")?;
+        }
+        self.with(|w| w.input.swipes = sink.map(std::sync::Arc::new));
+        Ok(())
     }
     fn frame_interval_us(&self) -> Option<u64> {
         self.with(|w| w.input.frame_us)

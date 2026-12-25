@@ -236,6 +236,7 @@ impl SettingsUi {
                     }
                 } else if crate::cloud::set_value(a, &key, &toml_value).await
                     || crate::keymap_page::set_value(a, &key, &toml_value).await
+                    || crate::compat::set_value(a, &key, &toml_value).await
                 {
                     // 그 화면이 처리했다.
                 } else if key.starts_with("storage.") {
@@ -504,6 +505,7 @@ impl SettingsUi {
             sections.insert(0, own);
             sections.push(crate::menubar_host::data_section(a));
         }
+        sections.extend(crate::compat::sections(a, id));
         let state = a.manager.state(id);
         let usage = a.manager.env().accounting.get(id);
         let usage_line = state
@@ -997,6 +999,15 @@ pub(crate) fn write_binding(a: &Agent, cmd: &str, chord: &str) -> anyhow::Result
         let km = a.keymap.read();
         if let Some(other) = km.mouse.iter().find(|(c, l)| c.as_str() != cmd && l.contains(&m)).map(|(c, _)| c.clone())
         {
+            a.hud.show(&x_core::Feedback::warning(
+                "icon.warning",
+                LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()),
+            ));
+            anyhow::bail!("중복");
+        }
+    } else if let Some(m) = x_command::parse_swipe_chord(chord, os) {
+        let km = a.keymap.read();
+        if let Some((other, _)) = km.swipes.iter().find(|(c, l)| c.as_str() != cmd && l.contains(&m)) {
             a.hud.show(&x_core::Feedback::warning(
                 "icon.warning",
                 LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()),

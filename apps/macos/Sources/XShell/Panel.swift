@@ -148,6 +148,13 @@ struct PanelView: View {
                         .background(RoundedRectangle(cornerRadius: Tokens.radiusMedium).fill(fill(t.state)))
                         .overlay(RoundedRectangle(cornerRadius: Tokens.radiusMedium)
                             .stroke(Color.accentColor, lineWidth: model.focused == i || model.vm.focusTile == t.id ? 2 : 0))
+                        .overlay(alignment: .bottomTrailing) {
+                            // 누르면 상세가 열리는 타일 (FR-CMD-061).
+                            if t.detail == true, !model.editing {
+                                Image(systemName: "chevron.right").font(.caption2).foregroundStyle(.secondary)
+                                    .padding(Tokens.space1).accessibilityHidden(true)
+                            }
+                        }
                         .opacity(t.state == "unavailable" ? 0.6 : 1)
                     }
                     .buttonStyle(.plain)

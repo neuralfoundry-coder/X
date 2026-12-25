@@ -10,7 +10,7 @@ use x_viewmodel::sheet::{
     ACTIONS_KIND, ActionVm, ActionsVm, ChartSeriesVm, ChartVm, SHEET_KIND, SheetButtonVm, SheetRowVm, SheetSectionVm,
     SheetTabVm, SheetVm,
 };
-use x_viewmodel::{ControlVm, Level, ShellRequest, TileState, TileVm};
+use x_viewmodel::{ControlVm, Level, ShellRequest, TileState, TileUpdate};
 
 use crate::policy::{Source, minutes_to};
 use crate::session::{conditions, describe, duration_text, local_hhmm, remaining_text};
@@ -18,7 +18,7 @@ use crate::{Inner, View};
 
 /// 시트의 의도를 받는 숨은 커맨드.
 pub const INTENT: &str = "power.view.intent";
-const BATTERY_SHEET: &str = "power.battery";
+pub(crate) const BATTERY_SHEET: &str = "power.battery";
 const AWAKE_SHEET: &str = "power.awake";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -84,7 +84,7 @@ impl Inner {
         summary(&self.view.lock())
     }
 
-    pub(crate) fn battery_tile(&self) -> Option<TileVm> {
+    pub(crate) fn battery_tile(&self) -> Option<TileUpdate> {
         let v = self.view.lock();
         v.battery.as_ref().filter(|b| b.present)?;
         let warn = trouble(&v);
@@ -93,17 +93,8 @@ impl Inner {
             subtitle.push(self.render(&source_text(s)));
         }
         subtitle.extend(warn.as_ref().map(|w| self.render(w)));
-        Some(TileVm {
-            id: BATTERY_SHEET.into(),
-            title: self.render(&LocalizedText::new("power.tile.battery")),
-            subtitle: subtitle.join(" · "),
-            icon: "icon.power.battery".into(),
-            state: if warn.is_some() { TileState::Attention } else { TileState::On },
-            command: "power.battery.show".into(),
-            args_json: String::new(),
-            cols: 1,
-            rows: 1,
-        })
+        let state = if warn.is_some() { TileState::Attention } else { TileState::On };
+        Some(TileUpdate::new(BATTERY_SHEET, subtitle.join(" · "), state))
     }
 
     /// 잠자기 방지 타일의 빠른 선택과 상태 항목의 보조 클릭 메뉴 (FR-PWR-015).

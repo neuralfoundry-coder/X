@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use parking_lot::RwLock;
 use x_i18n::{Catalog, Lang, LocalizedText};
 use x_pal::{Permission, Platform};
-use x_viewmodel::ShellSink;
+use x_viewmodel::{ShellSink, TileUpdate, TileVm};
 
 use crate::accounting::ModuleAccount;
 use crate::bus::SignalBus;
@@ -41,6 +41,73 @@ impl std::fmt::Debug for LoadPolicy {
     }
 }
 
+/// X 패널에 내놓는 타일의 정적 선언 (FR-CMD-061). 실행 중에는 상태([`TileUpdate`])만 신호로 온다.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TileSpec {
+    pub id: String,
+    pub title: LocalizedText,
+    pub icon: String,
+    /// 1×1, 2×1, 2×2
+    pub size: (u8, u8),
+    /// 누를 때 실행할 커맨드. 상태에 따라 달라지면 모두 적고 첫 번째가 기본이다.
+    pub commands: Vec<&'static str>,
+    pub args_json: String,
+    /// 누르면 상세 화면이 열리는가.
+    pub detail: bool,
+}
+
+impl TileSpec {
+    pub fn new(
+        id: impl Into<String>,
+        title: impl Into<LocalizedText>,
+        icon: impl Into<String>,
+        command: &'static str,
+    ) -> Self {
+        Self {
+            id: id.into(),
+            title: title.into(),
+            icon: icon.into(),
+            size: (1, 1),
+            commands: vec![command],
+            args_json: String::new(),
+            detail: false,
+        }
+    }
+    pub fn size(mut self, cols: u8, rows: u8) -> Self {
+        self.size = (cols, rows);
+        self
+    }
+    pub fn or_command(mut self, command: &'static str) -> Self {
+        self.commands.push(command);
+        self
+    }
+    pub fn args(mut self, args: serde_json::Value) -> Self {
+        self.args_json = args.to_string();
+        self
+    }
+    pub fn with_detail(mut self) -> Self {
+        self.detail = true;
+        self
+    }
+
+    /// 선언과 지금 상태를 합친다. 선언하지 않은 커맨드는 쓰지 않는다.
+    pub fn compose(&self, u: TileUpdate, loc: &Localizer) -> TileVm {
+        let command = self.commands.iter().find(|c| u.command.as_deref() == Some(**c)).unwrap_or(&self.commands[0]);
+        TileVm {
+            id: self.id.clone(),
+            title: u.title.unwrap_or_else(|| loc.render(&self.title)),
+            subtitle: u.subtitle,
+            icon: u.icon.unwrap_or_else(|| self.icon.clone()),
+            state: u.state,
+            command: command.to_string(),
+            args_json: self.args_json.clone(),
+            cols: self.size.0,
+            rows: self.size.1,
+            detail: self.detail,
+        }
+    }
+}
+
 /// 정적 정보. 모듈을 로드하지 않고도 읽을 수 있어야 한다.
 #[derive(Clone, Debug)]
 pub struct ModuleManifest {
@@ -59,6 +126,8 @@ pub struct ModuleManifest {
     pub enabled_by_default: bool,
     /// 팔레트에 결과를 주는 검색 제공자인가 (FR-LAU-047). 참이면 [`ModuleInstance::search`]를 구현한다.
     pub search_provider: bool,
+    /// X 패널 타일 (FR-CMD-061).
+    pub tiles: Vec<TileSpec>,
 }
 
 impl ModuleManifest {
@@ -75,6 +144,7 @@ impl ModuleManifest {
             unload_when_idle: false,
             enabled_by_default: true,
             search_provider: false,
+            tiles: Vec::new(),
         }
     }
 
@@ -341,6 +411,11 @@ pub trait ModuleInstance: Send + Sync {
     }
 
     async fn on_power_hint(&self, _hint: PowerHint) {}
+
+    /// 지금 언로드해도 잃는 것이 없는가 (07 §5.3). `unload_when_idle`인 모듈만 묻는다. 작업이 돌거나 창이 떠 있으면 거짓이다.
+    fn idle(&self) -> bool {
+        true
+    }
 
     /// 화면 의도 (팔레트 등). 표면 이름과 JSON 의도.
     async fn on_intent(&self, _surface: &str, _intent: serde_json::Value) {}

@@ -22,6 +22,7 @@ notify_on_revoke = true
 channel = "stable"            # "stable" | "beta"
 auto_check = true
 auto_download = true
+compat_table = true            # 서명된 호환 표를 하루 한 번 받는다
 
 [settings.telemetry]
 usage = false

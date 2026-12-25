@@ -252,3 +252,102 @@ async fn fr_set_080_084_approval_and_folder_warning() {
     a.a.shutdown();
     b.a.shutdown();
 }
+
+fn gated(build: &str) -> x_pal::compat::GatedBackend {
+    x_pal::compat::GatedBackend {
+        id: "macos-thermal",
+        module: "monitor",
+        os_version: [27, 3, 0],
+        os_build: build.into(),
+    }
+}
+
+fn table(version: u32, issued_at: i64, max: [u32; 3]) -> x_pal::compat::CompatTable {
+    let mut t = x_pal::compat::CompatTable::builtin();
+    t.version = version;
+    t.issued_at = issued_at;
+    t.entries.iter_mut().filter(|e| e.backend == "macos-thermal").for_each(|e| e.max = max);
+    t.quirks.insert("com.example.slow".into(), vec!["position-last".into()]);
+    t
+}
+
+/// FR-WIN-080, FR-MNB-084, FR-SET-056: 서명된 호환 표만 받아 적용하고, 오래되거나 위조된 표는 버린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_080_signed_compat_table_client() {
+    let m = MockServer::start(now());
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.host.gated = vec![gated("26C1")]);
+    let r = start(fake, dirs("compat")).await;
+    settle().await;
+    let allowed = |r: &Rig| r.fake.with(|w| w.host.allowed["macos-thermal"]);
+    let quirks = |r: &Rig| r.a.signal("compat.window.quirks").unwrap();
+    assert!(!allowed(&r), "내장 표에 없는 OS다");
+
+    trust(&r.a, &m);
+    r.a.cloud().compat.trust_test_key(m.state.lock().update_key.verifying_key());
+    m.publish_compat(&table(2, 100, [27, 3, 99]));
+    r.a.refresh_compat().await;
+    assert!(allowed(&r), "새 표가 범위를 넓혔다");
+    assert!(quirks(&r)["com.example.slow"].is_array());
+    assert_eq!(r.a.signal("compat.menubar.table").unwrap()["version"], json!(2));
+    assert!(m.state.lock().log.iter().all(|(p, b)| p == "/v1/compat" && b.is_empty()), "보내는 것이 없다");
+
+    // 되돌리기 공격: 더 오래된 표.
+    m.publish_compat(&table(9, 50, [27, 2, 0]));
+    r.a.refresh_compat().await;
+    assert!(allowed(&r));
+    // 본문을 바꾼 표.
+    let forged = m.state.lock().files["/v1/compat"].clone();
+    m.publish_compat(&table(3, 200, [27, 2, 0]));
+    let sig = String::from_utf8(m.state.lock().files["/v1/compat"].clone()).unwrap();
+    let body = String::from_utf8(forged).unwrap();
+    let mixed = format!("{}.{}", body.split_once('.').unwrap().0, sig.split_once('.').unwrap().1);
+    m.state.lock().files.insert("/v1/compat".into(), mixed.into_bytes());
+    r.a.refresh_compat().await;
+    assert!(allowed(&r));
+    // 새 표가 범위를 좁히면 꺼진다.
+    m.publish_compat(&table(3, 200, [27, 2, 0]));
+    r.a.refresh_compat().await;
+    assert!(!allowed(&r));
+    // 받기를 끄면 내장 표만 쓴다.
+    m.publish_compat(&table(4, 300, [27, 3, 99]));
+    r.a.refresh_compat().await;
+    assert!(allowed(&r));
+    r.set("settings.update.compat_table", "false").await;
+    settle().await;
+    assert!(!allowed(&r) && quirks(&r) == json!({}));
+    r.a.shutdown();
+}
+
+/// FR-SET-056: 표 밖의 백엔드는 위험 설명을 확인해야 켜지고, OS 빌드가 바뀌면 다시 꺼진다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_056_force_unverified_backend() {
+    let fake = Fake::new(Profile::Macos);
+    fake.with(|w| w.host.gated = vec![gated("26C1")]);
+    let d = dirs("force");
+    let r = start(fake, d.clone()).await;
+    let allowed = |r: &Rig| r.fake.with(|w| w.host.allowed["macos-thermal"]);
+    let on = |p: &SettingsPageVm| {
+        let row = p.sections.iter().flat_map(|s| &s.rows).find(|x| x.key == "compat:macos-thermal");
+        row.map(|x| x.control == ControlVm::Toggle { on: true })
+    };
+    assert_eq!(on(&r.page("monitor").await), Some(false));
+    r.set("compat:macos-thermal", "true").await;
+    let s = r.rec.sheet();
+    assert!(s.visible && s.text.contains("시험하지 않아") && !allowed(&r), "확인하기 전에는 켜지 않는다");
+    r.button("compat-force", "cancel").await;
+    assert!(!allowed(&r));
+    r.set("compat:macos-thermal", "true").await;
+    r.button("compat-force", "force").await;
+    assert!(allowed(&r));
+    assert_eq!(on(&r.page("monitor").await), Some(true));
+    r.a.shutdown();
+
+    for (build, want) in [("26C1", true), ("26C2", false)] {
+        let fake = Fake::new(Profile::Macos);
+        fake.with(|w| w.host.gated = vec![gated(build)]);
+        let r = start(fake, d.clone()).await;
+        assert_eq!(allowed(&r), want, "{build}");
+        r.a.shutdown();
+    }
+}

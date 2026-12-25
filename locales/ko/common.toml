@@ -30,6 +30,7 @@ not_movable = "이 창은 옮길 수 없습니다"
 accessibility = "창을 옮기려면 접근성 권한이 필요합니다"
 
 [pal.input]
+swipe_unsupported = "트랙패드 제스처를 단축키로 쓸 수 없는 환경입니다"
 permission = "단축키와 입력 변환에는 입력 모니터링·접근성 권한이 필요합니다"
 
 [pal.sensors]

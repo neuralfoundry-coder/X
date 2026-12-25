@@ -17,7 +17,7 @@ use x_pal::{
     Recording, SystemEvent, VideoCodec, WebcamShape, WebcamSpec,
 };
 use x_viewmodel::capture::{ButtonVm, RecordVm, RectVm};
-use x_viewmodel::{HudKind, Level, ShellRequest, StatusItemVm, TileState, TileVm, WidgetStyle};
+use x_viewmodel::{HudKind, Level, ShellRequest, StatusItemVm, TileState, TileUpdate, WidgetStyle};
 
 use crate::gif::GifWriter;
 use crate::instance::{Inner, Shot, failed};
@@ -460,35 +460,13 @@ impl Inner {
             }])
             .unwrap_or_default(),
         );
-        let tile = |id: &str, title: String, icon: &str, command: &str| TileVm {
-            id: id.into(),
-            title,
-            subtitle: format!("{state} {time}"),
-            icon: icon.into(),
-            state: TileState::On,
-            command: command.into(),
-            args_json: String::new(),
-            cols: 1,
-            rows: 1,
+        let tile = |id: &str| TileUpdate::new(id, format!("{state} {time}"), TileState::On);
+        let resume = TileUpdate {
+            title: paused.then(|| self.t("capture.record.resume")),
+            icon: paused.then(|| "icon.capture.record".into()),
+            ..tile("capture.record.pause")
         };
-        bus.set(
-            "ui.tiles.capture",
-            serde_json::to_value([
-                tile(
-                    "capture.record.stop",
-                    self.t("capture.record.stop"),
-                    "icon.capture.stop",
-                    "capture.record.toggle",
-                ),
-                tile(
-                    "capture.record.pause",
-                    self.t(if paused { "capture.record.resume" } else { "capture.record.pause_short" }),
-                    if paused { "icon.capture.record" } else { "icon.capture.pause" },
-                    "capture.record.pause",
-                ),
-            ])
-            .unwrap_or_default(),
-        );
+        bus.set("ui.tiles.capture", json!([tile("capture.record.stop"), resume]));
         self.view(
             "capture.record",
             RecordVm { phase: "recording".into(), area, show_border: border, paused, ..Default::default() },

@@ -127,6 +127,7 @@ impl ModuleFactory for MonitorModule {
         m.commands = commands();
         m.signals = SIGNALS.to_vec();
         m.load = LoadPolicy::EagerIf(eager_if);
+        m.tiles = widgets::tile_specs();
         m
     }
 

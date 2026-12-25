@@ -193,6 +193,12 @@ impl Host for MacHost {
         let p = read_plist(Path::new("/System/Library/CoreServices/SystemVersion.plist"))?;
         dict_string(as_dict_ref(&p)?, "ProductVersion")
     }
+    fn gated_backends(&self) -> Vec<x_pal::compat::GatedBackend> {
+        crate::compat::backends()
+    }
+    fn allow_backend(&self, id: &str, on: bool) {
+        crate::compat::allow(id, on);
+    }
     fn autostart(&self) -> PalResult<bool> {
         crate::app_bundle::autostart()
     }

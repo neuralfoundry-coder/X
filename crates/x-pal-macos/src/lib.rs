@@ -17,6 +17,8 @@ mod charge;
 #[cfg(target_os = "macos")]
 mod clipboard;
 #[cfg(target_os = "macos")]
+mod compat;
+#[cfg(target_os = "macos")]
 mod context;
 #[cfg(target_os = "macos")]
 mod displays;
@@ -46,6 +48,8 @@ mod power;
 mod runloop;
 #[cfg(target_os = "macos")]
 mod sensors;
+#[cfg(target_os = "macos")]
+mod swipe;
 #[cfg(target_os = "macos")]
 mod thermal;
 #[cfg(target_os = "macos")]

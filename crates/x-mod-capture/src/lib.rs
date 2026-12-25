@@ -29,7 +29,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use x_core::{
     ArgKind, ArgSpec, Availability, CommandSpec, Concurrency, Grade, ModuleContext, ModuleError, ModuleFactory,
-    ModuleInstance, ModuleManifest, Risk, Tier,
+    ModuleInstance, ModuleManifest, Risk, Tier, TileSpec,
 };
 use x_i18n::LocalizedText;
 use x_pal::Permission;
@@ -141,6 +141,16 @@ impl ModuleFactory for CaptureModule {
         m.permissions = vec![Permission::ScreenRecording];
         m.signals = vec!["capture.record.active", "capture.selection.active", "capture.pin.count"];
         m.unload_when_idle = true;
+        // 녹화 중에만 상태가 온다.
+        m.tiles = vec![
+            TileSpec::new("capture.record.stop", "capture.record.stop", "icon.capture.stop", "capture.record.toggle"),
+            TileSpec::new(
+                "capture.record.pause",
+                "capture.record.pause_short",
+                "icon.capture.pause",
+                "capture.record.pause",
+            ),
+        ];
         m
     }
 

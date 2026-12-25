@@ -279,6 +279,32 @@ pub struct TileVm {
     /// 1×1, 2×1, 2×2
     pub cols: u8,
     pub rows: u8,
+    /// 누르면 상세 화면이 열린다.
+    #[serde(default)]
+    pub detail: bool,
+}
+
+/// 모듈이 `ui.tiles.<모듈>` 신호로 내는 타일 상태 (FR-CMD-061). 크기·커맨드·상세 유무는 매니페스트에 있다.
+/// 목록에 없는 타일은 지금 보일 것이 없다는 뜻이다.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TileUpdate {
+    pub id: String,
+    pub subtitle: String,
+    pub state: TileState,
+    /// 상태에 따라 바뀌는 이름과 아이콘 (예: 일시 정지 ↔ 이어서).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
+    /// 매니페스트에 선언한 커맨드 가운데 지금 쓸 것. 없으면 첫 번째다.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+}
+
+impl TileUpdate {
+    pub fn new(id: impl Into<String>, subtitle: impl Into<String>, state: TileState) -> Self {
+        Self { id: id.into(), subtitle: subtitle.into(), state, title: None, icon: None, command: None }
+    }
 }
 
 /// X 패널 (specs/10 §4.7).

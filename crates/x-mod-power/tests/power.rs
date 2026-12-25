@@ -14,7 +14,7 @@ use x_i18n::{Catalog, Lang};
 use x_mod_power::{PowerModule, SESSION_KEY};
 use x_pal::{AppEntry, SystemEvent};
 use x_pal_fake::{Fake, Profile};
-use x_viewmodel::{StatusItemVm, TileState, TileVm};
+use x_viewmodel::{StatusItemVm, TileState, TileUpdate};
 
 async fn start_with(
     fake: &Fake,
@@ -77,7 +77,7 @@ async fn toggle_acquires_and_releases() {
     assert_eq!(a[0].1, "X 잠자기 방지 — 무기한");
     assert!(active(&te));
     assert_eq!(te.env.bus.get("power.awake.display"), Some(json!(true)));
-    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles[0].state, TileState::On);
     assert_eq!(tiles[0].subtitle, "무기한 · 배터리 20% 미만이면 종료");
     assert_eq!(tiles[1].id, "power.battery");
@@ -116,7 +116,7 @@ async fn duration_session_expires() {
     let d = run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(7200))).await.unwrap();
     assert_eq!(d.feedback.as_ref().unwrap().text.key, "power.awake.on");
     assert!(te.store.get("power", SESSION_KEY).is_some());
-    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles[0].subtitle, "2시간 남음 · 배터리 20% 미만이면 종료");
     assert_eq!(te.env.scheduler.active(), 1, "만료용 일회성 타이머 하나 (§10)");
     advance(7190).await;
@@ -201,7 +201,7 @@ async fn rule_and_user_union() {
     let rule2 = run(&inst, Invocation::new("power.awake.start", Origin::Rule("desk".into()))).await.unwrap();
     (user.undo.unwrap().run)().await.unwrap();
     assert_eq!(fake.active_assertions().len(), 1);
-    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles[0].subtitle, "규칙 desk · 배터리 20% 미만이면 종료");
     (rule2.undo.unwrap().run)().await.unwrap();
     assert!(fake.active_assertions().is_empty());
@@ -221,7 +221,7 @@ async fn battery_threshold_ends_user_and_holds_rule() {
     assert_eq!(huds(&te), vec!["배터리가 15%로 내려가 잠자기 방지를 끝냈습니다".to_string()]);
     assert!(fake.active_assertions().is_empty(), "규칙 요청은 보류 중");
     assert!(te.store.get("power", SESSION_KEY).is_none());
-    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles[0].subtitle, "배터리 부족으로 보류 중");
     // 전원을 연결하면 보류가 풀린다.
     fake.with(|w| w.on_ac = Some(true));
@@ -576,7 +576,7 @@ async fn fr_pwr_036_no_battery_hides_battery_parts() {
     }
     run(&inst, inv("power.awake.toggle")).await.unwrap();
     assert_eq!(fake.active_assertions().len(), 1);
-    let tiles: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+    let tiles: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
     assert_eq!(tiles.len(), 1);
 }
 
@@ -611,7 +611,7 @@ async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
     let (inst, te) = start(&fake, "").await;
     run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(7200))).await.unwrap();
     let subtitle = || {
-        let t: Vec<TileVm> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
+        let t: Vec<TileUpdate> = serde_json::from_value(te.env.bus.get("ui.tiles.power").unwrap()).unwrap();
         t[0].subtitle.clone()
     };
     let before = subtitle();

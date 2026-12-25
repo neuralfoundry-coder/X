@@ -9,6 +9,7 @@
 pub mod capability;
 pub mod capture;
 pub mod charge;
+pub mod compat;
 pub mod drag;
 pub mod file_ops;
 pub mod geom;
@@ -21,6 +22,7 @@ pub mod notifications;
 pub mod peripherals;
 pub mod selection;
 pub mod services;
+pub mod touch;
 pub mod unsupported;
 
 pub use capability::*;

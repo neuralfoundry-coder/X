@@ -332,8 +332,15 @@ impl MonitorInstance {
             loop {
                 match bus_rx.recv().await {
                     Ok(CoreEvent::Signal { id, value })
-                        if [SIGNAL_PANEL, SIGNAL_COLLAPSED, SIGNAL_ICON, SIGNAL_WANTED, SIGNAL_PRO, SIGNAL_ARGS_WANTED]
-                            .contains(&id.as_str()) =>
+                        if [
+                            SIGNAL_PANEL,
+                            SIGNAL_COLLAPSED,
+                            SIGNAL_ICON,
+                            SIGNAL_WANTED,
+                            SIGNAL_PRO,
+                            SIGNAL_ARGS_WANTED,
+                        ]
+                        .contains(&id.as_str()) =>
                     {
                         if tx.send(Event::Signal(id, value)).is_err() {
                             break;
@@ -1115,6 +1122,8 @@ impl ModuleInstance for MonitorInstance {
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {
         let cfg = MonitorConfig::parse(config).map_err(ModuleError::Other)?;
+        // 호환 표가 바뀌면 코어가 이 경로로 다시 알린다.
+        let access = self.inner.ctx.blocking(read_access).await;
         {
             let mut s = self.inner.s.lock();
             // 설정에서 주기를 고치면 커맨드로 정한 주기보다 그것이 먼저다.
@@ -1122,6 +1131,7 @@ impl ModuleInstance for MonitorInstance {
                 s.overlay.interval_s = None;
             }
             s.base = cfg;
+            s.access = access;
         }
         self.inner.persist_overlay();
         self.inner.refresh_all().await;

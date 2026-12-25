@@ -28,7 +28,7 @@ pub(crate) struct UploadJob {
     /// 링크를 적을 기록.
     capture: Option<i64>,
     progress: Arc<Progress>,
-    running: bool,
+    pub(crate) running: bool,
 }
 
 fn mime(name: &str) -> &'static str {

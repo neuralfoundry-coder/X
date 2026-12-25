@@ -9,6 +9,7 @@
 #![forbid(unsafe_code)]
 
 mod cloud;
+mod compat;
 mod conflicts;
 mod context;
 mod context_ui;
@@ -103,6 +104,7 @@ pub struct Agent {
     pub(crate) perms: perms::PermWatch,
     pub(crate) importer: import::Importer,
     pub(crate) conflicts: conflicts::Conflicts,
+    pub(crate) compat: compat::Compat,
     pub(crate) setup: setup::Setup,
     pub(crate) keys: keymap_page::KeymapUi,
     pub(crate) data: data::DataUi,
@@ -399,6 +401,7 @@ impl Agent {
             perms: Default::default(),
             importer: Default::default(),
             conflicts: Default::default(),
+            compat: Default::default(),
             setup: Default::default(),
             keys: Default::default(),
             data: Default::default(),
@@ -545,6 +548,7 @@ impl Agent {
         if let Some(m) = blamed {
             settings_ui::set_module_enabled(&self, &m, false).await;
         }
+        compat::apply(&self);
         self.manager.start_eager().await;
         // 화면에서 켠 알림은 설정이 아니라 상태에 있어 로드 조건이 보지 못한다 (specs/05 로드 방식).
         if x_core::store::StateStore::get(self.db.as_ref(), "monitor", "overlay").is_some()
@@ -759,6 +763,13 @@ impl Agent {
                 slots.push(id);
             }
         }
+        let mut swipes = std::collections::HashMap::new();
+        for (chord, id) in km.swipe_map() {
+            if self.dispatcher.availability(&id).is_ok() {
+                swipes.insert(chord, slots.len() as u32);
+                slots.push(id);
+            }
+        }
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
             x_core::manager::Sequences { timeout_us: self.sequence_timeout_ms() * 1000, ..Default::default() };
@@ -789,6 +800,9 @@ impl Agent {
         }
         *self.hotkey_slots.write() = slots;
         *self.keymap.write() = km;
+        if let Err(e) = self.input.set_swipe_hotkeys(swipes) {
+            tracing::warn!(error = %e, "트랙패드 쓸기 단축키 등록 실패");
+        }
         if let Err(e) = self.input.set_mouse_hotkeys(mouse) {
             tracing::warn!(error = %e, "마우스 단축키 등록 실패");
         }
@@ -1002,6 +1016,7 @@ impl Agent {
                     self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
                     self.apply_core_settings();
                     self.sync_autostart();
+                    compat::on_settings(self).await;
                     self.status.publish(self);
                 }
                 "input" => {
@@ -1175,6 +1190,12 @@ impl Agent {
 
     pub fn localizer(&self) -> &Arc<Localizer> {
         &self.localizer
+    }
+
+    /// 버스 신호의 지금 값.
+    #[doc(hidden)]
+    pub fn signal(&self, id: &str) -> Option<serde_json::Value> {
+        self.manager.env().bus.get(id)
     }
 
     #[doc(hidden)]

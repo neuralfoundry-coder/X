@@ -3662,6 +3662,7 @@ dependencies = [
  "x-cloud",
  "x-config",
  "x-license",
+ "x-pal",
  "x25519-dalek",
 ]
 

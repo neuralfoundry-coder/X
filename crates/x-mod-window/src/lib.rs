@@ -70,7 +70,7 @@ impl ModuleFactory for WindowModule {
     }
 
     async fn start(&self, ctx: ModuleContext) -> Result<Arc<dyn ModuleInstance>, ModuleError> {
-        let cfg = WindowConfig::from_toml(&ctx.config);
+        let cfg = WindowConfig::with_quirks(&ctx.config, ctx.env.bus.get(config::QUIRKS_SIGNAL));
         let (added, removed) = load_ignore_overrides(&ctx);
         let zones_active = ctx
             .env
@@ -650,7 +650,8 @@ impl ModuleInstance for WindowInstance {
     }
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {
-        *self.0.cfg.write() = WindowConfig::from_toml(config);
+        let remote = self.0.ctx.env.bus.get(config::QUIRKS_SIGNAL);
+        *self.0.cfg.write() = WindowConfig::with_quirks(config, remote);
         self.0.publish_ignore();
         self.0.refresh_drag(true).await;
         Ok(())

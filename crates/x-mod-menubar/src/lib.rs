@@ -22,7 +22,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use x_core::{
     ArgKind, ArgSpec, Availability, CommandSpec, Concurrency, Grade, LoadPolicy, ModuleContext, ModuleError,
-    ModuleFactory, ModuleInstance, ModuleManifest, RecoveryContext, RecoveryReason, Tier,
+    ModuleFactory, ModuleInstance, ModuleManifest, RecoveryContext, RecoveryReason, Tier, TileSpec,
 };
 use x_pal::MenuBarItems;
 
@@ -140,6 +140,11 @@ impl ModuleFactory for MenubarModule {
             "menubar.own.collapsed",
         ];
         m.load = LoadPolicy::EagerIf(wants_eager);
+        m.tiles = vec![
+            TileSpec::new("menubar.state", "module.menubar.title", "icon.menubar", "menubar.layout.edit")
+                .or_command("menubar.hidden.toggle")
+                .or_command("menubar.items.apply"),
+        ];
         m
     }
 

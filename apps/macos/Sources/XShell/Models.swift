@@ -91,6 +91,7 @@ struct TileVm: Codable, Hashable, Identifiable {
     var argsJson: String
     var cols: UInt8
     var rows: UInt8
+    var detail: Bool?
 }
 
 struct PanelVm: Codable {

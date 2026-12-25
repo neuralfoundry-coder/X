@@ -1679,16 +1679,27 @@ impl ModuleInstance for Capture {
         bus.set("ui.status.capture", json!([]));
     }
 
-    fn status(&self) -> Value {
+    /// 녹화 중이거나 창이 떠 있으면 남는다 (§1). 기록을 꺼서 메모리에만 있는 마지막 캡처도 버리지 않는다.
+    fn idle(&self) -> bool {
         let st = self.0.st.lock();
-        // 유휴 언로드를 막아야 하는 것이 있는가 (§1).
-        let busy = st.session.is_some()
+        !(st.session.is_some()
+            || st.countdown.is_some()
+            || st.ask.is_some()
+            || st.scrolling
             || !st.thumbs.is_empty()
             || !st.pins.is_empty()
             || st.editor.is_some()
             || st.history.open
             || st.rec.busy()
-            || st.scrolling;
+            || st.job.as_ref().is_some_and(|j| j.running)
+            || st.code.is_some()
+            || !st.mem.is_empty()
+            || st.indexing)
+    }
+
+    fn status(&self) -> Value {
+        let busy = !self.idle();
+        let st = self.0.st.lock();
         json!({ "busy": busy, "pins": st.pins.len(), "recording": st.rec.active() })
     }
 }

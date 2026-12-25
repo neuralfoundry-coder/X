@@ -34,11 +34,11 @@ use x_core::scheduler::TimerId;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, Availability, CmdResult, CommandError, CommandSpec, Done, Feedback, Grade, Invocation,
     LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance, ModuleManifest, Origin, RecoveryContext,
-    RecoveryReason, Risk, Tier, Undo,
+    RecoveryReason, Risk, Tier, TileSpec, Undo,
 };
 use x_i18n::LocalizedText;
 use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Notification, SystemEvent};
-use x_viewmodel::{HudKind, HudVm, Level, StatusItemVm, TileState, TileVm, WidgetStyle};
+use x_viewmodel::{HudKind, HudVm, Level, StatusItemVm, TileState, TileUpdate, WidgetStyle};
 
 pub use crate::charge::{CHARGE_KEY, CONSENT_KEY, LEDGER_LIMIT};
 use crate::charge::{Charge, ChargeView};
@@ -178,6 +178,11 @@ impl ModuleFactory for PowerModule {
         // 저장된 세션을 시작 시 복구해야 하므로 즉시 로드한다 (FR-PWR-018).
         // 요청이 없으면 타이머·어서션이 없어 유휴 비용은 0이다.
         m.load = LoadPolicy::Eager;
+        m.tiles = vec![
+            TileSpec::new("power.awake", "power.tile.awake", "icon.power.awake-off", "power.awake.toggle").size(2, 1),
+            TileSpec::new(view::BATTERY_SHEET, "power.tile.battery", "icon.power.battery", "power.battery.show")
+                .with_detail(),
+        ];
         m
     }
 
@@ -723,16 +728,10 @@ impl Inner {
         let mut parts = vec![self.render(&main)];
         parts.extend(shown.map(|r| conditions(r, now)).unwrap_or_default().iter().map(|t| self.render(t)));
         let subtitle = parts.join(" · ");
-        let mut tiles = vec![TileVm {
-            id: "power.awake".into(),
-            title: self.render(&LocalizedText::new("power.tile.awake")),
-            subtitle: subtitle.clone(),
-            icon: if active { "icon.power.awake".into() } else { "icon.power.awake-off".into() },
-            state: if active { TileState::On } else { TileState::Off },
-            command: "power.awake.toggle".into(),
-            args_json: String::new(),
-            cols: 2,
-            rows: 1,
+        let state = if active { TileState::On } else { TileState::Off };
+        let mut tiles = vec![TileUpdate {
+            icon: active.then(|| "icon.power.awake".into()),
+            ..TileUpdate::new("power.awake", subtitle.clone(), state)
         }];
         tiles.extend(self.battery_tile());
         bus.set("ui.tiles.power", serde_json::to_value(&tiles).unwrap_or_default());

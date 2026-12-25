@@ -20,6 +20,7 @@ const MAX_TOKEN: usize = 8 * 1024;
 /// 서명 두 종류를 섞어 쓰지 못하게 앞에 붙이는 문맥.
 pub const LICENSE_CONTEXT: &[u8] = b"x-license-v1\0";
 pub const UPDATE_CONTEXT: &[u8] = b"x-update-v1\0";
+pub const COMPAT_CONTEXT: &[u8] = b"x-compat-v1\0";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -128,6 +129,11 @@ impl Verifier {
     /// 업데이트 매니페스트는 라이선스와 다른 키로 서명한다.
     pub fn update() -> Self {
         Self::embedded(option_env!("X_UPDATE_PUBKEY"), UPDATE_CONTEXT)
+    }
+
+    /// 호환 표. 업데이트와 같은 키지만 문맥이 달라 서로 바꿔 쓸 수 없다.
+    pub fn compat() -> Self {
+        Self::embedded(option_env!("X_UPDATE_PUBKEY"), COMPAT_CONTEXT)
     }
 
     fn embedded(key: Option<&str>, context: &'static [u8]) -> Self {

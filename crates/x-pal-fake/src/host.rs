@@ -20,6 +20,9 @@ pub struct HostWorld {
     pub installed: Vec<PathBuf>,
     pub rolled_back: bool,
     pub unregistered: bool,
+    /// 호환 표가 통제하는 백엔드와 코어의 결정.
+    pub gated: Vec<x_pal::compat::GatedBackend>,
+    pub allowed: HashMap<String, bool>,
 }
 
 impl Host for Fake {
@@ -45,6 +48,12 @@ impl Host for Fake {
     }
     fn os_version(&self) -> Option<String> {
         Some("27.2".into())
+    }
+    fn gated_backends(&self) -> Vec<x_pal::compat::GatedBackend> {
+        self.with(|w| w.host.gated.clone())
+    }
+    fn allow_backend(&self, id: &str, on: bool) {
+        self.with(|w| w.host.allowed.insert(id.into(), on));
     }
     fn autostart(&self) -> PalResult<bool> {
         self.check("autostart")?;
