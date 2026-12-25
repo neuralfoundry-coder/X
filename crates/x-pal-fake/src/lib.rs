@@ -489,6 +489,16 @@ impl Windows for Fake {
         self.focus_window(Some(id));
         Ok(())
     }
+    fn close(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.close_window(id);
+        Ok(())
+    }
+    fn minimize(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.world.lock().window_extra.hidden.insert(id);
+        Ok(())
+    }
     fn watch(&self, listener: Listener<WindowEvent>) {
         self.world.lock().window_listeners.push(listener);
     }

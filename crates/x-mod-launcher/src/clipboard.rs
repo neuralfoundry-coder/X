@@ -380,6 +380,21 @@ impl ClipStore {
             .optional()
             .map_err(db_err)?;
         if let Some(id) = existing {
+            // 상한을 넘어 표식만 남긴 것이 이제 들어가면 본문을 채운다.
+            let revived = fits(kind, c, size, cfg)
+                && conn
+                    .execute(
+                        "UPDATE items SET payload = ?1, search = ?2, size = ?3, oversize = 0
+                         WHERE id = ?4 AND oversize = 1",
+                        params![
+                            self.encrypt(&Self::encode(c), &hash)?,
+                            self.encrypt(Self::search_text(c).as_bytes(), &search_aad(&hash))?,
+                            size as i64,
+                            id
+                        ],
+                    )
+                    .map_err(db_err)?
+                    > 0;
             // 같은 글을 서식과 함께 다시 복사했으면 새 서식을 보관한다.
             if (c.rtf.is_some() || c.html.is_some()) && fits(kind, c, size, cfg) {
                 conn.execute(
@@ -399,11 +414,17 @@ impl ClipStore {
             if let Some(pos) = cache.iter().position(|m| m.id == id) {
                 let mut m = cache.remove(pos);
                 m.last_used = now;
+                if revived {
+                    (m.oversize, m.size, m.preview) = (false, size, Self::preview_of(c));
+                }
                 cache.insert(0, m);
             }
             drop(cache);
             if !self.cache.lock().iter().any(|m| m.id == id) {
                 self.reload_cache()?;
+            }
+            if revived {
+                self.enforce_total(cfg.max_total_bytes())?;
             }
             return Ok(Inserted::Bumped(id));
         }
@@ -919,6 +940,20 @@ mod tests {
 
     fn text(s: &str) -> ClipContent {
         ClipContent { text: Some(s.into()), ..Default::default() }
+    }
+
+    /// 상한을 넘어 표식만 남은 항목은 상한을 늘리고 다시 복사하면 본문이 채워진다.
+    #[test]
+    fn oversize_entry_is_filled_when_it_fits_fr_lau_080() {
+        let store = ClipStore::open(&temp_db("oversize"), [7u8; 32]).unwrap();
+        let big = text(&"가".repeat(2000));
+        let small = ClipboardCfg { max_text_kb: 1, ..Default::default() };
+        let Inserted::New(id) = store.insert(&big, 1, &small).unwrap() else { panic!() };
+        assert!(store.get(id).is_none());
+        assert_eq!(store.insert(&big, 2, &ClipboardCfg::default()).unwrap(), Inserted::Bumped(id));
+        assert_eq!(store.get(id).unwrap().text, big.text);
+        let m = store.meta(id).unwrap();
+        assert!(!m.oversize && !m.preview.is_empty() && m.size == 6000);
     }
 
     #[test]

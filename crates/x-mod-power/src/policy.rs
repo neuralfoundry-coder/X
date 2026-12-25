@@ -33,8 +33,8 @@ pub struct Effective {
 #[derive(Clone, Debug, Default)]
 pub struct Inputs {
     pub base: u8,
-    /// 적용된 순서. 마지막이 이긴다.
-    pub rules: Vec<(String, u8)>,
+    /// (규칙, 상한, 규칙 우선순위). 적용된 순서다. 우선순위가 높은 것, 같으면 나중 것이 이긴다.
+    pub rules: Vec<(String, u8, i32)>,
     pub top_up: bool,
     pub schedule: bool,
     /// 열 보호가 시작될 때의 잔량.
@@ -58,7 +58,7 @@ pub fn decide(i: &Inputs, allowed: &[u8]) -> Effective {
         (100, Source::TopUp)
     } else if i.schedule {
         (100, Source::Schedule)
-    } else if let Some((id, v)) = i.rules.last() {
+    } else if let Some((id, v, _)) = i.rules.iter().max_by_key(|r| r.2) {
         (*v, Source::Rule(id.clone()))
     } else {
         (i.base, Source::Base)
@@ -210,8 +210,10 @@ mod tests {
     fn fr_pwr_046_priority_order() {
         let mut i = Inputs { base: 80, ..Default::default() };
         assert_eq!(decide(&i, &MAC), Effective { limit: 80, source: Source::Base });
-        i.rules = vec![("a".into(), 90), ("b".into(), 85)];
-        assert_eq!(decide(&i, &MAC), Effective { limit: 85, source: Source::Rule("b".into()) });
+        i.rules = vec![("a".into(), 90, 0), ("b".into(), 85, 0)];
+        assert_eq!(decide(&i, &MAC).source, Source::Rule("b".into()), "우선순위가 같으면 나중 것");
+        i.rules = vec![("a".into(), 90, 5), ("b".into(), 85, 1)];
+        assert_eq!(decide(&i, &MAC), Effective { limit: 90, source: Source::Rule("a".into()) });
         i.schedule = true;
         assert_eq!(decide(&i, &MAC).source, Source::Schedule);
         i.top_up = true;
@@ -308,7 +310,7 @@ mod tests {
             top_up: bool, schedule: bool, heat in prop::option::of(0f32..=100.0),
         ) {
             let i = Inputs {
-                base, rules: rule.map(|r| ("r".to_string(), r)).into_iter().collect(), top_up, schedule, heat,
+                base, rules: rule.map(|r| ("r".to_string(), r, 0)).into_iter().collect(), top_up, schedule, heat,
             };
             let e = decide(&i, &allowed);
             prop_assert!(allowed.contains(&e.limit));

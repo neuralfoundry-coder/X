@@ -130,7 +130,7 @@ Windows·Linux의 `B`: 트레이는 고정 크기 아이콘만 받는다. 위젯
 | FR-MON-065 | `monitor.alert.pause`로 알림을 일정 시간 멈춘다. 발동과 해제는 활동 기록에 남는다. | P0 | Pro | A | A | A |
 | FR-MON-066 | 바로 쓸 수 있는 알림 템플릿을 제공한다: CPU 90% 5분, 메모리 압박 위험 1분, 시스템 볼륨 여유 10% 미만, CPU 온도 95 °C 2분. 모두 기본은 꺼짐이다. | P0 | Pro | A | A | A |
 
-온도·팬·전력 지표를 쓰는 알림과 신호는 그 지표의 등급(§4.1)을 따른다. 값 없음 상태에서는 조건을 거짓으로 보고 지속 시간을 처음부터 다시 센다.
+온도·팬·전력 지표를 쓰는 알림과 신호는 그 지표의 등급(§4.1)을 따른다. 값 없음 상태에서는 조건을 거짓으로 보고 지속 시간을 처음부터 다시 센다. 이미 발동 중인 알림은 값 없음이 60초 이어질 때 해제한다. 잠자기에서 깨어난 직후의 첫 표본에는 속도 값이 없어, 바로 풀면 재알림 간격 동안 다시 알리지 못하기 때문이다.
 
 ### 4.7 프로세스
 
@@ -213,8 +213,9 @@ memory = "percent"           # "percent" | "size"
 layout = "combined"          # "combined"(결합 위젯 하나) | "separate"
 order = ["cpu", "memory", "network"]   # 결합 위젯과 패널 안의 지표 순서. 메뉴바에서 X 항목들의 순서는 menubar.own.order
 
+# 위젯은 기본으로 모두 꺼져 있다. 메뉴바에는 X 아이콘 하나만 있고, 사용자가 켠 것만 나온다 (FR-MNB-001, 002)
 [monitor.widgets.cpu]
-enabled = true
+enabled = false
 style = "sparkline"          # "text" | "bar" | "sparkline"
 warn = 70                    # 색을 바꾸는 수준. 0이면 끔
 critical = 90

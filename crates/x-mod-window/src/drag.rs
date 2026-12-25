@@ -6,6 +6,7 @@
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
+use parking_lot::Mutex;
 use serde_json::json;
 use tokio::sync::mpsc;
 use x_core::manager::DragSpec;
@@ -13,7 +14,7 @@ use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, Undo};
 use x_i18n::LocalizedText;
 use x_pal::drag::DragMsg;
 use x_pal::input::{HookMsg, Mods};
-use x_pal::{FrameOrder, Point, Rect, WindowEvent, WindowId, WindowInfo};
+use x_pal::{Display, FrameOrder, Point, Rect, WindowEvent, WindowId, WindowInfo};
 use x_viewmodel::ShellRequest;
 use x_viewmodel::overlay::{
     DragSessionVm, LayerVm, OverlayZoneVm, PromptChoiceVm, PromptVm, RectVm, SessionPhase, ZoneTableVm, kind,
@@ -29,10 +30,24 @@ const MIN_SIZE: i32 = 80;
 /// 끌기 시작한 창이 스냅된 자리에 있던 것으로 보는 거리. 알림이 올 때쯤이면 몇 px 움직여 있다.
 const DETACH_REACH: i32 = 64;
 
+#[derive(Debug)]
 pub(crate) enum Ev {
     Drag(DragMsg),
     Window(WindowEvent),
     Displays,
+}
+
+/// 창·디스플레이·훅 알림의 구독. 이들에는 해지가 없으므로 한 번만 걸고,
+/// 모듈을 껐다 켜면 받는 곳만 바꾼다.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Relay(Arc<Mutex<Option<mpsc::UnboundedSender<Ev>>>>);
+
+impl Relay {
+    fn send(&self, ev: Ev) {
+        if let Some(tx) = &*self.0.lock() {
+            let _ = tx.send(ev);
+        }
+    }
 }
 
 #[derive(Debug, Default)]
@@ -70,6 +85,8 @@ pub(crate) struct DragState {
     waiting_os: bool,
     session: Session,
     asked: bool,
+    /// 표를 만들 때의 디스플레이. Dock 크기 변경은 알림이 없어 끌기 시작할 때 견준다.
+    displays: Vec<Display>,
     spec: DragSpec,
 }
 
@@ -97,26 +114,25 @@ fn mod_names(m: Mods) -> Vec<String> {
 
 impl Inner {
     /// 이벤트 구독을 걸고 처리 작업을 띄운다. 작업은 모듈이 멈추면 함께 끝난다.
-    pub(crate) fn start_events(self: &Arc<Self>) {
+    pub(crate) fn start_events(self: &Arc<Self>, relay: &Relay) {
         let (tx, mut rx) = mpsc::unbounded_channel::<Ev>();
         let env = &self.ctx.env;
-        let t = tx.clone();
-        env.platform.windows.watch(Box::new(move |ev| {
-            let _ = t.send(Ev::Window(ev));
-        }));
-        let t = tx.clone();
-        env.platform.displays.watch(Box::new(move |_| {
-            let _ = t.send(Ev::Displays);
-        }));
-        env.input.subscribe(Arc::new(move |m| {
-            let ev = match m {
-                HookMsg::Drag(d) => d,
-                // 비상 해제: 진행 중인 드래그를 멈춘다.
-                HookMsg::Bypassed => DragMsg::Cancel,
-                _ => return,
-            };
-            let _ = tx.send(Ev::Drag(ev));
-        }));
+        if relay.0.lock().replace(tx).is_none() {
+            let r = relay.clone();
+            env.platform.windows.watch(Box::new(move |ev| r.send(Ev::Window(ev))));
+            let r = relay.clone();
+            env.platform.displays.watch(Box::new(move |_| r.send(Ev::Displays)));
+            let r = relay.clone();
+            env.input.subscribe(Arc::new(move |m| {
+                let ev = match m {
+                    HookMsg::Drag(d) => d,
+                    // 비상 해제: 진행 중인 드래그를 멈춘다.
+                    HookMsg::Bypassed => DragMsg::Cancel,
+                    _ => return,
+                };
+                r.send(Ev::Drag(ev));
+            }));
+        }
         let weak: Weak<Inner> = Arc::downgrade(self);
         self.ctx.tasks.spawn(async move {
             let mut next = None;
@@ -201,17 +217,16 @@ impl Inner {
                 NativeChoice::X => tiling.enabled != Some(true),
                 NativeChoice::Os => false,
             };
+        let active = self.state.lock().active_sets.clone();
         let ask = {
             let mut d = self.drag.lock();
             let changed = d.on != on;
+            // 켜져 있다가 OS 타일링 때문에 꺼지는 것이면 이미 답했어도 다시 묻는다 (§11).
+            let lost = d.on && !on && wanted && cfg.drag.native != NativeChoice::Os;
             d.on = on;
             d.waiting_os = wanted && !on && cfg.drag.native == NativeChoice::X;
             if changed || rebuild {
-                let zones = if on {
-                    build_zone_table(0, &displays, &cfg, &self.state.lock().active_sets).zones
-                } else {
-                    Vec::new()
-                };
+                let zones = if on { build_zone_table(0, &displays, &cfg, &active).zones } else { Vec::new() };
                 d.table = ZoneTable { generation: d.table.generation + 1, zones };
                 let vm = self.table_vm(&d.table, &cfg);
                 drop(d);
@@ -219,7 +234,8 @@ impl Inner {
                 self.view(kind::ZONES, &vm);
                 d = self.drag.lock();
             }
-            let ask = wanted && !on && cfg.drag.native == NativeChoice::Ask && !d.asked;
+            d.displays = displays;
+            let ask = lost || (wanted && !on && cfg.drag.native == NativeChoice::Ask && !d.asked);
             d.asked |= ask;
             ask
         };
@@ -322,6 +338,18 @@ impl Inner {
                 self.cancel_session();
                 if !self.drag.lock().on {
                     return;
+                }
+                // 그사이 OS 타일링이 켜졌으면 X의 미리보기를 내지 않는다 (FR-WIN-039).
+                if let Ok((tiling, displays)) =
+                    self.pal(|p| Ok((p.windows.edge_tiling().unwrap_or_default(), p.displays.displays()?))).await
+                {
+                    let stale = self.drag.lock().displays != displays;
+                    if stale || tiling.enabled == Some(true) {
+                        self.refresh_drag(stale).await;
+                    }
+                    if !self.drag.lock().on {
+                        return;
+                    }
                 }
                 let Some(win) = self.window_at(at, start).await else { return };
                 if self.draggable(&win) && !self.quirk(&win.app_id).no_drag {
@@ -426,8 +454,6 @@ impl Inner {
             prev,
             win,
         };
-        // 옮기거나 크기를 바꾸면 더는 스냅된 창이 아니다.
-        self.state.lock().mem.remove(&grab.win.id);
         self.drag.lock().session = Session::Grab(grab);
         if snapping {
             self.send_session(SessionPhase::Begin);
@@ -448,9 +474,15 @@ impl Inner {
             return;
         }
         let id = g.win.id;
-        if let Err(e) = self.pal(move |p| p.windows.set_frame_ordered(id, r, g.order)).await {
-            tracing::debug!(error = %e, "수식키 드래그를 멈춘다");
-            self.cancel_session();
+        match self.pal(move |p| p.windows.set_frame_ordered(id, r, g.order)).await {
+            // 옮기거나 크기를 바꾸면 더는 스냅된 창이 아니다. 누르기만 한 것은 아직 아니다.
+            Ok(()) => {
+                self.state.lock().mem.remove(&id);
+            }
+            Err(e) => {
+                tracing::debug!(error = %e, "수식키 드래그를 멈춘다");
+                self.cancel_session();
+            }
         }
     }
 

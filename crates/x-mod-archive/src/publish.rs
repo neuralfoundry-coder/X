@@ -267,6 +267,7 @@ mod tests {
         assert_eq!(r.renamed.len(), 1);
     }
 
+    #[cfg(unix)]
     #[test]
     fn merging_does_not_follow_symlinks_out() {
         let (t, s, d, f) = setup();
@@ -323,6 +324,7 @@ mod tests {
         assert!(clean(&s));
     }
 
+    #[cfg(unix)]
     #[test]
     fn fr_arc_073_escaping_links_fail_the_inspection() {
         let (_t, s, ..) = setup();
@@ -336,6 +338,7 @@ mod tests {
         assert!(!inspect(&s).unwrap());
     }
 
+    #[cfg(unix)]
     #[test]
     fn clean_only_touches_our_folders() {
         let t = tempfile::tempdir().unwrap();

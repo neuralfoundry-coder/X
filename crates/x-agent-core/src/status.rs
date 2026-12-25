@@ -18,6 +18,8 @@ pub struct StatusComposer {
     last_panel: Mutex<Option<PanelVm>>,
     query: Mutex<String>,
     focus: Mutex<Option<String>>,
+    /// 눌렀지만 실패한 타일과 그 이유. 다시 눌러 성공하거나 패널을 닫으면 지운다.
+    failed: Mutex<std::collections::HashMap<String, String>>,
 }
 
 const TILES_KEY: &str = "command.panel.tiles";
@@ -109,6 +111,7 @@ impl StatusComposer {
             self.query.lock().clear();
         } else {
             self.focus.lock().take();
+            self.failed.lock().clear();
             if self.panel_visible() {
                 a.seen_whats_new();
             }
@@ -117,6 +120,29 @@ impl StatusComposer {
         // 패널이 열려 있는 동안 모니터 샘플링을 높인다 (FR-MON-022).
         a.manager.env().bus.set("ui.panel.visible", serde_json::Value::Bool(visible));
         self.publish_panel(a, true);
+    }
+
+    /// 지금 패널에 보이는 타일 가운데 이 호출을 하는 것.
+    pub fn tile_of(&self, command: &str, args: &x_core::ArgValues) -> Option<String> {
+        if !self.panel_visible() {
+            return None;
+        }
+        let given: serde_json::Map<_, _> = args.iter().map(|(k, v)| (k.clone(), v.to_json())).collect();
+        let last = self.last_panel.lock();
+        let same = |t: &&TileVm| {
+            let own: serde_json::Map<_, _> = serde_json::from_str(&t.args_json).unwrap_or_default();
+            t.command == command && own == given
+        };
+        last.as_ref()?.tiles.iter().find(same).map(|t| t.id.clone())
+    }
+
+    /// 타일을 누른 결과를 그 타일에 남긴다. HUD의 버튼으로 이어지는 오류는 HUD가 보인다.
+    pub fn note_result(&self, a: &Arc<Agent>, tile: String, error: Option<&x_core::CommandError>) {
+        match error.filter(|e| !e.needs_hud()) {
+            Some(e) => self.failed.lock().insert(tile, a.localizer.render(&e.message())),
+            None => self.failed.lock().remove(&tile),
+        };
+        self.publish_panel(a, false);
     }
 
     pub fn panel_visible(&self) -> bool {
@@ -194,11 +220,11 @@ impl StatusComposer {
             tiles.push(notice("notice.update", a.localizer.render(&title), first, OPEN, open));
         }
         for m in a.manager.manifests() {
-            if a.manager.state(m.id) == Some(x_core::manager::ModuleState::Faulted) {
+            if let Some(why) = crate::settings_ui::fault_of(a, m.id) {
                 let args = serde_json::json!({ "module": m.id });
                 let id = format!("notice.fault.{}", m.id);
-                let cmd = "settings.module.enable";
-                tiles.push(notice(&id, a.localizer.render(&m.title), t("settings.fault.retry"), cmd, args));
+                let why = format!("{} {}", why, t("settings.fault.tap"));
+                tiles.push(notice(&id, a.localizer.render(&m.title), why, "settings.module.enable", args));
             }
         }
         tiles.push(TileVm {
@@ -223,6 +249,12 @@ impl StatusComposer {
         let (mut shown, rest): (Vec<_>, Vec<_>) =
             tiles.into_iter().partition(|t| !custom || at(t).is_some() || t.id.starts_with("notice."));
         // 알림은 맨 앞에 둔다.
+        let failed = self.failed.lock();
+        for t in &mut shown {
+            if let Some(why) = failed.get(&t.id) {
+                (t.subtitle, t.state) = (why.clone(), TileState::Attention);
+            }
+        }
         shown.sort_by_key(|t| if t.id.starts_with("notice.") { 0 } else { at(t).map_or(usize::MAX, |n| n + 1) });
         (shown, rest)
     }

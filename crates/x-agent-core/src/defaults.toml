@@ -56,9 +56,25 @@ transliteration_aliases = true
 fallbacks = ["quicklink:google", "quicklink:naver", "launcher.files.search"]  # 커맨드 ID 또는 quicklink:<이름>
 app_aliases = []              # "앱 ID=이름"
 
+[launcher.sources.commands]
+enabled = true
+in_root = true
+max_in_root = 100
+
+[launcher.sources.system]     # 잠금·재시동 같은 시스템 동작
+enabled = true
+in_root = true
+max_in_root = 100
+
+[launcher.sources.calculator]
+enabled = true
+in_root = true
+max_in_root = 1
+
 [launcher.sources.apps]
 enabled = true
 in_root = true
+max_in_root = 100
 
 [launcher.sources.files]
 enabled = true
@@ -68,6 +84,7 @@ max_in_root = 5
 [launcher.sources.clipboard]
 enabled = true
 in_root = false
+max_in_root = 3
 
 [launcher.sources.windows]
 enabled = true
@@ -248,19 +265,19 @@ layout = "combined"           # "combined" | "separate"
 order = ["cpu", "memory", "network"]
 
 [monitor.widgets.cpu]
-enabled = true
+enabled = false
 style = "sparkline"           # "text" | "bar" | "sparkline"
 warn = 70
 critical = 90
 
 [monitor.widgets.memory]
-enabled = true
+enabled = false
 style = "bar"
 warn = 80
 critical = 90
 
 [monitor.widgets.network]
-enabled = true
+enabled = false
 style = "text"
 warn = 0
 critical = 0

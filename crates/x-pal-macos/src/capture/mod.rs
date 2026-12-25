@@ -1,7 +1,6 @@
 //! 화면 캡처와 녹화 (specs/08 §8.1). ScreenCaptureKit, Vision, AVFoundation만 쓴다.
 
 mod image;
-mod mix;
 mod record;
 mod sck;
 mod video;
@@ -40,6 +39,11 @@ impl ScreenCapture for MacCapture {
 
     fn pointer(&self) -> PalResult<Point> {
         sck::pointer()
+    }
+
+    fn move_pointer(&self, to: Point) -> PalResult<()> {
+        crate::power::move_pointer(ffi::CGPoint { x: f64::from(to.x), y: f64::from(to.y) });
+        Ok(())
     }
 
     fn still(&self, target: &CaptureTarget, options: &CaptureOptions) -> PalResult<PixelImage> {

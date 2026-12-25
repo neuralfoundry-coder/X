@@ -3,12 +3,9 @@
 use std::fs::File;
 use std::io::{self, BufWriter, Cursor, Read, Write};
 use std::num::NonZeroU64;
-use std::os::fd::{AsFd, OwnedFd};
-use std::os::unix::ffi::OsStrExt;
 use std::sync::atomic::Ordering::Relaxed;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, fstat, openat, readlinkat, statat};
 use sevenz_rust2::encoder_options::{AesEncoderOptions, Lzma2Options};
 use sevenz_rust2::{ArchiveEntry, ArchiveWriter, EncoderConfiguration, EncoderMethod, Password};
 use x_ipc::archive::{CreateFormat, CreateOpts, Preset, Problem, Reason, Report, numbered_name};
@@ -19,6 +16,7 @@ use crate::formats::zipwrite::{Item as ZipItem, ZipWriter};
 use crate::input::Control;
 use crate::output::SplitOut;
 use crate::policy::normalize;
+use crate::sys::{self, Handle};
 
 /// 이미 압축된 파일 종류 (FR-ARC-044).
 const COMPRESSED: &[&str] = &[
@@ -89,7 +87,7 @@ struct Walk<'a> {
 }
 
 /// 원본들을 훑어 넣을 항목을 정한다. 읽을 수 없는 것은 적고 넘어간다 (FR-ARC-050).
-fn walk(roots: &[OwnedFd], names: &[String], opts: &CreateOpts, ctl: &Control) -> Result<(Vec<Item>, Vec<Problem>)> {
+fn walk(roots: &[Handle], names: &[String], opts: &CreateOpts, ctl: &Control) -> Result<(Vec<Item>, Vec<Problem>)> {
     let mut w = Walk { opts, ctl, items: Vec::new(), problems: Vec::new() };
     let mut used = std::collections::HashSet::new();
     for (i, fd) in roots.iter().enumerate() {
@@ -111,30 +109,28 @@ impl Walk<'_> {
         self.problems.push(Problem { name, reason: Reason::Unreadable });
     }
 
-    fn visit(&mut self, root: &OwnedFd, index: usize, rel: Vec<u8>, name: String, depth: usize) -> Result<()> {
+    fn visit(&mut self, root: &Handle, index: usize, rel: Vec<u8>, name: String, depth: usize) -> Result<()> {
         self.ctl.check()?;
         let last = name.rsplit('/').next().unwrap_or(&name);
         if last.starts_with(STAGING_PREFIX) || self.opts.exclude.iter().any(|p| glob(p, &name)) {
             return Ok(());
         }
-        let flags = if self.opts.follow_symlinks { AtFlags::empty() } else { AtFlags::SYMLINK_NOFOLLOW };
-        let st = if rel.is_empty() { fstat(root) } else { statat(root, &rel[..], flags) };
-        let Ok(st) = st else {
+        let Ok(st) = sys::stat(root, &rel, self.opts.follow_symlinks) else {
             self.unreadable(name);
             return Ok(());
         };
-        let what = match FileType::from_raw_mode(st.st_mode) {
-            FileType::RegularFile => What::File,
-            FileType::Directory => What::Dir,
+        let what = match st.kind {
+            sys::Kind::File => What::File,
+            sys::Kind::Dir => What::Dir,
             // 핸들로 받은 링크 자신은 상위 폴더를 거치지 않고 읽는다.
-            FileType::Symlink => match readlinkat(root, &rel[..], Vec::new()) {
-                Ok(t) => What::Link(t.into_bytes()),
+            sys::Kind::Symlink => match sys::read_link(root, &rel) {
+                Ok(t) => What::Link(t),
                 Err(_) => {
                     self.unreadable(name);
                     return Ok(());
                 }
             },
-            _ => {
+            sys::Kind::Special => {
                 self.problems.push(Problem { name, reason: Reason::SpecialFile });
                 return Ok(());
             }
@@ -144,10 +140,10 @@ impl Walk<'_> {
             name: name.clone(),
             root: index,
             rel: rel.clone(),
-            size: if is_dir { 0 } else { st.st_size.max(0) as u64 },
+            size: if is_dir { 0 } else { st.size },
             what,
-            mode: st.st_mode as u32,
-            mtime: st.st_mtime,
+            mode: st.mode,
+            mtime: st.mtime,
         });
         if !is_dir {
             return Ok(());
@@ -156,24 +152,11 @@ impl Walk<'_> {
             self.unreadable(name);
             return Ok(());
         }
-        let list = (|| {
-            let flags = OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC;
-            let path: &[u8] = if rel.is_empty() { b"." } else { &rel };
-            let d = Dir::new(openat(root, path, flags, Mode::empty())?)?;
-            let mut v: Vec<Vec<u8>> = Vec::new();
-            for e in d {
-                let n = e?.file_name().to_bytes().to_vec();
-                if n != b"." && n != b".." {
-                    v.push(n);
-                }
-            }
-            v.sort();
-            Ok::<_, rustix::io::Errno>(v)
-        })();
-        let Ok(list) = list else {
+        let Ok(mut list) = sys::list(root, &rel) else {
             self.unreadable(name);
             return Ok(());
         };
+        list.sort();
         for n in list {
             let mut r = rel.clone();
             if !r.is_empty() {
@@ -210,21 +193,17 @@ fn note(problems: &Problems, name: &str) {
 }
 
 struct Job<'a> {
-    roots: &'a Arc<Vec<OwnedFd>>,
+    roots: &'a Arc<Vec<Handle>>,
     opts: &'a CreateOpts,
     ctl: &'a Arc<Control>,
     problems: Problems,
 }
 
-fn open(roots: &[OwnedFd], it: &Item, follow: bool, ctl: &Arc<Control>) -> io::Result<Source> {
+fn open(roots: &[Handle], it: &Item, follow: bool, ctl: &Arc<Control>) -> io::Result<Source> {
     let file = if it.rel.is_empty() {
-        File::from(roots[it.root].as_fd().try_clone_to_owned()?)
+        File::from(roots[it.root].try_clone()?)
     } else {
-        let mut flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
-        if !follow {
-            flags |= OFlags::NOFOLLOW;
-        }
-        File::from(openat(&roots[it.root], &it.rel[..], flags, Mode::empty())?)
+        sys::open_read(&roots[it.root], &it.rel, follow)?
     };
     Ok(Source { file, ctl: ctl.clone() })
 }
@@ -255,9 +234,9 @@ impl Job<'_> {
 
 /// 압축 파일을 만든다. 결과의 `rejected`에는 넣지 못한 원본이 들어 있다.
 pub fn create(
-    roots: Vec<OwnedFd>,
+    roots: Vec<Handle>,
     names: &[String],
-    staging: Arc<OwnedFd>,
+    staging: Arc<Handle>,
     opts: &CreateOpts,
     ctl: &Arc<Control>,
 ) -> Result<Report> {
@@ -323,7 +302,7 @@ fn zip(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64
 
 /// 7z 블록에 이어서 넣는 원본. 차례가 왔을 때 열어 핸들을 많이 잡지 않는다.
 struct Lazy {
-    roots: Arc<Vec<OwnedFd>>,
+    roots: Arc<Vec<Handle>>,
     item: Item,
     follow: bool,
     ctl: Arc<Control>,
@@ -583,7 +562,7 @@ fn tar(job: &Job<'_>, items: &[Item], out: SplitOut) -> Result<(Vec<String>, u64
         match (&it.what, src) {
             (What::Link(t), _) => {
                 h.set_entry_type(tar::EntryType::Symlink);
-                b.append_link(&mut h, &name, std::ffi::OsStr::from_bytes(t))?;
+                b.append_link(&mut h, &name, sys::os_str(t))?;
             }
             (What::File, Some(src)) => {
                 let size = src.file.metadata()?.len();

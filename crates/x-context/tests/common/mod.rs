@@ -150,6 +150,10 @@ impl Host for FakeHost {
                 let old = log.lock().values.insert("pointer".into(), a);
                 Some(Undo::new("u", move || async move {
                     let mut l = log.lock();
+                    // 엔진 모르게 바뀐 값은 디스패처가 되돌리지 않는다.
+                    if l.values.get("pointer").is_some_and(|v| v == "silent") {
+                        return Err(CommandError::Ignored);
+                    }
                     match old {
                         Some(o) => l.values.insert("pointer".into(), o),
                         None => l.values.remove("pointer"),
@@ -316,7 +320,7 @@ impl Rig {
         self.engine.status(id).state
     }
     pub fn user_runs(&self, command: &str) {
-        self.bus.emit(CoreEvent::CommandRun { command: command.into(), origin: "hotkey".into(), ok: true });
+        self.bus.emit(CoreEvent::UserChanged { command: command.into() });
     }
 }
 

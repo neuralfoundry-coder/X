@@ -32,7 +32,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-005"]
 status = "implemented"
 device = false
-tests = ["tab_completes_or_enters_args_fr_lau_005", "nine_rows_for_number_keys_fr_lau_005"]
+tests = ["nine_rows_for_number_keys_fr_lau_005", "tab_completes_or_enters_args_fr_lau_005"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-006"]
@@ -86,7 +86,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-021"]
 status = "implemented"
 device = false
-tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
+tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021", "scan_restarts_after_index_change_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-022"]
@@ -116,7 +116,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-026"]
 status = "implemented"
 device = false
-tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026"]
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026", "tab_does_not_learn_arguments_fr_lau_026"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-027"]
@@ -128,7 +128,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-028"]
 status = "implemented"
 device = false
-tests = ["sources_follow_settings_fr_lau_028"]
+tests = ["commands_calculator_and_system_are_sources_fr_lau_028", "sources_follow_settings_fr_lau_028"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-030"]
@@ -194,7 +194,7 @@ note = "함께 연결된 모듈 시험은 macOS에서만 돌았다"
 ["FR-LAU-042"]
 status = "partial"
 device = false
-tests = ["fr_lau_042_finds_by_name_and_skips_noise", "file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042"]
+tests = ["fr_lau_042_finds_by_name_and_skips_noise", "file_filters_do_not_hide_later_matches_fr_lau_042", "file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042"]
 note = "자체 색인은 메모리에 두고 검색할 때 갱신한다. 디스크에 남기거나 변경을 바로 반영하지 않는다"
 
 ["FR-LAU-044"]
@@ -247,7 +247,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-060"]
 status = "implemented"
 device = false
-tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
+tests = ["action_panel_and_secondary_fr_lau_060", "action_shortcuts_work_fr_lau_060", "fr_lau_060_action_panel_select_filter_click", "results_arriving_under_the_panel_show_on_close_fr_lau_060_022", "window_results_have_secondary_actions_fr_lau_060"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-062"]
@@ -295,7 +295,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-072"]
 status = "implemented"
 device = false
-tests = ["fr_lau_062_066_selection_copy_and_typing_in_a_real_app", "clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
+tests = ["fr_lau_062_066_selection_copy_and_typing_in_a_real_app", "clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "commands_wait_for_the_previous_app_fr_win_011_fr_lau_072", "paste_plain_keeps_the_original_fr_lau_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
 note = "Wayland는 데이터 제어 규약이 있는 컴포지터(sway에서 시험)에서만 된다. 붙여넣기 합성은 X11에서 시험했다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-LAU-073"]
@@ -313,7 +313,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-075"]
 status = "implemented"
 device = false
-tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "skip_rules_fr_lau_074_075"]
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "excluded_app_is_remembered_between_polls_fr_lau_075", "skip_rules_fr_lau_074_075"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland는 데이터 제어 규약이 있는 컴포지터(sway에서 시험)에서만 된다"
 
 ["FR-LAU-076"]
@@ -331,19 +331,19 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-LAU-078"]
 status = "implemented"
 device = false
-tests = ["retention_and_grace_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
+tests = ["retention_and_grace_fr_lau_078", "retention_does_not_deadlock_with_config_change_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland는 데이터 제어 규약이 있는 컴포지터(sway에서 시험)에서만 된다"
 
 ["FR-LAU-080"]
 status = "implemented"
 device = false
-tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+tests = ["caps_retention_and_clear_fr_lau_077_080_081", "oversize_entry_is_filled_when_it_fits_fr_lau_080"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland는 데이터 제어 규약이 있는 컴포지터(sway에서 시험)에서만 된다"
 
 ["FR-LAU-081"]
 status = "implemented"
 device = false
-tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+tests = ["caps_retention_and_clear_fr_lau_077_080_081", "timed_clipboard_pause_ends_by_itself_fr_lau_081"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland는 데이터 제어 규약이 있는 컴포지터(sway에서 시험)에서만 된다"
 
 ["FR-LAU-083"]
@@ -505,7 +505,7 @@ note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터
 ["FR-WIN-007"]
 status = "implemented"
 device = false
-tests = ["restore_returns_to_free_frame"]
+tests = ["fr_win_007_free_frame_survives_click_and_follows_user", "restore_returns_to_free_frame"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다"
 
 ["FR-WIN-008"]
@@ -529,7 +529,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-WIN-011"]
 status = "tested"
 device = false
-tests = ["fr_win_011_the_active_window_survives_our_unmanaged_windows", "window_argument_selects_target"]
+tests = ["fr_win_011_the_active_window_survives_our_unmanaged_windows", "commands_wait_for_the_previous_app_fr_win_011_fr_lau_072", "window_argument_selects_target"]
 note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-WIN-012"]
@@ -583,7 +583,7 @@ note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터
 ["FR-WIN-024"]
 status = "implemented"
 device = false
-tests = ["fr_win_displays_report_geometry_and_changes", "fr_win_024_display_change_rebuilds_table"]
+tests = ["fr_win_displays_report_geometry_and_changes", "fr_win_024_display_change_rebuilds_table", "fr_win_024_dock_resize_is_seen_when_drag_starts", "fr_win_024_status_and_table_rebuild_do_not_deadlock"]
 note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다. 디스플레이 조회와 변경 신호는 X11에서 시험했다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-WIN-025"]
@@ -594,7 +594,7 @@ note = "가상 데스크톱 이동은 구현하지 않았다"
 ["FR-WIN-030"]
 status = "tested"
 device = false
-tests = ["fr_win_030_dragging_a_window_shows_the_preview_and_snaps", "fr_win_030_drag_to_edge_snaps_and_undoes"]
+tests = ["fr_win_030_dragging_a_window_shows_the_preview_and_snaps", "fr_win_030_drag_to_edge_snaps_and_undoes", "fr_win_030_restart_does_not_pile_up_subscriptions"]
 note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-WIN-031"]
@@ -641,13 +641,13 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-WIN-038"]
 status = "tested"
 device = false
-tests = ["fr_win_038_the_question_does_not_take_focus", "fr_win_038_native_tiling_is_read_per_window_manager", "fr_win_038_asks_once_when_os_tiling_is_on"]
+tests = ["fr_win_038_the_question_does_not_take_focus", "fr_win_038_native_tiling_is_read_per_window_manager", "fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_tiling_turned_on_later_asks_again"]
 note = "Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-WIN-039"]
 status = "implemented"
 device = false
-tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts"]
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts", "fr_win_039_os_tiling_turned_on_later_asks_again"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다"
 
 ["FR-WIN-040"]
@@ -683,7 +683,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-WIN-049"]
 status = "implemented"
 device = false
-tests = ["fr_win_046_radial_cancel_and_custom_items"]
+tests = ["fr_win_046_radial_cancel_and_custom_items", "fr_win_049_shortcut_without_modifiers_is_click_to_choose"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다"
 
 ["FR-WIN-050"]
@@ -773,7 +773,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-WIN-072"]
 status = "implemented"
 device = false
-tests = ["fr_win_072_matches_title_then_order"]
+tests = ["fr_win_072_matches_title_then_order", "fr_win_072_minimized_window_does_not_take_the_place"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다"
 
 ["FR-WIN-073"]
@@ -791,7 +791,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-WIN-075"]
 status = "implemented"
 device = false
-tests = ["fr_win_071_layout_save_apply_undo"]
+tests = ["fr_win_071_layout_save_apply_undo", "fr_win_075_cancelled_apply_finishes_with_what_it_moved"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다. Wayland에서는 Sway의 플로팅 창만 되고 그 밖의 컴포지터는 이유가 있는 Unsupported다"
 
 ["FR-WIN-076"]
@@ -844,13 +844,13 @@ note = "sway로 시험했다. Hyprland는 구현하지 않았고 이유와 함�
 ["FR-MNB-001"]
 status = "tested"
 device = false
-tests = ["fr_mnb_001_tray_item_opens_the_panel_and_the_menu_works", "fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled"]
+tests = ["fr_mnb_001_tray_item_opens_the_panel_and_the_menu_works", "fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on"]
 note = "StatusNotifierItem을 가짜 트레이 호스트로 시험했다. GNOME·KDE의 실제 트레이는 확인하지 못했다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-MNB-002"]
 status = "implemented"
 device = false
-tests = ["fr_mnb_002_order_and_unknown_items"]
+tests = ["fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on", "fr_mnb_002_order_and_unknown_items"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MNB-003"]
@@ -869,7 +869,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 status = "implemented"
 device = false
 tests = ["fr_mnb_005_divider_exists_only_while_managing"]
-note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
+note = "Linux에는 다른 앱의 항목을 다루는 백엔드(③)가 없어 구분선 같은 보조 항목을 만들지 않는다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MNB-006"]
 status = "tested"
@@ -1660,7 +1660,7 @@ note = "값은 가짜 /proc·/sys로 시험했다. 실제 기기의 센서는 �
 ["FR-MON-016"]
 status = "tested"
 device = false
-tests = ["fr_mon_070_071_073_list_and_terminate_a_real_child", "process_cpu_and_grouping", "processes_show_and_quit"]
+tests = ["fr_mon_070_071_073_list_and_terminate_a_real_child", "fr_mon_018_unreadable_process_values_stay_unknown", "process_cpu_and_grouping", "processes_show_and_quit"]
 note = "컨테이너의 실제 프로세스로 시험했다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-MON-017"]
@@ -1672,7 +1672,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-MON-018"]
 status = "implemented"
 device = false
-tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
+tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_018_unreadable_process_is_not_zero", "fr_mon_018_unreadable_process_values_stay_unknown", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MON-020"]
@@ -1864,7 +1864,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-MON-061"]
 status = "implemented"
 device = false
-tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown"]
+tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown", "fr_mon_061_wake_gap_does_not_clear_an_active_alert"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MON-062"]
@@ -1882,7 +1882,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-MON-064"]
 status = "implemented"
 device = false
-tests = ["fr_mon_062_alert_posts_with_top_processes"]
+tests = ["fr_mon_062_alert_posts_with_top_processes", "fr_mon_064_dropped_alerts_leave_the_signal"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MON-065"]
@@ -1912,7 +1912,7 @@ note = "컨테이너의 실제 프로세스로 시험했다. 함께 연결된 �
 ["FR-MON-072"]
 status = "implemented"
 device = false
-tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_names_the_process"]
+tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_carries_the_pinned_process", "fr_mon_072_confirmation_names_the_process", "fr_mon_072_confirmed_target_is_pinned"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-MON-073"]
@@ -2019,7 +2019,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-PWR-006"]
 status = "implemented"
 device = false
-tests = ["battery_threshold_ends_user_and_holds_rule", "min_battery_argument"]
+tests = ["battery_threshold_ends_user_and_holds_rule", "fr_pwr_006_threshold_is_per_request", "min_battery_argument"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-PWR-007"]
@@ -2044,7 +2044,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 status = "implemented"
 device = false
 tests = ["fr_pwr_010_screensaver_follows_display_and_setting"]
-note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
+note = "화면 보호기는 org.freedesktop.ScreenSaver로 따로 막는다. 실제 데스크톱에서는 확인하지 못했다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-PWR-011"]
 status = "tested"
@@ -2061,7 +2061,7 @@ note = "모의 logind로 시험했다. 함께 연결된 모듈 시험은 macOS�
 ["FR-PWR-013"]
 status = "implemented"
 device = false
-tests = ["rule_and_user_union"]
+tests = ["fr_pwr_006_threshold_is_per_request", "fr_pwr_013_one_request_per_rule_action", "rule_and_user_union"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-PWR-014"]
@@ -2097,7 +2097,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-PWR-019"]
 status = "tested"
 device = false
-tests = ["fr_pwr_019_idle_time_and_nudge", "fr_pwr_019_keep_active_nudges_only_when_idle"]
+tests = ["fr_pwr_019_idle_time_and_nudge", "fr_pwr_019_keep_active_nudges_only_when_idle", "fr_pwr_019_missing_permission_is_told_once"]
 note = "포인터 이동은 X11에서 시험했다. Wayland는 합성 권한이 있을 때만 된다. 함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-PWR-030"]
@@ -2181,7 +2181,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-PWR-046"]
 status = "implemented"
 device = false
-tests = ["fr_pwr_046_priority_order", "fr_pwr_048_status_signal_and_tile"]
+tests = ["fr_pwr_046_higher_priority_rule_wins", "fr_pwr_046_priority_order", "fr_pwr_048_status_signal_and_tile"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-PWR-047"]
@@ -2216,7 +2216,7 @@ note = "충전 API를 가진 특권 헬퍼가 없어 임대도 없다"
 ["FR-PWR-053"]
 status = "partial"
 device = false
-tests = ["fr_pwr_053_recover_restores_original_limit", "restore_default_stays_released"]
+tests = ["fr_pwr_053_recover_restores_original_limit", "fr_pwr_053_unknown_original_is_never_guessed", "restore_default_stays_released"]
 note = "앱이 살아 있을 때의 복원만 있다. 앱만 삭제된 경우는 헬퍼가 필요하다. 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-PWR-054"]
@@ -2336,7 +2336,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-INP-010"]
 status = "implemented"
 device = false
-tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "scheme_toggle_and_show"]
+tests = ["fr_inp_010_commands_write_the_config_file", "fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "fr_inp_010_scheme_commands_write_config", "scheme_toggle_and_show"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-INP-011"]
@@ -2431,7 +2431,7 @@ note = "X11에서도 휠·버튼 변환은 x-inputd가 필요하다. 데몬은 �
 ["FR-INP-033"]
 status = "implemented"
 device = false
-tests = ["fr_inp_075_agent_and_daemon_transform_together", "fr_inp_075_wheel_is_transformed_and_the_rest_passes", "exception_is_identity_rule", "per_app_exception"]
+tests = ["fr_inp_075_agent_and_daemon_transform_together", "fr_inp_075_wheel_is_transformed_and_the_rest_passes", "exception_is_identity_rule", "fr_inp_033_exceptions_are_written_to_config", "per_app_exception"]
 note = "X11에서도 휠·버튼 변환은 x-inputd가 필요하다. 데몬은 가짜 장치로 시험했고 실제 evdev·uinput은 실기 확인 전이다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-INP-034"]
@@ -2443,7 +2443,7 @@ note = "X11에서도 휠·버튼 변환은 x-inputd가 필요하다. 데몬은 �
 ["FR-INP-040"]
 status = "implemented"
 device = false
-tests = ["fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
+tests = ["fr_inp_040_commands_write_config_and_settings_win", "fr_inp_040_old_overlay_moves_to_config", "fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
 note = "libinput과 X의 포인터 속성으로 한다. 값 변환만 시험했고 실제 장치는 확인하지 못했다. Wayland는 컴포지터가 허용할 때만 된다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-INP-041"]
@@ -2533,7 +2533,7 @@ note = "X11에서도 휠·버튼 변환은 x-inputd가 필요하다. 데몬은 �
 ["FR-INP-061"]
 status = "tested"
 device = false
-tests = ["fr_inp_080_bad_tables_keep_the_old_one", "fr_inp_061_release_matches_press_across_table_swap"]
+tests = ["fr_inp_080_bad_tables_keep_the_old_one", "fr_inp_061_hook_install_and_uninstall_are_serialized", "fr_inp_061_release_matches_press_across_table_swap"]
 note = "함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-INP-062"]
@@ -2664,13 +2664,13 @@ note = "Wayland는 wlr-screencopy만 sway에서 시험했다. 포털 경로는 �
 ["FR-CAP-007"]
 status = "implemented"
 device = false
-tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
+tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_scroll_goes_to_the_selected_area", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
 note = "Wayland는 wlr-screencopy만 sway에서 시험했다. 포털 경로는 타입 검사만 했고 레이어 셸 오버레이도 실제로 띄워 보지 못했다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-008"]
 status = "implemented"
 device = false
-tests = ["fr_cap_008_freeze_crops_the_first_image"]
+tests = ["fr_cap_008_freeze_crops_the_first_image", "fr_cap_008_frozen_window_is_cut_from_the_first_image"]
 note = "Wayland는 wlr-screencopy만 sway에서 시험했다. 포털 경로는 타입 검사만 했고 레이어 셸 오버레이도 실제로 띄워 보지 못했다. 모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-010"]
@@ -2735,7 +2735,7 @@ note = "Wayland는 wlr-screencopy만 sway에서 시험했다. 포털 경로는 �
 ["FR-CAP-022"]
 status = "partial"
 device = false
-tests = ["fr_cap_001_010_020_an_area_is_selected_and_becomes_a_thumbnail", "fr_cap_022_thumbnail_actions"]
+tests = ["fr_cap_001_010_020_an_area_is_selected_and_becomes_a_thumbnail", "fr_cap_022_036_edit_invalidates_the_drag_file", "fr_cap_022_actions_work_with_history_off", "fr_cap_022_thumbnail_actions", "fr_cap_022_thumbnail_stays_while_dragging"]
 note = "Wayland는 wlr-screencopy만 sway에서 시험했다. 포털 경로는 타입 검사만 했고 레이어 셸 오버레이도 실제로 띄워 보지 못했다. 편집기 열기만 실제로 확인했고 파일로 끌어내기와 다른 앱에 놓기는 확인하지 못했다"
 
 ["FR-CAP-023"]
@@ -2753,7 +2753,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CAP-025"]
 status = "implemented"
 device = false
-tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip"]
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip", "fr_cap_025_tall_images_fall_back_to_png"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-026"]
@@ -2771,7 +2771,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CAP-030"]
 status = "partial"
 device = false
-tests = ["fr_cap_001_010_020_an_area_is_selected_and_becomes_a_thumbnail", "fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark"]
+tests = ["fr_cap_001_010_020_an_area_is_selected_and_becomes_a_thumbnail", "fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark", "fr_cap_030_long_captures_reopen_at_full_size"]
 note = "사각형과 글은 편집기에서 실제로 확인했다. 나머지 도구는 모듈 시험(macOS)만 있다"
 
 ["FR-CAP-031"]
@@ -2807,7 +2807,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CAP-036"]
 status = "implemented"
 device = false
-tests = ["fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released"]
+tests = ["fr_cap_022_036_edit_invalidates_the_drag_file", "fr_cap_036_edit_while_the_drag_file_is_being_made", "fr_cap_036_every_way_out_uses_the_redacted_image", "fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released", "fr_cap_036_retry_uploads_what_is_redacted_now", "fr_cap_036_unreadable_annotations_block_the_export"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-037"]
@@ -2820,7 +2820,7 @@ note = "한글 그리기를 확인했다. 입력기 조합은 실기 확인이 �
 status = "partial"
 device = false
 tests = ["fr_cap_038_crop_applies_only_on_export", "fr_cap_038_crop_is_recorded_not_applied", "fr_cap_038_open_file_or_clipboard_image"]
-note = "자르기는 공용 로직이다. Linux용 이미지 해독기가 없어(x-pal-image가 항상 실패) 파일이나 클립보드의 다른 이미지를 열지 못한다. 연결된 모듈 시험은 macOS에서만 돌았다"
+note = "자르기는 공용 로직이다. 다른 이미지의 해독은 워커의 순수 Rust 해독기가 맡지만 Linux에서 돌려 보지 않았다. 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-CAP-040"]
 status = "tested"
@@ -2959,13 +2959,13 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CAP-078"]
 status = "implemented"
 device = false
-tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay"]
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay", "fr_cap_078_retention_runs_every_day"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-079"]
 status = "implemented"
 device = false
-tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files"]
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_079_drag_copies_do_not_outlive_the_capture"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-080"]
@@ -3001,7 +3001,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CAP-085"]
 status = "implemented"
 device = false
-tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
+tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_discard_original_covers_drag_and_pins", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CAP-086"]
@@ -3059,7 +3059,7 @@ note = "네트워크, 블루투스, 잠자기, 잠금은 모의 서비스로 시
 ["FR-CTX-003"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries"]
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries", "fr_ctx_003_signals_carry_the_declared_type"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-004"]
@@ -3143,7 +3143,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CTX-027"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration"]
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration", "fr_ctx_027_turning_off_runs_the_exit_actions"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-028"]
@@ -3203,7 +3203,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CTX-037"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro"]
+tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro", "fr_ctx_037_license_change_rechecks_rules"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-038"]
@@ -3347,13 +3347,13 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CTX-066"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules"]
+tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules", "fr_ctx_066_unavailable_signal_during_sleep_keeps_the_rule"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-067"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted"]
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted", "fr_ctx_067_skipped_revert_is_not_recorded_as_done"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-068"]
@@ -3377,7 +3377,7 @@ note = "자동화 창(뷰 종류 context)이 Linux 셸에 없다. 엔진과 커�
 ["FR-CTX-071"]
 status = "implemented"
 device = false
-tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode"]
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode", "fr_ctx_071_run_now_respects_pause_and_tier"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CTX-072"]
@@ -3526,7 +3526,7 @@ note = "X11에서도 휠·버튼 변환은 x-inputd가 필요하다. 데몬은 �
 ["FR-CMD-020"]
 status = "implemented"
 device = false
-tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key"]
+tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key", "fr_cmd_020_recording_holds_global_shortcuts"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CMD-021"]
@@ -3578,7 +3578,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CMD-031"]
 status = "implemented"
 device = false
-tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button"]
+tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button", "failure_is_shown_in_the_palette_fr_cmd_031", "fr_cmd_031_palette_shows_the_error_inside", "fr_cmd_031_panel_tile_shows_the_error", "fr_cmd_031_undo_hint_shows_the_shortcut"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CMD-032"]
@@ -3614,7 +3614,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CMD-035"]
 status = "implemented"
 device = false
-tests = ["fr_cmd_035_ignore_policy"]
+tests = ["fr_cmd_035_ignore_policy", "fr_cmd_035_queue_and_cancel_previous"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CMD-036"]
@@ -3626,7 +3626,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CMD-037"]
 status = "implemented"
 device = false
-tests = ["fr_cmd_037_activity_has_no_argument_values"]
+tests = ["fr_cmd_037_activity_has_no_argument_values", "fr_cmd_037_activity_can_be_seen"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CMD-040"]
@@ -3644,7 +3644,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CMD-042"]
 status = "implemented"
 device = false
-tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation"]
+tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_outside_path_is_shown_and_always_asked", "fr_cmd_042_every_path_command_asks_outside_callers", "fr_cmd_042_outside_paths_always_ask", "fr_cmd_042_undo_asks_untrusted_callers"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-CMD-043"]
@@ -3656,7 +3656,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-CMD-045"]
 status = "tested"
 device = false
-tests = ["fr_cmd_045_identifies_this_process", "fr_cmd_045_other_clients_need_approval", "fr_cmd_034_045_control_api"]
+tests = ["fr_cmd_045_identifies_this_process", "fr_cmd_045_other_clients_need_approval", "fr_cmd_034_045_control_api", "fr_cmd_045_other_clients_ask_before_writing_settings", "fr_cmd_045_other_clients_need_approval_for_private_signals", "fr_cmd_045_repeat_uses_the_callers_context"]
 note = "함께 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-CMD-044"]
@@ -3846,7 +3846,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-033"]
 status = "implemented"
 device = false
-tests = ["fr_set_032_permission_revoked_once"]
+tests = ["fr_set_032_permission_revoked_once", "fr_set_033_every_permission_links_to_os_settings"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-034"]
@@ -3906,7 +3906,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-052"]
 status = "implemented"
 device = false
-tests = ["fr_set_051_search_and_links"]
+tests = ["fr_set_051_search_and_links", "fr_set_052_every_key_opens_by_link"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-053"]
@@ -3922,10 +3922,10 @@ tests = ["fr_set_120_every_setting_has_a_name", "fr_set_051_search_and_links"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-055"]
-status = "implemented"
+status = "partial"
 device = false
-tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once"]
-note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
+tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once", "fr_set_055_remedies_and_unsupported_rows"]
+note = "보조 앱 설치기가 없어, 보조 앱이 필요한 줄은 설치 버튼 대신 이유만 보인다. 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-SET-056"]
 status = "partial"
@@ -3935,13 +3935,13 @@ note = "모든 백엔드에 공통인 호환 상태 표시가 없다. 메뉴바 
 ["FR-SET-057"]
 status = "implemented"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_057_summary_links_to_the_receipt"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-058"]
 status = "implemented"
 device = false
-tests = ["fr_set_058_disable_shows_impact"]
+tests = ["fr_set_058_disable_shows_impact", "fr_set_058_disable_command_shows_impact"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-059"]
@@ -3959,7 +3959,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-061"]
 status = "implemented"
 device = false
-tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro"]
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro", "fr_set_061_license_is_released_only_by_hand", "fr_set_061_pro_settings_are_marked"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-062"]
@@ -3994,13 +3994,13 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-069"]
 status = "implemented"
 device = false
-tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local"]
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local", "fr_set_069_export_never_overwrites", "fr_set_069_new_files_never_overwrite"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-070"]
 status = "implemented"
 device = false
-tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles"]
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles", "fr_set_070_links_do_not_reach_loopback", "fr_set_070_imported_rules_arrive_switched_off"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-071"]
@@ -4018,7 +4018,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-075"]
 status = "implemented"
 device = false
-tests = ["fr_set_075_move_config_folder"]
+tests = ["fr_set_075_move_config_folder", "fr_set_075_writing_keeps_symbolic_links"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-076"]
@@ -4042,7 +4042,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-079"]
 status = "external"
 device = false
-tests = ["fr_set_081_sync_between_two_devices", "fr_set_079_082_two_devices_end_to_end", "fr_set_079_approve_by_code_and_reject_rollback"]
+tests = ["fr_set_081_sync_between_two_devices", "fr_set_079_082_two_devices_end_to_end", "fr_set_079_approve_by_code_and_reject_rollback", "fr_set_079_a_server_cannot_swap_the_approved_key", "fr_set_079_removing_a_device_replaces_the_master_key"]
 note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다. 연결된 모듈 시험은 macOS에서만 돌았다"
 
 ["FR-SET-081"]
@@ -4095,7 +4095,7 @@ note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실�
 ["FR-SET-095"]
 status = "implemented"
 device = false
-tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078"]
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078", "fr_set_095_stopped_list_is_complete"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-100"]
@@ -4107,7 +4107,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-101"]
 status = "implemented"
 device = false
-tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden"]
+tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden", "fr_set_101_conditions_and_names_are_hidden"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-103"]
@@ -4125,7 +4125,7 @@ note = "안전 모드 시작은 공용 로직이다. 이전 버전으로 되돌�
 ["FR-SET-105"]
 status = "implemented"
 device = false
-tests = ["fr_set_105_faulted_module_offers_retry"]
+tests = ["fr_set_105_faulted_module_offers_retry", "fr_set_105_fault_tile_tells_why"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-110"]
@@ -4137,7 +4137,7 @@ note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에
 ["FR-SET-111"]
 status = "implemented"
 device = false
-tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported", "fr_set_111_uninstall_restores_the_pointer", "fr_set_111_failed_restore_asks_before_going_on"]
 note = "모듈 로직은 OS와 무관하다. 연결된 모듈 시험은 macOS에서만 통과했고 Linux 컨테이너에서는 빌드만 확인했다"
 
 ["FR-SET-112"]

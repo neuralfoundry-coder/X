@@ -325,6 +325,10 @@ pub trait ModuleInstance: Send + Sync {
     /// 커맨드 처리. 인자는 이미 검증됐다.
     async fn handle(&self, inv: Invocation) -> CmdResult;
 
+    /// 사용자에게 확인을 묻기 직전. 확인 창이 떠 있는 동안 가리키는 것이 달라질 수 있는 인자를 지금의 대상으로
+    /// 고정한다. 바뀐 인자가 확인 문구와 승인 뒤의 호출에 쓰인다 (FR-MON-072).
+    async fn pin(&self, _inv: &mut Invocation) {}
+
     /// 설정이 바뀌었을 때. 재시작 없이 반영한다.
     async fn on_config_changed(&self, _config: &toml::Value) -> Result<(), ModuleError> {
         Ok(())

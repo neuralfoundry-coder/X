@@ -310,7 +310,7 @@ impl ContextUi {
                 let r = e.rule(id).ok_or_else(|| LocalizedText::new("context.rule.not_found").arg("name", id))?;
                 context::approve(a, &r);
             }
-            "enable_module" => crate::settings_ui::set_module_enabled(a, id, true).await,
+            "enable_module" => crate::conflicts::switch_module(a, id, true).await,
             "grant_permission" => {
                 let args = serde_json::json!({ "permission": id });
                 let _ = a.invoke_async("settings.permissions.show", args, x_core::Origin::Settings, false).await;

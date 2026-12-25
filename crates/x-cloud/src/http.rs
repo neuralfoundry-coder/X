@@ -25,6 +25,8 @@ pub enum NetError {
     BadResponse,
     #[error("signature rejected")]
     Untrusted,
+    #[error("device removed")]
+    Removed,
     #[error("cancelled")]
     Cancelled,
     #[error("io: {0}")]
@@ -42,6 +44,7 @@ impl NetError {
             NetError::TooLarge => "cloud.error.too_large",
             NetError::BadResponse => "cloud.error.bad_response",
             NetError::Untrusted => "cloud.error.untrusted",
+            NetError::Removed => "sync.error.removed",
             NetError::Cancelled => "error.command.cancelled",
             NetError::Io(_) => "cloud.error.io",
         }

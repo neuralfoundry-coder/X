@@ -42,6 +42,12 @@ pub struct Request {
 }
 
 impl Request {
+    /// 시작 시각과 마감 말고는 같은 요청인가.
+    pub fn same_terms(&self, o: &Self) -> bool {
+        let key = |r: &Self| Self { id: 0, started: 0, deadline: None, ..r.clone() };
+        key(self) == key(o)
+    }
+
     pub fn is_user(&self) -> bool {
         self.owner == Owner::User
     }

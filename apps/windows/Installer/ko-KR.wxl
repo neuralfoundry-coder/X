@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="ko-KR" Codepage="949">
+  <String Id="Language" Value="1042" />
+  <String Id="Downgrade" Value="더 새로운 버전의 X가 이미 설치되어 있습니다." />
+  <String Id="TooOld" Value="X는 Windows 10 22H2(빌드 19045) 이상의 64비트 Windows가 필요합니다." />
+  <String Id="ArchiveType" Value="압축 파일" />
+  <String Id="ArchiveApp" Value="압축, 런처, 창과 시스템 도구" />
+  <String Id="MenuExtract" Value="X로 풀기" />
+  <String Id="MenuBrowse" Value="X로 내용 보기" />
+</WixLocalization>

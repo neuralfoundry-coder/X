@@ -20,7 +20,7 @@ use objc2_foundation::{NSArray, NSDictionary, NSError, NSNumber, NSString, NSURL
 use x_pal::{PalError, PalResult, PixelImage, VideoCodec, VideoInfo};
 
 use super::image::os;
-use super::mix::RATE;
+use x_pal::capture_mix::RATE;
 
 const TICKS: i32 = 90_000;
 /// 이만큼마다 조각을 써서, 죽어도 그 앞까지는 재생된다.

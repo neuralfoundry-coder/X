@@ -103,17 +103,30 @@ fn cstr_field(buf: &[libc::c_char]) -> String {
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
-fn volumes() -> PalResult<Vec<VolumeSample>> {
-    let mut mounts: *mut libc::statfs = std::ptr::null_mut();
-    // SAFETY: getmntinfo는 내부 정적 버퍼를 가리키게 한다(해제하지 않음).
-    let n = unsafe { libc::getmntinfo(&mut mounts, libc::MNT_NOWAIT) };
-    if n <= 0 || mounts.is_null() {
-        return Err(PalError::Os("getmntinfo".into()));
+/// 마운트 목록. `getmntinfo`는 프로세스가 나눠 쓰는 버퍼를 다시 잡으므로 여러 스레드에서 부를 수 없다.
+fn mounts() -> PalResult<Vec<libc::statfs>> {
+    let failed = || PalError::Os("getfsstat".into());
+    // SAFETY: 버퍼 없이 부르면 개수만 돌려준다.
+    let mut n = unsafe { libc::getfsstat(std::ptr::null_mut(), 0, libc::MNT_NOWAIT) };
+    loop {
+        // 세는 사이에 늘 수 있어 여유를 둔다. 버퍼가 가득 차면 잘렸을 수 있으므로 늘려 다시 읽는다.
+        let room = usize::try_from(n).map_err(|_| failed())? + 8;
+        let mut v: Vec<libc::statfs> = Vec::with_capacity(room);
+        let bytes = i32::try_from(room * size_of::<libc::statfs>()).map_err(|_| failed())?;
+        // SAFETY: 크기를 정확히 넘긴 우리 버퍼에 쓴다. 채워진 개수를 돌려준다.
+        n = unsafe { libc::getfsstat(v.as_mut_ptr(), bytes, libc::MNT_NOWAIT) };
+        let got = usize::try_from(n).map_err(|_| failed())?;
+        if got < room {
+            // SAFETY: 커널이 앞의 got개를 채웠고 got < room이다.
+            unsafe { v.set_len(got) };
+            return Ok(v);
+        }
     }
-    // SAFETY: n개의 statfs가 이어져 있다.
-    let list = unsafe { std::slice::from_raw_parts(mounts, n as usize) };
+}
+
+fn volumes() -> PalResult<Vec<VolumeSample>> {
     let mut out = Vec::new();
-    for m in list {
+    for m in &mounts()? {
         if m.f_flags & libc::MNT_LOCAL as u32 == 0 {
             continue;
         }
@@ -134,14 +147,15 @@ fn volumes() -> PalResult<Vec<VolumeSample>> {
     Ok(out)
 }
 
-fn disk_io() -> DiskIoCounters {
+fn disk_io() -> PalResult<DiskIoCounters> {
     let mut c = DiskIoCounters::default();
+    let mut found = false;
     let name = CString::new("IOBlockStorageDriver").unwrap_or_default();
     let mut iter = 0u32;
     // SAFETY: IOServiceMatching의 +1 사전은 IOServiceGetMatchingServices가 소비한다.
     let r = unsafe { IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching(name.as_ptr()), &mut iter) };
     if r != 0 {
-        return c;
+        return Err(PalError::Os(format!("IOBlockStorageDriver {r:#x}")));
     }
     let key = CFString::new("Statistics");
     loop {
@@ -157,13 +171,16 @@ fn disk_io() -> DiskIoCounters {
             cf::owned(v)
         };
         if let Some(d) = stats.as_ref().and_then(cf::as_dict_ref) {
-            c.read_bytes += cf::dict_i64(d, "Bytes (Read)").unwrap_or(0).max(0) as u64;
-            c.write_bytes += cf::dict_i64(d, "Bytes (Write)").unwrap_or(0).max(0) as u64;
+            let (r, w) = (cf::dict_i64(d, "Bytes (Read)"), cf::dict_i64(d, "Bytes (Write)"));
+            found |= r.is_some() && w.is_some();
+            c.read_bytes += r.unwrap_or(0).max(0) as u64;
+            c.write_bytes += w.unwrap_or(0).max(0) as u64;
         }
     }
     // SAFETY: 반복자를 해제한다.
     unsafe { IOObjectRelease(iter) };
-    c
+    // 읽은 드라이버가 하나도 없으면 0이 아니라 모르는 것이다 (FR-MON-018).
+    if found { Ok(c) } else { Err(PalError::Os("IOBlockStorageDriver".into())) }
 }
 
 /// 인터페이스별 로컬 주소 (FR-MON-010).
@@ -283,7 +300,7 @@ impl Sensors for MacSensors {
     }
 
     fn disk_io(&self) -> PalResult<DiskIoCounters> {
-        Ok(disk_io())
+        disk_io()
     }
 
     fn network(&self) -> PalResult<Vec<NetCounters>> {
@@ -422,6 +439,7 @@ impl Processes for MacProcesses {
             apps.iter().filter_map(|(pid, id)| Some((outer_app(&proc_path(*pid)?)?.to_string(), id.clone()))).collect();
         let mut out = Vec::with_capacity(pids.len());
         for pid in pids.into_iter().filter(|p| *p > 0) {
+            // 다른 사용자의 프로세스는 권한 없이 CPU와 메모리를 읽을 공개 방법이 없다. 0이 아니라 모름이다.
             // SAFETY: proc_taskinfo는 POD이며 크기를 정확히 넘긴다. 권한이 없으면 0 이하를 돌려준다.
             let mut ti: libc::proc_taskinfo = unsafe { zeroed() };
             let sz = size_of::<libc::proc_taskinfo>() as i32;
@@ -432,9 +450,9 @@ impl Processes for MacProcesses {
             let name = if nl > 0 { String::from_utf8_lossy(&name[..nl as usize]).into_owned() } else { String::new() };
             let (cpu, rss) = if r == sz {
                 let ticks = ti.pti_total_user + ti.pti_total_system;
-                ((ticks as u128 * numer as u128 / denom as u128) as u64, ti.pti_resident_size)
+                (Some((ticks as u128 * numer as u128 / denom as u128) as u64), Some(ti.pti_resident_size))
             } else {
-                (0, 0)
+                (None, None)
             };
             let (owner, started_us) = proc_identity(pid);
             // 앱 묶음에 속하면 주 앱의 ID를 쓴다(보조 프로세스는 자기 번들 ID를 따로 가진다).
@@ -500,12 +518,38 @@ mod tests {
         let _ = MacSensors.disk_io().unwrap();
     }
 
+    /// 여러 스레드가 함께 불러도 목록이 깨지지 않는다 (getmntinfo는 버퍼를 나눠 써서 깨질 수 있었다).
+    #[test]
+    fn mounts_are_safe_across_threads() {
+        std::thread::scope(|s| {
+            for _ in 0..8 {
+                s.spawn(|| {
+                    for _ in 0..200 {
+                        assert!(mounts().unwrap().iter().any(|m| cstr_field(&m.f_mntonname) == "/"));
+                    }
+                });
+            }
+        });
+    }
+
+    /// 권한 없이 읽을 수 없는 프로세스(launchd)는 0이 아니라 모름이다.
+    #[test]
+    fn fr_mon_018_other_users_processes_are_unknown_not_zero() {
+        // SAFETY: 인자 없는 조회.
+        if unsafe { libc::getuid() } == 0 {
+            return;
+        }
+        let ps = MacProcesses.list().unwrap();
+        let launchd = ps.iter().find(|p| p.pid == 1).unwrap();
+        assert_eq!((launchd.cpu_time_ns, launchd.resident_bytes), (None, None));
+    }
+
     #[test]
     fn processes_include_self() {
         let me = std::process::id() as i32;
         let ps = MacProcesses.list().unwrap();
         let mine = ps.iter().find(|p| p.pid == me).expect("자기 프로세스");
-        assert!(mine.resident_bytes > 0);
+        assert!(mine.resident_bytes.is_some_and(|b| b > 0) && mine.cpu_time_ns.is_some());
         assert!(!mine.name.is_empty());
         assert_eq!(mine.owner, ProcessOwner::Me);
         assert!(mine.started_us > 0);

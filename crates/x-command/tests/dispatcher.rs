@@ -31,6 +31,8 @@ impl CommandCatalog for NoCatalog {
 struct Module {
     level: Arc<AtomicI64>,
     started: AtomicUsize,
+    /// 시작하면 값, 끝나면 음수로 남긴다.
+    trail: Mutex<Vec<i64>>,
 }
 
 #[async_trait]
@@ -61,6 +63,13 @@ impl CoreHandler for Module {
             "t.job.deaf" => {
                 self.started.fetch_add(1, Ordering::SeqCst);
                 std::future::pending().await
+            }
+            "t.queue.add" | "t.latest.only" => {
+                let v = inv.i64_arg("value").unwrap_or(0);
+                self.trail.lock().push(v);
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                self.trail.lock().push(-v);
+                Ok(Done::ok())
             }
             _ => Ok(Done::ok()),
         }
@@ -111,6 +120,9 @@ fn rig() -> Rig {
         ),
         CommandSpec::new("t.risky.delete", "i").risk(Risk::Confirm),
         CommandSpec { uses_os_grants: true, ..CommandSpec::new("t.grant.read", "i") },
+        CommandSpec::new("t.file.write", "i").arg(ArgSpec::new("path", ArgKind::Path)),
+        CommandSpec::new("t.queue.add", "i").arg(int()).concurrency(Concurrency::Queue),
+        CommandSpec::new("t.latest.only", "i").arg(int()).concurrency(Concurrency::CancelPrevious),
     ];
     let mgr = ModuleManager::new(env, Arc::new(|_| toml::Value::Table(Default::default())), Vec::new());
     let d = Dispatcher::new(x_pal::OsKind::Macos, Registry::from_manifests(&[man]), mgr);
@@ -347,22 +359,158 @@ async fn fr_cmd_035_ignore_policy() {
     r.d.run(inv("t.job.polite", Origin::Cli)).await.expect("끝나면 다시 실행된다");
 }
 
-/// 목록을 쥔 채 쓸 수 있는지 물을 때, 그 사이에 쓰기가 기다리고 있어도 멈추지 않는다.
-#[tokio::test(flavor = "multi_thread")]
-async fn availability_is_safe_while_a_writer_waits() {
+/// FR-CMD-035: 대기열은 앞의 것이 끝난 뒤 온 순서대로, "이전 것 취소"는 마지막 것만 끝까지 간다.
+#[tokio::test(start_paused = true)]
+async fn fr_cmd_035_queue_and_cancel_previous() {
+    let r = rig();
+    let run = |id: &'static str, v: i64| {
+        let d = r.d.clone();
+        tokio::spawn(async move { d.run(set(id, v, Origin::Hotkey)).await })
+    };
+    let mut jobs = Vec::new();
+    for v in 1..=3 {
+        jobs.push(run("t.queue.add", v));
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+    for j in jobs {
+        j.await.unwrap().unwrap();
+    }
+    assert_eq!(std::mem::take(&mut *r.m.trail.lock()), [1, -1, 2, -2, 3, -3]);
+    let first = run("t.latest.only", 1);
+    tokio::time::sleep(Duration::from_millis(10)).await;
+    let second = run("t.latest.only", 2);
+    assert!(matches!(first.await.unwrap(), Err(CommandError::Cancelled)));
+    second.await.unwrap().unwrap();
+    assert_eq!(*r.m.trail.lock(), [1, 2, -2]);
+}
+
+fn client(mut i: Invocation) -> Invocation {
+    i.context.client = Some("/tmp/other".into());
+    i
+}
+
+/// FR-CMD-045: 반복은 부른 쪽의 권한으로 한다. 사용자나 `xctl`이 앞서 실행했다는 이유로 확인을 건너뛰지 않는다.
+#[tokio::test]
+async fn fr_cmd_045_repeat_uses_the_callers_context() {
+    let r = rig();
+    let ask = |e| matches!(e, Err(CommandError::NeedsConfirmation));
+    let repeat = |o| inv("command.history.repeat", o);
+    r.d.run(inv("t.grant.read", Origin::Hotkey)).await.unwrap();
+    assert!(ask(r.d.run(client(repeat(Origin::Cli))).await));
+    r.trust.lock().insert(("cli".into(), String::new(), "t.risky.delete".into()));
+    r.d.run(inv("t.risky.delete", Origin::Cli)).await.unwrap();
+    assert!(ask(r.d.run(client(repeat(Origin::Cli))).await), "xctl에 준 허용은 다른 클라이언트의 것이 아니다");
+    // OS 권한을 쓰지 않아도 사용자의 작업을 다시 하는 것이라 묻는다.
+    r.d.run(set("t.level.set", 3, Origin::Palette)).await.unwrap();
+    r.m.level.store(0, Ordering::SeqCst);
+    assert!(ask(r.d.run(client(repeat(Origin::Cli))).await));
+    assert!(ask(r.d.run(repeat(Origin::Url("web".into()))).await));
+    assert_eq!(r.m.level.load(Ordering::SeqCst), 0);
+    // 확인한 호출, 사용자 표면, xctl은 그대로 된다.
+    for (n, mut i) in [client(repeat(Origin::Cli)), repeat(Origin::Hotkey), repeat(Origin::Cli)].into_iter().enumerate()
+    {
+        i.context.confirmed = n == 0;
+        r.m.level.store(0, Ordering::SeqCst);
+        r.d.run(i).await.unwrap();
+        assert_eq!(r.m.level.load(Ordering::SeqCst), 3);
+    }
+}
+
+/// FR-CMD-042, 045: 되돌리기도 출처를 확인한다.
+#[tokio::test]
+async fn fr_cmd_042_undo_asks_untrusted_callers() {
+    let r = rig();
+    let undo = |o| inv("command.history.undo", o);
+    let ask = |e| matches!(e, Err(CommandError::NeedsConfirmation));
+    r.d.run(set("t.level.set", 5, Origin::Hotkey)).await.unwrap();
+    assert!(ask(r.d.run(undo(Origin::Url("web".into()))).await));
+    assert!(ask(r.d.run(client(undo(Origin::Cli))).await));
+    assert!(r.d.run(undo(Origin::Extension("e".into()))).await.is_err());
+    assert_eq!((r.m.level.load(Ordering::SeqCst), r.d.undo_len()), (5, 1), "그대로다");
+    r.trust.lock().insert(("url".into(), "web".into(), "command.history.undo".into()));
+    r.d.run(undo(Origin::Url("web".into()))).await.expect("허용한 출처");
+    assert_eq!(r.m.level.load(Ordering::SeqCst), 0);
+    for o in [Origin::Hotkey, Origin::Palette, Origin::Cli] {
+        r.d.run(set("t.level.set", 5, Origin::Hotkey)).await.unwrap();
+        r.d.run(undo(o)).await.unwrap();
+    }
+}
+
+/// FR-CMD-036: 규칙이 실행한 것은 "마지막 커맨드"가 아니다.
+#[tokio::test]
+async fn fr_cmd_036_rules_do_not_replace_the_last_command() {
+    let r = rig();
+    r.d.run(set("t.level.set", 8, Origin::Palette)).await.unwrap();
+    r.d.run(set("t.scoped.set", 2, rule())).await.unwrap();
+    r.d.run(inv("command.history.repeat", Origin::Hotkey)).await.unwrap();
+    assert_eq!(r.m.level.load(Ordering::SeqCst), 8);
+}
+
+/// FR-CTX-067: 프리셋, 매크로, 반복으로 바꿔도 실제로 실행한 커맨드가 알려진다.
+#[tokio::test]
+async fn fr_ctx_067_wrapped_changes_name_the_real_command() {
+    let r = rig();
+    r.d.set_policy(Policy { pro: true });
+    let f: toml::Table = r#"
+preset = [{ name = "p", command = "t.level.set", args = { value = 5 } }]
+macro = [{ name = "m", steps = [{ command = "user.preset.p" }, { command = "t.other.touch" }] }]
+"#
+    .parse()
+    .unwrap();
+    assert!(r.d.set_user_commands(&f).is_empty());
+    let mut rx = r.d.manager().env().bus.subscribe();
+    let mut changed = || {
+        let mut v = Vec::new();
+        while let Ok(e) = rx.try_recv() {
+            if let x_core::bus::CoreEvent::UserChanged { command } = e {
+                v.push(command);
+            }
+        }
+        v
+    };
+    r.d.run(inv("user.preset.p", Origin::Hotkey)).await.unwrap();
+    assert_eq!(changed(), ["t.level.set"]);
+    r.d.run(inv("command.history.repeat", Origin::Hotkey)).await.unwrap();
+    assert_eq!(changed(), ["t.level.set"]);
+    r.d.run(inv("user.macro.m", Origin::Panel)).await.unwrap();
+    assert_eq!(changed(), ["t.level.set", "t.other.touch"]);
+    r.d.run(set("t.level.set", 1, rule())).await.unwrap();
+    assert!(changed().is_empty(), "규칙의 실행은 사용자의 변경이 아니다");
+}
+
+/// FR-CMD-042, 045: "항상 허용"은 경로까지 허용하지 않는다. 밖에서 준 경로는 매번 묻는다.
+#[tokio::test]
+async fn fr_cmd_042_outside_paths_always_ask() {
+    let r = rig();
+    let write = |o| inv("t.file.write", o).with_arg("path", ArgValue::Str("/Users/a/.zshrc".into()));
+    let url = || Origin::Url("web".into());
+    for (k, s) in [("url", "web"), ("client", "/tmp/other")] {
+        r.trust.lock().insert((k.into(), s.into(), "t.file.write".into()));
+    }
+    let ask = |e| matches!(e, Err(CommandError::NeedsConfirmation));
+    r.d.run(inv("t.file.write", url())).await.expect("경로가 없으면 허용대로");
+    assert!(ask(r.d.run(write(url())).await));
+    assert!(ask(r.d.run(client(write(Origin::Cli))).await));
+    let mut ok = write(url());
+    ok.context.confirmed = true;
+    r.d.run(ok).await.unwrap();
+    r.d.run(write(Origin::Cli)).await.expect("xctl");
+}
+
+/// 등록부를 쥔 채 가용 상태를 물어도, 그 사이 등록부를 고치려는 쪽이 있어도 서로 멈추지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn registry_can_be_read_again_while_a_writer_waits() {
     let r = rig();
     let (tx, rx) = std::sync::mpsc::channel();
     let d = r.d.clone();
     std::thread::spawn(move || {
         let reg = d.registry();
         let w = d.clone();
-        let writer = std::thread::spawn(move || w.set_absent("t", Vec::new()));
-        // 쓰기가 줄을 설 때까지 기다린다.
-        std::thread::sleep(std::time::Duration::from_millis(100));
-        let ok = d.availability(&CommandId::new("t.level.set")).is_ok();
+        std::thread::spawn(move || w.set_absent("t", vec![]));
+        std::thread::sleep(Duration::from_millis(100));
+        let ok = d.availability(&"t.level.set".into()).is_ok();
         drop(reg);
-        writer.join().unwrap();
-        tx.send(ok).unwrap();
+        let _ = tx.send(ok);
     });
-    assert_eq!(rx.recv_timeout(std::time::Duration::from_secs(5)), Ok(true));
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true));
 }

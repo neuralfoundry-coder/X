@@ -173,6 +173,13 @@ async fn fr_set_016_import_preview_apply_undo() {
     let max = find(&s, "최대화").key;
     r.sheet_set("import", &max, "false").await;
     r.button("import", "apply").await;
+    // 값이 먼저 바뀌고 되돌리기 기록은 적용이 다 끝난 뒤에 남는다. 부하가 있으면 고정 대기로는 모자란다.
+    for _ in 0..500 {
+        if r.a.dispatcher().undo_len() > 0 {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
     assert_eq!(r.a.config().get("window.gap").unwrap().as_integer(), Some(8));
     let km = r.config_text("keymap.toml");
     assert!(km.contains("window.snap.left-half") && !km.contains("window.snap.maximize"), "{km}");
@@ -347,8 +354,8 @@ async fn fr_set_045_conflicts_with_running_apps() {
             pid: 77,
             name: "Raycast".into(),
             app_id: Some("com.raycast.macos".into()),
-            cpu_time_ns: 0,
-            resident_bytes: 0,
+            cpu_time_ns: Some(0),
+            resident_bytes: Some(0),
             started_us: 0,
             owner: Default::default(),
             essential: false,

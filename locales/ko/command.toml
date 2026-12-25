@@ -12,6 +12,8 @@ menu = "메뉴"
 cancel = "취소"
 finished = "이미 끝난 실행입니다"
 [command.confirm]
+paths = "파일: {paths}"
+more = "외 {n}개"
 client = "{source} 프로그램이 ‘{command}’을(를) 실행하려 합니다"
 [command.trust.kind]
 client = "프로그램: {source}"
@@ -69,3 +71,24 @@ cancel = "취소"
 close = "닫기"
 copy = "복사"
 trust = "신뢰하고 실행"
+
+[command.activity.from]
+internal = "X"
+extension = "확장"
+url = "링크"
+cli = "명령줄"
+rule = "규칙"
+hud = "알림"
+settings = "설정"
+panel = "패널"
+palette = "팔레트"
+hotkey = "단축키"
+
+[command.activity.status]
+cancelled = "취소됨"
+failed = "실패"
+done = "완료"
+
+[command.activity]
+empty = "아직 기록이 없습니다"
+text = "인자와 내용은 남기지 않습니다"
