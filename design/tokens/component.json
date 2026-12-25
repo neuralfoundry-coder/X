@@ -8,5 +8,9 @@
   "hud": { "radius": 12, "height": 40, "min_width": 180, "bottom_offset": 120, "duration_ms": 1500 },
   "panel": { "width": 340, "tile.size": 76, "tile.gap": 8 },
   "settings": { "width": 820, "height": 580, "sidebar.width": 200 },
+  "archive": {
+    "dialog.width": 420, "jobs.width": 480, "jobs.height": 320,
+    "browser.width": 880, "browser.height": 560, "browser.row_height": 24, "preview.width": 280
+  },
   "widget": { "sparkline.width": 32, "bar.width": 8 }
 }

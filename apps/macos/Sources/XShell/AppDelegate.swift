@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var panel = PanelController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
+    lazy var archive = ArchiveController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
@@ -32,11 +33,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         src.resume()
         termSource = src
-        _ = status
+        archive.attach(statusButton: status.mainButton)
         bridge.start()
         let urls = pendingURLs ?? []
         pendingURLs = nil
-        urls.forEach(open(_:))
+        urls.filter { filePath($0) == nil }.forEach(open(_:))
+        archive.send(urls.compactMap(filePath), action: "open")
+    }
+
+    /// Finder에서 두 번 누른 압축 파일 (FR-ARC-081). `x://` 링크는 위의 이벤트 처리기가 받는다.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        let files = urls.filter { $0.isFileURL }
+        if pendingURLs != nil {
+            pendingURLs?.append(contentsOf: files.map { IncomingURL(link: $0.absoluteString, source: "file") })
+        } else {
+            archive.send(files.map { $0.path }, action: "open")
+        }
+    }
+
+    private func filePath(_ u: IncomingURL) -> String? {
+        URL(string: u.link).flatMap { $0.isFileURL ? $0.path : nil }
     }
 
     func applicationWillTerminate(_ n: Notification) {
@@ -51,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func open(_ incoming: IncomingURL) {
+        // 물러난 사본이 넘겨준 문서.
+        if let p = filePath(incoming) { return archive.send([p], action: "open") }
         guard let url = URLComponents(string: incoming.link) else { return }
         switch url.host {
         case "run":
@@ -74,6 +92,7 @@ extension AppDelegate: ViewRouter {
         case "panel": if let vm = VM.decode(PanelVm.self, json) { panel.apply(vm, anchor: status.mainButton) }
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
+        case let k where k.hasPrefix("archive_"): archive.route(k, json)
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }

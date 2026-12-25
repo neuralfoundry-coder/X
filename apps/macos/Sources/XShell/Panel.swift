@@ -10,6 +10,7 @@ struct PanelView: View {
     @ObservedObject var model: PanelModel
     let run: (TileVm) -> Void
     let settings: () -> Void
+    let drop: ([String]) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.space3) {
@@ -31,6 +32,7 @@ struct PanelView: View {
                         .opacity(t.state == "unavailable" ? 0.4 : 1)
                     }
                     .buttonStyle(.plain)
+                    .modifier(FileDrop(enabled: t.id == "archive", drop: drop))
                     .disabled(t.state == "unavailable")
                     .accessibilityLabel("\(t.title) \(t.subtitle)")
                 }
@@ -58,7 +60,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
         popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: PanelView(model: model, run: { [weak bridge] t in
             bridge?.invoke(t.command, argsJson: t.argsJson, origin: "panel")
-        }, settings: { [weak bridge] in bridge?.invoke("settings.window.open", origin: "panel") }))
+        }, settings: { [weak bridge] in bridge?.invoke("settings.window.open", origin: "panel") }, drop: { [weak bridge] paths in bridge.map { ArchiveController.drop(paths, bridge: $0) } }))
     }
 
     func apply(_ vm: PanelVm, anchor: NSStatusBarButton?) {

@@ -221,6 +221,10 @@ fn check_deps() -> Result<()> {
                 }
             }
         }
+        // 압축 파일의 바이트를 해석하는 코드는 작업 프로세스에만 링크한다 (ADR-003, FR-ARC-070).
+        if name != "x-worker" && deps.contains(&"x-archive") {
+            errors.push(format!("{name} → x-archive: 압축 해석은 x-worker에서만 한다 (ADR-003)"));
+        }
         if public.contains(&name) {
             for d in &deps {
                 if d.starts_with("x-") && !public.contains(d) && *d != "x-i18n" {
@@ -296,7 +300,7 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(Command::new(cargo()).args(["build", "--release", "-p", "xctl"]).current_dir(&r))?;
+    run(Command::new(cargo()).args(["build", "--release", "-p", "xctl", "-p", "x-worker"]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
@@ -305,8 +309,79 @@ fn app_path() -> PathBuf {
     root().join(format!("dist/{APP_NAME}.app"))
 }
 
+/// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`를 찾는다.
+const HELPERS: [&str; 2] = ["xctl", "x-worker"];
+
+/// 두 번 눌러 열 수 있는 압축 형식: 확장자, 시스템에 없을 수 있어 선언하는 형식 이름.
+/// `x-mod-archive`의 `ASSOCIATIONS`와 같아야 한다 (아래 시험이 확인한다).
+const ARCHIVE_TYPES: [(&str, Option<&str>); 17] = [
+    ("zip", None),
+    ("7z", Some("org.7-zip.7-zip-archive")),
+    ("rar", Some("com.rarlab.rar-archive")),
+    ("alz", Some("com.estsoft.alz-archive")),
+    ("tar", None),
+    ("gz", None),
+    ("tgz", None),
+    ("bz2", None),
+    ("tbz", None),
+    ("xz", Some("org.tukaani.xz-archive")),
+    ("txz", Some("org.tukaani.tar-xz-archive")),
+    ("zst", Some("org.facebook.zstandard-archive")),
+    ("lz4", Some("org.lz4.lz4-archive")),
+    ("lzh", Some("public.archive.lha")),
+    ("cab", Some("com.microsoft.cab-archive")),
+    ("cpio", None),
+    ("arj", Some("com.arj.arj-archive")),
+];
+
+/// Finder의 서비스 메뉴 (FR-ARC-080): 셀렉터 이름, [한국어, 영어] 제목, 압축 파일용인가.
+/// 셀렉터는 셸의 `ArchiveServices`에 있다.
+const SERVICES: [(&str, [&str; 2], bool); 6] = [
+    ("archiveSmart", ["X: 알아서 풀기", "X: Smart Extract"], true),
+    ("archiveHere", ["X: 여기에 풀기", "X: Extract Here"], true),
+    ("archiveTo", ["X: 다음 위치에 풀기…", "X: Extract To…"], true),
+    ("archiveBrowse", ["X: 내용 보기", "X: Browse Archive"], true),
+    ("archiveQuick", ["X: 바로 압축", "X: Quick Compress"], false),
+    ("archiveCustom", ["X: 압축 옵션…", "X: Compress with Options…"], false),
+];
+
+/// Info.plist의 문서 형식과 서비스. 기본 앱은 바꾸지 않는다(`Alternate`). 연결은 사용자가 고른다 (FR-ARC-081).
+fn archive_plist() -> String {
+    let exts: String = ARCHIVE_TYPES.iter().map(|(e, _)| format!("<string>{e}</string>")).collect();
+    let types: String = ARCHIVE_TYPES
+        .iter()
+        .filter_map(|(e, t)| t.map(|t| (e, t)))
+        .map(|(e, t)| {
+            format!(
+                "    <dict><key>UTTypeIdentifier</key><string>{t}</string>\
+                 <key>UTTypeConformsTo</key><array><string>public.data</string><string>public.archive</string></array>\
+                 <key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key>\
+                 <array><string>{e}</string></array></dict></dict>\n"
+            )
+        })
+        .collect();
+    let services: String = SERVICES
+        .iter()
+        .map(|(selector, titles, archive)| {
+            let accepts = if *archive { "public.archive" } else { "public.item" };
+            format!(
+                "    <dict><key>NSMenuItem</key><dict><key>default</key><string>{}</string></dict>\
+                 <key>NSMessage</key><string>{selector}</string><key>NSPortName</key><string>{APP_NAME}</string>\
+                 <key>NSRequiredContext</key><dict/>\
+                 <key>NSSendFileTypes</key><array><string>{accepts}</string></array></dict>\n",
+                titles[1]
+            )
+        })
+        .collect();
+    format!(
+        "  <key>CFBundleDocumentTypes</key>\n  <array><dict>\n    <key>CFBundleTypeName</key><string>Archive</string>\n    \
+         <key>CFBundleTypeRole</key><string>Viewer</string>\n    <key>LSHandlerRank</key><string>Alternate</string>\n    \
+         <key>CFBundleTypeExtensions</key><array>{exts}</array>\n  </dict></array>\n  \
+         <key>UTImportedTypeDeclarations</key>\n  <array>\n{types}  </array>\n  <key>NSServices</key>\n  <array>\n{services}  </array>\n"
+    )
+}
+
 fn bundle() -> Result<()> {
-    let r = root();
     let app = app_path();
     let _ = fs::remove_dir_all(&app);
     let macos = app.join("Contents/MacOS");
@@ -318,8 +393,11 @@ fn bundle() -> Result<()> {
     let swift_bin = output(swift_build().arg("--show-bin-path"))?;
     let swift_bin = PathBuf::from(swift_bin.trim());
     fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
-    fs::copy(target_dir().join("release/xctl"), macos.join("xctl"))?;
+    for helper in HELPERS {
+        fs::copy(target_dir().join("release").join(helper), macos.join(helper))?;
+    }
     let version = env!("CARGO_PKG_VERSION");
+    let archive = archive_plist();
     let plist = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -343,11 +421,19 @@ fn bundle() -> Result<()> {
     <key>CFBundleURLName</key><string>{BUNDLE_ID}.url</string>
     <key>CFBundleURLSchemes</key><array><string>x</string></array>
   </dict></array>
-</dict>
+{archive}</dict>
 </plist>
 "#
     );
     fs::write(app.join("Contents/Info.plist"), plist)?;
+    // 서비스 메뉴의 제목은 앱 언어를 따른다.
+    for (lang, column) in [("ko", 0), ("en", 1)] {
+        let dir = res.join(format!("{lang}.lproj"));
+        fs::create_dir_all(&dir)?;
+        let lines: String =
+            SERVICES.iter().map(|(_, titles, _)| format!("\"{}\" = \"{}\";\n", titles[1], titles[column])).collect();
+        fs::write(dir.join("ServicesMenu.strings"), lines)?;
+    }
     // 크래시 재시작용 LaunchAgent (07 §3.3: launchd KeepAlive). SMAppService.agent로 등록한다.
     let agent = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?>
@@ -380,9 +466,11 @@ fn sign() -> Result<()> {
     let app = app_path();
     let ent = r.join("apps/macos/X.entitlements");
     let id = identity();
-    run(Command::new("codesign")
-        .args(["--force", "--options", "runtime", "--timestamp", "--sign", &id])
-        .arg(app.join("Contents/MacOS/xctl")))?;
+    for helper in HELPERS {
+        run(Command::new("codesign")
+            .args(["--force", "--options", "runtime", "--timestamp", "--sign", &id])
+            .arg(app.join("Contents/MacOS").join(helper)))?;
+    }
     run(Command::new("codesign")
         .args(["--force", "--options", "runtime", "--timestamp", "--entitlements"])
         .arg(&ent)
@@ -435,4 +523,37 @@ fn install() -> Result<()> {
     run(Command::new("ditto").arg(&app).arg(&dest))?;
     eprintln!("설치: {}", dest.display());
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 선언한 문서 형식과 서비스가 모듈·셸과 맞고, plist로 읽힌다.
+    #[test]
+    fn fr_arc_080_081_document_types_and_services() {
+        let module = fs::read_to_string(root().join("crates/x-mod-archive/src/commands.rs")).unwrap();
+        let list = module.split("pub const ASSOCIATIONS").nth(1).unwrap();
+        let list = &list[list.find("= [").unwrap()..list.find("];").unwrap()];
+        let mine: Vec<&str> = list.split('"').skip(1).step_by(2).collect();
+        assert_eq!(mine, ARCHIVE_TYPES.map(|(e, _)| e));
+
+        let shell = fs::read_to_string(root().join("apps/macos/Sources/XShell/ArchiveFiles.swift")).unwrap();
+        for (selector, ..) in SERVICES {
+            assert!(shell.contains(&format!("func {selector}(")), "{selector}");
+        }
+
+        let plist = format!("<plist version=\"1.0\"><dict>{}</dict></plist>", archive_plist());
+        if cfg!(target_os = "macos") {
+            use std::io::Write;
+            let mut p = Command::new("plutil");
+            p.args(["-convert", "json", "-o", "-", "-"]);
+            let mut c = p.stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped()).spawn().unwrap();
+            c.stdin.take().unwrap().write_all(plist.as_bytes()).unwrap();
+            let v: Value = serde_json::from_slice(&c.wait_with_output().unwrap().stdout).unwrap();
+            assert_eq!(v["NSServices"].as_array().unwrap().len(), SERVICES.len());
+            assert_eq!(v["CFBundleDocumentTypes"][0]["LSHandlerRank"], "Alternate");
+            assert_eq!(v["CFBundleDocumentTypes"][0]["CFBundleTypeExtensions"].as_array().unwrap().len(), 17);
+        }
+    }
 }

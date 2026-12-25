@@ -39,5 +39,9 @@ final class CoreBridge {
 
     func palette(_ intent: [String: Any]) { core?.paletteIntent(json: VM.json(intent)) }
     func settings(_ intent: [String: Any]) { core?.settingsIntent(json: VM.json(intent)) }
+    /// 모듈이 `view` 콜백으로 띄운 화면의 의도.
+    func view(_ module: String, _ surface: String, _ intent: [String: Any]) {
+        core?.viewIntent(module: module, surface: surface, json: VM.json(intent))
+    }
     func panel(visible: Bool) { core?.panel(visible: visible) }
 }
