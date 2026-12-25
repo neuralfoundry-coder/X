@@ -1,0 +1,9 @@
+# Thunar의 "보내기" 메뉴 (FR-ARC-080). /usr/share/Thunar/sendto/에 놓는다.
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=X: Extract Here
+Name[ko]=X: 여기에 풀기
+Icon=dev.x.agent
+Exec=x-agent --files archive.extract.here %F
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-tar;application/x-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;

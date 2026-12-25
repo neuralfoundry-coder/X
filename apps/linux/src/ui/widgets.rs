@@ -133,13 +133,16 @@ pub struct Body {
     pub root: gtk::Box,
     editing: Rc<Cell<bool>>,
     pending: Rc<RefCell<Option<Build>>>,
+    /// 고쳤지만 아직 보내지 않은 글 ([`Self::field`]).
+    unsent: Rc<RefCell<Option<Finish>>>,
 }
 
+type Finish = Box<dyn FnOnce()>;
 type Build = Box<dyn FnOnce(&gtk::Box)>;
 
 impl Body {
     pub fn new(gap: f64) -> Self {
-        Self { root: vbox(gap), editing: Rc::default(), pending: Rc::default() }
+        Self { root: vbox(gap), editing: Rc::default(), pending: Rc::default(), unsent: Rc::default() }
     }
 
     pub fn draw(&self, build: impl FnOnce(&gtk::Box) + 'static) {
@@ -174,22 +177,44 @@ impl Body {
         });
     }
 
-    fn entry(&self, id: &str, value: &str, chars: i32, submit: Rc<dyn Fn(String)>) -> gtk::Entry {
-        let e = gtk::Entry::builder().text(value).width_chars(chars).max_width_chars(chars).name(id).build();
-        e.set_valign(gtk::Align::Center);
-        let me = self.clone();
-        e.connect_changed(move |_| me.editing.set(true));
+    fn entry(&self, id: &str, name: &str, value: &str, chars: i32, submit: Rc<dyn Fn(String)>) -> gtk::Entry {
+        let e = self.field(id, name, value, submit);
+        e.set_hexpand(false);
+        e.set_width_chars(chars);
+        e.set_max_width_chars(chars);
+        e
+    }
+
+    /// 초점을 옮기거나 다른 것을 눌러도 고친 글을 보내는 칸.
+    pub fn field(&self, id: &str, name: &str, value: &str, submit: Rc<dyn Fn(String)>) -> gtk::Entry {
+        let e = gtk::Entry::builder().text(value).name(id).hexpand(true).valign(gtk::Align::Center).build();
+        e.update_property(&[gtk::accessible::Property::Label(name)]);
         let (me, old) = (self.clone(), value.to_string());
-        e.connect_activate(move |e| {
-            if e.text() != old {
-                submit(e.text().into());
-            }
-            me.done();
+        e.connect_changed(move |e| {
+            me.editing.set(true);
+            let (text, submit) = (String::from(e.text()), submit.clone());
+            *me.unsent.borrow_mut() = (text != old).then(|| Box::new(move || submit(text)) as Finish);
         });
-        let (me, focus) = (self.clone(), gtk::EventControllerFocus::new());
-        focus.connect_leave(move |_| me.done());
+        let finish = |me: Self| {
+            move || {
+                me.flush();
+                me.done();
+            }
+        };
+        let f = finish(self.clone());
+        e.connect_activate(move |_| f());
+        let (f, focus) = (finish(self.clone()), gtk::EventControllerFocus::new());
+        focus.connect_leave(move |_| f());
         e.add_controller(focus);
         e
+    }
+
+    /// 아직 보내지 않은 글을 보낸다. 다른 의도를 보내기 전에 부른다.
+    pub fn flush(&self) {
+        let f = self.unsent.take();
+        if let Some(f) = f {
+            f();
+        }
     }
 
     /// 뷰 모델의 입력 칸. `name`은 보조 기술이 읽을 이름이다.
@@ -209,7 +234,18 @@ impl Body {
                 let (step, b) = (if *step > 0.0 { *step } else { 1.0 }, hbox(token::SPACE_1));
                 let (min, max, value) = (*min, *max, *value);
                 let submit = set.clone();
-                let e = self.entry(id, &number(value, step), 6, Rc::new(move |s| submit(Input::Number(s))));
+                let e = self.entry(
+                    id,
+                    name,
+                    &number(value, step),
+                    6,
+                    // 숫자는 비울 수 없다.
+                    Rc::new(move |s| {
+                        if !s.is_empty() {
+                            submit(Input::Number(s))
+                        }
+                    }),
+                );
                 EditableExt::set_alignment(&e, 1.0);
                 b.append(&named(e.upcast()));
                 for (icon, d) in [("list-remove-symbolic", -step), ("list-add-symbolic", step)] {
@@ -241,10 +277,10 @@ impl Body {
                 named(d.upcast())
             }
             ControlVm::Text { value } | ControlVm::Shortcut { value, .. } => {
-                named(self.entry(id, value, 18, Rc::new(move |s| set(Input::Text(s)))).upcast())
+                named(self.entry(id, name, value, 18, Rc::new(move |s| set(Input::Text(s)))).upcast())
             }
             ControlVm::List { values } => {
-                named(self.entry(id, &values.join(", "), 24, Rc::new(move |s| set(Input::List(s)))).upcast())
+                named(self.entry(id, name, &values.join(", "), 24, Rc::new(move |s| set(Input::List(s)))).upcast())
             }
             ControlVm::Button { label, command, args_json, destructive } => {
                 let act = command.clone().map(|c| (c, args_json.clone()));

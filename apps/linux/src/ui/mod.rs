@@ -2,12 +2,14 @@
 
 mod archive;
 mod capture;
+mod context;
 mod dialog;
 mod host;
 mod hud;
 mod overlay;
 mod palette;
 mod panel;
+mod runner;
 mod settings;
 mod sheet;
 mod status;
@@ -49,6 +51,7 @@ struct Shell {
     cheatsheet: Rc<dialog::Cheatsheet>,
     archive: Rc<archive::Archive>,
     capture: capture::Capture,
+    context: Rc<context::Context>,
     restart: Cell<bool>,
 }
 
@@ -98,15 +101,33 @@ pub fn run() -> ExitCode {
         }
     });
     let s = shell.clone();
-    app.connect_open(move |_, files, _| {
+    app.connect_open(move |_, files, hint| {
         if let Some(x) = &*s.borrow() {
             let (files, links): (Vec<_>, Vec<_>) = files.iter().cloned().partition(|f| f.is_native());
             links.iter().for_each(|f| x.open(&f.uri()));
-            // 파일 관리자에서 두 번 눌러 연 압축 파일 (FR-ARC-081).
-            archive::files(&x.core, &dialog::local_paths(&files), "open", false);
+            // 파일 관리자에서 두 번 눌러 연 압축 파일 (FR-ARC-081)이거나 메뉴에서 고른 동작이다 (FR-ARC-080).
+            let action = if hint.is_empty() { "open" } else { hint };
+            archive::files(&x.core, &dialog::local_paths(&files), action, false);
         }
     });
-    let code = app.run();
+    let args: Vec<_> = std::env::args_os().collect();
+    let code = match crate::logic::file_action(&args) {
+        None => app.run(),
+        Some((action, paths)) => {
+            if let Err(e) = app.register(gio::Cancellable::NONE) {
+                tracing::error!(error = %e, "세션 버스에 등록하지 못했다");
+                return ExitCode::FAILURE;
+            }
+            let files: Vec<_> = paths.iter().map(gio::File::for_path).collect();
+            app.open(&files, action);
+            if app.is_remote() {
+                // 보낸 것이 버스에 닿기 전에 끝나면 사라진다.
+                let sent = app.dbus_connection().map(|c| c.flush_sync(gio::Cancellable::NONE));
+                return if matches!(sent, Some(Ok(()))) { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+            }
+            app.run_with_args(&["x-agent"])
+        }
+    };
     let x = shell.borrow_mut().take();
     if let Some(x) = x {
         x.core.shutdown();
@@ -155,6 +176,7 @@ impl Shell {
             cheatsheet: dialog::Cheatsheet::new(core.clone(), &host),
             archive: archive::Archive::new(core.clone(), &host),
             capture: capture::Capture::new(core.clone(), &host),
+            context: context::Context::new(core.clone()),
             panel,
             core,
             restart: Cell::new(false),
@@ -224,6 +246,8 @@ impl Shell {
                     }
                     VIEW_SHEET => serde_json::from_value(v).map_or_else(bad, |v| self.dialog.apply(v)),
                     VIEW_CHEATSHEET => serde_json::from_value(v).map_or_else(bad, |v| self.cheatsheet.apply(&v)),
+                    "context" => self.context.apply(v),
+                    "context_override" => serde_json::from_value(v).map_or_else(bad, |v| self.context.ask(&v)),
                     k if k.starts_with("archive_") => self.archive.apply(k, v),
                     k if k.starts_with("capture.") => self.capture.apply(k, v),
                     k if k.starts_with("overlay.") => self.overlay.apply(k, v),

@@ -128,8 +128,8 @@ impl Processes for LinuxProcesses {
                 pid,
                 name: f.name.clone(),
                 app_id: f.app_id.clone(),
-                cpu_time_ns: st.cpu_ticks * (1_000_000_000 / hz),
-                resident_bytes: st.rss_pages * page,
+                cpu_time_ns: Some(st.cpu_ticks * (1_000_000_000 / hz)),
+                resident_bytes: Some(st.rss_pages * page),
                 started_us: boot * 1_000_000 + st.start_ticks * (1_000_000 / hz),
                 owner: f.owner,
                 // 1번과 커널 스레드(2번과 그 자식).

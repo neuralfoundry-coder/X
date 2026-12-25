@@ -2,10 +2,10 @@
 //!
 //! 셸은 `op`과 값을 그대로 돌려보낸다. 무엇을 할지는 코어가 정한다.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// 이름표가 붙은 선택지.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ChoiceVm {
     pub id: String,
     pub label: String,
@@ -15,7 +15,7 @@ pub struct ChoiceVm {
 }
 
 /// 누르면 `op`을 돌려보내는 버튼.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OpVm {
     pub label: String,
     pub op: String,
@@ -27,7 +27,7 @@ pub struct OpVm {
     pub prompt: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ContextVm {
     pub visible: bool,
     pub title: String,
@@ -48,7 +48,7 @@ pub struct ContextVm {
     pub gallery: Vec<TemplateVm>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RuleRowVm {
     pub id: String,
     pub name: String,
@@ -65,7 +65,7 @@ pub struct RuleRowVm {
     pub accessibility: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProfileRowVm {
     pub id: String,
     pub name: String,
@@ -77,7 +77,7 @@ pub struct ProfileRowVm {
 }
 
 /// 조건 하나의 편집 칸 (FR-CTX-057).
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ConditionVm {
     /// 파일의 키: `on` `while` `if`
     pub key: String,
@@ -94,7 +94,7 @@ pub struct ConditionVm {
     pub error: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct CardVm {
     pub signal: String,
     pub signal_label: String,
@@ -111,7 +111,7 @@ pub struct CardVm {
     pub negate_label: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ActionEditVm {
     pub run: String,
     pub title: String,
@@ -124,7 +124,7 @@ pub struct ActionEditVm {
     pub notes: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ArgEditVm {
     pub name: String,
     pub label: String,
@@ -137,7 +137,7 @@ pub struct ArgEditVm {
     pub error: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct FieldVm {
     pub key: String,
     pub label: String,
@@ -148,7 +148,7 @@ pub struct FieldVm {
     pub error: Option<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RuleEditorVm {
     pub title: String,
     pub fields: Vec<FieldVm>,
@@ -171,7 +171,7 @@ pub struct RuleEditorVm {
     pub cancel_label: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RuleLogVm {
     pub rule: String,
     pub rules: Vec<ChoiceVm>,
@@ -180,7 +180,7 @@ pub struct RuleLogVm {
     pub items: Vec<LogItemVm>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LogItemVm {
     pub id: String,
     pub time: String,
@@ -191,13 +191,13 @@ pub struct LogItemVm {
     pub details: Vec<String>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimulatorVm {
     pub signals: Vec<SimSignalVm>,
     pub rules: Vec<SimRuleVm>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimSignalVm {
     pub id: String,
     pub label: String,
@@ -209,7 +209,7 @@ pub struct SimSignalVm {
     pub options: Vec<ChoiceVm>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimRuleVm {
     pub id: String,
     pub name: String,
@@ -222,7 +222,7 @@ pub struct SimRuleVm {
     pub parts: Vec<SimPartVm>,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct SimPartVm {
     pub depth: usize,
     pub text: String,
@@ -231,7 +231,7 @@ pub struct SimPartVm {
     pub current: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct TemplateVm {
     pub id: String,
     pub title: String,
@@ -243,7 +243,7 @@ pub struct TemplateVm {
 }
 
 /// 프로필이 정한 값을 바꾸려 할 때의 선택지 (FR-CTX-047).
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct OverrideVm {
     pub title: String,
     pub message: String,
