@@ -844,7 +844,7 @@ async fn pro_expiry_clears_overrides_only() {
     let f = fake();
     let t = sections(&f).await;
     t.run("menubar.item.show", &[(ITEM, json!("com.vpn#0"))]).await.unwrap();
-    t.bus.set("license.pro", json!(false));
+    t.bus.set(x_core::module::SIGNAL_PRO, json!(false));
     t.until("덮어쓰기 해제", |t| !t.shows("com.vpn")).await;
     assert_eq!(t.state(), "active");
 }

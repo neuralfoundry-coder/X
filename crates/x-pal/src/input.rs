@@ -443,6 +443,12 @@ pub enum HookMsg {
     Bypassed,
     /// OS가 훅을 끊었다가 PAL이 재설치했다 (FR-INP-062).
     HookReinstalled,
+    /// 녹화의 키·클릭 시각화용 관찰 (FR-CAP-060). [`HookShared::observe`]가 켜진 동안만 온다.
+    ObservedKey {
+        key: Key,
+        mods: Mods,
+    },
+    ObservedClick,
     /// 가로챈 단축키(키보드·마우스 버튼)를 뗐다.
     HotkeyReleased {
         slot: u32,
@@ -564,6 +570,8 @@ pub struct HookShared {
     pub table: ArcSwap<HookTable>,
     /// 비상 해제 플래그. 켜지면 모든 이벤트를 그대로 통과시킨다.
     pub bypass: AtomicBool,
+    /// 녹화 중에만 켠다. 키와 클릭을 큐에 복사할 뿐 판정에는 영향이 없다 (FR-CAP-060).
+    pub observe: AtomicBool,
     /// (세대 << 32) | 활성 앱 슬롯. 코어가 활성 앱이 바뀔 때 갱신한다.
     pub context: AtomicU64,
     /// 소비자가 마지막으로 큐를 비운 시각 (µs, 단조 시계).
@@ -611,6 +619,7 @@ impl HookShared {
         Arc::new(Self {
             table: ArcSwap::from_pointee(table),
             bypass: AtomicBool::new(false),
+            observe: AtomicBool::new(false),
             context: AtomicU64::new(0),
             drained_at_us: AtomicU64::new(0),
             oldest_pending_us: AtomicU64::new(0),
@@ -791,6 +800,17 @@ impl HookCore {
             }
             return Decision::Pass;
         }
+        if self.shared.observe.load(Ordering::Relaxed) {
+            match *ev {
+                RawEvent::KeyDown { key, mods, repeat: false } => {
+                    self.push(HookMsg::ObservedKey { key, mods }, now_us);
+                }
+                RawEvent::MouseButton { down: true, .. } => {
+                    self.push(HookMsg::ObservedClick, now_us);
+                }
+                _ => {}
+            }
+        }
         // 누를 때 정한 동작은 소비자가 멈췄거나 표가 바뀌어도 뗄 때까지 끝낸다.
         if let Some(d) = self.finish_held(ev, meta, now_us) {
             return d;
@@ -925,6 +945,13 @@ impl HookCore {
         let mut drag = self.drag;
         let d = drag.step(&table.drag, app, ev, now_us, |m| self.push(HookMsg::Drag(m), now_us));
         self.drag = drag;
+        // 막은 누름은 `on_event`로 이어지지 않으므로 여기서 관찰한다.
+        if d == Decision::Block
+            && ev.phase == crate::drag::PointerPhase::Down
+            && self.shared.observe.load(Ordering::Relaxed)
+        {
+            self.push(HookMsg::ObservedClick, now_us);
+        }
         d
     }
 
@@ -1152,6 +1179,43 @@ mod tests {
 
     fn kd(key: Key, mods: Mods) -> RawEvent {
         RawEvent::KeyDown { key, mods, repeat: false }
+    }
+
+    #[test]
+    fn fr_cap_060_observes_only_while_recording() {
+        let (mut core, mut rx, shared) = setup(table_with_hotkey());
+        let click = RawEvent::MouseButton { button: 0, down: true };
+        assert_eq!(core.on_event(&kd(Key::Up, Mods::CTRL), false, 1), Decision::Pass);
+        core.on_event(&click, false, 2);
+        assert!(rx.pop().is_err(), "녹화 중이 아니면 키를 큐에 넣지 않는다");
+        shared.observe.store(true, Ordering::Relaxed);
+        assert_eq!(core.on_event(&kd(Key::Up, Mods::CTRL), false, 3), Decision::Pass);
+        assert_eq!(rx.pop().unwrap(), HookMsg::ObservedKey { key: Key::Up, mods: Mods::CTRL });
+        core.on_event(&click, false, 4);
+        assert_eq!(rx.pop().unwrap(), HookMsg::ObservedClick);
+        // 단축키 판정은 그대로다.
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 5), Decision::Block);
+    }
+
+    /// 창 드래그가 막은 누름도 한 번만 관찰하고, 통과한 누름은 `on_event`가 한 번 관찰한다.
+    #[test]
+    fn fr_cap_060_observes_clicks_taken_by_window_drag() {
+        use crate::drag::{PointerEvent, PointerPhase};
+        let mut t = table_with_hotkey();
+        t.drag.modifier = Some(Mods::CTRL);
+        let (mut core, mut rx, shared) = setup(t);
+        shared.observe.store(true, Ordering::Relaxed);
+        for mods in [Mods::CTRL, Mods::NONE] {
+            let ev = PointerEvent { phase: PointerPhase::Down, button: 0, at: crate::Point { x: 5, y: 5 }, mods };
+            let d = core.on_pointer(&ev, false, 1);
+            assert_eq!(d == Decision::Block, mods == Mods::CTRL);
+            if d == Decision::Pass {
+                core.on_event(&RawEvent::MouseButton { button: 0, down: true }, false, 1);
+            }
+            core.on_pointer(&PointerEvent { phase: PointerPhase::Up, ..ev }, false, 2);
+            let seen = std::iter::from_fn(|| rx.pop().ok()).filter(|m| *m == HookMsg::ObservedClick).count();
+            assert_eq!(seen, 1, "{mods:?}");
+        }
     }
 
     #[test]

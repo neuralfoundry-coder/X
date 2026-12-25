@@ -1,5 +1,9 @@
 [pal.macos]
 paste_accessibility = "Accessibility permission is required to paste"
+screen_recording = "Capturing the screen needs the Screen Recording permission"
+microphone = "Recording the microphone needs the Microphone permission"
+camera = "The webcam needs the Camera permission"
+no_media_device = "No device is connected"
 menubar_accessibility = "Reading and clicking menu bar items requires Accessibility permission"
 menubar_hide = "macOS 27 has no public way to hide other apps' menu bar items. Search and clicking still work"
 menubar_reorder = "macOS 27 has no public way to move other apps' menu bar items. You can ⌘-drag them yourself"

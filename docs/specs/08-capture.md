@@ -223,6 +223,7 @@ freeze = false                 # 화면 멈춤 방식. Wayland에서는 값과 �
 magnifier = true
 snap = "window"                # "off" | "window" | "element"
 color_format = "hex"           # "hex" | "rgb" | "hsl"
+ratios = ["1:1", "4:3", "16:9", "1280x720"]   # R 키로 차례로 고른다. "가로:세로" 또는 픽셀 크기
 
 [capture.include]
 cursor = false                 # 스크린샷에 포인터 포함
@@ -247,6 +248,11 @@ countdown = "3s"               # "0s"–"10s"
 show_clicks = false            # Pro
 show_keys = false              # Pro
 webcam = false                 # Pro
+scale = "native"               # "native" | "1x"
+webcam_shape = "circle"        # "circle" | "rounded"
+webcam_corner = "bottom-right"
+webcam_size = 25               # 짧은 변에 대한 백분율. 10–50
+webcam_mirror = true
 
 [capture.ocr]
 languages = ["ko", "en"]
@@ -262,6 +268,7 @@ suggest = true
 patterns = ["email", "card", "phone", "api-key"]
 style = "fill"                 # "fill" | "pixelate" | "blur"
 discard_original = false
+custom = []                    # 정규식 목록
 
 [[capture.upload.targets]]     # Pro. 사용자 정의 HTTP 엔드포인트의 예
 id = "my-endpoint"

@@ -314,7 +314,7 @@ impl Inner {
                     Ok(CoreEvent::Signal { id, value }) if id == compat::SIGNAL => {
                         let _ = tx.send(Ev::Compat(value));
                     }
-                    Ok(CoreEvent::Signal { id, value }) if id == "license.pro" => {
+                    Ok(CoreEvent::Signal { id, value }) if id == x_core::module::SIGNAL_PRO => {
                         let _ = tx.send(Ev::Pro(value.as_bool().unwrap_or(false)));
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,

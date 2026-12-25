@@ -117,8 +117,7 @@ async fn managing(f: &Fake, d: &Dirs) -> (Arc<Agent>, Arc<Rec>) {
         "compat.menubar.table",
         json!({"version": 9, "entries": [{"backend": "fake", "min": [27, 2, 1], "max": [27, 2, 1]}]}),
     );
-    a.settings_intent(json!({"intent": "module", "module": "menubar", "surface": "menubar.consent",
-        "payload": {"action": "consent", "kind": "manage", "accept": true}}));
+    a.module_intent("menubar", "menubar.consent", json!({"action": "consent", "kind": "manage", "accept": true}));
     until("숨김", || f.bar_visible() == ["com.a#0"]).await;
     (a, r)
 }
@@ -267,8 +266,7 @@ async fn fr_mnb_054_shortcut_runs_the_item() {
     let d = dirs("shortcut");
     let (a, _) = managing(&f, &d).await;
     let bind = |chord: &str| {
-        a.settings_intent(json!({"intent": "module", "module": "menubar", "surface": "menubar.editor",
-            "payload": {"action": "shortcut", "id": "com.a#0", "chord": chord}}));
+        a.module_intent("menubar", "menubar.editor", json!({"action": "shortcut", "id": "com.a#0", "chord": chord}));
     };
     let file = |n: &str| std::fs::read_to_string(d.config.join(n)).unwrap_or_default();
     bind("Ctrl+Alt+Shift+V");

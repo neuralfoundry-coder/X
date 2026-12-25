@@ -39,7 +39,7 @@ pub fn settings_manifest() -> ModuleManifest {
         ArgSpec::new(
             "module",
             ArgKind::Enum {
-                values: ["launcher", "window", "power", "input", "monitor", "menubar"]
+                values: ["launcher", "window", "power", "input", "monitor", "menubar", "capture"]
                     .iter()
                     .map(|s| s.to_string())
                     .collect(),

@@ -45,5 +45,7 @@ final class CoreBridge {
 
     func palette(_ intent: [String: Any]) { core?.paletteIntent(json: VM.json(intent)) }
     func settings(_ intent: [String: Any]) { core?.settingsIntent(json: VM.json(intent)) }
+    /// 모듈이 띄운 화면의 입력을 그 모듈에 돌려준다.
+    func moduleIntent(_ module: String, surface: String, json: String) { core?.moduleIntent(module: module, surface: surface, json: json) }
     func panel(visible: Bool) { core?.panel(visible: visible) }
 }

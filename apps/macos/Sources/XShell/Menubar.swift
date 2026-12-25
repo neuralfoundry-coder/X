@@ -111,7 +111,7 @@ final class MenubarController {
 
     private func sender(_ surface: String) -> ([String: Any]) -> Void {
         { [weak bridge] payload in
-            bridge?.settings(["intent": "module", "module": "menubar", "surface": surface, "payload": payload])
+            bridge?.moduleIntent("menubar", surface: surface, json: VM.json(payload))
         }
     }
 
