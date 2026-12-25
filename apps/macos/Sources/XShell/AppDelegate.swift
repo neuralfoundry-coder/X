@@ -8,6 +8,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var panel = PanelController(bridge: bridge)
     lazy var settings = SettingsController(bridge: bridge)
     lazy var safeMode = SafeModeController(bridge: bridge)
+    lazy var overlay = OverlayController(bridge: bridge)
 
     private var termSource: DispatchSourceSignal?
     /// 코어가 뜨기 전에 받은 URL. nil이면 이미 떠 있다.
@@ -75,6 +76,7 @@ extension AppDelegate: ViewRouter {
         case "settings": if let vm = VM.decode(SettingsVm.self, json) { settings.apply(vm) }
         case "safe_mode": if let vm = VM.decode(SafeModeVm.self, json) { safeMode.apply(vm) }
         case "request": if let r = VM.decode(ShellRequest.self, json) { handle(r) }
+        case let k where k.hasPrefix("overlay."): overlay.apply(kind: k, json: json)
         default: NSLog("X: 알 수 없는 뷰 \(kind)")
         }
     }

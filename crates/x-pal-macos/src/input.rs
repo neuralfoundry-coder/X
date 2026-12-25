@@ -16,8 +16,9 @@ use core_foundation_sys::base::{CFRelease, kCFAllocatorDefault};
 use core_foundation_sys::mach_port::{CFMachPortCreateRunLoopSource, CFMachPortInvalidate};
 use core_foundation_sys::runloop::{CFRunLoopAddSource, kCFRunLoopCommonModes};
 use parking_lot::Mutex;
+use x_pal::drag::{PointerEvent, PointerPhase};
 use x_pal::input::{Chord, Decision, EventMeta, EventOrigin, HookCore, HookShared, InputHub, Key, Mods, RawEvent};
-use x_pal::{Capability, DeviceClass, PalError, PalResult, Permission, Remedy};
+use x_pal::{Capability, DeviceClass, PalError, PalResult, Permission, Point, Remedy};
 
 use crate::cf;
 use crate::ffi::*;
@@ -38,6 +39,9 @@ struct TapState {
 const fn bit(t: u32) -> u64 {
     1u64 << t
 }
+
+/// 드래그 구독이 있을 때만 더하는 이벤트.
+const DRAG_MASK: u64 = bit(kCGEventLeftMouseDragged) | bit(kCGEventRightMouseDragged);
 
 /// 관심 이벤트. 포인터 이동은 비용 때문에 디스플레이 조건이 있을 때만 더한다.
 const EVENT_MASK: u64 = bit(kCGEventKeyDown)
@@ -276,6 +280,27 @@ unsafe fn apply(event: CGEventRef, raw: &RawEvent, decision: Decision) -> CGEven
     event
 }
 
+/// 왼쪽·오른쪽 버튼 이벤트 → 위치가 있는 이벤트. 할당 없음.
+///
+/// # Safety
+/// `event`는 유효한 CGEvent여야 한다.
+#[inline]
+unsafe fn convert_pointer(ty: u32, event: CGEventRef) -> Option<PointerEvent> {
+    let (phase, button) = match ty {
+        kCGEventLeftMouseDown => (PointerPhase::Down, 0),
+        kCGEventLeftMouseDragged => (PointerPhase::Drag, 0),
+        kCGEventLeftMouseUp => (PointerPhase::Up, 0),
+        kCGEventRightMouseDown => (PointerPhase::Down, 1),
+        kCGEventRightMouseDragged => (PointerPhase::Drag, 1),
+        kCGEventRightMouseUp => (PointerPhase::Up, 1),
+        _ => return None,
+    };
+    // SAFETY: 호출자가 event의 유효성을 보장한다. 읽기만 한다.
+    let (p, flags) = unsafe { (CGEventGetLocation(event), CGEventGetFlags(event)) };
+    let at = Point { x: p.x.round() as i32, y: p.y.round() as i32 };
+    Some(PointerEvent { phase, button, at, mods: mods_from_flags(flags) })
+}
+
 /// 축 하나의 세 필드(줄, 고정소수 줄, 점)를 같은 비율로 바꾼다.
 ///
 /// # Safety
@@ -327,6 +352,15 @@ unsafe extern "C" fn tap_callback(
     }
     if event.is_null() {
         return event;
+    }
+    // SAFETY: OS가 넘긴 이벤트는 콜백 동안 유효하다.
+    if let Some(p) = unsafe { convert_pointer(ty, event) } {
+        // SAFETY: 위와 같다.
+        let synthetic = unsafe { CGEventGetIntegerValueField(event, kCGEventSourceUserData) } == SYNTH_MARKER;
+        if st.core.on_pointer(&p, synthetic, now_us) == Decision::Block {
+            st.core.shared().record_callback(start.elapsed().as_nanos() as u64);
+            return ptr::null_mut();
+        }
     }
     // SAFETY: OS가 넘긴 이벤트는 콜백 동안 유효하다.
     let Some(raw) = (unsafe { convert(ty, event) }) else {
@@ -468,11 +502,14 @@ impl InputHub for MacInput {
         let source = shared.track_device.load(Ordering::Acquire).then(|| crate::hid_source::spawn(self.device.clone()));
         *self.source.lock() =
             source.and_then(|s| s.inspect_err(|e| tracing::warn!(error = %e, "출처 장치를 판별하지 못함")).ok());
-        let mask = if shared.track_display.load(Ordering::Acquire) {
+        let mut mask = if shared.track_display.load(Ordering::Acquire) {
             EVENT_MASK | bit(kCGEventMouseMoved)
         } else {
             EVENT_MASK
         };
+        if core.wants_drag() {
+            mask |= DRAG_MASK;
+        }
         *self.shared.lock() = Some(shared);
         let (device, live) = (self.device.clone(), self.tap.clone());
         let t = RunLoopThread::spawn("x-input-tap", move |rl| {

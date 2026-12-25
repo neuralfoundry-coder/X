@@ -85,6 +85,51 @@ ignore = []
 cycle = ["1/2", "2/3", "1/3"]
 almost_maximize = "90%"
 cross_display = false
+restore_on_drag = true
+
+[window.drag]
+enabled = true
+native = "ask"                # "ask" | "x" | "os"
+edge = 6                      # 2–40
+corner = 96                   # 32–256
+zone_modifier = "shift"
+
+[window.drag.edges]
+top = "maximize"
+left = "left-half"
+right = "right-half"
+bottom = "thirds"
+corners = "quarters"
+
+[window.preview]
+motion = "system"             # "system" | "full" | "reduced"
+
+[window.animation]
+enabled = false
+duration_ms = 120             # 60–300
+
+[window.radial]
+dead_zone = 24                # 12–64
+
+[window.radial.items]
+left = "window.snap.left-half"
+right = "window.snap.right-half"
+up = "window.snap.maximize"
+down = "window.snap.center"
+up_left = "window.snap.top-left"
+up_right = "window.snap.top-right"
+down_left = "window.snap.bottom-left"
+down_right = "window.snap.bottom-right"
+
+[window.modifier_drag]
+enabled = false
+modifier = "Mod"
+ignore = []
+
+[window.layout]
+launch = true
+launch_timeout_s = 10         # 3–60
+remember_per_display = true
 
 [power]
 enabled = true

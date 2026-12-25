@@ -527,6 +527,18 @@ struct Contrib {
     input: Option<InputTable>,
     /// `input`의 앱 칸 1, 2, …에 해당하는 앱.
     input_apps: Vec<String>,
+    drag: DragSpec,
+}
+
+/// 창 드래그 구독 (창 모듈, specs/02 §8.2).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DragSpec {
+    /// 왼쪽 버튼 드래그 후보를 알린다.
+    pub candidate: bool,
+    /// 수식키 드래그의 조합.
+    pub modifier: Option<x_pal::input::Mods>,
+    pub modifier_ignore: Vec<String>,
+    pub min_move_us: u64,
 }
 
 /// 순차 단축키 표 (FR-CMD-018).
@@ -652,6 +664,19 @@ impl InputService {
         Ok(())
     }
 
+    /// 창 드래그 구독 (창 모듈). 드래그 이벤트는 구독이 있을 때만 OS에서 받으므로,
+    /// 구독이 생기거나 없어지면 훅을 다시 설치한다.
+    pub fn set_drag(&self, drag: DragSpec) -> PalResult<()> {
+        let was = self.shared.table.load().drag.active();
+        self.contrib.lock().drag = drag;
+        let installed = self.hub.installed();
+        self.apply()?;
+        if installed && self.hub.installed() && was != self.shared.table.load().drag.active() {
+            self.reinstall()?;
+        }
+        Ok(())
+    }
+
     /// 입력 모듈이 변환을 맡고 있는가. 꺼지면 마우스 단축키도 멈춘다.
     pub fn set_input_active(&self, active: bool) -> PalResult<()> {
         self.contrib.lock().input_active = active;
@@ -728,7 +753,14 @@ impl InputService {
         };
         let passthrough = c.passthrough.clone();
         let input_apps = c.input_apps.clone();
+        let drag = c.drag.clone();
         drop(c);
+        t.drag = x_pal::drag::DragTable {
+            candidate: drag.candidate,
+            modifier: drag.modifier,
+            modifier_ignore: drag.modifier_ignore.iter().map(|a| self.slot(a)).collect(),
+            min_move_us: drag.min_move_us,
+        };
         for (app, chord) in passthrough {
             t.passthrough.insert((self.slot(&app), chord));
         }

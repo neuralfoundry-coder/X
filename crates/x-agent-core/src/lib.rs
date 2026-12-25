@@ -121,6 +121,11 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("launcher.calculator.decimal_places", (0.0, 12.0)),
         ("window.gap", (0.0, 64.0)),
         ("window.gap_outer", (0.0, 64.0)),
+        ("window.drag.edge", (2.0, 40.0)),
+        ("window.drag.corner", (32.0, 256.0)),
+        ("window.animation.duration_ms", (60.0, 300.0)),
+        ("window.radial.dead_zone", (12.0, 64.0)),
+        ("window.layout.launch_timeout_s", (3.0, 60.0)),
         ("power.awake.end_below_battery", (0.0, 100.0)),
         ("power.charge.limit", (80.0, 100.0)),
         ("input.safety.trip_count", (2.0, 10.0)),
@@ -215,6 +220,8 @@ impl Agent {
         );
 
         let bus = SignalBus::new();
+        // 설정 옆에 자기 파일을 두는 모듈이 읽는다 (`layouts.toml`).
+        bus.set("config.dir", serde_json::json!(dirs.config));
         let scheduler = Scheduler::start(&handle);
         let late = Arc::new(LateInvoker::default());
         let catalog = Arc::new(status::LateCatalog::default());

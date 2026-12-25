@@ -2660,6 +2660,7 @@ dependencies = [
  "tokio",
  "toml",
  "tracing",
+ "x-config",
  "x-core",
  "x-i18n",
  "x-pal",
