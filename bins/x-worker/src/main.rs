@@ -1,7 +1,8 @@
 //! 작업 프로세스 (ADR-003). 신뢰할 수 없는 압축 파일과 이미지는 여기서만 해석한다.
 //!
 //! 에이전트가 표준 입력에 물린 소켓으로 작업 하나를 받아, 스스로 샌드박스에 들어간 뒤에 일을 시작한다.
-//! 명령줄 인자와 환경 변수는 쓰지 않는다. 터미널에서 직접 실행하면 아무 일도 하지 않고 끝난다.
+//! 환경 변수는 쓰지 않는다. 인자는 하는 일을 고르는 `import` 하나뿐이다. 다른 앱의 설정 파일을 읽을 때 쓰고,
+//! 표준 입출력으로 요청과 답을 하나씩 주고받는다 (FR-SET-022). 인자 없이 터미널에서 실행하면 아무 일도 하지 않고 끝난다.
 #![forbid(unsafe_code)]
 
 use std::process::ExitCode;
@@ -34,9 +35,20 @@ fn image(bytes: &[u8]) -> Option<Picture> {
     x_archive::media::decode_portable(bytes)
 }
 
+/// 고른 경로만 읽을 수 있게 가둔 뒤 해석한다.
+fn import() -> std::io::Result<()> {
+    x_import::serve(std::io::stdin(), std::io::stdout(), |path| {
+        let real = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+        enter(&Access { read: vec![real.clone()], ..Access::default() }).map(|_| real)
+    })
+}
+
 fn main() -> ExitCode {
     // 패닉 문구에 항목 이름이 섞일 수 있다. 표준 오류로도 내보내지 않는다.
     std::panic::set_hook(Box::new(|_| {}));
+    if std::env::args_os().nth(1).is_some_and(|a| a == "import") {
+        return if import().is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE };
+    }
     let done = x_ipc::stdin_channel().map_err(Into::into).and_then(|(tx, rx)| run(tx, rx, &isolate, &image));
     if done.is_ok() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
 }

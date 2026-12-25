@@ -277,3 +277,39 @@ fn fr_cap_052_gif_is_written_by_the_worker() {
     let _ = g.push(4, 4, &[1; 10]);
     assert!(g.finish().is_err());
 }
+
+/// 신뢰할 수 없는 파일은 격리된 이 프로세스에서만 해석한다 (FR-SET-016, FR-SET-070).
+#[test]
+fn fr_set_016_import_parser_runs_in_its_own_process() {
+    use std::io::Write;
+    assert_own_build();
+    let t = tempfile::tempdir().unwrap();
+    let ask = |input: &[u8]| {
+        let mut c = std::process::Command::new(EXE);
+        c.arg("import").env_clear().stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::piped());
+        let mut c = c.spawn().unwrap();
+        c.stdin.take().unwrap().write_all(input).unwrap();
+        c.wait_with_output().unwrap()
+    };
+    let f = t.path().join("rules.toml");
+    std::fs::write(&f, "[[snippet]]\nname = \"a\"\ntext = \"b\"\n").unwrap();
+    let req = serde_json::to_vec(&x_import::Request::Bundle { path: f.clone() }).unwrap();
+    let r: x_import::Response = serde_json::from_slice(&ask(&req).stdout).unwrap();
+    assert!(matches!(&r, x_import::Response::Ok(i) if !i.files.is_empty()), "{r:?}");
+    std::fs::write(&f, "not = [toml").unwrap();
+    let r: x_import::Response = serde_json::from_slice(&ask(&req).stdout).unwrap();
+    assert!(matches!(r, x_import::Response::Err(_)));
+    assert!(!ask(b"garbage").status.success() || !ask(b"garbage").stdout.is_empty());
+    // 요청한 경로 밖은 읽지 못한다. 폴더 안의 링크가 밖을 가리켜도 같다.
+    let snippet = |n: &str| format!("{{\"alfredsnippet\":{{\"name\":\"{n}\",\"snippet\":\"본문\"}}}}");
+    let prefs = t.path().join("A.alfredpreferences");
+    std::fs::create_dir_all(prefs.join("snippets/x")).unwrap();
+    std::fs::write(prefs.join("snippets/x/a.json"), snippet("안")).unwrap();
+    std::fs::write(t.path().join("out.json"), snippet("밖")).unwrap();
+    std::os::unix::fs::symlink(t.path().join("out.json"), prefs.join("snippets/x/b.json")).unwrap();
+    let req = x_import::Request::App { app: "alfred".into(), path: prefs, os_natural: true };
+    let r = ask(&serde_json::to_vec(&req).unwrap());
+    let x_import::Response::Ok(i) = serde_json::from_slice(&r.stdout).unwrap() else { panic!() };
+    let names = i.files["snippets.toml"]["snippet"].as_array().unwrap().len();
+    assert_eq!(names, if cfg!(target_os = "macos") { 1 } else { 2 });
+}

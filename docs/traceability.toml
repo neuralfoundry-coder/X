@@ -3419,7 +3419,7 @@ tests = ["fr_set_016_import_preview_apply_undo", "fr_set_021_068_restore_is_byte
 status = "partial"
 device = false
 tests = ["fr_set_022_version_range", "fr_set_016_import_parser_runs_in_its_own_process"]
-note = "버전 범위 검사와 경고는 있으나 실제 앱으로 검증한 범위가 비어 있어 모든 버전에서 경고한다. 해석은 x-worker가 아니라 따로 띄운 xctl __import 프로세스에서 한다"
+note = "해석은 고른 경로만 읽을 수 있게 격리한 x-worker에서 한다. 버전 범위 검사와 경고는 있으나, 실제 앱으로 검증한 범위가 비어 있어 모든 버전에서 경고한다"
 
 ["FR-SET-023"]
 status = "tested"

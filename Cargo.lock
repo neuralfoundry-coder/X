@@ -4797,8 +4797,10 @@ dependencies = [
 name = "x-worker"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "tempfile",
  "x-archive",
+ "x-import",
  "x-ipc",
  "x-pal-image",
  "x-pal-sandbox",
@@ -4829,7 +4831,6 @@ dependencies = [
  "x-control",
  "x-core",
  "x-i18n",
- "x-import",
  "x-store",
 ]
 

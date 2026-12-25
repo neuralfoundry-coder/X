@@ -1,6 +1,6 @@
 //! 밖에서 온 설정: 다른 앱, 번들, 공유 파일, `x://import` 링크 (FR-SET-015–023, 070).
 //!
-//! 해석은 `xctl __import` 프로세스가 하고 여기서는 결과만 받는다. 순서는 언제나 미리보기 → 선택 → 병합이다.
+//! 해석은 격리된 `x-worker import` 프로세스가 하고 여기서는 결과만 받는다. 순서는 언제나 미리보기 → 선택 → 병합이다.
 //! 다른 앱의 파일은 읽기만 한다.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -91,14 +91,14 @@ impl Item {
 }
 
 fn helper() -> Option<PathBuf> {
-    let p = std::env::current_exe().ok()?.parent()?.join(if cfg!(windows) { "xctl.exe" } else { "xctl" });
+    let p = std::env::current_exe().ok()?.parent()?.join(if cfg!(windows) { "x-worker.exe" } else { "x-worker" });
     p.is_file().then_some(p)
 }
 
 /// 권한도 환경도 없는 짧은 프로세스에서 해석한다.
 async fn parse_in_process(req: &Request) -> Option<Response> {
     let mut child = tokio::process::Command::new(helper()?)
-        .arg("__import")
+        .arg("import")
         .env_clear()
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
