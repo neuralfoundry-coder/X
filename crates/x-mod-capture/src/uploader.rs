@@ -73,14 +73,12 @@ impl Inner {
             (c.format, c.quality, c.native_scale)
         };
         let (_, stem) = self.file_name(&shot, img.w, img.h);
-        let bytes = self
+        let (format, bytes) = self
             .ctx
             .blocking(move |_| {
-                if native {
-                    image::encode(&img, format, quality)
-                } else {
-                    image::encode(&image::to_logical(&img), format, quality)
-                }
+                let img = if native { img } else { Arc::new(image::to_logical(&img)) };
+                let format = format.for_size(&img);
+                image::encode(&img, format, quality).map(|b| (format, b))
             })
             .await
             .map_err(|_| failed("capture.error.save"))?;

@@ -450,6 +450,16 @@ async fn fr_cap_025_026_format_and_scale_from_config() {
 }
 
 #[tokio::test]
+async fn fr_cap_025_tall_images_fall_back_to_png() {
+    let t = start("tall", "after_capture = [\"save\"]\nformat = \"webp\"\n").await;
+    t.fake.with(|w| w.capture.sequence = [PixelImage::filled(8, 20_000, 1.0, [9, 9, 9, 255])].into());
+    let r = t.cmd("capture.screenshot.screen").await.unwrap().result.unwrap();
+    let p = r["path"].as_str().unwrap();
+    assert!(p.ends_with(".png"), "WebP은 16,383 px까지다: {p}");
+    assert_eq!(image::decode_png(&std::fs::read(p).unwrap()).unwrap().h, 20_000);
+}
+
+#[tokio::test]
 async fn fr_cap_027_clipboard_has_image_and_file_reference() {
     let t = start("clipfile", "after_capture = [\"copy\", \"save\"]").await;
     let r = t.cmd("capture.screenshot.screen").await.unwrap().result.unwrap();

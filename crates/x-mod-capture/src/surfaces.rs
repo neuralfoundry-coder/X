@@ -351,7 +351,7 @@ impl Inner {
         let dir = self.drag_dir().join(format!("{:08x}", rand::random::<u32>()));
         let (format, quality) = {
             let c = self.cfg.read();
-            (c.format, c.quality)
+            (c.format.for_size(&img), c.quality)
         };
         let f = self
             .ctx

@@ -946,7 +946,7 @@ impl Inner {
         let img = self.output(&img);
         let (format, quality) = {
             let c = self.cfg.read();
-            (c.format, c.quality)
+            (c.format.for_size(&img), c.quality)
         };
         let (dir, stem) = self.file_name(shot, img.w, img.h);
         self.ctx
