@@ -125,7 +125,14 @@ impl Session {
         });
         me.focused(w);
         me.shot("onboarding");
-        me.key(ENTER);
+        // 단계 수는 겹치는 단축키나 앱이 있는지에 따라 다르다. 단계마다 기본 버튼을 누른다.
+        for _ in 0..10 {
+            me.key(ENTER);
+            std::thread::sleep(Duration::from_millis(400));
+            if me.managed().is_none() {
+                break;
+            }
+        }
         until("온보딩이 끝난다", || me.managed().is_none().then_some(()));
         me
     }
