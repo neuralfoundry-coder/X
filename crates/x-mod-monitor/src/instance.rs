@@ -125,6 +125,14 @@ impl State {
         self.overlay.alerts_paused_until.is_some_and(|t| t > now)
     }
 
+    /// 더는 판정하지 않는 알림의 상태를 버린다: 끄기, 지우기, 이름 변경, Pro 종료, 일시 중지 (FR-MON-064, §11).
+    /// 발동 중이던 것의 이름을 돌려준다. 신호에 남으면 규칙이 끝난 조건을 계속 붙잡는다.
+    fn drop_alerts(&mut self, now: i64) -> Vec<String> {
+        let judged = self.pro && !self.paused && !self.alerts_paused(now);
+        let defs = if judged { self.cfg().alerts } else { Vec::new() };
+        self.alerts.keep(&defs)
+    }
+
     fn has(&self, m: Metric) -> bool {
         matches!(self.access.get(&m), None | Some(Access::Ok))
     }
@@ -435,11 +443,16 @@ impl Inner {
 
     /// 수요를 공유 샘플러에 알린다. 새로 필요해진 그룹은 곧바로 읽어 반영한다.
     pub async fn reschedule(&self) {
-        let demand = {
+        let (demand, dropped) = {
             let mut s = self.s.lock();
+            let now = self.now();
             s.pro = self.ctx.env.pro();
-            s.demand(self.now())
+            (s.demand(now), s.drop_alerts(now))
         };
+        if !dropped.is_empty() {
+            self.publish_alerts();
+            self.withdraw(dropped);
+        }
         let idle = demand.is_empty();
         let Some(id) = *self.sub.lock() else { return };
         if let Some(b) = self.sampler.set_demand(id, demand).await {
@@ -455,7 +468,7 @@ impl Inner {
     fn ingest(&self, b: &Batch) {
         let ts = self.now();
         let groups = read_groups(b);
-        let (fired, redraw) = {
+        let (fired, dropped, redraw) = {
             let mut s = self.s.lock();
             let cfg = s.cfg();
             let s = &mut *s;
@@ -463,6 +476,7 @@ impl Inner {
             s.rings.record(&s.hub);
             // 이미 읽은 값만 받아 적는다 (FR-MON-054).
             s.history.record(ts, s.hub.series(b), cfg.history);
+            let dropped = s.drop_alerts(ts);
             let fired = if s.pro && !s.alerts_paused(ts) {
                 s.alerts.evaluate(&cfg.alerts, &s.hub, |g| groups.contains(&g), b.at)
             } else {
@@ -475,12 +489,13 @@ impl Inner {
                 Some(Open::Processes { .. } | Open::Receipt { .. }) => groups.contains(&Group::Processes),
                 _ => false,
             };
-            (fired, redraw)
+            (fired, dropped, redraw)
         };
         self.publish_signals(&groups);
         self.publish();
-        if !fired.is_empty() {
+        if !fired.is_empty() || !dropped.is_empty() {
             self.publish_alerts();
+            self.withdraw(dropped);
             for (def, change, v) in fired {
                 let me = self.arc();
                 self.ctx.tasks.spawn(async move { me.on_alert(def, change, v).await });
@@ -586,6 +601,18 @@ impl Inner {
         }
     }
 
+    /// 판정을 그만둔 알림의 OS 알림을 내린다.
+    fn withdraw(&self, names: Vec<String>) {
+        for name in names {
+            self.ctx.env.state.log_activity("monitor.alert.edit", "internal", "cleared", Some(&name));
+            let me = self.arc();
+            self.ctx.tasks.spawn(async move {
+                let id = format!("monitor.alert.{name}");
+                let _ = me.ctx.blocking(move |p| p.notifications.remove(&id)).await;
+            });
+        }
+    }
+
     pub fn publish_alerts(&self) {
         let v = json!(self.s.lock().alerts.active());
         self.ctx.env.bus.set(SIGNAL_ALERTS, v);
@@ -650,11 +677,12 @@ impl Inner {
             if def.for_s > 0 {
                 line = format!("{line} · {}", c.duration(def.for_s));
             }
-            let list = top.iter().map(|p| match sort {
+            // 값을 모르는 프로세스는 싣지 않는다.
+            let list = top.iter().filter_map(|p| match sort {
                 Some(ProcSort::Memory) => {
-                    format!("{} {}", p.name, crate::metrics::human_bytes(p.resident_bytes as f64, false))
+                    Some(format!("{} {}", p.name, crate::metrics::human_bytes(p.resident_bytes? as f64, false)))
                 }
-                _ => format!("{} {}%", p.name, p.cpu_percent.unwrap_or(0.0).round() as i64),
+                _ => Some(format!("{} {}%", p.name, p.cpu_percent?.round() as i64)),
             });
             let list = list.collect::<Vec<_>>().join(", ");
             Notification {
@@ -1061,6 +1089,12 @@ pub(crate) fn unavailable(p: &Platform, m: Metric) -> Option<Capability> {
 impl ModuleInstance for MonitorInstance {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         self.inner.handle(inv).await
+    }
+
+    async fn pin(&self, inv: &mut Invocation) {
+        if matches!(inv.command.as_str(), "monitor.process.quit" | "monitor.process.force-quit") {
+            self.inner.pin_process(inv).await;
+        }
     }
 
     async fn on_config_changed(&self, config: &toml::Value) -> Result<(), ModuleError> {

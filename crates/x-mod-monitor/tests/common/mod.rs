@@ -165,3 +165,15 @@ pub async fn advance_ms(ms: u64) {
     tokio::time::sleep(std::time::Duration::from_millis(ms)).await;
     settle().await;
 }
+
+/// CPU·메모리·네트워크 위젯을 켠 사용자의 설정. `cfg`가 켜고 끄기를 정했으면 그것을 따른다.
+/// 기본값은 모두 꺼짐이다 (FR-MNB-001).
+pub fn with_widgets(cfg: &str) -> String {
+    let mut t: toml::Table = toml::from_str(cfg).unwrap();
+    let w = t.entry("widgets").or_insert_with(|| toml::Table::new().into()).as_table_mut().unwrap();
+    for m in ["cpu", "memory", "network"] {
+        let one = w.entry(m).or_insert_with(|| toml::Table::new().into()).as_table_mut().unwrap();
+        one.entry("enabled").or_insert(true.into());
+    }
+    toml::to_string(&t).unwrap()
+}

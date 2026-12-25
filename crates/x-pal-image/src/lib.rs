@@ -14,8 +14,22 @@ pub struct Decoded {
     pub rgba: Vec<u8>,
 }
 
-/// 이보다 긴 변은 줄여서 읽는다.
-pub const MAX_SIDE: u32 = 16_384;
+/// 이보다 긴 변은 줄여서 읽는다. X가 만든 스크롤 캡처(32,000 px)는 그대로 읽힌다.
+pub const MAX_SIDE: u32 = 40_000;
+/// 이보다 픽셀이 많으면 줄여서 읽는다. 정사각형이면 한 변이 16,384 px다.
+pub const MAX_PIXELS: u64 = 1 << 28;
+
+/// 두 상한 안에서 가장 긴 변.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+fn longest(w: f64, h: f64) -> u32 {
+    let (long, short) = (w.max(h), w.min(h));
+    if !(long.is_finite() && short >= 1.0) {
+        return 16_384;
+    }
+    // 짧은 변의 반올림으로 상한을 넘지 않게 1을 뺀다.
+    let side = (MAX_PIXELS as f64 * long / short).sqrt().floor() - 1.0;
+    side.clamp(1.0, MAX_SIDE.into()) as u32
+}
 
 #[cfg(target_os = "macos")]
 pub fn decode(bytes: &[u8]) -> Option<Decoded> {
@@ -42,15 +56,22 @@ mod mac {
     use objc2_core_graphics::*;
     use objc2_image_io::*;
 
-    use super::{Decoded, MAX_SIDE};
-
-    const MAX_PIXELS: usize = 1 << 28;
+    use super::{Decoded, MAX_PIXELS, longest};
 
     pub fn decode(bytes: &[u8]) -> Option<Decoded> {
         let data = CFData::from_bytes(bytes);
         // SAFETY: 옵션 없음.
         let src = unsafe { CGImageSource::with_data(&data, None) }?;
-        let max = CFNumber::new_i64(MAX_SIDE.into());
+        // SAFETY: 옵션 없음. 키는 CFString이고, 값은 타입을 확인한 뒤에 쓴다. 사전이 살아 있는 동안만 빌린다.
+        let prop = |key: &'static str| unsafe {
+            src.properties_at_index(0, None).and_then(|d| {
+                let v = d.value(CFRetained::as_ptr(&CFString::from_static_str(key)).as_ptr() as *const c_void);
+                (v as *const CFType).as_ref().and_then(|v| v.downcast_ref::<CFNumber>()).and_then(CFNumber::as_f64)
+            })
+        };
+        // 크기는 파일이 적은 값이라 믿지 않는다. 틀렸으면 아래의 실제 크기 확인에서 걸린다.
+        let max = longest(prop("PixelWidth").unwrap_or(0.0), prop("PixelHeight").unwrap_or(0.0));
+        let max = CFNumber::new_i64(max.into());
         let yes = CFBoolean::new(true);
         // SAFETY: 프레임워크가 제공하는 상수 키.
         let keys: [&CFString; 3] = unsafe {
@@ -64,15 +85,9 @@ mod mac {
         let opts = CFDictionary::from_slices(&keys, &values);
         // SAFETY: 키마다 문서에 적힌 타입의 값을 넣었다.
         let img = unsafe { src.thumbnail_at_index(0, Some(opts.as_opaque())) }?;
-        // SAFETY: 옵션 없음. 키는 CFString이고, 값은 타입을 확인한 뒤에 쓴다. 사전이 살아 있는 동안만 빌린다.
-        let dpi = unsafe {
-            src.properties_at_index(0, None).and_then(|d| {
-                let v = d.value(CFRetained::as_ptr(&CFString::from_static_str("DPIWidth")).as_ptr() as *const c_void);
-                (v as *const CFType).as_ref().and_then(|v| v.downcast_ref::<CFNumber>()).and_then(CFNumber::as_f64)
-            })
-        };
+        let dpi = prop("DPIWidth");
         let (w, h) = (CGImage::width(Some(&img)), CGImage::height(Some(&img)));
-        if w == 0 || h == 0 || w.checked_mul(h).is_none_or(|n| n > MAX_PIXELS) {
+        if w == 0 || h == 0 || w.checked_mul(h).is_none_or(|n| n as u64 > MAX_PIXELS) {
             return None;
         }
         let mut buf = vec![0u8; w * h * 4];
@@ -129,6 +144,35 @@ mod tests {
             // 잘린 파일은 읽히는 만큼 나오거나 실패한다. 죽지 않는다.
             let _ = decode(&QR[..n]);
         }
+    }
+
+    #[test]
+    fn longest_side_keeps_both_limits() {
+        assert_eq!(longest(3000.0, 32_000.0), MAX_SIDE);
+        assert_eq!(longest(20_000.0, 20_000.0), 16_383);
+        assert_eq!(longest(0.0, 0.0), 16_384);
+        for (w, h) in [(8389.0, 40_000.0), (30_000.0, 10_000.0), (16_384.0, 16_384.0)] {
+            let k = (f64::from(longest(w, h)) / w.max(h)).min(1.0);
+            assert!((w * k).round() * (h * k).round() <= MAX_PIXELS as f64, "{w}×{h}");
+        }
+    }
+
+    /// 스크롤 캡처의 최대 길이를 다시 열어도 줄지 않는다 (FR-CAP-007).
+    #[test]
+    fn fr_cap_030_long_captures_reopen_at_full_size() {
+        let t = tempfile::tempdir().unwrap();
+        let (small, long) = (t.path().join("a.png"), t.path().join("b.png"));
+        std::fs::write(&small, QR).unwrap();
+        let o = Command::new("/usr/bin/sips")
+            .args(["-z", "32000", "120"])
+            .arg(&small)
+            .arg("--out")
+            .arg(&long)
+            .output()
+            .unwrap();
+        assert!(o.status.success());
+        let d = decode(&std::fs::read(&long).unwrap()).unwrap();
+        assert_eq!((d.w, d.h), (120, 32_000));
     }
 
     /// 격리 안팎에서 같은 픽셀이 나온다. 시험 실행 파일을 다시 띄워 그 안에서 격리에 들어간다.

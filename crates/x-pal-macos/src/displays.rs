@@ -19,7 +19,20 @@ fn to_rect(x: f64, y: f64, w: f64, h: f64) -> Rect {
 
 /// NSScreen의 작업 영역(visibleFrame)을 디스플레이 ID별로, 왼쪽 위 원점으로 바꿔 돌려준다.
 /// AppKit 화면 정보는 메인 스레드 소유지만 읽기는 다른 스레드에서도 동작한다 (확인 필요).
+///
+/// NSScreen은 메인 스레드 전용이라 그쪽에서 읽는다. 메인이 바쁘면 마지막으로 읽은 값을 쓴다.
 fn work_areas() -> HashMap<u32, Rect> {
+    static LAST: Mutex<Option<HashMap<u32, Rect>>> = Mutex::new(None);
+    match crate::context::on_main_wait(read_work_areas) {
+        Some(w) => {
+            *LAST.lock() = Some(w.clone());
+            w
+        }
+        None => LAST.lock().clone().unwrap_or_default(),
+    }
+}
+
+fn read_work_areas() -> HashMap<u32, Rect> {
     autoreleasepool(|_| {
         let mut out = HashMap::new();
         // SAFETY: +[NSScreen screens]는 NSArray<NSScreen>를 돌려준다.

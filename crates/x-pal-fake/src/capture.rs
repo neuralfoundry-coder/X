@@ -18,6 +18,8 @@ pub struct CaptureWorld {
     pub elements: Vec<Rect>,
     pub pointer: Point,
     pub ocr: Vec<OcrLine>,
+    /// 글자 인식에 넘어온 이미지.
+    pub ocr_images: Vec<PixelImage>,
     pub codes: Vec<CodeHit>,
     /// `decode_image`가 돌려줄 이미지.
     pub decoded: Option<PixelImage>,
@@ -27,6 +29,12 @@ pub struct CaptureWorld {
     pub picked: Option<CaptureTarget>,
     pub picks: u32,
     pub free_bytes: u64,
+    /// 폴더별 여유 공간. 없으면 `free_bytes`.
+    pub free_in: Vec<(std::path::PathBuf, u64)>,
+    /// `record`가 이만큼 걸린다.
+    pub record_delay: std::time::Duration,
+    /// 녹화 대상을 확인한 횟수.
+    pub record_checks: Arc<std::sync::atomic::AtomicU32>,
     pub recordings: Vec<RecordSpec>,
     pub record_log: Arc<Mutex<Vec<String>>>,
     pub record_events: Option<Arc<Listener<RecordEvent>>>,
@@ -56,6 +64,7 @@ impl Default for CaptureWorld {
             elements: Vec::new(),
             pointer: Point { x: 300, y: 300 },
             ocr: Vec::new(),
+            ocr_images: Vec::new(),
             codes: Vec::new(),
             decoded: None,
             stills: Vec::new(),
@@ -63,6 +72,9 @@ impl Default for CaptureWorld {
             picked: None,
             picks: 0,
             free_bytes: 100 << 30,
+            free_in: Vec::new(),
+            record_delay: Default::default(),
+            record_checks: Arc::default(),
             recordings: Vec::new(),
             record_log: Arc::default(),
             record_events: None,
@@ -75,6 +87,7 @@ impl Default for CaptureWorld {
 
 struct FakeRecording {
     log: Arc<Mutex<Vec<String>>>,
+    checks: Arc<std::sync::atomic::AtomicU32>,
 }
 
 impl Recording for FakeRecording {
@@ -88,6 +101,9 @@ impl Recording for FakeRecording {
     }
     fn effect(&self, e: RecordEffect) {
         self.log.lock().push(format!("{e:?}"));
+    }
+    fn check(&self) {
+        self.checks.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
     fn stop(&self) -> PalResult<()> {
         self.log.lock().push("stop".into());
@@ -119,6 +135,10 @@ impl ScreenCapture for Fake {
     }
     fn pointer(&self) -> PalResult<Point> {
         Ok(self.with(|w| w.capture.pointer))
+    }
+    fn move_pointer(&self, to: Point) -> PalResult<()> {
+        self.with(|w| w.capture.pointer = to);
+        Ok(())
     }
     fn still(&self, target: &CaptureTarget, options: &CaptureOptions) -> PalResult<PixelImage> {
         // 시스템 선택기로 고른 대상은 권한 없이도 찍힌다.
@@ -178,9 +198,12 @@ impl ScreenCapture for Fake {
     fn ocr_languages(&self) -> PalResult<Vec<String>> {
         Ok(vec!["ko".into(), "en".into(), "ja".into()])
     }
-    fn ocr(&self, _image: &PixelImage, _languages: &[String]) -> PalResult<Vec<OcrLine>> {
+    fn ocr(&self, image: &PixelImage, _languages: &[String]) -> PalResult<Vec<OcrLine>> {
         self.check("ocr")?;
-        Ok(self.with(|w| w.capture.ocr.clone()))
+        Ok(self.with(|w| {
+            w.capture.ocr_images.push(image.clone());
+            w.capture.ocr.clone()
+        }))
     }
     fn codes(&self, _image: &PixelImage) -> PalResult<Vec<CodeHit>> {
         self.check("ocr")?;
@@ -211,11 +234,12 @@ impl ScreenCapture for Fake {
     }
     fn record(&self, spec: RecordSpec, events: Listener<RecordEvent>) -> PalResult<Box<dyn Recording>> {
         self.check("record")?;
+        std::thread::sleep(self.with(|w| w.capture.record_delay));
         std::fs::write(&spec.path, b"fake mp4").map_err(|e| PalError::Os(e.kind().to_string()))?;
         Ok(self.with(|w| {
             w.capture.recordings.push(spec);
             w.capture.record_events = Some(Arc::new(events));
-            Box::new(FakeRecording { log: w.capture.record_log.clone() })
+            Box::new(FakeRecording { log: w.capture.record_log.clone(), checks: w.capture.record_checks.clone() })
         }))
     }
     fn video_info(&self, path: &Path) -> PalResult<VideoInfo> {
@@ -248,7 +272,13 @@ impl ScreenCapture for Fake {
         }
         Ok(())
     }
-    fn free_bytes(&self, _path: &Path) -> PalResult<u64> {
-        Ok(self.with(|w| w.capture.free_bytes))
+    fn free_bytes(&self, path: &Path) -> PalResult<u64> {
+        if !path.exists() {
+            return Err(PalError::NotFound);
+        }
+        Ok(self.with(|w| {
+            let c = &w.capture;
+            c.free_in.iter().find(|(d, _)| path.starts_with(d)).map_or(c.free_bytes, |(_, n)| *n)
+        }))
     }
 }

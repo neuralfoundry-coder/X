@@ -666,6 +666,34 @@ async fn fr_cmd_042_trust_by_source_and_revoke() {
     a.shutdown();
 }
 
+/// FR-MON-072: 확인 창은 대상 프로세스를 고정해 묻고, 그 사이 PID가 재사용되면 종료하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_072_confirmation_carries_the_pinned_process() {
+    let fake = Fake::new(Profile::Macos);
+    let proc_ =
+        |name: &str, at| x_pal::ProcessSample { pid: 4242, name: name.into(), started_us: at, ..Default::default() };
+    fake.with(|w| w.processes = vec![proc_("victim", 5)]);
+    let (a, rec) = start(&fake, "pinned").await;
+    let ask =
+        || a.invoke_async("monitor.process.force-quit", serde_json::json!({"process": "4242"}), Origin::Palette, false);
+    let ok = || {
+        let act = rec.huds.lock().last().cloned().unwrap().action.unwrap();
+        let args = serde_json::from_str(&act.args_json).unwrap();
+        let a = a.clone();
+        async move { a.invoke_async(&act.command, args, Origin::Hud, false).await }
+    };
+    let killed = || fake.calls().iter().any(|c| matches!(c, x_pal_fake::Call::Terminate(..)));
+    assert!(matches!(ask().await, Err(x_core::CommandError::NeedsConfirmation)));
+    assert!(rec.huds.lock().last().unwrap().text.contains("victim"));
+    fake.with(|w| w.processes = vec![proc_("bystander", 9)]);
+    assert!(ok().await.is_err());
+    assert!(!killed());
+    assert!(ask().await.is_err());
+    ok().await.unwrap();
+    assert!(killed());
+    a.shutdown();
+}
+
 /// FR-CMD-037: 활동 기록에는 커맨드, 표면, 결과만 남고 인자 값은 남지 않는다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_cmd_037_activity_has_no_argument_values() {
@@ -989,10 +1017,21 @@ async fn fr_win_045_radial_hotkey_opens_menu() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     let fake = Fake::new(Profile::Macos);
+    // 배터리에서는 주기가 두 배라 아래에서 기다리는 시간보다 길다.
+    fake.with(|w| {
+        w.on_ac = Some(true);
+        w.battery.on_ac = Some(true);
+    });
     let (a, _) = start(&fake, "collapse").await;
     settle().await;
     let timed = || a.manager().env().accounting.get("monitor").wakeups;
     let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    let cpu = || a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool());
+    run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
+    assert_eq!(cpu(), Some(true));
+    let idle = timed();
+    tokio::time::sleep(std::time::Duration::from_millis(2_600)).await;
+    assert!(timed() > idle, "켠 위젯은 읽는다");
     run("menubar.widgets.toggle", NONE()).await.unwrap();
     settle().await;
     let before = timed();
@@ -1002,7 +1041,7 @@ async fn fr_mon_037_collapsing_widgets_stops_sampling() {
     run("monitor.runner.toggle", NONE()).await.unwrap();
     assert_eq!(a.config().get("monitor.runner.enabled").and_then(|v| v.as_bool()), Some(true));
     run("monitor.widget.toggle", serde_json::json!({ "metric": "cpu" })).await.unwrap();
-    assert_eq!(a.config().get("monitor.widgets.cpu.enabled").and_then(|v| v.as_bool()), Some(false));
+    assert_eq!(cpu(), Some(false));
     a.shutdown();
 }
 

@@ -16,6 +16,10 @@ use x_pal_sandbox::{Access, Isolation, enter};
 #[used]
 static BUILT_FROM: &str = concat!("x-worker built from ", env!("CARGO_MANIFEST_DIR"), ";");
 
+// 읽는 쪽이 받는 쪽의 상한을 넘으면 큰 이미지가 통째로 거절된다.
+const _: () =
+    assert!(x_pal_image::MAX_SIDE <= x_ipc::media::MAX_SIDE && x_pal_image::MAX_PIXELS <= x_ipc::media::MAX_PIXELS);
+
 fn isolate(r: Reach) -> Result<Option<String>, String> {
     if r.images {
         x_pal_image::warm_up();

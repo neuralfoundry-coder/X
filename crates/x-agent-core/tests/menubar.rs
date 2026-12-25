@@ -123,11 +123,14 @@ async fn managing(f: &Fake, d: &Dirs) -> (Arc<Agent>, Arc<Rec>) {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled() {
+async fn fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on() {
     let (a, r) = start(&fake(), &dirs("one")).await;
-    for m in ["cpu", "memory", "network"] {
-        set(&a, &format!("monitor.widgets.{m}.enabled"), "false").await;
-    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let last = r.status.lock().last().cloned().unwrap();
+    assert!(last.main_visible && last.items.is_empty(), "첫 실행: {:?}", ids(&r));
+    set(&a, "monitor.widgets.cpu.enabled", "true").await;
+    until("켠 위젯", || !ids(&r).is_empty()).await;
+    set(&a, "monitor.widgets.cpu.enabled", "false").await;
     run(&a, "settings.module.disable", json!({"module": "menubar"})).await.unwrap();
     until("위젯 없음", || ids(&r).is_empty()).await;
     assert!(r.status.lock().last().unwrap().main_visible);
@@ -137,6 +140,7 @@ async fn fr_mnb_001_only_the_x_icon_when_widgets_are_off_and_module_is_disabled(
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_mnb_003_collapse_works_with_module_off() {
     let (a, r) = start(&fake(), &dirs("collapse")).await;
+    set(&a, "monitor.widgets.cpu.enabled", "true").await;
     until("위젯", || !ids(&r).is_empty()).await;
     run(&a, "menubar.widgets.toggle", json!({})).await.unwrap();
     until("접힘", || ids(&r).is_empty()).await;

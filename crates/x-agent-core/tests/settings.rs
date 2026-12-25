@@ -4,6 +4,7 @@ mod support;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use serde_json::json;
 use support::*;
@@ -354,8 +355,8 @@ async fn fr_set_045_conflicts_with_running_apps() {
             pid: 77,
             name: "Raycast".into(),
             app_id: Some("com.raycast.macos".into()),
-            cpu_time_ns: 0,
-            resident_bytes: 0,
+            cpu_time_ns: Some(0),
+            resident_bytes: Some(0),
             started_us: 0,
             owner: Default::default(),
             essential: false,

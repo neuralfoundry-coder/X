@@ -41,6 +41,11 @@ impl ScreenCapture for MacCapture {
         sck::pointer()
     }
 
+    fn move_pointer(&self, to: Point) -> PalResult<()> {
+        crate::power::move_pointer(ffi::CGPoint { x: f64::from(to.x), y: f64::from(to.y) });
+        Ok(())
+    }
+
     fn still(&self, target: &CaptureTarget, options: &CaptureOptions) -> PalResult<PixelImage> {
         sck::still(&self.picks, target, options)
     }

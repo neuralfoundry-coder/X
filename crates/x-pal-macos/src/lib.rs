@@ -37,6 +37,8 @@ mod launcher;
 #[cfg(target_os = "macos")]
 mod menubar;
 #[cfg(target_os = "macos")]
+mod menubar_divider;
+#[cfg(target_os = "macos")]
 mod notifications;
 #[cfg(target_os = "macos")]
 mod permissions;

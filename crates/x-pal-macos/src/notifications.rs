@@ -3,8 +3,9 @@
 //! `UNUserNotificationCenter`는 앱 번들 밖(테스트, `cargo run`)에서 부르면 예외를 던진다. 그래서 번들로 실행 중일
 //! 때만 만진다. 권한은 첫 알림을 보낼 때 묻는다.
 
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::{Arc, mpsc};
+use std::time::Duration;
 
 use block2::{Block, RcBlock};
 use objc2::rc::{Retained, autoreleasepool};
@@ -12,7 +13,9 @@ use objc2::runtime::{AnyObject, Bool};
 use objc2::{AnyThread, class, define_class, msg_send};
 use objc2_foundation::{NSBundle, NSDictionary, NSObject, NSString};
 use parking_lot::Mutex;
-use x_pal::{Capability, Listener, Notification, NotificationClick, Notifications, PalResult, Permission, Remedy};
+use x_pal::{
+    Capability, Listener, Notification, NotificationClick, Notifications, PalError, PalResult, Permission, Remedy,
+};
 
 #[link(name = "UserNotifications", kind = "framework")]
 unsafe extern "C" {}
@@ -22,7 +25,6 @@ type Listeners = Arc<Mutex<Vec<Listener<NotificationClick>>>>;
 /// 누른 알림을 받을 곳. 대리자 객체가 상태를 갖지 않도록 정적 변수로 둔다.
 static CLICKS: Mutex<Option<Listeners>> = Mutex::new(None);
 
-const ASKING: u8 = 1;
 const GRANTED: u8 = 2;
 const DENIED: u8 = 3;
 
@@ -81,6 +83,20 @@ fn center() -> Retained<AnyObject> {
     unsafe { msg_send![class!(UNUserNotificationCenter), currentNotificationCenter] }
 }
 
+/// 권한이 이미 정해졌으면 곧 답이 온다. 사용자에게 묻는 창이 떠 있으면 이만큼만 기다린다.
+const ANSWER_WAIT: Duration = Duration::from_secs(2);
+
+/// 답이 없으면(물음 창이 떠 있음) 보냈다고 하지 않는다. 나중에 허용하면 블록이 그때 보낸다.
+fn posted(answer: Result<bool, mpsc::RecvTimeoutError>) -> PalResult<()> {
+    match answer {
+        Ok(true) => Ok(()),
+        _ => Err(PalError::Blocked {
+            reason: "pal.notifications.denied".into(),
+            remedy: Remedy::GrantPermission(Permission::Notifications),
+        }),
+    }
+}
+
 #[derive(Default)]
 pub struct MacNotifications {
     auth: Arc<AtomicU8>,
@@ -124,20 +140,20 @@ impl Notifications for MacNotifications {
         Capability::available()
     }
 
+    /// 권한 답을 잠깐 기다린다. 보내지 못했으면 오류라서 부른 쪽이 다른 방법(HUD)으로 알린다.
     fn post(&self, n: &Notification) -> PalResult<()> {
-        Notifications::capabilities(self).require()?;
-        if self.auth.load(Ordering::Acquire) == GRANTED {
-            send(n);
-            return Ok(());
+        if !bundled() {
+            return Notifications::capabilities(self).require();
         }
-        // 처음이면 권한을 묻고, 허용되면 그때 보낸다. 이미 정해졌으면 OS가 묻지 않고 곧바로 답한다.
-        self.auth.store(ASKING, Ordering::Release);
+        // 매번 묻는다: 이미 정해졌으면 OS가 창 없이 곧바로 답하고, 그 사이 시스템 설정에서 바꾼 것도 안다.
+        let (tx, rx) = mpsc::channel();
         let (auth, n) = (self.auth.clone(), n.clone());
         let block = RcBlock::new(move |ok: Bool, _err: *mut AnyObject| {
             auth.store(if ok.as_bool() { GRANTED } else { DENIED }, Ordering::Release);
             if ok.as_bool() {
                 send(&n);
             }
+            let _ = tx.send(ok.as_bool());
         });
         // SAFETY: 공개 API. 센터가 블록을 복사해 보관한다.
         unsafe {
@@ -147,7 +163,7 @@ impl Notifications for MacNotifications {
                 completionHandler: &*block
             ];
         }
-        Ok(())
+        posted(rx.recv_timeout(ANSWER_WAIT))
     }
 
     fn remove(&self, id: &str) -> PalResult<()> {
@@ -184,6 +200,14 @@ impl Notifications for MacNotifications {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 거절됐거나 아직 답이 없으면 보냈다고 하지 않는다. 그래야 첫 알림이 HUD로라도 나온다.
+    #[test]
+    fn fr_mon_060_unanswered_or_denied_is_an_error() {
+        assert!(posted(Ok(true)).is_ok());
+        assert!(posted(Ok(false)).is_err());
+        assert!(posted(Err(mpsc::RecvTimeoutError::Timeout)).is_err());
+    }
 
     /// 번들 밖에서는 센터를 만지지 않고(만지면 예외) 이유를 돌려준다. 권한을 묻지 않는다.
     #[test]

@@ -114,11 +114,12 @@ pub struct Widget {
     pub critical: f64,
 }
 
+/// 기본으로는 모두 꺼 둔다: 메뉴바에는 X 아이콘 하나만 있고 위젯은 사용자가 켠 것만 나온다 (FR-MNB-001, 002).
 fn widget_default(m: Metric) -> Widget {
     match m {
-        Metric::Cpu => Widget { enabled: true, style: WidgetStyle::Sparkline, warn: 70.0, critical: 90.0 },
-        Metric::Memory => Widget { enabled: true, style: WidgetStyle::Bar, warn: 80.0, critical: 90.0 },
-        Metric::Network => Widget { enabled: true, style: WidgetStyle::Text, warn: 0.0, critical: 0.0 },
+        Metric::Cpu => Widget { enabled: false, style: WidgetStyle::Sparkline, warn: 70.0, critical: 90.0 },
+        Metric::Memory => Widget { enabled: false, style: WidgetStyle::Bar, warn: 80.0, critical: 90.0 },
+        Metric::Network => Widget { enabled: false, style: WidgetStyle::Text, warn: 0.0, critical: 0.0 },
         Metric::Disk => Widget { enabled: false, style: WidgetStyle::Text, warn: 85.0, critical: 95.0 },
         Metric::Gpu => Widget { enabled: false, style: WidgetStyle::Bar, warn: 0.0, critical: 0.0 },
         Metric::Temperature => Widget { enabled: false, style: WidgetStyle::Text, warn: 85.0, critical: 95.0 },
@@ -518,7 +519,7 @@ mod tests {
         assert_eq!(c.widget(Metric::Cpu).style, WidgetStyle::Sparkline);
         assert_eq!(c.widget(Metric::Memory).style, WidgetStyle::Bar);
         assert_eq!(c.widget(Metric::Network).style, WidgetStyle::Text);
-        assert_eq!(c.enabled_widgets(), vec![Metric::Cpu, Metric::Memory, Metric::Network]);
+        assert!(c.enabled_widgets().is_empty(), "기본은 X 아이콘 하나다 (FR-MNB-001)");
         assert_eq!(c.layout, Layout::Combined);
     }
 

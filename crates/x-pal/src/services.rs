@@ -324,9 +324,9 @@ pub struct ProcessSample {
     pub name: String,
     /// 앱으로 묶을 때 쓰는 식별자.
     pub app_id: Option<String>,
-    /// 누적 CPU 시간 (나노초).
-    pub cpu_time_ns: u64,
-    pub resident_bytes: u64,
+    /// 누적 CPU 시간 (나노초). OS가 알려 주지 않으면(다른 사용자의 프로세스) 없다.
+    pub cpu_time_ns: Option<u64>,
+    pub resident_bytes: Option<u64>,
     /// 시작 시각 (유닉스 µs). PID 재사용을 가려낸다 (FR-MON-072).
     #[serde(default)]
     pub started_us: u64,

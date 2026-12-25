@@ -228,12 +228,13 @@ pub struct ProcInfo {
     pub app_id: Option<String>,
     /// 한 코어 기준 % (여러 코어를 쓰면 100을 넘을 수 있다).
     pub cpu_percent: Option<f64>,
-    pub resident_bytes: u64,
+    /// OS가 알려 주지 않으면 없다. 묶음에서는 아는 것만 더한다.
+    pub resident_bytes: Option<u64>,
     /// 앱 단위로 묶었을 때 포함한 PID.
     pub pids: Vec<i32>,
     pub started_us: u64,
     /// 시작한 뒤 쓴 CPU 시간. OS가 보고하는 값이다.
-    pub cpu_time_ns: u64,
+    pub cpu_time_ns: Option<u64>,
     /// 끝낼 수 있는가: 내 프로세스이고 OS 필수가 아니며 X 자신이 아니다 (FR-MON-073).
     pub killable: bool,
 }
@@ -262,8 +263,8 @@ impl ProcTracker {
         let out = list
             .iter()
             .map(|p| {
-                let cpu = match (wall_ns, self.prev.get(&p.pid)) {
-                    (Some(w), Some(prev)) if p.cpu_time_ns >= *prev => Some((p.cpu_time_ns - prev) as f64 / w * 100.0),
+                let cpu = match (wall_ns, p.cpu_time_ns, self.prev.get(&p.pid)) {
+                    (Some(w), Some(now), Some(prev)) if now >= *prev => Some((now - prev) as f64 / w * 100.0),
                     _ => None,
                 };
                 ProcInfo {
@@ -279,7 +280,7 @@ impl ProcTracker {
                 }
             })
             .collect();
-        self.prev = list.iter().map(|p| (p.pid, p.cpu_time_ns)).collect();
+        self.prev = list.iter().filter_map(|p| Some((p.pid, p.cpu_time_ns?))).collect();
         self.prev_at = Some(now);
         out
     }
@@ -301,6 +302,10 @@ pub enum ProcSort {
 pub fn top_processes(list: &[ProcInfo], sort: ProcSort, n: usize, group_by_app: bool) -> Vec<ProcInfo> {
     let mut rows: Vec<ProcInfo> = if group_by_app {
         let mut by: Vec<ProcInfo> = Vec::new();
+        let sum = |a: Option<u64>, b: Option<u64>| match (a, b) {
+            (Some(a), Some(b)) => Some(a + b),
+            _ => a.or(b),
+        };
         for p in list {
             let key = p.app_id.clone();
             match key.as_ref().and_then(|k| by.iter_mut().find(|x| x.app_id.as_ref() == Some(k))) {
@@ -309,9 +314,9 @@ pub fn top_processes(list: &[ProcInfo], sort: ProcSort, n: usize, group_by_app: 
                         (Some(a), Some(b)) => Some(a + b),
                         (a, b) => a.or(b),
                     };
-                    g.resident_bytes += p.resident_bytes;
+                    g.resident_bytes = sum(g.resident_bytes, p.resident_bytes);
                     g.pids.push(p.pid);
-                    g.cpu_time_ns += p.cpu_time_ns;
+                    g.cpu_time_ns = sum(g.cpu_time_ns, p.cpu_time_ns);
                     // 먼저 뜬 프로세스(보통 앱 본체)가 묶음을 대표한다. 종료 요청도 그것에 보낸다.
                     if p.pid < g.pid {
                         g.pid = p.pid;
@@ -705,6 +710,28 @@ mod tests {
     }
 
     #[test]
+    fn fr_mon_018_unreadable_process_values_stay_unknown() {
+        let t0 = Instant::now();
+        let mut tr = ProcTracker::default();
+        let p = |pid, v: Option<u64>| ProcessSample {
+            pid,
+            app_id: Some("a".into()),
+            cpu_time_ns: v,
+            resident_bytes: v,
+            ..Default::default()
+        };
+        tr.update(&[p(1, None), p(2, Some(5))], t0);
+        let r = tr.update(&[p(1, None), p(2, Some(5))], t0 + Duration::from_secs(1));
+        assert_eq!((r[0].cpu_percent, r[0].resident_bytes, r[0].cpu_time_ns), (None, None, None), "0%가 아니다");
+        assert_eq!(r[1].cpu_percent, Some(0.0));
+        // 묶음은 아는 값만 더한다. 모르는 것은 맨 뒤로 간다.
+        assert_eq!(top_processes(&r, ProcSort::Memory, 5, true)[0].resident_bytes, Some(5));
+        for s in [ProcSort::Cpu, ProcSort::Memory] {
+            assert_eq!(top_processes(&r, s, 5, false).last().unwrap().pid, 1);
+        }
+    }
+
+    #[test]
     fn process_cpu_and_grouping() {
         let t0 = Instant::now();
         let mut tr = ProcTracker::default();
@@ -712,8 +739,8 @@ mod tests {
             pid,
             name: format!("p{pid}"),
             app_id: Some(app.into()),
-            cpu_time_ns: ns,
-            resident_bytes: 10,
+            cpu_time_ns: Some(ns),
+            resident_bytes: Some(10),
             ..Default::default()
         };
         let first = tr.update(&[p(1, "a", 0), p(2, "a", 0), p(3, "b", 0)], t0);
