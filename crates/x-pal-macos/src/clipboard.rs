@@ -51,6 +51,13 @@ fn read_color(pb: &NSPasteboard) -> Option<String> {
     Some(format!("#{:02X}{:02X}{:02X}", b(c.redComponent()), b(c.greenComponent()), b(c.blueComponent())))
 }
 
+/// `#RRGGBB`를 색으로.
+fn parse_color(hex: &str) -> Option<Retained<NSColor>> {
+    let v = hex.strip_prefix('#').filter(|h| h.len() == 6).and_then(|h| u32::from_str_radix(h, 16).ok())?;
+    let c = |shift: u32| f64::from((v >> shift) & 0xFF) / 255.0;
+    Some(NSColor::colorWithSRGBRed_green_blue_alpha(c(16), c(8), c(0), 1.0))
+}
+
 /// 형식 목록만으로 만드는 표식. `org.nspasteboard.source`는 앱 식별자이고 내용이 아니다.
 fn formats_of(pb: &NSPasteboard, types: &[String]) -> ClipFormats {
     let has = |t: &str| types.iter().any(|x| x == t);
@@ -182,43 +189,44 @@ impl Clipboard for MacClipboard {
     }
 
     fn write(&self, content: &ClipContent) -> PalResult<()> {
-        autoreleasepool(|_| {
-            let pb = NSPasteboard::generalPasteboard();
-            pb.clearContents();
-            if !content.files.is_empty() {
-                let objs: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> = content
-                    .files
-                    .iter()
-                    .map(|f| ProtocolObject::from_retained(NSURL::fileURLWithPath(&ns(f))))
-                    .collect();
-                let arr = NSArray::from_retained_slice(&objs);
-                if !pb.writeObjects(&arr) {
-                    return Err(PalError::Os("writeObjects".into()));
-                }
-            }
-            if let Some(t) = &content.text {
-                pb.setString_forType(&ns(t), &ns(T_STRING));
-            }
-            if let Some(rtf) = &content.rtf {
-                pb.setData_forType(Some(&NSData::with_bytes(rtf)), &ns(T_RTF));
-            }
-            if let Some(html) = &content.html {
-                pb.setString_forType(&ns(html), &ns(T_HTML));
-            }
-            // 다른 클립보드 관리자도 임시 내용을 기록하지 않게 한다.
-            if content.transient {
-                pb.setData_forType(Some(&NSData::new()), &ns(T_TRANSIENT));
-            }
-            if let Some(png) = &content.image_png {
-                pb.setData_forType(Some(&NSData::with_bytes(png)), &ns(T_PNG));
-            }
-            if content.concealed {
-                pb.setData_forType(Some(&NSData::new()), &ns(T_CONCEALED));
-            }
-            pb.setData_forType(Some(&NSData::new()), &ns(T_SELF));
-            Ok(())
-        })
+        autoreleasepool(|_| write_to(&NSPasteboard::generalPasteboard(), content))
     }
+}
+
+fn write_to(pb: &NSPasteboard, content: &ClipContent) -> PalResult<()> {
+    // 읽지 못하는 색이면 지우기 전에 멈춘다.
+    let color = content.color.as_deref().map(|c| parse_color(c).ok_or(PalError::NotFound)).transpose()?;
+    pb.clearContents();
+    let mut objs: Vec<Retained<ProtocolObject<dyn NSPasteboardWriting>>> =
+        content.files.iter().map(|f| ProtocolObject::from_retained(NSURL::fileURLWithPath(&ns(f)))).collect();
+    if let Some(c) = color {
+        objs.push(ProtocolObject::from_retained(c));
+    }
+    if !objs.is_empty() && !pb.writeObjects(&NSArray::from_retained_slice(&objs)) {
+        return Err(PalError::Os("writeObjects".into()));
+    }
+    // 색을 모르는 앱에는 글로 붙는다.
+    if let Some(t) = content.text.as_ref().or(content.color.as_ref()) {
+        pb.setString_forType(&ns(t), &ns(T_STRING));
+    }
+    if let Some(rtf) = &content.rtf {
+        pb.setData_forType(Some(&NSData::with_bytes(rtf)), &ns(T_RTF));
+    }
+    if let Some(html) = &content.html {
+        pb.setString_forType(&ns(html), &ns(T_HTML));
+    }
+    // 다른 클립보드 관리자도 임시 내용을 기록하지 않게 한다.
+    if content.transient {
+        pb.setData_forType(Some(&NSData::new()), &ns(T_TRANSIENT));
+    }
+    if let Some(png) = &content.image_png {
+        pb.setData_forType(Some(&NSData::with_bytes(png)), &ns(T_PNG));
+    }
+    if content.concealed {
+        pb.setData_forType(Some(&NSData::new()), &ns(T_CONCEALED));
+    }
+    pb.setData_forType(Some(&NSData::new()), &ns(T_SELF));
+    Ok(())
 }
 
 // ───────────────────────────── 붙여넣기 ─────────────────────────────
@@ -367,6 +375,23 @@ impl Secrets for MacSecrets {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 사용자의 클립보드가 아니라 이름 없는 보드에 쓴다.
+    #[test]
+    fn fr_lau_072_color_only_entry_is_written() {
+        autoreleasepool(|_| {
+            let pb = NSPasteboard::pasteboardWithUniqueName();
+            let c = ClipContent { color: Some("#1E90FF".into()), ..Default::default() };
+            write_to(&pb, &c).unwrap();
+            assert_eq!(read_color(&pb).as_deref(), Some("#1E90FF"));
+            assert_eq!(pb.stringForType(&ns(T_STRING)).map(|s| s.to_string()).as_deref(), Some("#1E90FF"));
+            // 쓸 수 없는 색이면 있던 내용을 지우지 않는다.
+            let bad = ClipContent { color: Some("파랑".into()), ..Default::default() };
+            assert!(write_to(&pb, &bad).is_err());
+            assert_eq!(read_color(&pb).as_deref(), Some("#1E90FF"));
+            pb.clearContents();
+        });
+    }
 
     #[test]
     fn clipboard_change_count_reads() {

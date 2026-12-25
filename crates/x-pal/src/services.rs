@@ -510,6 +510,8 @@ fn text_head(buf: &[u8]) -> Option<String> {
 pub trait FileSearch: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
+    /// 진행 중인 질의를 멈춘다 (FR-LAU-021). 답은 버려도 되는 것이다.
+    fn cancel(&self) {}
     fn open(&self, path: &str) -> PalResult<()>;
     fn reveal(&self, path: &str) -> PalResult<()>;
     /// 파일 정보와 텍스트 앞부분 (최대 `head_bytes`).

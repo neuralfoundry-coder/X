@@ -76,7 +76,7 @@ pub fn platform() -> x_pal::Platform {
         pointer: Arc::new(pointer::MacPointer),
         devices: Arc::new(pointer::MacDevices::new()),
         apps: Arc::new(apps::MacApps::new()),
-        files: Arc::new(apps::MacFiles),
+        files: Arc::new(apps::MacFiles::default()),
         clipboard: Arc::new(clipboard::MacClipboard),
         text: Arc::new(clipboard::MacText),
         system_actions: Arc::new(clipboard::MacSystemActions),

@@ -129,7 +129,7 @@ impl std::fmt::Debug for Agent {
 pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
     vec![
         Arc::new(x_mod_launcher::LauncherModule),
-        Arc::new(x_mod_window::WindowModule),
+        Arc::new(x_mod_window::WindowModule::default()),
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
