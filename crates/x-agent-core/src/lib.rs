@@ -131,6 +131,7 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("monitor.runner.max_fps", (4.0, 20.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))

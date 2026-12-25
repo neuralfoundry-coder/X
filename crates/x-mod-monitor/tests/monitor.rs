@@ -36,7 +36,8 @@ fn wakeups(h: &Harness) -> u64 {
 #[test]
 fn manifest_strings_and_load_policy() {
     let m = MonitorModule.manifest();
-    assert_eq!(m.commands.len(), 17);
+    assert_eq!(m.commands.iter().filter(|c| !c.hidden).count(), 17);
+    assert!(m.commands.iter().all(|c| !c.planned));
     let c = Catalog::builtin();
     for lang in Lang::ALL {
         assert!(c.has(lang, &m.title.key));
@@ -314,22 +315,17 @@ async fn processes_show_and_quit() {
     assert!(matches!(err, CommandError::Failed { .. }));
 }
 
-/// 온도·팬·GPU는 능력 값의 이유로, 기록·알림 등은 이번 판에 없음으로 답한다.
+/// §7.3: 읽을 수 없는 지표는 능력 값의 이유로 답한다.
 #[tokio::test(start_paused = true)]
-async fn unsupported_and_later_commands() {
+async fn unsupported_metrics_explain_why() {
     let h = Harness::new();
     let m = start(&h, NO_WIDGETS).await;
-    let err = m
-        .handle(
-            Invocation::new("monitor.widget.toggle", Origin::Palette)
-                .with_arg("metric", ArgValue::Str("temperature".into())),
-        )
-        .await
-        .unwrap_err();
-    assert!(matches!(err, CommandError::Unavailable { capability: x_pal::Capability::Unsupported { .. }, .. }));
-    for id in ["monitor.history.show", "monitor.alert.pause", "monitor.runner.toggle", "monitor.receipt.show"] {
-        let err = m.handle(Invocation::new(id, Origin::Palette)).await.unwrap_err();
-        assert_eq!(err.message().key, "monitor.not_in_this_version", "{id}");
+    for id in ["monitor.widget.toggle", "monitor.detail.show"] {
+        let err = m
+            .handle(Invocation::new(id, Origin::Palette).with_arg("metric", ArgValue::Str("temperature".into())))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CommandError::Unavailable { capability: x_pal::Capability::Unsupported { .. }, .. }));
     }
 }
 

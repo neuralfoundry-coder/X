@@ -162,5 +162,57 @@ style = "text"
 warn = 0
 critical = 0
 
+[monitor.widgets.gpu]
+enabled = false
+style = "bar"
+warn = 0
+critical = 0
+
+[monitor.widgets.disk]
+enabled = false
+style = "text"
+warn = 85
+critical = 95
+
+[monitor.widgets.battery]
+enabled = false
+style = "text"
+warn = 0
+critical = 0
+
+[monitor.widgets.temperature]
+enabled = false
+style = "text"
+warn = 85
+critical = 95
+
+[monitor.widgets.fan]
+enabled = false
+style = "text"
+warn = 0
+critical = 0
+
+[monitor.widgets.power]
+enabled = false
+style = "text"
+warn = 0
+critical = 0
+
+[monitor.tiles]
+order = ["cpu", "memory", "disk", "network", "gpu", "battery", "temperature", "fan", "power"]
+hidden = []
+show_unavailable = true       # 값을 얻을 수 없는 지표의 이유를 보인다
+
+[monitor.history]
+enabled = true
+retention = "30d"             # "1h"–"30d". Free는 1시간
+always_record = []            # 예: ["cpu", "temperature"]. Pro
+
+[monitor.runner]
+enabled = false
+character = "default"         # "default" | "tumble" | "hopper" | "orbit"
+source = "cpu"                # "cpu" | "memory" | "gpu"
+max_fps = 20                  # 4–20
+
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]

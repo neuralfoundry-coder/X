@@ -1,2 +1,25 @@
 [pal.macos]
 paste_accessibility = "Accessibility permission is required to paste"
+
+[pal.sensors]
+no_hardware = "This device does not have that hardware"
+unverified_os = "Not yet verified on this OS version"
+
+[pal.processes]
+not_permitted = "You do not have permission to end this process"
+
+[pal.power]
+nudge_accessibility = "Moving the pointer requires Accessibility permission"
+
+[pal.notifications]
+not_bundled = "System notifications work only when running as an app"
+denied = "Notifications for X are turned off in System Settings"
+
+[pal.charge]
+no_battery = "This device has no battery"
+intel = "The charge limit cannot be changed on Intel Macs"
+os_too_old = "The charge limit requires a newer macOS"
+shortcuts_missing = "The shortcuts that set the charge limit are missing"
+shortcuts_howto = "In the Shortcuts app, create shortcuts named X Charge 80, 85, 90, 95, and 100 with the Set Charge Limit action"
+value_not_supported = "This device does not support that limit"
+lid_helper = "Staying awake with the lid closed requires a privileged helper"

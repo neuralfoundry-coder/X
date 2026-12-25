@@ -39,6 +39,7 @@ impl CommandCatalog for NoCatalog {
 #[derive(Default)]
 pub struct RecordingSink {
     pub huds: Mutex<Vec<HudVm>>,
+    pub views: Mutex<Vec<(String, serde_json::Value)>>,
 }
 impl ShellSink for RecordingSink {
     fn palette(&self, _: PaletteVm) {}
@@ -50,6 +51,9 @@ impl ShellSink for RecordingSink {
     fn settings(&self, _: SettingsVm) {}
     fn safe_mode(&self, _: SafeModeVm) {}
     fn request(&self, _: ShellRequest) {}
+    fn view(&self, kind: &str, vm: serde_json::Value) {
+        self.views.lock().push((kind.into(), vm));
+    }
 }
 
 pub struct Harness {
@@ -94,6 +98,23 @@ impl Harness {
         };
         let _ = NullSink;
         Self { fake, store, sink, env, accounting }
+    }
+
+    /// 지표 기록까지 되는 진짜 저장소를 쓴다.
+    pub fn with_db(self) -> (Self, Arc<x_store::StateDb>) {
+        let db = Arc::new(x_store::StateDb::open_in_memory().unwrap());
+        let mut h = self;
+        h.env.state = db.clone();
+        (h, db)
+    }
+
+    /// 마지막으로 보낸 화면.
+    pub fn view(&self, kind: &str) -> Option<serde_json::Value> {
+        self.sink.views.lock().iter().rev().find(|(k, _)| k == kind).map(|(_, v)| v.clone())
+    }
+
+    pub fn pro(&self) {
+        self.env.bus.set(x_core::module::SIGNAL_PRO, serde_json::json!(true));
     }
 
     pub fn ctx(&self, id: &'static str, config: &str) -> ModuleContext {
