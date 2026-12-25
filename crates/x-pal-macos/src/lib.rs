@@ -15,6 +15,8 @@ mod displays;
 #[cfg(target_os = "macos")]
 mod ffi;
 #[cfg(target_os = "macos")]
+mod file_ops;
+#[cfg(target_os = "macos")]
 mod input;
 #[cfg(target_os = "macos")]
 mod keymap;
@@ -69,7 +71,7 @@ pub fn platform() -> x_pal::Platform {
         network: Arc::new(x_pal::unsupported::Unsupported),
         peripherals: Arc::new(x_pal::unsupported::Unsupported),
         selection: Arc::new(x_pal::unsupported::Unsupported),
-        file_ops: Arc::new(x_pal::unsupported::Unsupported),
+        file_ops: Arc::new(file_ops::MacFileOps),
     }
 }
 

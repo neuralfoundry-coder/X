@@ -5,6 +5,10 @@
 //! 사용 빈도(frecency) 같은 학습 데이터는 모듈이 `module_state`에 둔다.
 #![forbid(unsafe_code)]
 
+mod archive;
+
+pub use archive::ArchiveMemoryRow;
+
 use std::path::{Path, PathBuf};
 
 use parking_lot::Mutex;
