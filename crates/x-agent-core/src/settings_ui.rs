@@ -236,6 +236,7 @@ impl SettingsUi {
                     }
                 } else if crate::cloud::set_value(a, &key, &toml_value).await
                     || crate::keymap_page::set_value(a, &key, &toml_value).await
+                    || crate::app_control::set_value(a, &key)
                     || crate::compat::set_value(a, &key, &toml_value).await
                 {
                     // 그 화면이 처리했다.
@@ -578,6 +579,8 @@ impl SettingsUi {
             sections,
             availability,
             errors: errors_of(a, id),
+            error_args: error_args(a, id),
+            error_open: a.localizer.text("settings.error.open"),
             summary,
             ..Default::default()
         }
@@ -612,6 +615,7 @@ impl SettingsUi {
         let needed = crate::perms::needed(a);
         let rows = needed.iter().map(|(p, m)| crate::perms::card(a, *p, m)).collect();
         let mut sections = vec![SettingSectionVm { title: String::new(), rows }];
+        sections.extend(crate::app_control::sections(a));
         let others = [
             Permission::Accessibility,
             Permission::InputMonitoring,
@@ -643,6 +647,8 @@ impl SettingsUi {
             title: a.localizer.text(&format!("module.{id}.title")),
             sections,
             errors: errors_of(a, id),
+            error_args: error_args(a, id),
+            error_open: a.localizer.text("settings.error.open"),
             ..Default::default()
         }
     }
@@ -886,6 +892,13 @@ pub(crate) fn provider_hits(a: &Arc<Agent>, _query: &str) -> Vec<ProviderHit> {
             }
         })
         .collect()
+}
+
+/// [`errors_of`]의 각 줄을 여는 인자.
+fn error_args(a: &Agent, page: &str) -> Vec<String> {
+    let list = a.config.issues().into_iter().enumerate();
+    let here = list.filter(|(_, i)| i.key.as_deref().is_none_or(|k| page_of(k) == page));
+    here.map(|(n, _)| serde_json::json!({ "issue": n }).to_string()).collect()
 }
 
 /// 이 화면에 해당하는 설정 파일 오류. 파일 전체의 문법 오류는 어디서나 보인다 (FR-SET-066).

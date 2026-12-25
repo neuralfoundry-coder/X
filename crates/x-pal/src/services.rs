@@ -512,6 +512,10 @@ pub trait FileSearch: Send + Sync {
     fn query(&self, text: &str, roots: &[String], limit: usize) -> PalResult<Vec<FileHit>>;
     fn open(&self, path: &str) -> PalResult<()>;
     fn reveal(&self, path: &str) -> PalResult<()>;
+    /// 기본 편집기에서 그 줄을 연다 (FR-SET-066). 방법을 모르는 편집기면 아무것도 열지 않고 `Unsupported`.
+    fn edit_at(&self, _path: &str, _line: u32) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// 파일 정보와 텍스트 앞부분 (최대 `head_bytes`).
     fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {
         read_file_info(path, head_bytes)

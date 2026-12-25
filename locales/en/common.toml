@@ -25,6 +25,7 @@ type = "The argument has the wrong format"
 range = "The argument is out of range"
 
 [pal.windows]
+app_not_allowed = "X isn’t allowed to control this app. Allow it in Permissions"
 wayland_unsupported = "Windows of other apps can't be moved on this compositor"
 not_movable = "This window can't be moved"
 accessibility = "Moving windows needs Accessibility permission"

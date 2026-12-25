@@ -113,7 +113,7 @@ extension AppDelegate: ViewRouter {
         switch r.request {
         case "open_url": if let u = r.url, let url = URL(string: u) { NSWorkspace.shared.open(url) }
         case "edit_file":
-            // 줄로 바로 가는 공통 방법이 없어 파일만 연다.
+            // 줄로 가는 방법을 아는 편집기는 코어가 먼저 연다. 여기는 파일만 연다.
             guard let p = r.path else { return }
             let file = URL(fileURLWithPath: p)
             let editor = NSWorkspace.shared.urlForApplication(toOpen: file)

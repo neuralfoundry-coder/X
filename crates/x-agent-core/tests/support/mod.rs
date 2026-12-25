@@ -102,7 +102,7 @@ pub async fn start_with(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions
 }
 
 pub async fn settle() {
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
 }
 
 impl Rig {

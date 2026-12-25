@@ -150,7 +150,15 @@ struct SettingsView: View {
                             }.toggleStyle(.switch)
                         }
                     }
-                    ForEach(vm.page.errors, id: \.self) { e in Text(e).foregroundStyle(.red) }
+                    ForEach(Array(vm.page.errors.enumerated()), id: \.offset) { i, e in
+                        HStack {
+                            Text(e).foregroundStyle(.red)
+                            if let args = vm.page.errorArgs, i < args.count {
+                                Spacer()
+                                Button(vm.page.errorOpen ?? "") { bridge.invoke("settings.config.edit", argsJson: args[i], origin: "settings") }
+                            }
+                        }
+                    }
                     ForEach(vm.page.availability, id: \.self) { a in
                         Section {
                             HStack {

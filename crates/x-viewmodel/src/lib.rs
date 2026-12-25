@@ -457,6 +457,12 @@ pub struct SettingsPageVm {
     pub sections: Vec<SettingSectionVm>,
     pub availability: Vec<AvailabilityVm>,
     pub errors: Vec<String>,
+    /// `errors`와 같은 순서. `settings.config.edit`에 넘기면 그 줄을 연다 (FR-SET-066).
+    #[serde(default)]
+    pub error_args: Vec<String>,
+    /// `error_args` 버튼의 이름.
+    #[serde(default)]
+    pub error_open: String,
     /// 모듈 전체의 요약 상태: 사용 가능, 일부 사용 가능, 사용 불가 (FR-SET-055).
     #[serde(default)]
     pub summary: String,

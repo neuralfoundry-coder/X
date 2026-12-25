@@ -8,6 +8,7 @@
 //! 5. 단축키 표 → 훅, 즉시 로드 모듈, 설정 감시, 제어 API, 감시 스레드
 #![forbid(unsafe_code)]
 
+mod app_control;
 mod cloud;
 mod compat;
 mod conflicts;
@@ -937,6 +938,9 @@ impl Agent {
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
+                    CoreEvent::Signal { id, value } if id == x_mod_window::CONTROL_OBSERVED => {
+                        app_control::on_observed(&a, &value)
+                    }
                     CoreEvent::Signal { id, .. } if id == "window.ignore.apps" => a.apply_keymap(),
                     CoreEvent::CommandReleased { command } => a.views.on_released(&a, &command),
                     CoreEvent::Signal { id, value } if id.starts_with(SIGNAL_ABSENT) => {
@@ -1196,6 +1200,11 @@ impl Agent {
     #[doc(hidden)]
     pub fn signal(&self, id: &str) -> Option<serde_json::Value> {
         self.manager.env().bus.get(id)
+    }
+
+    #[doc(hidden)]
+    pub fn signal_set(&self, id: &str, v: serde_json::Value) {
+        self.manager.env().bus.set(id, v);
     }
 
     #[doc(hidden)]

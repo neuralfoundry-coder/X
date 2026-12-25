@@ -270,9 +270,19 @@ impl CoreHandler for SettingsHandler {
                     let l = e.layers.into_iter().rev().find(|l| l.file.is_some() && l.line.is_some())?;
                     Some((l.file?, l.line?))
                 });
+                // 오류 줄의 버튼이면 그 오류의 자리로 간다 (FR-SET-066).
+                let issue = inv.args.get("issue").and_then(|v| v.as_i64());
+                let issue = issue.and_then(|n| a.config.issues().into_iter().nth(n as usize));
+                let at = issue.and_then(|i| Some((i.file?, i.line.unwrap_or(1)))).or(at);
                 let (path, line) = at.map_or_else(|| (a.config.file_path(file), None), |(p, l)| (p, Some(l as u32)));
                 if !path.exists() {
                     let _ = x_config::atomic_write(&path, b"schema = 1\n");
+                }
+                if let Some(l) = line {
+                    let (p, f) = (a.manager.env().platform.clone(), path.display().to_string());
+                    if tokio::task::spawn_blocking(move || p.files.edit_at(&f, l)).await.is_ok_and(|r| r.is_ok()) {
+                        return Ok(Done::ok());
+                    }
                 }
                 a.shell.request(ShellRequest::EditFile { path: path.display().to_string(), line });
                 Ok(Done::ok())

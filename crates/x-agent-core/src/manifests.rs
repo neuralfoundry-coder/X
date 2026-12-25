@@ -119,7 +119,9 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.module.enable", "icon.settings").arg(module()).undoable(),
         CommandSpec::new("settings.module.disable", "icon.settings").arg(module()).undoable(),
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),
-        CommandSpec::new("settings.config.edit", "icon.settings").arg(ArgSpec::new("key", ArgKind::String)),
+        CommandSpec::new("settings.config.edit", "icon.settings")
+            .arg(ArgSpec::new("key", ArgKind::String))
+            .arg(ArgSpec::new("issue", ArgKind::Int { min: Some(0), max: Some(9999) })),
         CommandSpec::new("settings.config.reload", "icon.settings"),
         // 모듈이 화면에서 만든 값(구역 세트 등)을 설정 파일에 남길 때만 쓴다.
         CommandSpec::new("settings.config.set", "icon.settings")

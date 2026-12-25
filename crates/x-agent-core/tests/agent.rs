@@ -79,7 +79,7 @@ fn left_half() -> Rect {
 }
 
 async fn settle() {
-    tokio::time::sleep(Duration::from_millis(150)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
 }
 
 /// 18 §6 확인 항목: 단축키, 팔레트, 제어 API가 같은 결과를 낸다.

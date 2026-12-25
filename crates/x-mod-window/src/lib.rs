@@ -53,6 +53,15 @@ pub const VERIFY_TOL: i32 = 1;
 /// PAL 요청당 시한 (§8.1).
 pub const PAL_TIMEOUT: Duration = Duration::from_millis(500);
 
+/// 실제 호출로 본 앱별 제어 허용 `{app, ok}`.
+pub const CONTROL_OBSERVED: &str = "window.control.observed";
+
+/// 권한 전체가 아니라 이 앱만 허용되지 않은 실패.
+fn app_blocked(e: &CommandError) -> bool {
+    matches!(e, CommandError::Unavailable { capability: Capability::Blocked { reason, .. }, .. }
+        if reason.key == x_pal::app_control::NOT_ALLOWED)
+}
+
 /// 창 관리 모듈 팩토리.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct WindowModule;
@@ -63,7 +72,7 @@ impl ModuleFactory for WindowModule {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.window");
         m.commands = commands::all();
         m.permissions = vec![Permission::Accessibility];
-        m.signals = vec!["window.layout.active", "window.drag.active", "window.ignore.apps"];
+        m.signals = vec!["window.layout.active", "window.drag.active", "window.ignore.apps", CONTROL_OBSERVED];
         // 드래그·규칙·배치 기억은 창 이벤트를 계속 봐야 한다. 모두 꺼져 있으면 첫 호출 때 로드한다 (§8.1).
         m.load = LoadPolicy::EagerIf(|cfg| WindowConfig::from_toml(cfg).needs_watch());
         m
@@ -229,9 +238,14 @@ impl Inner {
         self.ctx.env.state.set(MODULE_ID, "ignore_removed", json!(st.ignore_removed));
     }
 
+    fn observed(&self, app: &str, ok: bool) {
+        self.ctx.env.bus.set(CONTROL_OBSERVED, json!({ "app": app, "ok": ok }));
+    }
+
     /// 대상 창을 찾고 배치할 수 있는지 판정한다 (FR-WIN-011, 012, 015).
     async fn target_window(&self, inv: &Invocation) -> Result<WindowInfo, CommandError> {
         let arg = inv.str_arg("window").map(str::to_string);
+        let front = arg.is_none();
         let found = self
             .pal(move |p| -> PalResult<Option<WindowInfo>> {
                 p.windows.capabilities().require()?;
@@ -239,7 +253,7 @@ impl Inner {
                     None => p.windows.focused(),
                     Some(a) => {
                         if let Some(app) = a.strip_prefix("app:") {
-                            if let Some(f) = p.windows.focused()?.filter(|w| w.app_id == app) {
+                            if let Some(f) = p.windows.focused().ok().flatten().filter(|w| w.app_id == app) {
                                 return Ok(Some(f));
                             }
                             Ok(p.windows.list()?.into_iter().find(|w| w.app_id == app))
@@ -256,8 +270,15 @@ impl Inner {
                     }
                 }
             })
-            .await?;
-        let win = found.ok_or_else(|| CommandError::failed("window.no_window"))?;
+            .await;
+        // 앞의 앱만 허용되지 않았으면 그 앱을 기록해 권한 화면에서 바로 허용할 수 있게 한다 (FR-WIN-084).
+        if front
+            && found.as_ref().is_err_and(app_blocked)
+            && let Ok(Some(app)) = self.pal(|p| p.windows.frontmost_app()).await
+        {
+            self.observed(&app, false);
+        }
+        let win = found?.ok_or_else(|| CommandError::failed("window.no_window"))?;
         if self.is_ignored(&win.app_id) {
             return Err(fail_with("window.ignored", &win.app_id));
         }
@@ -299,7 +320,14 @@ impl Inner {
             target
         };
         self.animate(win, req, quirk).await;
-        let mut got = self.set_and_read(win.id, req, quirk).await?;
+        let first = self.set_and_read(win.id, req, quirk).await;
+        // 앱마다 따로 허용하는 OS에서 이 앱을 제어할 수 있는지 알린다 (FR-SET-035).
+        match &first {
+            Ok(_) => self.observed(&win.app_id, true),
+            Err(e) if app_blocked(e) => self.observed(&win.app_id, false),
+            Err(_) => {}
+        }
+        let mut got = first?;
         if !got.approx_eq(&req, VERIFY_TOL) {
             got = self.set_and_read(win.id, req, quirk).await?;
         }

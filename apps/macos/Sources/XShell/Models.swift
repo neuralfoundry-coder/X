@@ -170,6 +170,8 @@ struct SettingsPageVm: Codable, Hashable {
     var sections: [SettingSectionVm]
     var availability: [AvailabilityVm]
     var errors: [String]
+    var errorArgs: [String]?
+    var errorOpen: String?
     var summary: String?
     var highlight: String?
     var link: String?

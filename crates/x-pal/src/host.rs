@@ -60,6 +60,15 @@ pub trait Host: Send + Sync {
     /// 코어의 결정. 부르기 전에는 내장 표를 따른다.
     fn allow_backend(&self, _id: &str, _on: bool) {}
 
+    /// 다른 앱 제어의 대상 앱별 상태 (FR-SET-034). 모르면 `Unsupported`.
+    fn app_control(&self, _apps: &[String]) -> PalResult<crate::app_control::AppControl> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 그 앱을 제어하도록 허용하는 OS의 흐름을 시작한다 (FR-SET-035).
+    fn request_app_control(&self, _app_id: &str) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+
     /// 로그인할 때 X를 시작하는가 (FR-SET-007).
     fn autostart(&self) -> PalResult<bool>;
     fn set_autostart(&self, on: bool) -> PalResult<()>;
