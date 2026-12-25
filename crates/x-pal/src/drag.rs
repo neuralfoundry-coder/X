@@ -49,7 +49,7 @@ impl DragTable {
 }
 
 /// 코어로 넘기는 드래그 알림.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DragMsg {
     /// 왼쪽 버튼을 누른 채 문턱 넘게 움직였다. 누름마다 한 번.
     Candidate { start: Point, at: Point },

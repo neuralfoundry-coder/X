@@ -1,0 +1,10 @@
+[Unit]
+Description=X input transform socket
+
+[Socket]
+ListenStream=%t/x-inputd.sock
+SocketMode=0600
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

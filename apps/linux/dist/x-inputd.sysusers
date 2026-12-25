@@ -1,0 +1,2 @@
+# /usr/lib/sysusers.d/x-inputd.conf — 아무도 넣지 않는 그룹이다.
+g x-inputd - -

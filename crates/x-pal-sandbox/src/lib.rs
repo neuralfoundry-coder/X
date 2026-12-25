@@ -7,6 +7,8 @@
 //!
 //! 이미 열린 핸들의 읽기·쓰기는 샌드박스가 다시 검사하지 않는다. 그래서 압축 파일은 경로 허용 없이 읽는다.
 //!
+//! Linux: Landlock과 seccomp ([`linux`] 모듈).
+//!
 //! 한계:
 //! - `sandbox_init`은 문서에서 폐기 예정으로 표시된 API다. 프로파일 언어도 공개 문서가 없다.
 //!   동작이 바뀌면 초기화가 실패하고, 워커는 일을 시작하지 않는다(열린 채로 돌지 않는다).
@@ -29,6 +31,9 @@ mod parse;
 pub mod win;
 
 use std::path::PathBuf;
+
+#[cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))]
+mod linux;
 
 /// 워커에 남길 파일 접근.
 #[derive(Clone, Debug, Default)]
@@ -113,12 +118,25 @@ pub fn enter(access: &Access) -> Result<Isolation, String> {
     Err(msg)
 }
 
+/// 격리하지 못하면 오류다. 커널이 Landlock을 모르면 워커는 일을 시작하지 않는다.
+#[cfg(target_os = "linux")]
+pub fn enter(access: &Access) -> Result<Isolation, String> {
+    limit_resources();
+    #[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+    return linux::enter(access);
+    #[cfg(not(any(target_arch = "x86_64", target_arch = "aarch64")))]
+    {
+        let _ = access;
+        Err("arch".into())
+    }
+}
+
 #[cfg(windows)]
 pub fn enter(access: &Access) -> Result<Isolation, String> {
     win::check(access.walks).map(Isolation::Isolated)
 }
 
-#[cfg(not(any(target_os = "macos", windows)))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
 pub fn enter(_access: &Access) -> Result<Isolation, String> {
     #[cfg(unix)]
     limit_resources();

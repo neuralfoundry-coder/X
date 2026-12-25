@@ -1,0 +1,13 @@
+# 설치: 실행 파일은 root:x-inputd, 모드 2755. NoNewPrivileges는 setgid를 막으므로 쓰지 않는다.
+[Unit]
+Description=X input transform (evdev/uinput)
+Requires=x-inputd.socket
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+ExecStart=/usr/lib/x/x-inputd
+Restart=on-failure
+RestartSec=200ms
+MemoryMax=64M
+TasksMax=8

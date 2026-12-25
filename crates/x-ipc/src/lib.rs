@@ -11,6 +11,7 @@ pub mod archive;
 mod channel;
 mod frame;
 mod handle;
+pub mod inputd;
 pub mod launch;
 pub mod media;
 

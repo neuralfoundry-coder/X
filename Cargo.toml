@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bins/*", "tools/xtask"]
-default-members = ["crates/*", "bins/*", "tools/xtask"]
+members = ["crates/*", "bins/*", "tools/xtask", "apps/linux"]
+default-members = ["crates/*", "bins/*", "tools/xtask", "apps/linux"]
 
 [workspace.package]
 version = "0.1.0"
