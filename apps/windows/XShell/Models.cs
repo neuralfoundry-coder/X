@@ -74,6 +74,10 @@ public sealed record PreviewVm
     public string Body { get; init; } = "";
     public byte[]? ImagePng { get; init; }
     public string[][] Meta { get; init; } = [];
+    /// 셸이 OS 섬네일로 그릴 파일 (FR-LAU-009).
+    public string? ThumbnailPath { get; init; }
+    /// `#RRGGBB[AA]`
+    public string? Swatch { get; init; }
 }
 
 public sealed record HintVm
@@ -98,6 +102,8 @@ public sealed record PaletteVm
     public RowVm[]? Actions { get; init; }
     public bool KeepOnBlur { get; init; }
     public bool OnPointerDisplay { get; init; }
+    /// 닫으면서 다른 창이 앞으로 온다. 이전 창으로 포커스를 돌리지 않는다.
+    public bool Handoff { get; init; }
 }
 
 public sealed record StatusItemVm
@@ -121,6 +127,7 @@ public sealed record StatusItemsVm
     public string MainIcon { get; init; } = "";
     public string MainBadge { get; init; } = "";
     public bool MainVisible { get; init; }
+    public Dictionary<string, string> Labels { get; init; } = [];
 }
 
 public sealed record TileVm
@@ -141,6 +148,15 @@ public sealed record PanelVm
     public bool Visible { get; init; }
     public TileVm[] Tiles { get; init; } = [];
     public string[] Recent { get; init; } = [];
+    public string Automation { get; init; } = "";
+    public string Query { get; init; } = "";
+    public string Placeholder { get; init; } = "";
+    public RowVm[] Results { get; init; } = [];
+    public string? Empty { get; init; }
+    public string[][] Available { get; init; } = [];
+    public bool AsWindow { get; init; }
+    public string? FocusTile { get; init; }
+    public Dictionary<string, string> Labels { get; init; } = [];
 }
 
 public sealed record SettingRowVm
@@ -154,6 +170,9 @@ public sealed record SettingRowVm
     public bool ShowKey { get; init; }
     public string? DisabledReason { get; init; }
     public bool Pro { get; init; }
+    public bool? Local { get; init; }
+    public string? Base { get; init; }
+    public string? Error { get; init; }
 }
 
 public sealed record SettingSectionVm
@@ -177,6 +196,7 @@ public sealed record AvailabilityVm
     public string Reason { get; init; } = "";
     public string? RemedyLabel { get; init; }
     public string? RemedyCommand { get; init; }
+    public string RemedyArgs { get; init; } = "";
 }
 
 public sealed record SettingsPageVm
@@ -188,6 +208,9 @@ public sealed record SettingsPageVm
     public SettingSectionVm[] Sections { get; init; } = [];
     public AvailabilityVm[] Availability { get; init; } = [];
     public string[] Errors { get; init; } = [];
+    public string Summary { get; init; } = "";
+    public string? Highlight { get; init; }
+    public string Link { get; init; } = "";
 }
 
 public sealed record SettingsVm
@@ -197,6 +220,7 @@ public sealed record SettingsVm
     public SettingsPageVm Page { get; init; } = new();
     public string Search { get; init; } = "";
     public RowVm[] SearchResults { get; init; } = [];
+    public Dictionary<string, string> Labels { get; init; } = [];
 }
 
 public sealed record SafeModeModuleVm
@@ -214,6 +238,10 @@ public sealed record SafeModeVm
     public string Reason { get; init; } = "";
     public string[] Reverted { get; init; } = [];
     public SafeModeModuleVm[] Modules { get; init; } = [];
+    public string RevertedLabel { get; init; } = "";
+    public string SuspectLabel { get; init; } = "";
+    public string? Note { get; init; }
+    public DialogButtonVm[] Buttons { get; init; } = [];
 }
 
 // ── context.rs ──
@@ -775,6 +803,11 @@ public sealed record ControlVm
     public string[][] Options { get; init; } = [];
     public string[] Values { get; init; } = [];
     public string? Conflict { get; init; }
+    /// 버튼 행: `Command`가 없으면 값 `true`를 보낸다.
+    public string Label { get; init; } = "";
+    public string? Command { get; init; }
+    public string ArgsJson { get; init; } = "";
+    public bool Destructive { get; init; }
 
     [JsonIgnore] public double Number => Value.ValueKind == JsonValueKind.Number ? Value.GetDouble() : 0;
     [JsonIgnore] public string Text => Value.ValueKind == JsonValueKind.String ? Value.GetString() ?? "" : Value.ToString();
@@ -787,4 +820,55 @@ public sealed record ShellRequest
     public string? Path { get; init; }
     public string? Permission { get; init; }
     public string? Theme { get; init; }
+    /// `edit_file`의 줄 번호.
+    public int? Line { get; init; }
+}
+
+// ── core_views.rs ──
+
+public sealed record DialogButtonVm
+{
+    public string Id { get; init; } = "";
+    public string Label { get; init; } = "";
+    /// normal | primary | destructive | cancel
+    public string Style { get; init; } = "normal";
+    public bool Enabled { get; init; } = true;
+}
+
+public sealed record DialogVm
+{
+    public string Id { get; init; } = "";
+    public bool Visible { get; init; }
+    public string Title { get; init; } = "";
+    public string Text { get; init; } = "";
+    /// 지금 단계와 전체.
+    public int[]? Step { get; init; }
+    public string? Code { get; init; }
+    public SettingSectionVm[] Sections { get; init; } = [];
+    public DialogButtonVm[] Buttons { get; init; } = [];
+    public string? Error { get; init; }
+    public bool AcceptsDrop { get; init; }
+}
+
+public sealed record CheatRowVm
+{
+    public string Keys { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Command { get; init; } = "";
+}
+
+public sealed record CheatGroupVm
+{
+    public string Title { get; init; } = "";
+    public CheatRowVm[] Rows { get; init; } = [];
+}
+
+public sealed record CheatSheetVm
+{
+    public bool Visible { get; init; }
+    public string Title { get; init; } = "";
+    public string Query { get; init; } = "";
+    public string Placeholder { get; init; } = "";
+    public CheatGroupVm[] Groups { get; init; } = [];
+    public string? Empty { get; init; }
 }

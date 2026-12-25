@@ -38,6 +38,19 @@ internal static unsafe partial class Ffi
     [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_constructor_xcore_new();
     [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_shellcallbacks_on_view();
 
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_xcore_module_intent();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_func_frame_acquire();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_func_frame_release();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_func_capture_selection();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_state();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_pointer_move();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_pointer_down();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_pointer_up();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_key();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_action();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_set_ratio();
+    [DllImport(Dll)] public static extern ushort uniffi_x_ffi_checksum_method_captureselection_set_mode();
+
     [DllImport(Dll)] public static extern RustBuffer ffi_x_ffi_rustbuffer_from_bytes(ForeignBytes bytes, CallStatus* status);
     [DllImport(Dll)] public static extern void ffi_x_ffi_rustbuffer_free(RustBuffer buf, CallStatus* status);
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_init_callback_vtable_shellcallbacks(CallbackTable* table);
@@ -49,8 +62,24 @@ internal static unsafe partial class Ffi
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_invoke(ulong ptr, RustBuffer command, RustBuffer args, RustBuffer origin, sbyte confirmed, CallStatus* status);
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_palette_intent(ulong ptr, RustBuffer json, CallStatus* status);
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_settings_intent(ulong ptr, RustBuffer json, CallStatus* status);
+    [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_module_intent(ulong ptr, RustBuffer module, RustBuffer surface, RustBuffer json, CallStatus* status);
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_panel(ulong ptr, sbyte visible, CallStatus* status);
     [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_method_xcore_shutdown(ulong ptr, CallStatus* status);
+
+    // 캡처 (x-ffi capture.rs)
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_func_frame_acquire(ulong id, CallStatus* status);
+    [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_func_frame_release(ulong id, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_func_capture_selection(RustBuffer init, CallStatus* status);
+    [DllImport(Dll)] public static extern ulong uniffi_x_ffi_fn_clone_captureselection(ulong handle, CallStatus* status);
+    [DllImport(Dll)] public static extern void uniffi_x_ffi_fn_free_captureselection(ulong handle, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_state(ulong ptr, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_pointer_move(ulong ptr, double x, double y, sbyte shift, sbyte alt, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_pointer_down(ulong ptr, double x, double y, uint button, uint clicks, sbyte shift, sbyte alt, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_pointer_up(ulong ptr, double x, double y, sbyte shift, sbyte alt, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_key(ulong ptr, RustBuffer name, sbyte shift, sbyte alt, sbyte command, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_action(ulong ptr, RustBuffer id, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_set_ratio(ulong ptr, uint index, CallStatus* status);
+    [DllImport(Dll)] public static extern RustBuffer uniffi_x_ffi_fn_method_captureselection_set_mode(ulong ptr, RustBuffer init, CallStatus* status);
 
     /// 코어와 같은 배율 표로 바꾸는 좌표 변환 (x-pal-windows).
     [DllImport(Dll)] public static extern void x_win_rect_to_physical(int x, int y, int w, int h, int* rect);
@@ -65,7 +94,19 @@ internal static unsafe partial class Ffi
         && uniffi_x_ffi_checksum_method_xcore_panel() == 33771
         && uniffi_x_ffi_checksum_method_xcore_shutdown() == 29865
         && uniffi_x_ffi_checksum_constructor_xcore_new() == 55843
-        && uniffi_x_ffi_checksum_method_shellcallbacks_on_view() == 17446;
+        && uniffi_x_ffi_checksum_method_shellcallbacks_on_view() == 17446
+        && uniffi_x_ffi_checksum_method_xcore_module_intent() == 19761
+        && uniffi_x_ffi_checksum_func_frame_acquire() == 60181
+        && uniffi_x_ffi_checksum_func_frame_release() == 15791
+        && uniffi_x_ffi_checksum_func_capture_selection() == 53882
+        && uniffi_x_ffi_checksum_method_captureselection_state() == 6442
+        && uniffi_x_ffi_checksum_method_captureselection_pointer_move() == 23947
+        && uniffi_x_ffi_checksum_method_captureselection_pointer_down() == 58303
+        && uniffi_x_ffi_checksum_method_captureselection_pointer_up() == 3144
+        && uniffi_x_ffi_checksum_method_captureselection_key() == 22451
+        && uniffi_x_ffi_checksum_method_captureselection_action() == 30453
+        && uniffi_x_ffi_checksum_method_captureselection_set_ratio() == 13074
+        && uniffi_x_ffi_checksum_method_captureselection_set_mode() == 18630;
 
     /// 넘겨준 버퍼는 Rust가 푼다.
     public static RustBuffer Lower(string s)
@@ -83,6 +124,15 @@ internal static unsafe partial class Ffi
         CallStatus st = default;
         ffi_x_ffi_rustbuffer_free(b, &st);
         return s;
+    }
+
+    /// `Option`으로 온 것. 비었으면 빈 배열이고, 아니면 표식 뒤의 바이트다 (UniFFI는 큰 끝 먼저).
+    public static byte[] LiftOption(RustBuffer b)
+    {
+        var raw = b.Len > 1 && b.Data[0] == 1 ? new ReadOnlySpan<byte>(b.Data + 1, checked((int)b.Len - 1)).ToArray() : [];
+        CallStatus st = default;
+        ffi_x_ffi_rustbuffer_free(b, &st);
+        return raw;
     }
 
     public static void Check(CallStatus st)
@@ -180,6 +230,17 @@ public sealed unsafe class CoreBridge
         Ffi.Check(st);
     }
 
+    /// 모듈이 띄운 화면의 입력을 그 모듈에 돌려준다.
+    public void Module(string module, string surface, object payload)
+    {
+        if (core == 0) return;
+        Ffi.CallStatus st = default;
+        Ffi.uniffi_x_ffi_fn_method_xcore_module_intent(Handle(), Ffi.Lower(module), Ffi.Lower(surface), Ffi.Lower(JsonSerializer.Serialize(payload)), &st);
+        Ffi.Check(st);
+    }
+
+    public void Capture(string surface, Dictionary<string, object?> intent) => Module("capture", surface, intent);
+
     public void Panel(bool visible)
     {
         if (core == 0) return;
@@ -195,5 +256,103 @@ public sealed unsafe class CoreBridge
         Ffi.uniffi_x_ffi_fn_method_xcore_shutdown(Handle(), &st);
         Ffi.uniffi_x_ffi_fn_free_xcore(core, &st);
         core = 0;
+    }
+}
+
+/// 선택 오버레이의 상태 기계. 판정은 모두 Rust에 있고 (x-viewmodel), UI 스레드에서 바로 부른다.
+public sealed unsafe class CaptureSelection : IDisposable
+{
+    private ulong handle;
+
+    private CaptureSelection(ulong h) => handle = h;
+
+    /// 읽을 수 없는 값이면 `null`이다.
+    public static CaptureSelection? Create(string init)
+    {
+        Ffi.CallStatus st = default;
+        var b = Ffi.uniffi_x_ffi_fn_func_capture_selection(Ffi.Lower(init), &st);
+        Ffi.Check(st);
+        var raw = Ffi.LiftOption(b);
+        return raw.Length == 8 ? new(System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(raw)) : null;
+    }
+
+    private static sbyte B(bool v) => (sbyte)(v ? 1 : 0);
+
+    private ulong Clone()
+    {
+        Ffi.CallStatus st = default;
+        var h = Ffi.uniffi_x_ffi_fn_clone_captureselection(handle, &st);
+        Ffi.Check(st);
+        return h;
+    }
+
+    private static string Done(Ffi.RustBuffer b, Ffi.CallStatus st)
+    {
+        Ffi.Check(st);
+        return Ffi.Lift(b);
+    }
+
+    public string State()
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_state(Clone(), &st);
+        return Done(r, st);
+    }
+
+    public string Move(double x, double y, bool shift, bool alt)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_pointer_move(Clone(), x, y, B(shift), B(alt), &st);
+        return Done(r, st);
+    }
+
+    public string Down(double x, double y, uint button, uint clicks, bool shift, bool alt)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_pointer_down(Clone(), x, y, button, clicks, B(shift), B(alt), &st);
+        return Done(r, st);
+    }
+
+    public string Up(double x, double y, bool shift, bool alt)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_pointer_up(Clone(), x, y, B(shift), B(alt), &st);
+        return Done(r, st);
+    }
+
+    public string Key(string name, bool shift, bool alt, bool command)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_key(Clone(), Ffi.Lower(name), B(shift), B(alt), B(command), &st);
+        return Done(r, st);
+    }
+
+    public string Action(string id)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_action(Clone(), Ffi.Lower(id), &st);
+        return Done(r, st);
+    }
+
+    public string SetRatio(int index)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_set_ratio(Clone(), (uint)Math.Max(index, 0), &st);
+        return Done(r, st);
+    }
+
+    public string SetMode(string init)
+    {
+        Ffi.CallStatus st = default;
+        var r = Ffi.uniffi_x_ffi_fn_method_captureselection_set_mode(Clone(), Ffi.Lower(init), &st);
+        return Done(r, st);
+    }
+
+    public void Dispose()
+    {
+        if (handle == 0) return;
+        Ffi.CallStatus st = default;
+        Ffi.uniffi_x_ffi_fn_free_captureselection(handle, &st);
+        handle = 0;
     }
 }

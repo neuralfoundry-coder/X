@@ -104,6 +104,19 @@ fn gone(call: &'static str, code: u32) -> PalResult<()> {
     if code == ERROR_FILE_NOT_FOUND.0 { Ok(()) } else { win32(call, code) }
 }
 
+/// 기기 전체 등록에 이 키가 있는가. 읽기만 한다.
+fn machine_key(path: PCWSTR) -> bool {
+    let mut key = HKEY::default();
+    // SAFETY: 정적 문자열과 출력 핸들. 열었으면 바로 닫는다.
+    unsafe {
+        let open = RegOpenKeyExW(HKEY_LOCAL_MACHINE, path, None, KEY_READ, &mut key) == ERROR_SUCCESS;
+        if open {
+            let _ = RegCloseKey(key);
+        }
+        open
+    }
+}
+
 fn own_exe() -> PalResult<String> {
     let p = std::env::current_exe().map_err(|e| PalError::Os(e.kind().to_string()))?;
     // 개발 실행이나 시험이 자기를 등록하지 않게 한다.
@@ -216,7 +229,9 @@ impl Host for WinHost {
     fn unregister_components(&self) -> Vec<(LocalizedText, PalResult<()>)> {
         let url = own_exe().and_then(|_| {
             // SAFETY: 정적 문자열. 우리 URL 스킴의 키만 지운다.
-            gone("RegDeleteTree", unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, URL) }.0)
+            gone("RegDeleteTree", unsafe { RegDeleteTreeW(HKEY_CURRENT_USER, URL) }.0)?;
+            // 설치 프로그램은 기기 전체에 등록한다. 관리자 권한이 필요하므로 설치 프로그램이 지운다.
+            if machine_key(URL) { Err(PalError::unsupported("pal.win.installed")) } else { Ok(()) }
         });
         vec![
             ("settings.uninstall.part.autostart".into(), self.set_autostart(false)),

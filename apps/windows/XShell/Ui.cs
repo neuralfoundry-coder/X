@@ -57,6 +57,26 @@ public static class Icons
         ["icon.monitor.history"] = "\uE9D2", ["icon.monitor.alert"] = "\uEA8F", ["icon.monitor.receipt"] = "\uE9F9",
         ["icon.launcher"] = "\uE721", ["icon.launcher.clipboard"] = "\uF0E3", ["icon.launcher.calculator"] = "\uE8EF",
         ["icon.launcher.file"] = "\uE8A5", ["icon.launcher.folder"] = "\uE8B7", ["icon.launcher.web"] = "\uE774",
+        ["icon.launcher.actions"] = "\uE712", ["icon.launcher.app"] = "\uECAA", ["icon.launcher.calc"] = "\uE8EF", ["icon.launcher.clip-image"] = "\uE8B9",
+        ["icon.launcher.clip-text"] = "\uE8D2", ["icon.launcher.close"] = "\uE711", ["icon.launcher.color"] = "\uE790", ["icon.launcher.link"] = "\uE71B",
+        ["icon.launcher.lock"] = "\uE72E", ["icon.launcher.logout"] = "\uF3B1", ["icon.launcher.mute"] = "\uE74F", ["icon.launcher.open"] = "\uE8A7",
+        ["icon.launcher.palette"] = "\uE721", ["icon.launcher.paste"] = "\uE77F", ["icon.launcher.pause"] = "\uE769", ["icon.launcher.power"] = "\uE7E8",
+        ["icon.launcher.refresh"] = "\uE72C", ["icon.launcher.restart"] = "\uE72C", ["icon.launcher.sleep"] = "\uE708", ["icon.launcher.snippet"] = "\uF7B7",
+        ["icon.launcher.trash"] = "\uE74D", ["icon.launcher.window"] = "\uE737", ["icon.module.capture"] = "\uE722", ["icon.module.power"] = "\uE945",
+        ["icon.module.window"] = "\uE737", ["icon.capture"] = "\uE722", ["icon.capture.area"] = "\uF407", ["icon.capture.window"] = "\uF7ED",
+        ["icon.capture.screen"] = "\uE7F4", ["icon.capture.repeat"] = "\uE72C", ["icon.capture.scroll"] = "\uEC8F", ["icon.capture.record"] = "\uE7C8",
+        ["icon.capture.pause"] = "\uE769", ["icon.capture.stop"] = "\uE71A", ["icon.capture.text"] = "\uE8FE", ["icon.capture.color"] = "\uEF3C",
+        ["icon.capture.ruler"] = "\uED5E", ["icon.capture.pin"] = "\uE718", ["icon.capture.pin-off"] = "\uE77A", ["icon.capture.click-through"] = "\uE7C9",
+        ["icon.capture.original-size"] = "\uE799", ["icon.capture.copy"] = "\uE8C8", ["icon.capture.edit"] = "\uE70F", ["icon.capture.save"] = "\uE74E",
+        ["icon.capture.reveal"] = "\uE838", ["icon.capture.upload"] = "\uE898", ["icon.capture.history"] = "\uE81C", ["icon.capture.keep"] = "\uE735",
+        ["icon.capture.close"] = "\uE711", ["icon.capture.audio"] = "\uE767", ["icon.capture.microphone"] = "\uE720", ["icon.capture.gif"] = "\uE7AA",
+        ["icon.capture.webcam"] = "\uE8B8", ["icon.capture.clicks"] = "\uE815", ["icon.capture.keys"] = "\uE765", ["icon.capture.fill"] = "\uE91F",
+        ["icon.capture.bold"] = "\uE8DD", ["icon.capture.redact"] = "\uEE95", ["icon.capture.pixelate"] = "\uF0E2", ["icon.capture.blur"] = "\uEABE",
+        ["icon.capture.minus"] = "\uE738", ["icon.capture.plus"] = "\uE710", ["icon.capture.alpha"] = "\uE8D3", ["icon.capture.front"] = "\uE74A",
+        ["icon.capture.back"] = "\uE74B", ["icon.capture.duplicate"] = "\uF413", ["icon.capture.redo"] = "\uE7A6", ["icon.capture.tool.select"] = "\uE8B0",
+        ["icon.capture.tool.arrow"] = "\uE8AD", ["icon.capture.tool.line"] = "\uE949", ["icon.capture.tool.rect"] = "\uE739", ["icon.capture.tool.ellipse"] = "\uEA3A",
+        ["icon.capture.tool.text"] = "\uE8D2", ["icon.capture.tool.bubble"] = "\uE90A", ["icon.capture.tool.step"] = "\uF146", ["icon.capture.tool.redact"] = "\uED1A",
+        ["icon.capture.tool.pen"] = "\uE70F", ["icon.capture.tool.highlighter"] = "\uE7E6", ["icon.capture.tool.crop"] = "\uE7A8",
         ["icon.settings"] = "\uE713", ["icon.context"] = "\uE945", ["icon.context.profile"] = "\uE77B", ["icon.context.rule"] = "\uE8AB",
         ["icon.context.log"] = "\uE9D5", ["icon.context.simulator"] = "\uE9E9", ["icon.context.gallery"] = "\uF0E2",
         ["icon.system.lock"] = "\uE72E", ["icon.system.sleep"] = "\uE708", ["icon.system.mute"] = "\uE74F", ["icon.system.restart"] = "\uE72C",
@@ -76,9 +96,23 @@ public static class Icons
 
     private static readonly Dictionary<string, BitmapImage?> Files = [];
 
+    /// `#RRGGBB[AA]`
+    public static Color? Hex(string s)
+    {
+        if (s.Length is not (7 or 9) || s[0] != '#' || !uint.TryParse(s.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var v)) return null;
+        if (s.Length == 7) v = (v << 8) | 0xFF;
+        return Color.FromArgb((byte)v, (byte)(v >> 24), (byte)(v >> 16), (byte)(v >> 8));
+    }
+
     public static FrameworkElement Element(string name, double size)
     {
         var i = name.IndexOf(':');
+        if (name.StartsWith("color:") && Hex(name[6..]) is { } color)
+            return new Border
+            {
+                Width = size, Height = size, Background = new SolidColorBrush(color), BorderBrush = Ui.Tint(0.25), BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(Tokens.Get("radius.small")),
+            };
         if (i > 0 && name[..i] is "app" or "file")
         {
             var img = new Image { Width = size, Height = size };
@@ -329,6 +363,13 @@ public static class Ui
         _ => new SolidColorBrush(Dark ? Color.FromArgb(255, 255, 255, 255) : Color.FromArgb(255, 0, 0, 0)),
     };
 
+    public static void Copy(string s)
+    {
+        var d = new Windows.ApplicationModel.DataTransfer.DataPackage();
+        d.SetText(s);
+        Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(d);
+    }
+
     /// 화면 낭독기에 알린다.
     public static void Announce(FrameworkElement on, string text)
     {
@@ -414,6 +455,15 @@ public sealed class Slot : UserControl
         var p = pending;
         pending = null;
         if (p is not null) Set(p);
+    }
+
+    /// 기다리지 않고 바꾼다. 아예 다른 화면일 때 쓴다.
+    public void Replace(FrameworkElement next)
+    {
+        if (waiting is not null) waiting.LostFocus -= Flush;
+        waiting = null;
+        pending = null;
+        Content = next;
     }
 
     public void Set(FrameworkElement next)
@@ -503,6 +553,16 @@ public class PlainWindow : Window
     {
         Shown = false;
         AppWindow.Hide();
+    }
+
+    /// 내용의 높이에 맞춘다. 떠 있으면 왼쪽 위를 그대로 둔다.
+    public void Fit(FrameworkElement content, double width, double max)
+    {
+        content.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+        var (work, _, scale) = Native.Monitor(Shown ? Native.MonitorFromWindow(Hwnd, 2) : Native.PointerMonitor());
+        int w = (int)(width * scale), h = Math.Min((int)Math.Ceiling(Math.Min(content.DesiredSize.Height, max) * scale), work.Height);
+        AppWindow.ResizeClient(new(w, h));
+        if (!Shown) AppWindow.Move(new(work.X + (work.Width - AppWindow.Size.Width) / 2, work.Y + (work.Height - AppWindow.Size.Height) / 2));
     }
 
     /// 다시 쓰지 않을 창. 닫기 이벤트를 처리하는 중일 수 있어 나중에 버린다.

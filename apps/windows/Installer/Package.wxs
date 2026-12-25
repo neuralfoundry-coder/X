@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 보안 위치(Program Files)에 기기 전체로 설치한다 (ADR-008). -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- UpgradeCode는 제품의 신원이다. 바꾸면 새 판이 예전 판을 지우지 못한다. -->
+  <Package Name="X" Manufacturer="X" Version="$(var.ProductVersion)" UpgradeCode="7871F795-2D6B-48D9-B149-158535EB2F1D"
+           Scope="perMachine" Compressed="yes" Language="!(loc.Language)">
+    <MajorUpgrade DowngradeErrorMessage="!(loc.Downgrade)" />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- 셸의 TargetPlatformMinVersion과 같다. -->
+    <Launch Condition="Installed OR (VersionNT64 AND WINBUILD &gt;= 19045)" Message="!(loc.TooOld)" />
+    <Property Id="WINBUILD" Value="0">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows NT\CurrentVersion" Name="CurrentBuildNumber" Type="raw" />
+    </Property>
+
+    <!-- 시작할 때 실행은 앱의 설정이 켜고 끈다. 설치할 때 켜지 않고, 지울 때(새 판으로 바꿀 때는 빼고) 지우는 사용자의 값만 치운다. -->
+    <CustomAction Id="ForgetAutostart" Directory="System64Folder" Execute="immediate" Return="ignore"
+                  ExeCommand="[System64Folder]reg.exe delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v X /f" />
+    <InstallExecuteSequence>
+      <Custom Action="ForgetAutostart" After="InstallFinalize" Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <Feature Id="Main" Title="X">
+      <ComponentGroupRef Id="Shell" />
+      <ComponentRef Id="Cli" />
+      <ComponentRef Id="Url" />
+    </Feature>
+  </Package>
+
+  <Fragment>
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="X" />
+    </StandardDirectory>
+
+    <ComponentGroup Id="Shell" Directory="INSTALLFOLDER">
+      <!-- 셸 발행 폴더 전체. X.exe는 바로 가기를 달려고 따로 적는다. -->
+      <Files Include="$(var.ShellDir)\**">
+        <Exclude Files="$(var.ShellDir)\X.exe" />
+        <Exclude Files="$(var.ShellDir)\**\*.pdb" />
+      </Files>
+      <Component Id="App">
+        <File Id="XExe" Source="$(var.ShellDir)\X.exe" KeyPath="yes">
+          <Shortcut Id="StartMenu" Name="X" Directory="ProgramMenuFolder" Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+      </Component>
+    </ComponentGroup>
+
+    <!-- xctl은 같은 폴더의 X.exe를 찾아 에이전트를 띄운다. 그래서 자리를 떼어 놓지 않는다. -->
+    <Component Id="Cli" Directory="INSTALLFOLDER">
+      <File Id="XctlExe" Source="$(var.CliDir)\xctl.exe" KeyPath="yes" />
+      <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="yes" Permanent="no" />
+    </Component>
+
+    <!-- x:// 링크. 셸은 하나만 돌고, 나중에 뜬 것이 받은 주소를 먼저 뜬 것에 넘긴다. -->
+    <Component Id="Url" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKLM" Key="Software\Classes\x">
+        <RegistryValue Type="string" Value="URL:X" KeyPath="yes" />
+        <RegistryValue Name="URL Protocol" Type="string" Value="" />
+        <RegistryKey Key="DefaultIcon">
+          <RegistryValue Type="string" Value="&quot;[#XExe]&quot;,0" />
+        </RegistryKey>
+        <RegistryKey Key="shell\open\command">
+          <RegistryValue Type="string" Value="&quot;[#XExe]&quot; &quot;%1&quot;" />
+        </RegistryKey>
+      </RegistryKey>
+    </Component>
+  </Fragment>
+</Wix>

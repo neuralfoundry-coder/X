@@ -114,6 +114,9 @@ public sealed class TrayView : IDisposable
         foreach (var w in widgets.Values) Draw(w, NIM_MODIFY);
     }
 
+    /// 코어가 보낸 문구. 첫 뷰 모델이 오기 전에는 셸의 것을 쓴다.
+    private string Label(string key, string fallback) => vm.Labels.GetValueOrDefault(key, fallback);
+
     private string Tip => vm.MainBadge.Length > 0 ? $"X · {vm.MainBadge}" : "X";
 
     // ── 클릭 ──
@@ -134,31 +137,20 @@ public sealed class TrayView : IDisposable
         {
             if (number == Main)
                 Menu(x, y, [
-                    (Strings.Palette, false, () => bridge.Invoke("launcher.palette.toggle", "{}", "panel")),
-                    (Strings.Settings, false, () => bridge.Invoke("settings.window.open", "{}", "panel")),
+                    (Label("palette", Strings.Palette), false, () => bridge.Invoke("launcher.palette.toggle", "{}", "panel")),
+                    (Label("settings", Strings.Settings), false, () => bridge.Invoke("settings.window.open", "{}", "panel")),
                     ("", false, null),
-                    (Strings.Resume, false, () => bridge.Invoke("input.transform.resume", "{}", "panel")),
+                    (Label("resume_input", Strings.Resume), false, () => bridge.Invoke("input.transform.resume", "{}", "panel")),
                     ("", false, null),
-                    (Strings.Quit, false, () => bridge.Invoke("settings.app.quit", "{}", "panel", confirmed: true)),
+                    (Label("quit", Strings.Quit), false, () => bridge.Invoke("settings.app.quit", "{}", "panel", confirmed: true)),
                 ]);
             else if (item.Key is not null && menus.TryGetValue(item.Key, out var m))
                 Menu(x, y, [.. m.Items.Select(a => (a.Label, a.Selected, (Action?)(() => bridge.Invoke(a.Command, a.ArgsJson, "panel"))))]);
         }
     }
 
-    private void Menu(int x, int y, (string Label, bool Checked, Action? Run)[] items)
-    {
-        var menu = Native.CreatePopupMenu();
-        for (var i = 0; i < items.Length; i++)
-            // MF_SEPARATOR = 0x800, MF_CHECKED = 8
-            Native.AppendMenuW(menu, items[i].Run is null ? 0x800u : items[i].Checked ? 8u : 0u, i + 1, items[i].Label.Replace("&", "&&"));
-        // 앞으로 나오지 않으면 바깥을 눌러도 메뉴가 닫히지 않는다.
-        Native.SetForegroundWindow(host.Hwnd);
-        // TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON
-        var picked = Native.TrackPopupMenuEx(menu, 0x100 | 0x80 | 0x2, x, y, host.Hwnd, 0);
-        Native.DestroyMenu(menu);
-        if (picked > 0) items[picked - 1].Run?.Invoke();
-    }
+    private void Menu(int x, int y, (string Label, bool Checked, Action? Run)[] items) =>
+        NativeMenu.Show(host.Hwnd, x, y, [.. items.Select(i => (i.Label, true, i.Checked, i.Run))]);
 
     // ── 그리기 ──
 

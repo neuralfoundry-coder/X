@@ -17,7 +17,7 @@ public sealed class MenubarViews(CoreBridge bridge)
     private bool asking;
 
     private Action<Dictionary<string, object?>> Sender(string surface) => payload =>
-        bridge.Settings(new() { ["intent"] = "module", ["module"] = "menubar", ["surface"] = surface, ["payload"] = payload });
+        bridge.Module("menubar", surface, payload);
 
     private void Run(string id) => bridge.Invoke(id, "{}", "settings");
 

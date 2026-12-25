@@ -13,6 +13,7 @@ public partial class App : Application
     private DispatcherQueue ui = null!;
     private CoreBridge bridge = null!;
     private Router router = null!;
+    private LayoutWatch? layout;
 
     public App() => InitializeComponent();
 
@@ -25,13 +26,14 @@ public partial class App : Application
         router = new Router(bridge, this);
         // 코어 콜백은 임의 스레드에서 온다. UI 스레드로 옮긴다.
         bridge.Start((kind, json) => ui.TryEnqueue(() => router.Route(kind, json)));
+        layout = new LayoutWatch(() => bridge.Settings(new() { ["view"] = "key_layout_changed" }));
         AppInstance.GetCurrent().Activated += (_, a) => ui.TryEnqueue(() => Open(a));
         Open(AppInstance.GetCurrent().GetActivatedEventArgs());
         // 로그아웃과 종료를 비정상 종료로 세지 않게 한다.
         AppDomain.CurrentDomain.ProcessExit += (_, _) => bridge.Shutdown();
     }
 
-    /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052)
+    /// `x://run/<id>?k=v` (FR-CMD-014), `x://settings/<path>` (FR-SET-052), `x://import?url=…` (FR-SET-070)
     private void Open(AppActivationArguments a)
     {
         string? link = a.Data switch
@@ -46,14 +48,13 @@ public partial class App : Application
         switch (u.Host)
         {
             case "run":
-                var args = new Dictionary<string, object?>();
-                foreach (var kv in u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var p = kv.Split('=', 2);
-                    args[Uri.UnescapeDataString(p[0])] = p.Length > 1 ? Uri.UnescapeDataString(p[1].Replace('+', ' ')) : "";
-                }
                 // Windows는 URL을 연 앱을 알려 주지 않는다.
-                bridge.Invoke(path, args, "url:unknown");
+                bridge.Invoke(path, Query(u), "url:unknown");
+                break;
+            case "import":
+                // 밖에서 온 링크다. 받을지는 코어가 묻고, 받은 뒤에도 미리보기를 거친다.
+                if (Query(u).GetValueOrDefault("url") is string { Length: > 0 } source)
+                    bridge.Invoke("settings.bundle.import", new() { ["url"] = source }, "url:unknown");
                 break;
             case "settings":
                 bridge.Invoke("settings.window.open", new() { ["path"] = path }, "settings");
@@ -61,8 +62,20 @@ public partial class App : Application
         }
     }
 
+    private static Dictionary<string, object?> Query(Uri u)
+    {
+        var args = new Dictionary<string, object?>();
+        foreach (var kv in u.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = kv.Split('=', 2);
+            args[Uri.UnescapeDataString(p[0])] = p.Length > 1 ? Uri.UnescapeDataString(p[1].Replace('+', ' ')) : "";
+        }
+        return args;
+    }
+
     public void Quit()
     {
+        layout?.Dispose();
         router.Dispose();
         bridge.Shutdown();
         Exit();
@@ -70,6 +83,7 @@ public partial class App : Application
 
     public void Restart()
     {
+        layout?.Dispose();
         router.Dispose();
         bridge.Shutdown();
         // 사본 하나 규칙 때문에 등록을 먼저 푼다.
@@ -93,6 +107,9 @@ public sealed class Router : IDisposable
     private readonly ContextWindow context;
     private readonly OverlayHost overlay;
     private readonly MenubarViews menubar;
+    private readonly CaptureViews capture;
+    private readonly DialogView dialog;
+    private readonly CheatsheetView cheatsheet;
 
     public Router(CoreBridge bridge, App app)
     {
@@ -107,6 +124,9 @@ public sealed class Router : IDisposable
         context = new(bridge);
         overlay = new(bridge);
         menubar = new(bridge);
+        capture = new(bridge);
+        dialog = new(bridge);
+        cheatsheet = new(bridge);
     }
 
     public void Dispose() => tray.Dispose();
@@ -123,6 +143,8 @@ public sealed class Router : IDisposable
                 case "panel": panel.Apply(Vm.Parse<PanelVm>(json)); break;
                 case "settings": settings.Apply(Vm.Parse<SettingsVm>(json)); break;
                 case "safe_mode": safeMode.Apply(Vm.Parse<SafeModeVm>(json)); break;
+                case "dialog": dialog.Apply(Vm.Parse<DialogVm>(json)); break;
+                case "cheatsheet": cheatsheet.Apply(Vm.Parse<CheatSheetVm>(json)); break;
                 case "sheet": sheets.Apply(Vm.Parse<SheetVm>(json)); break;
                 case "runner": tray.Apply(Vm.Parse<RunnerVm>(json)); break;
                 case "actions":
@@ -134,7 +156,8 @@ public sealed class Router : IDisposable
                 case "context_override": context.Ask(Vm.Parse<OverrideVm>(json)); break;
                 case "request": Handle(Vm.Parse<ShellRequest>(json)); break;
                 default:
-                    if (kind.StartsWith("overlay.")) overlay.Route(kind, json);
+                    if (kind.StartsWith("capture.")) capture.Route(kind, json);
+                    else if (kind.StartsWith("overlay.")) overlay.Route(kind, json);
                     else if (kind.StartsWith("menubar.")) menubar.Route(kind, json);
                     else Debug.WriteLine($"X: 알 수 없는 뷰 {kind}");
                     break;
@@ -152,6 +175,7 @@ public sealed class Router : IDisposable
         switch (r.Request)
         {
             case "open_url" when r.Url is { } u: Launch(u); break;
+            case "edit_file" when r.Path is { } f: Edit(f); break;
             case "reveal_file" when r.Path is { } p:
                 var info = new ProcessStartInfo("explorer.exe") { UseShellExecute = false };
                 info.ArgumentList.Add("/select," + p);
@@ -163,6 +187,8 @@ public sealed class Router : IDisposable
                     "location" => "ms-settings:privacy-location",
                     "notifications" => "ms-settings:notifications",
                     "screen-recording" => "ms-settings:privacy-graphicscaptureprogrammatic",
+                    "microphone" => "ms-settings:privacy-microphone",
+                    "camera" => "ms-settings:privacy-webcam",
                     _ => "ms-settings:privacy",
                 });
                 break;
@@ -174,11 +200,54 @@ public sealed class Router : IDisposable
         }
     }
 
+    /// 줄로 바로 가는 공통 방법이 없어 파일만 연다.
+    /// 스크립트를 실행하지 않도록 "열기"가 아니라 "편집"만 쓰고, 편집기가 정해져 있지 않으면 메모장으로 연다.
+    private static void Edit(string path)
+    {
+        var info = new ProcessStartInfo(path) { UseShellExecute = true };
+        if (info.Verbs.FirstOrDefault(v => v.Equals("edit", StringComparison.OrdinalIgnoreCase)) is { } verb) info.Verb = verb;
+        else
+        {
+            info = new ProcessStartInfo("notepad.exe") { UseShellExecute = false };
+            info.ArgumentList.Add(path);
+        }
+        try { Process.Start(info); }
+        catch (System.ComponentModel.Win32Exception e) { Debug.WriteLine($"X: 편집기를 열지 못함 {e.NativeErrorCode}"); }
+    }
+
     private static void Launch(string url)
     {
         // 실행 파일 경로를 여는 통로가 되지 않게 주소만 연다.
         if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.IsFile) return;
         try { Process.Start(new ProcessStartInfo(u.AbsoluteUri) { UseShellExecute = true }); }
         catch (System.ComponentModel.Win32Exception e) { Debug.WriteLine($"X: 주소를 열지 못함 {e.NativeErrorCode}"); }
+    }
+}
+
+/// 자판 배열이 바뀌면 알린다. 단축키의 물리 키를 다시 계산하게 한다.
+/// 배열은 창마다 다르다. 앞에 온 창이 바뀔 때와 셸이 언어 변경을 알릴 때 앞 창의 배열을 본다.
+internal sealed class LayoutWatch : NativeWindow
+{
+    private readonly uint hook = Native.RegisterWindowMessageW("SHELLHOOK");
+    private readonly Action changed;
+    private nint last = Current();
+
+    public LayoutWatch(Action changed) : base(Native.WS_EX_TOOLWINDOW)
+    {
+        this.changed = changed;
+        Native.RegisterShellHookWindow(Hwnd);
+    }
+
+    private static nint Current() => Native.GetKeyboardLayout(Native.GetWindowThreadProcessId(Native.GetForegroundWindow(), 0));
+
+    protected override nint? OnMessage(uint msg, nint w, nint l)
+    {
+        // HSHELL_WINDOWACTIVATED = 4, HSHELL_LANGUAGE = 8, HSHELL_RUDEAPPACTIVATED = 0x8004
+        if (msg != hook || (int)w is not (4 or 8 or 0x8004)) return null;
+        var now = Current();
+        if (now == 0 || now == last) return 0;
+        last = now;
+        changed();
+        return 0;
     }
 }

@@ -15,6 +15,7 @@ desktop_icons = "Windows can't leave out desktop icons without changing other wi
 ocr_language = "No language for text recognition is installed in Windows. Add a language pack in Settings under Language & region"
 no_media_device = "No device is connected"
 media_off = "Access to this device is turned off in Windows Settings"
+installed = "The installer registered this. It is removed when you uninstall X from Installed apps in Windows Settings"
 update_installer = "On Windows, run the new installer to update"
 startup_off = "Startup for X was turned off in Task Manager or Windows Settings. Turn it back on there"
 
