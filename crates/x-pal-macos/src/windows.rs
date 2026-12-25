@@ -513,6 +513,17 @@ impl Windows for MacWindows {
         Ok(())
     }
 
+    fn close(&self, id: WindowId) -> PalResult<()> {
+        require_trusted()?;
+        let button = self.lookup(id)?.element("AXCloseButton").ok_or(PalError::NotFound)?;
+        button.perform("AXPress").map_err(map_ax)
+    }
+
+    fn minimize(&self, id: WindowId) -> PalResult<()> {
+        require_trusted()?;
+        self.lookup(id)?.set_cf("AXMinimized", &CFBoolean::true_value().as_CFType()).map_err(map_ax)
+    }
+
     /// 접근성 권한이 없어도 알 수 있다.
     fn frontmost_app(&self) -> PalResult<Option<String>> {
         Ok(ws::frontmost().and_then(|a| a.bundle_id))

@@ -428,6 +428,34 @@ async fn fr_inp_040_pointer_speed_from_config() {
     a.shutdown();
 }
 
+/// 입력 커맨드가 바꾼 값은 실제 설정 파일에 남고, 뒤에 설정에서 바꾼 값이 이긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_010_commands_write_the_config_file() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("input-write");
+    std::fs::create_dir_all(&dirs.config).unwrap();
+    let file = dirs.config.join("config.toml");
+    let src = "# 메모\n[window]\ngap = 4\n\n[[input.scheme]]\nname = \"mouse\"\nif = { device-class = \"mouse\" }\n\
+               [input.scheme.scroll]\nspeed = 2.0\n";
+    std::fs::write(&file, src).unwrap();
+    let (a, _) = start_with(&fake, dirs).await;
+    let run = async |id: &str, args| a.invoke_async(id, args, Origin::Panel, false).await.unwrap();
+    run("input.scheme.toggle", serde_json::json!({"name": "mouse"})).await;
+    run("input.exception.toggle", serde_json::json!({"app": "com.example.a"})).await;
+    run("input.pointer.set", serde_json::json!({"speed": 0.3})).await;
+    let doc: toml::Table = std::fs::read_to_string(&file).unwrap().parse().unwrap();
+    let scheme = &doc["input"]["scheme"][0];
+    assert_eq!(scheme["enabled"].as_bool(), Some(false));
+    assert_eq!(scheme["scroll"]["speed"].as_float(), Some(2.0));
+    assert_eq!(doc["input"]["exceptions"][0].as_str(), Some("com.example.a"));
+    assert_eq!(doc["window"]["gap"].as_integer(), Some(4));
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.3));
+    run("input.pointer.set", serde_json::json!({"speed": 0.7})).await;
+    assert_eq!(fake.with(|w| w.pointer.speed), Some(0.7));
+    assert!(a.config().issues().iter().all(|i| !i.is_error()));
+    a.shutdown();
+}
+
 /// FR-SET-053: 구획 초기화는 확인을 받고, "일반"과 단축키 화면에서도 실제로 되돌린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_053_section_reset() {

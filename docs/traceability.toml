@@ -30,7 +30,8 @@ tests = ["esc_steps_back_one_level_fr_lau_004"]
 ["FR-LAU-005"]
 status = "tested"
 device = false
-tests = ["tab_completes_or_enters_args_fr_lau_005", "nine_rows_for_number_keys_fr_lau_005"]
+tests = ["nine_rows_for_number_keys_fr_lau_005", "tab_completes_or_enters_args_fr_lau_005"]
+note = '⌘1–9와 한글 자판의 ⌘K를 읽는 셸 쪽은 자동으로 확인하지 못한다'
 
 ["FR-LAU-006"]
 status = "tested"
@@ -46,6 +47,7 @@ tests = ["argument_candidates_come_from_signal_fr_lau_007", "command_with_requir
 status = "tested"
 device = false
 tests = ["snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
+note = '확장이 만드는 하위 화면은 확장 호스트가 생긴 뒤에 확인한다'
 
 ["FR-LAU-009"]
 status = "tested"
@@ -75,7 +77,7 @@ tests = ["palette_toggle_and_query_fr_lau_001_020", "search_continues_in_slices_
 ["FR-LAU-021"]
 status = "tested"
 device = false
-tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
+tests = ["fr_lau_021_new_query_stops_the_previous_one", "palette_vm_holds_at_most_12_rows_fr_lau_021", "scan_restarts_after_index_change_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
 
 ["FR-LAU-022"]
 status = "tested"
@@ -100,7 +102,7 @@ tests = ["frecency_and_learning_fr_lau_025_026", "learning_fr_lau_025"]
 ["FR-LAU-026"]
 status = "tested"
 device = false
-tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026"]
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026", "tab_does_not_learn_arguments_fr_lau_026"]
 
 ["FR-LAU-027"]
 status = "tested"
@@ -110,7 +112,7 @@ tests = ["hidden_results_can_be_restored_fr_lau_027", "records_of_missing_target
 ["FR-LAU-028"]
 status = "tested"
 device = false
-tests = ["sources_follow_settings_fr_lau_028"]
+tests = ["commands_calculator_and_system_are_sources_fr_lau_028", "sources_follow_settings_fr_lau_028"]
 
 ["FR-LAU-030"]
 status = "tested"
@@ -161,12 +163,12 @@ tests = ["disabled_command_shows_reason_fr_lau_040", "unavailable_commands_carry
 ["FR-LAU-041"]
 status = "tested"
 device = false
-tests = ["activate_app_launches_and_records_usage_fr_lau_041", "removed_app_leaves_the_index_fr_lau_041"]
+tests = ["activate_app_launches_and_records_usage_fr_lau_041", "fr_lau_041_apps_in_subfolders_are_found", "removed_app_leaves_the_index_fr_lau_041"]
 
 ["FR-LAU-042"]
 status = "tested"
 device = false
-tests = ["file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042"]
+tests = ["file_filters_do_not_hide_later_matches_fr_lau_042", "file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042"]
 
 ["FR-LAU-044"]
 status = "tested"
@@ -213,7 +215,7 @@ note = "커맨드 목록에 ext.* 커맨드가 있으면 폴백으로 동작함�
 ["FR-LAU-060"]
 status = "tested"
 device = false
-tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
+tests = ["action_panel_and_secondary_fr_lau_060", "action_shortcuts_work_fr_lau_060", "fr_lau_060_action_panel_select_filter_click", "results_arriving_under_the_panel_show_on_close_fr_lau_060_022", "window_results_have_secondary_actions_fr_lau_060"]
 
 ["FR-LAU-062"]
 status = "tested"
@@ -254,7 +256,7 @@ tests = ["clipboard_off_is_explained_fr_lau_071", "clipboard_sub_view_pastes_aft
 ["FR-LAU-072"]
 status = "tested"
 device = false
-tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
+tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "commands_wait_for_the_previous_app_fr_win_011_fr_lau_072", "fr_lau_072_color_only_entry_is_written", "paste_plain_keeps_the_original_fr_lau_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
 
 ["FR-LAU-073"]
 status = "tested"
@@ -269,7 +271,7 @@ tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "co
 ["FR-LAU-075"]
 status = "tested"
 device = false
-tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "skip_rules_fr_lau_074_075"]
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "excluded_app_is_remembered_between_polls_fr_lau_075", "skip_rules_fr_lau_074_075"]
 
 ["FR-LAU-076"]
 status = "tested"
@@ -284,17 +286,17 @@ tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
 ["FR-LAU-078"]
 status = "tested"
 device = false
-tests = ["retention_and_grace_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
+tests = ["retention_and_grace_fr_lau_078", "retention_does_not_deadlock_with_config_change_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
 
 ["FR-LAU-080"]
 status = "tested"
 device = false
-tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+tests = ["caps_retention_and_clear_fr_lau_077_080_081", "oversize_entry_is_filled_when_it_fits_fr_lau_080"]
 
 ["FR-LAU-081"]
 status = "tested"
 device = false
-tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+tests = ["caps_retention_and_clear_fr_lau_077_080_081", "timed_clipboard_pause_ends_by_itself_fr_lau_081"]
 
 ["FR-LAU-083"]
 status = "tested"
@@ -432,7 +434,7 @@ tests = ["maximize_almost_and_center"]
 ["FR-WIN-007"]
 status = "tested"
 device = false
-tests = ["restore_returns_to_free_frame"]
+tests = ["fr_win_007_free_frame_survives_click_and_follows_user", "restore_returns_to_free_frame"]
 
 ["FR-WIN-008"]
 status = "tested"
@@ -452,7 +454,7 @@ tests = ["fr_win_001_every_fixed_position_with_and_without_gaps", "fr_win_063_zo
 ["FR-WIN-011"]
 status = "tested"
 device = false
-tests = ["window_argument_selects_target"]
+tests = ["commands_wait_for_the_previous_app_fr_win_011_fr_lau_072", "window_argument_selects_target"]
 
 ["FR-WIN-012"]
 status = "tested"
@@ -498,7 +500,7 @@ tests = ["fr_win_023_cycle_crosses_display"]
 ["FR-WIN-024"]
 status = "tested"
 device = false
-tests = ["fr_win_024_display_change_rebuilds_table"]
+tests = ["fr_win_024_display_change_rebuilds_table", "fr_win_024_dock_resize_is_seen_when_drag_starts", "fr_win_024_status_and_table_rebuild_do_not_deadlock"]
 
 ["FR-WIN-025"]
 status = "n/a"
@@ -507,7 +509,7 @@ device = false
 ["FR-WIN-030"]
 status = "tested"
 device = false
-tests = ["fr_win_030_drag_to_edge_snaps_and_undoes"]
+tests = ["fr_win_030_drag_to_edge_snaps_and_undoes", "fr_win_030_restart_does_not_pile_up_subscriptions"]
 note = '미리보기를 그리는 셸 쪽은 자동으로 확인하지 못한다'
 
 ["FR-WIN-031"]
@@ -549,13 +551,13 @@ note = '150 ms를 재는 것은 셸이고 테스트는 표의 값까지 본다'
 ["FR-WIN-038"]
 status = "tested"
 device = false
-tests = ["fr_win_038_asks_once_when_os_tiling_is_on"]
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_tiling_turned_on_later_asks_again"]
 note = 'macOS 설정값이 없으면 기본값을 확인하지 못해 켜진 것으로 본다'
 
 ["FR-WIN-039"]
 status = "tested"
 device = false
-tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts"]
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts", "fr_win_039_os_tiling_turned_on_later_asks_again"]
 
 ["FR-WIN-040"]
 status = "tested"
@@ -588,7 +590,7 @@ tests = ["fr_win_046_radial_cancel_and_custom_items", "fr_cmd_040_edit_user_comm
 ["FR-WIN-049"]
 status = "tested"
 device = false
-tests = ["fr_win_046_radial_cancel_and_custom_items"]
+tests = ["fr_win_046_radial_cancel_and_custom_items", "fr_win_049_shortcut_without_modifiers_is_click_to_choose"]
 
 ["FR-WIN-050"]
 status = "tested"
@@ -645,7 +647,7 @@ tests = ["fr_win_040_modifier_layer_drops_into_zone", "fr_win_064_boundary_merge
 ["FR-WIN-065"]
 status = "tested"
 device = false
-tests = ["fr_win_065_rule_places_new_window_once"]
+tests = ["fr_win_065_launch_survives_an_earlier_activation", "fr_win_065_rule_places_new_window_once"]
 
 ["FR-WIN-066"]
 status = "tested"
@@ -660,12 +662,12 @@ tests = ["fr_win_070_layout_lives_next_to_config", "fr_win_071_layout_save_apply
 ["FR-WIN-071"]
 status = "tested"
 device = false
-tests = ["fr_win_071_layout_save_apply_undo"]
+tests = ["fr_win_071_layout_save_apply_undo", "fr_win_071_slow_apps_do_not_add_up"]
 
 ["FR-WIN-072"]
 status = "tested"
 device = false
-tests = ["fr_win_072_matches_title_then_order"]
+tests = ["fr_win_072_matches_title_then_order", "fr_win_072_minimized_window_does_not_take_the_place"]
 
 ["FR-WIN-073"]
 status = "tested"
@@ -680,7 +682,7 @@ tests = ["fr_win_074_launches_missing_apps_and_reports_timeout"]
 ["FR-WIN-075"]
 status = "tested"
 device = false
-tests = ["fr_win_071_layout_save_apply_undo"]
+tests = ["fr_win_071_layout_save_apply_undo", "fr_win_075_cancelled_apply_finishes_with_what_it_moved"]
 
 ["FR-WIN-076"]
 status = "tested"
@@ -2026,7 +2028,7 @@ tests = ["fr_inp_009_012_065_settings_page", "scheme_toggle_and_show"]
 ["FR-INP-010"]
 status = "tested"
 device = false
-tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "scheme_toggle_and_show"]
+tests = ["fr_inp_010_commands_write_the_config_file", "fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "fr_inp_010_scheme_commands_write_config", "scheme_toggle_and_show"]
 
 ["FR-INP-011"]
 status = "partial"
@@ -2110,7 +2112,7 @@ tests = ["fr_inp_004_043_app_condition", "fr_inp_032_scale_and_invert"]
 ["FR-INP-033"]
 status = "tested"
 device = false
-tests = ["exception_is_identity_rule", "per_app_exception"]
+tests = ["exception_is_identity_rule", "fr_inp_033_exceptions_are_written_to_config", "per_app_exception"]
 
 ["FR-INP-034"]
 status = "tested"
@@ -2120,7 +2122,7 @@ tests = ["fr_inp_034_fullscreen_off", "fr_inp_034_suspended_passes", "per_app_ex
 ["FR-INP-040"]
 status = "tested"
 device = false
-tests = ["fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
+tests = ["fr_inp_040_commands_write_config_and_settings_win", "fr_inp_040_old_overlay_moves_to_config", "fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
 
 ["FR-INP-041"]
 status = "tested"
@@ -2201,7 +2203,7 @@ tests = ["fr_inp_060_hook_never_allocates_and_meets_budget"]
 ["FR-INP-061"]
 status = "tested"
 device = false
-tests = ["fr_inp_060_hook_never_allocates_and_meets_budget", "fr_inp_061_release_matches_press_across_table_swap"]
+tests = ["fr_inp_060_hook_never_allocates_and_meets_budget", "fr_inp_061_hook_install_and_uninstall_are_serialized", "fr_inp_061_release_matches_press_across_table_swap"]
 
 ["FR-INP-062"]
 status = "tested"
