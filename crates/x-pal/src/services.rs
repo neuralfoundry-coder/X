@@ -115,6 +115,8 @@ pub struct BatteryState {
 pub trait Battery: Send + Sync {
     fn capabilities(&self) -> Capability;
     fn read(&self) -> PalResult<BatteryState>;
+    /// 잔량이나 충전 상태가 바뀌면 알린다. 폴링하지 않는다.
+    fn watch(&self, _listener: Listener<()>) {}
 }
 
 // ───────────────────────────── 센서·프로세스 ─────────────────────────────
@@ -376,6 +378,7 @@ pub trait SystemState: Send + Sync {
     fn focus_active(&self) -> PalResult<bool> {
         Err(PalError::unsupported("pal.focus.unsupported"))
     }
+    fn watch_focus(&self, _listener: Listener<()>) {}
     /// 다음 사용자 입력을 한 번만 알린다. 유휴가 끝나는 순간을 주기 확인 없이 알기 위한 것이다.
     fn on_next_activity(&self, _listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
         Err(PalError::unsupported("pal.common.unsupported"))

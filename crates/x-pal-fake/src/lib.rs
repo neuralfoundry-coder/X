@@ -487,6 +487,9 @@ impl Battery for Fake {
         self.check("battery")?;
         Ok(self.world.lock().battery.clone())
     }
+    fn watch(&self, listener: Listener<()>) {
+        self.world.lock().context.battery_listeners.push(listener);
+    }
 }
 
 impl Sensors for Fake {
@@ -695,6 +698,9 @@ impl SystemState for Fake {
     }
     fn focus_active(&self) -> PalResult<bool> {
         self.world.lock().context.focus.ok_or_else(|| PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, listener: Listener<()>) {
+        self.world.lock().context.focus_listeners.push(listener);
     }
     fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
         self.world.lock().context.activity.push(listener);

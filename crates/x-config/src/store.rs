@@ -23,6 +23,11 @@ pub const KEYMAP_SECTION: &str = "@keymap";
 /// `ConfigChange::sections`에서 `commands.toml`이 바뀌었음을 뜻하는 이름.
 pub const COMMANDS_SECTION: &str = "@commands";
 
+/// `ConfigChange::sections`에서 `rules.toml`이 바뀌었음을 뜻하는 이름.
+pub const RULES_SECTION: &str = "@rules";
+/// `ConfigChange::sections`에서 `profiles.toml`이 바뀌었음을 뜻하는 이름.
+pub const PROFILES_SECTION: &str = "@profiles";
+
 /// 다루는 설정 파일.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -30,17 +35,28 @@ pub enum ConfigFile {
     Config,
     Keymap,
     Commands,
+    Rules,
+    Profiles,
     Local,
 }
 
 impl ConfigFile {
-    pub const ALL: [ConfigFile; 4] = [ConfigFile::Config, ConfigFile::Keymap, ConfigFile::Commands, ConfigFile::Local];
+    pub const ALL: [ConfigFile; 6] = [
+        ConfigFile::Config,
+        ConfigFile::Keymap,
+        ConfigFile::Commands,
+        ConfigFile::Rules,
+        ConfigFile::Profiles,
+        ConfigFile::Local,
+    ];
 
     pub fn file_name(self) -> &'static str {
         match self {
             ConfigFile::Config => "config.toml",
             ConfigFile::Keymap => "keymap.toml",
             ConfigFile::Commands => "commands.toml",
+            ConfigFile::Rules => "rules.toml",
+            ConfigFile::Profiles => "profiles.toml",
             ConfigFile::Local => "local.toml",
         }
     }
@@ -76,7 +92,17 @@ pub enum Source {
     File,
     OsOverride,
     Local,
+    /// 켜진 프로필 (specs/09 §8.5).
+    Profile,
     Session,
+}
+
+/// 켜진 프로필 하나의 설정 덮어쓰기.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ProfileLayer {
+    pub id: String,
+    pub name: String,
+    pub set: Table,
 }
 
 /// `get_explain` 결과.
@@ -97,6 +123,9 @@ pub struct ExplainLayer {
     pub value: Value,
     pub file: Option<PathBuf>,
     pub line: Option<usize>,
+    /// 프로필 층이면 (ID, 이름).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<(String, String)>,
 }
 
 /// 다시 읽은 결과. 파일 감시 콜백으로 전달된다.
@@ -124,6 +153,7 @@ struct Layer {
     table: Table,
     file: Option<ConfigFile>,
     doc_prefix: Vec<String>,
+    profile: Option<(String, String)>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -145,12 +175,35 @@ pub struct ConfigStore {
     history: RwLock<HistoryPolicy>,
     state: RwLock<State>,
     session: Mutex<Table>,
+    /// 낮은 우선순위부터.
+    profiles: Mutex<Vec<ProfileLayer>>,
     write_lock: Mutex<()>,
 }
 
 impl std::fmt::Debug for ConfigStore {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ConfigStore").field("dirs", &self.dirs).field("os_key", &self.os_key).finish_non_exhaustive()
+    }
+}
+
+/// 프로필이 정할 수 없는 키를 빼고 경고를 남긴다.
+fn drop_protected(t: &mut Table, path: &str, schema: &Schema, profile: &str, issues: &mut Vec<ConfigIssue>) {
+    let keys: Vec<String> = t.keys().cloned().collect();
+    for k in keys {
+        let p = if path.is_empty() { k.clone() } else { format!("{path}.{k}") };
+        if schema.is_protected(&p) {
+            t.remove(&k);
+            issues.push(ConfigIssue {
+                severity: Severity::Warning,
+                file: None,
+                line: None,
+                message: LocalizedText::new("config.issue.protected").arg("key", &p).arg("profile", profile),
+                key: Some(p),
+                kind: IssueKind::Protected { profile: profile.to_string() },
+            });
+        } else if let Some(Value::Table(sub)) = t.get_mut(&k) {
+            drop_protected(sub, &p, schema, profile, issues);
+        }
     }
 }
 
@@ -209,6 +262,7 @@ impl ConfigStore {
             history: RwLock::new(HistoryPolicy::default()),
             state: RwLock::new(State::default()),
             session: Mutex::new(Table::new()),
+            profiles: Mutex::default(),
             write_lock: Mutex::new(()),
         };
         let st = store.compute(HashMap::new());
@@ -225,6 +279,12 @@ impl ConfigStore {
     /// 아무 키나 받는 표 (예: `input.scheme`, `window.quirk`).
     pub fn with_open_prefixes(self, prefixes: &[&str]) -> Self {
         self.schema.write().open.extend(prefixes.iter().map(|s| s.to_string()));
+        self
+    }
+
+    /// 프로필이 덮어쓸 수 없는 접두어 (FR-CTX-046).
+    pub fn with_protected(self, prefixes: &[&str]) -> Self {
+        self.schema.write().protected.extend(prefixes.iter().map(|s| s.to_string()));
         self
     }
 
@@ -339,23 +399,39 @@ impl ConfigStore {
         }
 
         let os_prefix = vec!["os".to_string(), os.to_string()];
-        let mut raw_layers: Vec<(Source, Table, Option<ConfigFile>, Vec<String>)> =
-            vec![(Source::File, without_os(&config.table), Some(ConfigFile::Config), vec![])];
+        type Raw = (Source, Table, Option<ConfigFile>, Vec<String>, Option<(String, String)>);
+        let mut raw_layers: Vec<Raw> =
+            vec![(Source::File, without_os(&config.table), Some(ConfigFile::Config), vec![], None)];
         if let Some(t) = os_table(&config.table, os) {
-            raw_layers.push((Source::OsOverride, t, Some(ConfigFile::Config), os_prefix.clone()));
+            raw_layers.push((Source::OsOverride, t, Some(ConfigFile::Config), os_prefix.clone(), None));
         }
-        raw_layers.push((Source::Local, without_os(&local.table), Some(ConfigFile::Local), vec![]));
+        raw_layers.push((Source::Local, without_os(&local.table), Some(ConfigFile::Local), vec![], None));
         if let Some(t) = os_table(&local.table, os) {
-            raw_layers.push((Source::Local, t, Some(ConfigFile::Local), os_prefix));
+            raw_layers.push((Source::Local, t, Some(ConfigFile::Local), os_prefix, None));
         }
-        raw_layers.push((Source::Session, self.session.lock().clone(), None, vec![]));
+        let mut keymap_over = Vec::new();
+        for p in self.profiles.lock().iter() {
+            let mut set = p.set.clone();
+            // 단축키 세트는 `keymap.toml`과 같은 모양이다 (FR-CTX-050).
+            if let Some(Value::Table(k)) = set.remove("keymap") {
+                keymap_over.push(k);
+            }
+            drop_protected(&mut set, "", &schema, &p.name, &mut issues);
+            raw_layers.push((Source::Profile, set, None, vec![], Some((p.id.clone(), p.name.clone()))));
+        }
+        raw_layers.push((Source::Session, self.session.lock().clone(), None, vec![], None));
 
         let mut effective = Table::new();
         let mut sources = BTreeMap::new();
         tree::merge(&mut effective, &schema.defaults, "", Source::Default, &mut sources);
-        let mut layers =
-            vec![Layer { source: Source::Default, table: schema.defaults.clone(), file: None, doc_prefix: vec![] }];
-        for (source, table, file, doc_prefix) in raw_layers {
+        let mut layers = vec![Layer {
+            source: Source::Default,
+            table: schema.defaults.clone(),
+            file: None,
+            doc_prefix: vec![],
+            profile: None,
+        }];
+        for (source, table, file, doc_prefix, profile) in raw_layers {
             if table.is_empty() {
                 continue;
             }
@@ -368,7 +444,7 @@ impl ConfigStore {
             let mut cleaned = validate_layer(&table, &schema, &ctx, &mut issues);
             cleaned.remove("schema");
             tree::merge(&mut effective, &cleaned, "", source, &mut sources);
-            layers.push(Layer { source, table: cleaned, file, doc_prefix });
+            layers.push(Layer { source, table: cleaned, file, doc_prefix, profile });
         }
 
         let flat = |f: ConfigFile| -> Table {
@@ -379,7 +455,10 @@ impl ConfigStore {
             }
             base
         };
-        let keymap = flat(ConfigFile::Keymap);
+        let mut keymap = flat(ConfigFile::Keymap);
+        for k in &keymap_over {
+            tree::merge(&mut keymap, k, "", Source::Profile, &mut BTreeMap::new());
+        }
         let commands = flat(ConfigFile::Commands);
         drop(schema);
         State { effective, sources, layers, issues, keymap, commands, files }
@@ -405,6 +484,11 @@ impl ConfigStore {
         }
         if st.commands != new.commands {
             sections.insert(COMMANDS_SECTION.to_string());
+        }
+        for (f, name) in [(ConfigFile::Rules, RULES_SECTION), (ConfigFile::Profiles, PROFILES_SECTION)] {
+            if st.files.get(&f).map(|l| &l.table) != new.files.get(&f).map(|l| &l.table) {
+                sections.insert(name.to_string());
+            }
         }
         let errors = new.issues.clone();
         *st = new;
@@ -465,7 +549,13 @@ impl ConfigStore {
                     segs.extend(key.split('.'));
                     line_of(doc, &segs)
                 });
-                Some(ExplainLayer { source: l.source, value: v, file: loaded.map(|ld| ld.path.clone()), line })
+                Some(ExplainLayer {
+                    source: l.source,
+                    value: v,
+                    file: loaded.map(|ld| ld.path.clone()),
+                    line,
+                    profile: l.profile.clone(),
+                })
             })
             .collect();
         Some(Explain { key: key.to_string(), value, source, default, layers })
@@ -489,6 +579,51 @@ impl ConfigStore {
     /// `commands.toml` (현재 OS 덮어쓰기 적용, `os` 표 제외).
     pub fn commands(&self) -> Table {
         self.state.read().commands.clone()
+    }
+
+    /// `rules.toml`. OS별 차이는 별칭이 맡으므로 그대로 준다.
+    pub fn rules(&self) -> Table {
+        self.file_table(ConfigFile::Rules)
+    }
+
+    /// `profiles.toml`.
+    pub fn profiles(&self) -> Table {
+        self.file_table(ConfigFile::Profiles)
+    }
+
+    fn file_table(&self, f: ConfigFile) -> Table {
+        self.state.read().files.get(&f).map(|l| l.table.clone()).unwrap_or_default()
+    }
+
+    /// 이 키를 프로필이 덮어쓸 수 있는가.
+    pub fn is_protected(&self, key: &str) -> bool {
+        self.schema.read().is_protected(key)
+    }
+
+    /// 켜진 프로필을 바꾼다 (낮은 우선순위부터). 바뀐 구획을 돌려준다.
+    pub fn set_profiles(&self, layers: Vec<ProfileLayer>) -> ConfigChange {
+        {
+            let mut p = self.profiles.lock();
+            if *p == layers {
+                return ConfigChange { sections: vec![], errors: self.issues() };
+            }
+            *p = layers;
+        }
+        self.recompute()
+    }
+
+    /// 파일 하나를 문서로 고친다 (주석·순서 보존, 원자적, 백업). 닫힘이 `false`를 주면 쓰지 않는다.
+    pub fn edit(
+        &self,
+        f: ConfigFile,
+        edit: impl FnOnce(&mut toml_edit::DocumentMut) -> Result<bool, String>,
+    ) -> Result<ConfigChange, ConfigError> {
+        self.edit_file(f, edit)
+    }
+
+    /// 디스크에 있는 문서. 없거나 읽을 수 없으면 빈 문서.
+    pub fn document(&self, f: ConfigFile) -> toml_edit::DocumentMut {
+        std::fs::read_to_string(self.file_path(f)).ok().and_then(|s| s.parse().ok()).unwrap_or_default()
     }
 
     /// JSON Schema (`xctl config schema`).

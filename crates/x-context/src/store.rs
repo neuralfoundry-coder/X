@@ -101,6 +101,10 @@ impl SignalStore {
         self.entries.get(id)
     }
 
+    pub fn bounds(&self, id: &str) -> Option<&Bounds> {
+        self.entries.get(id).map(|e| &e.bounds)
+    }
+
     pub fn iter(&self) -> impl Iterator<Item = (&String, &Entry)> {
         self.entries.iter()
     }
