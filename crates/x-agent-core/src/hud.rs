@@ -92,7 +92,10 @@ impl FeedbackSink for HudRouter {
                 });
                 vm.duration_ms = 6000;
             }
-            CommandError::Unavailable { capability: x_pal::Capability::Blocked { remedy: x_pal::Remedy::GrantPermission(p), .. }, .. } => {
+            CommandError::Unavailable {
+                capability: x_pal::Capability::Blocked { remedy: x_pal::Remedy::GrantPermission(p), .. },
+                ..
+            } => {
                 vm.kind = HudKind::Warning;
                 vm.action = Some(ActionVm {
                     label: self.localizer.text("settings.permissions.open"),

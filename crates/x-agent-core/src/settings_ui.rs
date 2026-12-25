@@ -43,7 +43,9 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "launcher.clipboard.default_action" => &["paste", "copy"],
         "input.fullscreen" => &["keep", "off"],
         "input.safety.bypass" => &["both-shift-esc", "esc-x5"],
-        "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => &["system", "natural", "standard"],
+        "input.default.scroll.direction" | "input.default.scroll.direction_horizontal" => {
+            &["system", "natural", "standard"]
+        }
         "input.default.scroll.easing" => &["expo-out", "linear"],
         "input.default.pointer.acceleration" => &["system", "on", "off"],
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
@@ -205,9 +207,9 @@ impl SettingsUi {
                     .collect(),
             },
             (toml::Value::String(s), None) => ControlVm::Text { value: s.clone() },
-            (toml::Value::Array(arr), _) => {
-                ControlVm::List { values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect() }
-            }
+            (toml::Value::Array(arr), _) => ControlVm::List {
+                values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect(),
+            },
             (other, _) => ControlVm::Info { value: other.to_string() },
         };
         let dk = format!("settings.desc.{key}");
@@ -258,7 +260,8 @@ impl SettingsUi {
                     continue;
                 }
                 let rest = &k[sk.len() + 1..];
-                let group = if rest.contains('.') { rest.rsplit_once('.').unwrap().0.to_string() } else { String::new() };
+                let group =
+                    if rest.contains('.') { rest.rsplit_once('.').unwrap().0.to_string() } else { String::new() };
                 let row = Self::row(a, &k, &v);
                 match groups.iter_mut().find(|(g, _)| *g == group) {
                     Some((_, rows)) => rows.push(row),
@@ -266,9 +269,18 @@ impl SettingsUi {
                 }
             }
             for (g, rows) in groups {
-                let key = if g.is_empty() { format!("settings.section.{sk}") } else { format!("settings.section.{sk}.{g}") };
+                let key =
+                    if g.is_empty() { format!("settings.section.{sk}") } else { format!("settings.section.{sk}.{g}") };
                 let t = a.localizer.text(&key);
-                let title = if t == key { if g.is_empty() { a.localizer.render(&LocalizedText::new(format!("module.{sk}.title"))) } else { g.replace('.', " · ") } } else { t };
+                let title = if t == key {
+                    if g.is_empty() {
+                        a.localizer.render(&LocalizedText::new(format!("module.{sk}.title")))
+                    } else {
+                        g.replace('.', " · ")
+                    }
+                } else {
+                    t
+                };
                 sections.push(SettingSectionVm { title, rows });
             }
         }
@@ -331,7 +343,8 @@ impl SettingsUi {
         let mut by_module: Vec<(String, Vec<SettingRowVm>)> = Vec::new();
         for e in reg.visible(os) {
             let id = &e.spec.id;
-            let value = km.bindings.get(id).and_then(|c| c.first()).map(x_command::format_chord_config).unwrap_or_default();
+            let value =
+                km.bindings.get(id).and_then(|c| c.first()).map(x_command::format_chord_config).unwrap_or_default();
             let conflict = km.bindings.get(id).and_then(|c| c.first()).and_then(|c| km.conflict(c, id)).map(|other| {
                 a.localizer.render(&LocalizedText::new("settings.keymap.conflict").arg("command", other.as_str()))
             });
@@ -341,7 +354,8 @@ impl SettingsUi {
                 label: a.localizer.render(&e.spec.title),
                 description: km.display_for(id, os).unwrap_or_default(),
                 control: ControlVm::Shortcut { value: value.clone(), conflict },
-                modified: default.map(|d| x_command::parse_chord(d, os).map(|c| x_command::format_chord_config(&c))) != Some(Some(value.clone()))
+                modified: default.map(|d| x_command::parse_chord(d, os).map(|c| x_command::format_chord_config(&c)))
+                    != Some(Some(value.clone()))
                     && !(default.is_none() && value.is_empty()),
                 source: a.localizer.text("settings.source.keymap"),
                 disabled_reason: None,
@@ -358,7 +372,9 @@ impl SettingsUi {
             .iter()
             .map(|i| match i {
                 x_command::KeymapIssue::Duplicate { chord, commands } => a.localizer.render(
-                    &LocalizedText::new("settings.keymap.duplicate").arg("chord", chord).arg("commands", commands.join(", ")),
+                    &LocalizedText::new("settings.keymap.duplicate")
+                        .arg("chord", chord)
+                        .arg("commands", commands.join(", ")),
                 ),
                 x_command::KeymapIssue::Unparsable { command, value } => a.localizer.render(
                     &LocalizedText::new("settings.keymap.unparsable").arg("command", command).arg("value", value),
@@ -398,7 +414,8 @@ impl SettingsUi {
                         PermissionState::NotDetermined => "settings.permission.not_determined",
                         PermissionState::Unknown => "settings.permission.unknown",
                     }),
-                    remedy_label: (st != PermissionState::Granted).then(|| a.localizer.text("settings.permissions.open")),
+                    remedy_label: (st != PermissionState::Granted)
+                        .then(|| a.localizer.text("settings.permissions.open")),
                     remedy_command: (st != PermissionState::Granted).then(|| "settings.permissions.show".to_string()),
                 });
             }
@@ -459,7 +476,13 @@ impl SettingsUi {
                 })
             });
             if hit {
-                out.push(RowVm { id: k.clone(), title: label, subtitle: k, icon: "icon.settings".into(), ..Default::default() });
+                out.push(RowVm {
+                    id: k.clone(),
+                    title: label,
+                    subtitle: k,
+                    icon: "icon.settings".into(),
+                    ..Default::default()
+                });
             }
             if out.len() >= 30 {
                 break;
@@ -561,7 +584,10 @@ pub fn show_safe_mode(a: &Arc<Agent>, reverted: Vec<String>) {
         visible: true,
         title: a.localizer.text("safe_mode.title"),
         reason: a.localizer.text(&reason),
-        reverted: reverted.into_iter().map(|m| a.localizer.render(&LocalizedText::new(format!("module.{m}.title")))).collect(),
+        reverted: reverted
+            .into_iter()
+            .map(|m| a.localizer.render(&LocalizedText::new(format!("module.{m}.title"))))
+            .collect(),
         modules,
     });
 }

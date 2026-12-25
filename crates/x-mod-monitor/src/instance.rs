@@ -10,8 +10,7 @@ use tokio::sync::mpsc;
 use tokio::time::Instant;
 use x_core::scheduler::TimerId;
 use x_core::{
-    CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError,
-    ModuleInstance, PowerHint, Undo,
+    CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance, PowerHint, Undo,
 };
 use x_i18n::LocalizedText;
 use x_pal::{Capability, Platform, SensorGroup, SystemEvent};
@@ -170,13 +169,7 @@ impl MonitorInstance {
             .and_then(|v| serde_json::from_value(v).ok())
             .unwrap_or_default();
         let on_battery = ctx
-            .blocking(|p| {
-                p.system_state
-                    .on_ac_power()
-                    .ok()
-                    .flatten()
-                    .or_else(|| p.battery.read().ok()?.on_ac)
-            })
+            .blocking(|p| p.system_state.on_ac_power().ok().flatten().or_else(|| p.battery.read().ok()?.on_ac))
             .await
             == Some(false);
         let inner = Arc::new_cyclic(|me| Inner {
@@ -288,11 +281,7 @@ impl Inner {
                 return;
             }
             let now = Instant::now();
-            let due = |g: Group, gap: Duration| {
-                s.sampler
-                    .last(g)
-                    .is_none_or(|t| now.duration_since(t) >= gap)
-            };
+            let due = |g: Group, gap: Duration| s.sampler.last(g).is_none_or(|t| now.duration_since(t) >= gap);
             if !due(Group::DiskSpace, SLOW_GROUP) {
                 groups.remove(&Group::DiskSpace);
             }
@@ -325,36 +314,18 @@ impl Inner {
         let sm = &s.sampler;
         let int = |v: Option<f64>| v.map(|v| json!(v.round() as i64)).unwrap_or(Value::Null);
         if groups.contains(&Group::Cpu) {
-            bus.set(
-                "monitor.cpu.percent",
-                int(sm.cpu.as_ref().map(|c| c.total.percent)),
-            );
+            bus.set("monitor.cpu.percent", int(sm.cpu.as_ref().map(|c| c.total.percent)));
         }
         if groups.contains(&Group::Memory) {
-            bus.set(
-                "monitor.memory.percent",
-                int(sm.memory.as_ref().and_then(|m| m.used_percent)),
-            );
-            let p = sm
-                .memory
-                .as_ref()
-                .and_then(|m| m.pressure)
-                .map(|p| json!(p))
-                .unwrap_or(Value::Null);
+            bus.set("monitor.memory.percent", int(sm.memory.as_ref().and_then(|m| m.used_percent)));
+            let p = sm.memory.as_ref().and_then(|m| m.pressure).map(|p| json!(p)).unwrap_or(Value::Null);
             bus.set("monitor.memory.pressure", p);
         }
         if groups.contains(&Group::DiskSpace) {
-            bus.set(
-                "monitor.disk.free-percent",
-                int(sm.system_volume().and_then(|v| v.free_percent)),
-            );
+            bus.set("monitor.disk.free-percent", int(sm.system_volume().and_then(|v| v.free_percent)));
         }
         if groups.contains(&Group::Network) {
-            let (d, u) = sm
-                .network
-                .as_ref()
-                .map(|n| (n.down, n.up))
-                .unwrap_or((None, None));
+            let (d, u) = sm.network.as_ref().map(|n| (n.down, n.up)).unwrap_or((None, None));
             let q = |v: Option<f64>| v.map(|v| json!(sig2(v))).unwrap_or(Value::Null);
             bus.set("monitor.network.down-rate", q(d));
             bus.set("monitor.network.up-rate", q(u));
@@ -367,9 +338,7 @@ impl Inner {
             .into_iter()
             .map(|m| {
                 let reason = match sensors.capabilities(sensor_group(m).expect("센서 지표")) {
-                    Capability::Blocked { reason, .. } | Capability::Unsupported { reason } => {
-                        reason
-                    }
+                    Capability::Blocked { reason, .. } | Capability::Unsupported { reason } => reason,
                     Capability::Available(()) => LocalizedText::new("monitor.not_in_this_version"),
                 };
                 (m, reason)
@@ -392,10 +361,9 @@ impl Inner {
             } else {
                 None
             };
-            let tiles = s.panel_open.then(|| {
-                serde_json::to_value(tiles(&cfg, &s.sampler, loc, &unavailable))
-                    .unwrap_or(Value::Null)
-            });
+            let tiles = s
+                .panel_open
+                .then(|| serde_json::to_value(tiles(&cfg, &s.sampler, loc, &unavailable)).unwrap_or(Value::Null));
             (status, tiles)
         };
         if let Some(v) = status {
@@ -423,26 +391,21 @@ impl Inner {
         self.publish();
         self.reschedule().await;
         let me = self.arc();
-        Ok(Done::ok().feedback(feedback).undo(Undo::new(
-            "monitor.undo.settings",
-            move || async move {
-                {
-                    let mut s = me.s.lock();
-                    s.overlay = prev;
-                    s.last_status = None;
-                }
-                me.persist_overlay();
-                me.publish();
-                me.reschedule().await;
-                Ok(())
-            },
-        )))
+        Ok(Done::ok().feedback(feedback).undo(Undo::new("monitor.undo.settings", move || async move {
+            {
+                let mut s = me.s.lock();
+                s.overlay = prev;
+                s.last_status = None;
+            }
+            me.persist_overlay();
+            me.publish();
+            me.reschedule().await;
+            Ok(())
+        })))
     }
 
     fn metric_arg(&self, inv: &Invocation) -> Result<Metric, CommandError> {
-        let raw = inv
-            .str_arg("metric")
-            .ok_or_else(|| CommandError::invalid("metric", "error.arg.missing"))?;
+        let raw = inv.str_arg("metric").ok_or_else(|| CommandError::invalid("metric", "error.arg.missing"))?;
         Metric::parse(raw).ok_or_else(|| CommandError::invalid("metric", "error.arg.type"))
     }
 
@@ -451,24 +414,15 @@ impl Inner {
         if m.is_core() {
             return Ok(());
         }
-        let cap = self
-            .ctx
-            .platform()
-            .sensors
-            .capabilities(sensor_group(m).expect("센서 지표"));
+        let cap = self.ctx.platform().sensors.capabilities(sensor_group(m).expect("센서 지표"));
         Err(match cap {
             Capability::Available(()) => not_in_this_version(),
             other => {
                 let reason = match &other {
-                    Capability::Blocked { reason, .. } | Capability::Unsupported { reason } => {
-                        reason.clone()
-                    }
+                    Capability::Blocked { reason, .. } | Capability::Unsupported { reason } => reason.clone(),
                     Capability::Available(()) => unreachable!(),
                 };
-                CommandError::Unavailable {
-                    reason,
-                    capability: other,
-                }
+                CommandError::Unavailable { reason, capability: other }
             }
         })
     }
@@ -481,12 +435,7 @@ impl Inner {
         let rated: Groups = groups
             .iter()
             .copied()
-            .filter(|g| {
-                matches!(
-                    g,
-                    Group::Cpu | Group::Network | Group::DiskIo | Group::Processes
-                )
-            })
+            .filter(|g| matches!(g, Group::Cpu | Group::Network | Group::DiskIo | Group::Processes))
             .collect();
         if !rated.is_empty() {
             let r = rated.clone();
@@ -505,11 +454,7 @@ impl Inner {
         let fresh = {
             let s = self.s.lock();
             let now = Instant::now();
-            groups.iter().all(|g| {
-                s.sampler
-                    .last(*g)
-                    .is_some_and(|t| now.duration_since(t) < FRESH)
-            })
+            groups.iter().all(|g| s.sampler.last(*g).is_some_and(|t| now.duration_since(t) < FRESH))
         };
         if fresh {
             let s = self.s.lock();
@@ -528,35 +473,26 @@ impl Inner {
     }
 
     async fn terminate(&self, inv: &Invocation, force: bool) -> CmdResult {
-        let target = inv
-            .str_arg("process")
-            .ok_or_else(|| CommandError::invalid("process", "error.arg.missing"))?;
+        let target = inv.str_arg("process").ok_or_else(|| CommandError::invalid("process", "error.arg.missing"))?;
         let list = self.ctx.blocking(|p| p.processes.list()).await?;
         let found: Vec<_> = match target.parse::<i32>() {
             Ok(pid) => list.iter().filter(|p| p.pid == pid).collect(),
             Err(_) => list
                 .iter()
-                .filter(|p| {
-                    p.name.eq_ignore_ascii_case(target) || p.app_id.as_deref() == Some(target)
-                })
+                .filter(|p| p.name.eq_ignore_ascii_case(target) || p.app_id.as_deref() == Some(target))
                 .collect(),
         };
         let proc_ = match found.as_slice() {
             [] => return Err(CommandError::failed("monitor.process.not_found")),
             [one] => (*one).clone(),
             _ => {
-                return Err(CommandError::invalid(
-                    "process",
-                    "monitor.process.ambiguous",
-                ));
+                return Err(CommandError::invalid("process", "monitor.process.ambiguous"));
             }
         };
         // X 자신과 OS 필수 프로세스는 뺀다 (FR-MON-073).
         // TODO(FR-MON-073): 다른 사용자의 프로세스 판별은 ProcessSample에 소유자가 생기면 넣는다.
         if proc_.pid <= 1 || proc_.pid == std::process::id() as i32 {
-            return Err(CommandError::Denied {
-                reason: LocalizedText::new("monitor.process.protected"),
-            });
+            return Err(CommandError::Denied { reason: LocalizedText::new("monitor.process.protected") });
         }
         // 실행 직전에 다시 확인해 PID 재사용이면 중단한다 (FR-MON-072).
         let pid = proc_.pid;
@@ -565,19 +501,10 @@ impl Inner {
         if !again.iter().any(|p| p.pid == pid && p.name == name) {
             return Err(CommandError::failed("monitor.process.not_found"));
         }
-        self.ctx
-            .blocking(move |p| p.processes.terminate(pid, force))
-            .await?;
-        let key = if force {
-            "monitor.feedback.force_quit"
-        } else {
-            "monitor.feedback.quit"
-        };
+        self.ctx.blocking(move |p| p.processes.terminate(pid, force)).await?;
+        let key = if force { "monitor.feedback.force_quit" } else { "monitor.feedback.quit" };
         Ok(Done::ok()
-            .feedback(Feedback::success(
-                "icon.monitor.process",
-                LocalizedText::new(key).arg("name", &name),
-            ))
+            .feedback(Feedback::success("icon.monitor.process", LocalizedText::new(key).arg("name", &name)))
             .result(json!({ "pid": pid, "name": name, "force": force })))
     }
 
@@ -604,18 +531,8 @@ impl Inner {
                 let s = self.current(group_of(m).iter().copied().collect()).await;
                 let mut detail = metric_json(m, &s);
                 if matches!(m, Metric::Cpu | Metric::Memory) {
-                    let sort = if m == Metric::Cpu {
-                        ProcSort::Cpu
-                    } else {
-                        ProcSort::Memory
-                    };
-                    detail["top"] = json!(
-                        self.processes(sort)
-                            .await
-                            .into_iter()
-                            .take(5)
-                            .collect::<Vec<_>>()
-                    );
+                    let sort = if m == Metric::Cpu { ProcSort::Cpu } else { ProcSort::Memory };
+                    detail["top"] = json!(self.processes(sort).await.into_iter().take(5).collect::<Vec<_>>());
                 }
                 let v = json!({ "metric": m, "detail": detail });
                 self.ctx.env.bus.set(BUS_DETAIL, v.clone());
@@ -625,18 +542,9 @@ impl Inner {
                 let m = self.metric_arg(&inv)?;
                 self.require_core(m)?;
                 let now = !self.s.lock().cfg().widget(m).enabled;
-                let key = if now {
-                    "monitor.feedback.widget_on"
-                } else {
-                    "monitor.feedback.widget_off"
-                };
-                let text = LocalizedText::new(key).arg(
-                    "metric",
-                    self.ctx
-                        .env
-                        .localizer
-                        .text(&format!("monitor.metric.{}", m.id())),
-                );
+                let key = if now { "monitor.feedback.widget_on" } else { "monitor.feedback.widget_off" };
+                let text = LocalizedText::new(key)
+                    .arg("metric", self.ctx.env.localizer.text(&format!("monitor.metric.{}", m.id())));
                 self.change_overlay(
                     move |o| {
                         o.enabled.insert(m, now);
@@ -663,9 +571,8 @@ impl Inner {
                 .await
             }
             "monitor.sampling.set-interval" => {
-                let secs = inv
-                    .i64_arg("interval")
-                    .ok_or_else(|| CommandError::invalid("interval", "error.arg.missing"))?;
+                let secs =
+                    inv.i64_arg("interval").ok_or_else(|| CommandError::invalid("interval", "error.arg.missing"))?;
                 if !(1..=3600).contains(&secs) {
                     return Err(CommandError::invalid("interval", "error.arg.range"));
                 }
@@ -708,54 +615,35 @@ impl Inner {
                     s.paused
                 };
                 self.reschedule().await;
-                let key = if paused {
-                    "monitor.feedback.paused"
-                } else {
-                    "monitor.feedback.resumed"
-                };
-                Ok(Done::ok()
-                    .feedback(Feedback::info("icon.monitor", key))
-                    .result(json!({ "paused": paused })))
+                let key = if paused { "monitor.feedback.paused" } else { "monitor.feedback.resumed" };
+                Ok(Done::ok().feedback(Feedback::info("icon.monitor", key)).result(json!({ "paused": paused })))
             }
             "monitor.snapshot.get" => {
-                let metrics: Vec<Metric> =
-                    match inv.args.get("metrics") {
-                        Some(x_core::ArgValue::List(items)) => {
-                            let mut v = Vec::new();
-                            for i in items {
-                                let m = i.as_str().and_then(Metric::parse).ok_or_else(|| {
-                                    CommandError::invalid("metrics", "error.arg.type")
-                                })?;
-                                v.push(m);
-                            }
-                            v
+                let metrics: Vec<Metric> = match inv.args.get("metrics") {
+                    Some(x_core::ArgValue::List(items)) => {
+                        let mut v = Vec::new();
+                        for i in items {
+                            let m = i
+                                .as_str()
+                                .and_then(Metric::parse)
+                                .ok_or_else(|| CommandError::invalid("metrics", "error.arg.type"))?;
+                            v.push(m);
                         }
-                        Some(x_core::ArgValue::Str(s)) => {
-                            vec![Metric::parse(s).ok_or_else(|| {
-                                CommandError::invalid("metrics", "error.arg.type")
-                            })?]
-                        }
-                        _ => Metric::ALL.to_vec(),
-                    };
-                let groups: Groups = metrics
-                    .iter()
-                    .flat_map(|m| group_of(*m).iter().copied())
-                    .collect();
-                let s = if groups.is_empty() {
-                    Sampler::default()
-                } else {
-                    self.one_shot(groups).await
+                        v
+                    }
+                    Some(x_core::ArgValue::Str(s)) => {
+                        vec![Metric::parse(s).ok_or_else(|| CommandError::invalid("metrics", "error.arg.type"))?]
+                    }
+                    _ => Metric::ALL.to_vec(),
                 };
+                let groups: Groups = metrics.iter().flat_map(|m| group_of(*m).iter().copied()).collect();
+                let s = if groups.is_empty() { Sampler::default() } else { self.one_shot(groups).await };
                 let mut out = serde_json::Map::new();
                 for m in metrics {
                     let v = if m.is_core() {
                         metric_json(m, &s)
                     } else {
-                        let cap = self
-                            .ctx
-                            .platform()
-                            .sensors
-                            .capabilities(sensor_group(m).expect("센서 지표"));
+                        let cap = self.ctx.platform().sensors.capabilities(sensor_group(m).expect("센서 지표"));
                         json!({ "available": false, "capability": cap })
                     };
                     out.insert(m.id().to_string(), v);

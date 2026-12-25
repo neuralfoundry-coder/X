@@ -106,10 +106,7 @@ impl Scheduler {
         let id = TimerId(self.next.fetch_add(1, Ordering::Relaxed));
         let factor = self.inner.lock().low_power_factor;
         let first = if stretch { first * factor } else { first };
-        self.inner
-            .lock()
-            .timers
-            .insert(id, Timer { period, stretch, deadline: Instant::now() + first, f, account });
+        self.inner.lock().timers.insert(id, Timer { period, stretch, deadline: Instant::now() + first, f, account });
         self.notify.notify_one();
         id
     }
@@ -180,12 +177,20 @@ mod tests {
         let m = Arc::new(AtomicUsize::new(0));
         let n2 = n.clone();
         let m2 = m.clone();
-        let id = s.every(Duration::from_secs(2), None, Arc::new(move || {
-            n2.fetch_add(1, Ordering::SeqCst);
-        }));
-        s.after(Duration::from_secs(1), None, Arc::new(move || {
-            m2.fetch_add(1, Ordering::SeqCst);
-        }));
+        let id = s.every(
+            Duration::from_secs(2),
+            None,
+            Arc::new(move || {
+                n2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
+        s.after(
+            Duration::from_secs(1),
+            None,
+            Arc::new(move || {
+                m2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
         tokio::time::sleep(Duration::from_millis(6100)).await;
         assert_eq!(n.load(Ordering::SeqCst), 3);
         assert_eq!(m.load(Ordering::SeqCst), 1);
@@ -201,9 +206,13 @@ mod tests {
         s.set_low_power_factor(2);
         let n = Arc::new(AtomicUsize::new(0));
         let n2 = n.clone();
-        s.every(Duration::from_secs(1), None, Arc::new(move || {
-            n2.fetch_add(1, Ordering::SeqCst);
-        }));
+        s.every(
+            Duration::from_secs(1),
+            None,
+            Arc::new(move || {
+                n2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
         tokio::time::sleep(Duration::from_millis(4100)).await;
         assert_eq!(n.load(Ordering::SeqCst), 2);
     }

@@ -161,10 +161,7 @@ impl Fake {
         );
         w.focused = Some(WindowId(1));
         if profile == Profile::LinuxWayland {
-            w.caps.insert(
-                "windows",
-                Capability::unsupported("pal.windows.wayland_unsupported"),
-            );
+            w.caps.insert("windows", Capability::unsupported("pal.windows.wayland_unsupported"));
         }
         Self { profile, world: Arc::new(Mutex::new(w)) }
     }
@@ -546,15 +543,7 @@ impl FileSearch for Fake {
     fn query(&self, text: &str, _roots: &[String], limit: usize) -> PalResult<Vec<FileHit>> {
         self.check("files")?;
         let t = text.to_lowercase();
-        Ok(self
-            .world
-            .lock()
-            .files
-            .iter()
-            .filter(|f| f.name.to_lowercase().contains(&t))
-            .take(limit)
-            .cloned()
-            .collect())
+        Ok(self.world.lock().files.iter().filter(|f| f.name.to_lowercase().contains(&t)).take(limit).cloned().collect())
     }
     fn open(&self, path: &str) -> PalResult<()> {
         self.log(Call::Open(path.to_string()));

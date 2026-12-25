@@ -11,19 +11,14 @@ use serde_json::{Value, json};
 use tokio::sync::mpsc;
 use x_core::bus::CoreEvent;
 use x_core::store::Ledger;
-use x_core::{
-    CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError,
-    ModuleInstance, Undo,
-};
+use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance, Undo};
 use x_i18n::LocalizedText;
 use x_pal::input::{HookMsg, ScrollDirection, ScrollRule};
 use x_pal::{DeviceClass, PalError, PalResult, Platform, PointerValues, WindowEvent};
 use x_viewmodel::{ActionVm, HudKind, HudVm};
 
 use crate::config::{Acceleration, InputConfig, Overlay, PointerPatch, PointerSpeed, ScrollPatch};
-use crate::scheme::{
-    Bucket, DEFAULT_SCHEME, SmoothLookup, compile, pointer_values, resolve_pointer, resolve_scroll,
-};
+use crate::scheme::{Bucket, DEFAULT_SCHEME, SmoothLookup, compile, pointer_values, resolve_pointer, resolve_scroll};
 use crate::synth::{Synth, SynthMsg};
 use crate::{LEDGER_POINTER, MODULE_ID, SIGNAL_MOUSE, SIGNAL_STATE, STATE_OVERLAY, STATE_SAFETY};
 
@@ -115,9 +110,7 @@ fn apply_pointer(p: &Platform, ledger: &dyn Ledger, target: PointerValues) -> Pa
         Some(o) => o,
         None => {
             let v = serde_json::to_value(current).map_err(|e| PalError::Os(e.to_string()))?;
-            ledger
-                .record(MODULE_ID, LEDGER_POINTER, v)
-                .map_err(PalError::Os)?;
+            ledger.record(MODULE_ID, LEDGER_POINTER, v).map_err(PalError::Os)?;
             current
         }
     };
@@ -168,12 +161,8 @@ impl InputInstance {
 
         let lookup: Arc<Mutex<SmoothLookup>> = Arc::default();
         let active_app: Arc<Mutex<Option<String>>> = Arc::default();
-        let synth = Synth::spawn(
-            ctx.platform().input.clone(),
-            lookup.clone(),
-            active_app.clone(),
-        )
-        .map_err(|e| ModuleError::Start(e.to_string()))?;
+        let synth = Synth::spawn(ctx.platform().input.clone(), lookup.clone(), active_app.clone())
+            .map_err(|e| ModuleError::Start(e.to_string()))?;
         let alive = Arc::new(AtomicBool::new(true));
         let (tx, rx) = mpsc::unbounded_channel::<Event>();
 
@@ -205,17 +194,9 @@ impl InputInstance {
                     return;
                 }
                 match msg {
-                    HookMsg::SmoothScroll {
-                        dx,
-                        dy,
-                        at_us,
-                        device,
-                    } => me.synth.send(SynthMsg::Input {
-                        dx,
-                        dy,
-                        at_us,
-                        device,
-                    }),
+                    HookMsg::SmoothScroll { dx, dy, at_us, device } => {
+                        me.synth.send(SynthMsg::Input { dx, dy, at_us, device })
+                    }
                     HookMsg::CancelSmooth => me.synth.send(SynthMsg::Cancel),
                     HookMsg::Bypassed => {
                         me.synth.send(SynthMsg::Cancel);
@@ -315,11 +296,7 @@ impl Inner {
         self.set_safety(SafetyState::Bypassed);
         self.synth.send(SynthMsg::Cancel);
         let ledger = self.ctx.env.ledger.clone();
-        if let Err(e) = self
-            .ctx
-            .blocking(move |p| restore_pointer(p, ledger.as_ref()))
-            .await
-        {
+        if let Err(e) = self.ctx.blocking(move |p| restore_pointer(p, ledger.as_ref())).await {
             tracing::warn!(error = %e, "포인터 설정 복원 실패");
         }
         self.publish_state();
@@ -334,15 +311,10 @@ impl Inner {
             let now = Instant::now();
             let window = Duration::from_secs(s.base.safety.trip_window_s);
             s.reinstalls.push_back(now);
-            while s
-                .reinstalls
-                .front()
-                .is_some_and(|t| now.duration_since(*t) > window)
-            {
+            while s.reinstalls.front().is_some_and(|t| now.duration_since(*t) > window) {
                 s.reinstalls.pop_front();
             }
-            s.reinstalls.len() as u32 >= s.base.safety.trip_count
-                && s.safety != SafetyState::Tripped
+            s.reinstalls.len() as u32 >= s.base.safety.trip_count && s.safety != SafetyState::Tripped
         };
         if !trip {
             return;
@@ -383,17 +355,12 @@ impl Inner {
     }
 
     fn publish_state(&self) {
-        self.ctx
-            .env
-            .bus
-            .set(SIGNAL_STATE, json!(self.state_label()));
+        self.ctx.env.bus.set(SIGNAL_STATE, json!(self.state_label()));
     }
 
     async fn publish_mouse(&self) {
         if let Ok(list) = self.ctx.blocking(|p| p.devices.list()).await {
-            let any = list.iter().any(|d| {
-                matches!(d.class, DeviceClass::Mouse | DeviceClass::Trackball) && !d.builtin
-            });
+            let any = list.iter().any(|d| matches!(d.class, DeviceClass::Mouse | DeviceClass::Trackball) && !d.builtin);
             self.ctx.env.bus.set(SIGNAL_MOUSE, json!(any));
         }
     }
@@ -439,9 +406,7 @@ impl Inner {
             }
         };
         let ledger = self.ctx.env.ledger.clone();
-        self.ctx
-            .blocking(move |p| apply_pointer(p, ledger.as_ref(), target))
-            .await
+        self.ctx.blocking(move |p| apply_pointer(p, ledger.as_ref(), target)).await
     }
 
     fn persist_overlay(&self) {
@@ -465,14 +430,11 @@ impl Inner {
         self.persist_overlay();
         self.rebuild().await?;
         let me = self.clone();
-        Ok(Done::ok().feedback(feedback).undo(Undo::new(
-            "input.undo.settings",
-            move || async move {
-                me.state.lock().overlay = prev;
-                me.persist_overlay();
-                me.rebuild().await.map_err(CommandError::from)
-            },
-        )))
+        Ok(Done::ok().feedback(feedback).undo(Undo::new("input.undo.settings", move || async move {
+            me.state.lock().overlay = prev;
+            me.persist_overlay();
+            me.rebuild().await.map_err(CommandError::from)
+        })))
     }
 
     fn check_scheme(&self, scheme: Option<&str>) -> Result<Option<String>, CommandError> {
@@ -483,10 +445,7 @@ impl Inner {
                 if self.state.lock().base.scheme.iter().any(|s| s.name == n) {
                     Ok(Some(n.to_string()))
                 } else {
-                    Err(CommandError::invalid(
-                        "scheme",
-                        "input.error.unknown_scheme",
-                    ))
+                    Err(CommandError::invalid("scheme", "input.error.unknown_scheme"))
                 }
             }
         }
@@ -509,18 +468,15 @@ impl Inner {
                     (prev, s.enabled)
                 };
                 self.rebuild().await?;
-                let key = if on {
-                    "input.feedback.transform_on"
-                } else {
-                    "input.feedback.transform_off"
-                };
+                let key = if on { "input.feedback.transform_on" } else { "input.feedback.transform_off" };
                 let me = self.clone();
-                Ok(Done::ok()
-                    .feedback(Feedback::success("icon.input.transform", key))
-                    .undo(Undo::new("input.undo.transform", move || async move {
+                Ok(Done::ok().feedback(Feedback::success("icon.input.transform", key)).undo(Undo::new(
+                    "input.undo.transform",
+                    move || async move {
                         me.state.lock().enabled = prev;
                         me.rebuild().await.map_err(CommandError::from)
-                    })))
+                    },
+                )))
             }
             "input.transform.resume" => {
                 self.ctx.env.input.resume();
@@ -528,10 +484,7 @@ impl Inner {
                 self.set_safety(SafetyState::Normal);
                 self.ctx.env.bus.emit(CoreEvent::InputResumed);
                 self.rebuild().await?;
-                Ok(Done::ok().feedback(Feedback::success(
-                    "icon.input.resume",
-                    "input.feedback.resumed",
-                )))
+                Ok(Done::ok().feedback(Feedback::success("icon.input.resume", "input.feedback.resumed")))
             }
             "input.smooth.toggle" => {
                 let scheme = self.check_scheme(inv.str_arg("scheme"))?;
@@ -541,25 +494,12 @@ impl Inner {
                     let (eff, ex) = s.effective();
                     let own = match &scheme {
                         None => eff.default.scroll.smooth,
-                        Some(n) => eff
-                            .scheme
-                            .iter()
-                            .rev()
-                            .find(|x| &x.name == n)
-                            .and_then(|x| x.scroll.smooth),
+                        Some(n) => eff.scheme.iter().rev().find(|x| &x.name == n).and_then(|x| x.scroll.smooth),
                     };
-                    own.unwrap_or_else(|| {
-                        resolve_scroll(&eff, &ex, Bucket::Mouse, None)
-                            .settings
-                            .smooth
-                    })
+                    own.unwrap_or_else(|| resolve_scroll(&eff, &ex, Bucket::Mouse, None).settings.smooth)
                 };
                 let new = on.unwrap_or(!current);
-                let key = if new {
-                    "input.feedback.smooth_on"
-                } else {
-                    "input.feedback.smooth_off"
-                };
+                let key = if new { "input.feedback.smooth_on" } else { "input.feedback.smooth_off" };
                 self.change_overlay(
                     move |ov, _| {
                         scroll_patch(ov, scheme).smooth = Some(new);
@@ -597,11 +537,7 @@ impl Inner {
                             p.speed = Some(PointerSpeed::Value(v.clamp(0.0, 1.0)));
                         }
                         if let Some(a) = accel {
-                            p.acceleration = Some(if a {
-                                Acceleration::On
-                            } else {
-                                Acceleration::Off
-                            });
+                            p.acceleration = Some(if a { Acceleration::On } else { Acceleration::Off });
                         }
                         Ok(())
                     },
@@ -615,20 +551,13 @@ impl Inner {
                 let current = {
                     let s = self.state.lock();
                     let (eff, _) = s.effective();
-                    eff.scheme
-                        .iter()
-                        .find(|x| x.name == name)
-                        .map(|x| x.enabled)
+                    eff.scheme.iter().find(|x| x.name == name).map(|x| x.enabled)
                 };
                 let Some(current) = current else {
                     return Err(CommandError::invalid("name", "input.error.unknown_scheme"));
                 };
                 let new = on.unwrap_or(!current);
-                let key = if new {
-                    "input.feedback.scheme_on"
-                } else {
-                    "input.feedback.scheme_off"
-                };
+                let key = if new { "input.feedback.scheme_on" } else { "input.feedback.scheme_off" };
                 let text = LocalizedText::new(key).arg("name", &name);
                 self.change_overlay(
                     move |ov, _| {
@@ -647,11 +576,7 @@ impl Inner {
                     let s = self.state.lock();
                     s.effective().1.contains(&app)
                 };
-                let key = if excepted {
-                    "input.feedback.exception_removed"
-                } else {
-                    "input.feedback.exception_added"
-                };
+                let key = if excepted { "input.feedback.exception_removed" } else { "input.feedback.exception_added" };
                 let text = LocalizedText::new(key).arg("app", &app);
                 self.change_overlay(
                     move |ov, _| {
@@ -679,15 +604,9 @@ impl Inner {
         let mut buckets = serde_json::Map::new();
         for b in Bucket::ALL {
             let r = resolve_scroll(&eff, &ex, b, app.as_deref());
-            let origins: serde_json::Map<String, Value> = r
-                .origins
-                .iter()
-                .map(|(k, v)| (k.to_string(), json!(v)))
-                .collect();
-            let key = serde_json::to_value(b)
-                .ok()
-                .and_then(|v| v.as_str().map(str::to_string))
-                .unwrap_or_default();
+            let origins: serde_json::Map<String, Value> =
+                r.origins.iter().map(|(k, v)| (k.to_string(), json!(v))).collect();
+            let key = serde_json::to_value(b).ok().and_then(|v| v.as_str().map(str::to_string)).unwrap_or_default();
             buckets.insert(
                 key,
                 json!({
@@ -752,11 +671,7 @@ impl ModuleInstance for InputInstance {
         inner.synth.send(SynthMsg::Cancel);
         inner.synth.stop();
         // 변환을 멈추면 허브가 훅을 제거하고 눌린 합성 입력을 뗀다 (FR-INP-069).
-        let _ = inner
-            .ctx
-            .env
-            .input
-            .set_scroll(false, ScrollRule::default(), HashMap::new());
+        let _ = inner.ctx.env.input.set_scroll(false, ScrollRule::default(), HashMap::new());
         inner.ctx.env.bus.set(SIGNAL_STATE, json!("off"));
     }
 

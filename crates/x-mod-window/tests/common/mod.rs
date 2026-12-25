@@ -13,14 +13,12 @@ use x_core::scheduler::Scheduler;
 use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
-    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext,
-    ModuleEnv, Outcome,
+    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext, ModuleEnv, Outcome,
 };
 use x_i18n::{Catalog, Lang};
 use x_pal::Platform;
 use x_viewmodel::{
-    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink,
-    StatusItemsVm,
+    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink, StatusItemsVm,
 };
 
 pub struct NoInvoker;
@@ -94,12 +92,7 @@ pub fn ctx(id: &'static str, env: &ModuleEnv, config: toml::Value) -> ModuleCont
         id,
         env: env.clone(),
         config,
-        tasks: TaskSet::new(
-            id,
-            Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")),
-            account.clone(),
-            env.runtime.clone(),
-        ),
+        tasks: TaskSet::new(id, Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")), account.clone(), env.runtime.clone()),
         account,
     }
 }

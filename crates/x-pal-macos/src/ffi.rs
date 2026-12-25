@@ -209,12 +209,8 @@ unsafe extern "C" {
         options: u32,
     ) -> CFTypeRef;
 
-    pub fn IOPMAssertionCreateWithName(
-        assertion_type: CFStringRef,
-        level: u32,
-        name: CFStringRef,
-        id: *mut u32,
-    ) -> i32;
+    pub fn IOPMAssertionCreateWithName(assertion_type: CFStringRef, level: u32, name: CFStringRef, id: *mut u32)
+    -> i32;
     pub fn IOPMAssertionRelease(id: u32) -> i32;
 
     pub fn IOPSCopyPowerSourcesInfo() -> CFTypeRef;

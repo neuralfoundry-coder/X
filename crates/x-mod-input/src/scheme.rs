@@ -40,10 +40,7 @@ impl Bucket {
     }
 
     fn matches_class(self, class: &str) -> bool {
-        matches!(
-            (self, class),
-            (Bucket::Mouse, "mouse") | (Bucket::Trackpad, "trackpad")
-        )
+        matches!((self, class), (Bucket::Mouse, "mouse") | (Bucket::Trackpad, "trackpad"))
     }
 }
 
@@ -100,16 +97,7 @@ impl ScrollSettings {
         macro_rules! a {
             ($($f:ident),*) => { $( if let Some(v) = &p.$f { self.$f = v.clone(); set_origin(origins, stringify!($f), from); } )* };
         }
-        a!(
-            direction,
-            direction_horizontal,
-            speed,
-            smooth,
-            step,
-            gain,
-            duration_ms,
-            easing
-        );
+        a!(direction, direction_horizontal, speed, smooth, step, gain, duration_ms, easing);
     }
 
     pub fn params(&self, os_natural: bool) -> ScrollParams {
@@ -122,12 +110,7 @@ impl ScrollSettings {
     }
 
     pub fn smooth_params(&self) -> SmoothParams {
-        SmoothParams {
-            step: self.step,
-            gain: self.gain,
-            duration_us: self.duration_ms * 1000,
-            easing: self.easing,
-        }
+        SmoothParams { step: self.step, gain: self.gain, duration_us: self.duration_ms * 1000, easing: self.easing }
     }
 }
 
@@ -171,12 +154,7 @@ fn pointer_matches(s: &SchemeConfig, app: Option<&str>) -> bool {
 
 /// 구체성 오름차순(같으면 파일 순서). 뒤의 것이 덮어쓴다.
 fn ordered(cfg: &InputConfig, pred: impl Fn(&SchemeConfig) -> bool) -> Vec<&SchemeConfig> {
-    let mut v: Vec<(usize, &SchemeConfig)> = cfg
-        .scheme
-        .iter()
-        .enumerate()
-        .filter(|(_, s)| pred(s))
-        .collect();
+    let mut v: Vec<(usize, &SchemeConfig)> = cfg.scheme.iter().enumerate().filter(|(_, s)| pred(s)).collect();
     v.sort_by_key(|(i, s)| (specificity(s), *i));
     v.into_iter().map(|(_, s)| s).collect()
 }
@@ -193,12 +171,7 @@ pub struct ResolvedScroll {
 }
 
 /// `resolve(schemes, device, app) -> Resolved` (§8.3).
-pub fn resolve_scroll(
-    cfg: &InputConfig,
-    exceptions: &[String],
-    bucket: Bucket,
-    app: Option<&str>,
-) -> ResolvedScroll {
+pub fn resolve_scroll(cfg: &InputConfig, exceptions: &[String], bucket: Bucket, app: Option<&str>) -> ResolvedScroll {
     let mut settings = ScrollSettings::default();
     let mut origins = Origins::new();
     settings.apply(&cfg.default.scroll, DEFAULT_SCHEME, &mut origins);
@@ -208,12 +181,7 @@ pub fn resolve_scroll(
         matched.push(s.name.clone());
     }
     let exception = app.is_some_and(|a| exceptions.iter().any(|e| e == a));
-    ResolvedScroll {
-        settings,
-        matched,
-        origins,
-        exception,
-    }
+    ResolvedScroll { settings, matched, origins, exception }
 }
 
 /// 포인터 해석. `None` 항목은 OS 값 그대로.
@@ -228,10 +196,7 @@ pub fn resolve_pointer(cfg: &InputConfig, app: Option<&str>) -> (PointerPatch, V
 }
 
 pub fn pointer_values(p: &PointerPatch) -> PointerValues {
-    PointerValues {
-        speed: p.speed_value(),
-        acceleration: p.acceleration_value(),
-    }
+    PointerValues { speed: p.speed_value(), acceleration: p.acceleration_value() }
 }
 
 /// 합성 스레드가 읽는 보간 매개변수.
@@ -243,9 +208,7 @@ pub struct SmoothLookup {
 
 impl SmoothLookup {
     pub fn get(&self, app: Option<&str>, device: DeviceClass) -> SmoothParams {
-        let row = app
-            .and_then(|a| self.by_app.get(a))
-            .unwrap_or(&self.default);
+        let row = app.and_then(|a| self.by_app.get(a)).unwrap_or(&self.default);
         row[Bucket::of(device).index()]
     }
 }
@@ -273,20 +236,9 @@ fn rule_for(
     for b in Bucket::ALL {
         let r = resolve_scroll(cfg, exceptions, b, app);
         smooth[b.index()] = r.settings.smooth_params();
-        params[b.index()] = if r.exception {
-            ScrollParams::IDENTITY
-        } else {
-            r.settings.params(os_natural)
-        };
+        params[b.index()] = if r.exception { ScrollParams::IDENTITY } else { r.settings.params(os_natural) };
     }
-    (
-        ScrollRule {
-            mouse: params[0],
-            trackpad: params[1],
-            other: params[2],
-        },
-        smooth,
-    )
+    (ScrollRule { mouse: params[0], trackpad: params[1], other: params[2] }, smooth)
 }
 
 fn is_identity(r: &ScrollRule) -> bool {
@@ -306,10 +258,7 @@ pub fn compile(cfg: &InputConfig, exceptions: &[String], os_natural: bool) -> Co
     }
     let mut out = Compiled {
         default,
-        smooth: SmoothLookup {
-            default: default_smooth,
-            by_app: HashMap::new(),
-        },
+        smooth: SmoothLookup { default: default_smooth, by_app: HashMap::new() },
         pointer_by_app,
         ..Default::default()
     };
@@ -334,28 +283,14 @@ mod tests {
     use crate::config::{Condition, OneOrMany};
 
     fn scheme(name: &str, cond: Condition, scroll: ScrollPatch) -> SchemeConfig {
-        SchemeConfig {
-            name: name.into(),
-            enabled: true,
-            origin: None,
-            cond,
-            scroll,
-            pointer: PointerPatch::default(),
-        }
+        SchemeConfig { name: name.into(), enabled: true, origin: None, cond, scroll, pointer: PointerPatch::default() }
     }
 
     fn mouse_standard() -> SchemeConfig {
         scheme(
             "mouse",
-            Condition {
-                device_class: Some("mouse".into()),
-                ..Default::default()
-            },
-            ScrollPatch {
-                direction: Some(ScrollDirection::Standard),
-                smooth: Some(true),
-                ..Default::default()
-            },
+            Condition { device_class: Some("mouse".into()), ..Default::default() },
+            ScrollPatch { direction: Some(ScrollDirection::Standard), smooth: Some(true), ..Default::default() },
         )
     }
 
@@ -371,10 +306,7 @@ mod tests {
     /// 시나리오 1: 마우스만 표준, 트랙패드는 그대로.
     #[test]
     fn per_device_class_direction() {
-        let cfg = InputConfig {
-            scheme: vec![mouse_standard()],
-            ..Default::default()
-        };
+        let cfg = InputConfig { scheme: vec![mouse_standard()], ..Default::default() };
         let c = compile(&cfg, &[], true);
         assert!(c.default.mouse.invert_v);
         assert!(c.default.mouse.smooth);
@@ -387,19 +319,10 @@ mod tests {
     fn specificity_and_inheritance() {
         let game = scheme(
             "game",
-            Condition {
-                app: Some(OneOrMany::One("g".into())),
-                ..Default::default()
-            },
-            ScrollPatch {
-                smooth: Some(false),
-                ..Default::default()
-            },
+            Condition { app: Some(OneOrMany::One("g".into())), ..Default::default() },
+            ScrollPatch { smooth: Some(false), ..Default::default() },
         );
-        let cfg = InputConfig {
-            scheme: vec![game, mouse_standard()],
-            ..Default::default()
-        };
+        let cfg = InputConfig { scheme: vec![game, mouse_standard()], ..Default::default() };
         let r = resolve_scroll(&cfg, &[], Bucket::Mouse, Some("g"));
         assert!(!r.settings.smooth);
         assert_eq!(r.settings.direction, ScrollDirection::Standard);
@@ -411,32 +334,10 @@ mod tests {
     /// 합이 같으면 뒤에 적힌 스킴이 이긴다.
     #[test]
     fn tie_later_wins() {
-        let a = scheme(
-            "a",
-            Condition::default(),
-            ScrollPatch {
-                speed: Some(2.0),
-                ..Default::default()
-            },
-        );
-        let b = scheme(
-            "b",
-            Condition::default(),
-            ScrollPatch {
-                speed: Some(3.0),
-                ..Default::default()
-            },
-        );
-        let cfg = InputConfig {
-            scheme: vec![a, b],
-            ..Default::default()
-        };
-        assert_eq!(
-            resolve_scroll(&cfg, &[], Bucket::Other, None)
-                .settings
-                .speed,
-            3.0
-        );
+        let a = scheme("a", Condition::default(), ScrollPatch { speed: Some(2.0), ..Default::default() });
+        let b = scheme("b", Condition::default(), ScrollPatch { speed: Some(3.0), ..Default::default() });
+        let cfg = InputConfig { scheme: vec![a, b], ..Default::default() };
+        assert_eq!(resolve_scroll(&cfg, &[], Bucket::Other, None).settings.speed, 3.0);
     }
 
     /// 맞는 스킴이 없으면 기본 스킴과 같다. 아무 설정이 없으면 훅이 필요 없다.
@@ -450,10 +351,7 @@ mod tests {
     /// FR-INP-033: 예외 앱은 항등 규칙.
     #[test]
     fn exception_is_identity_rule() {
-        let cfg = InputConfig {
-            scheme: vec![mouse_standard()],
-            ..Default::default()
-        };
+        let cfg = InputConfig { scheme: vec![mouse_standard()], ..Default::default() };
         let c = compile(&cfg, &["x.game".to_string()], true);
         assert_eq!(c.by_app["x.game"], ScrollRule::default());
     }
@@ -462,10 +360,7 @@ mod tests {
     fn disabled_scheme_ignored() {
         let mut s = mouse_standard();
         s.enabled = false;
-        let cfg = InputConfig {
-            scheme: vec![s],
-            ..Default::default()
-        };
+        let cfg = InputConfig { scheme: vec![s], ..Default::default() };
         assert!(!compile(&cfg, &[], true).any_transform);
     }
 }

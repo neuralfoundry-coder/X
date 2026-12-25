@@ -12,14 +12,12 @@ use x_core::scheduler::Scheduler;
 use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
-    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext,
-    ModuleEnv, Outcome,
+    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext, ModuleEnv, Outcome,
 };
 use x_i18n::{Catalog, Lang};
 use x_pal_fake::{Fake, Profile};
 use x_viewmodel::{
-    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink,
-    StatusItemsVm,
+    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink, StatusItemsVm,
 };
 
 pub struct NoInvoker;
@@ -89,30 +87,13 @@ impl Harness {
             runtime: rt,
         };
         let _ = NullSink;
-        Self {
-            fake,
-            store,
-            sink,
-            env,
-            accounting,
-        }
+        Self { fake, store, sink, env, accounting }
     }
 
     pub fn ctx(&self, id: &'static str, config: &str) -> ModuleContext {
         let account = self.accounting.account(id);
-        let tasks = TaskSet::new(
-            id,
-            Arc::new(|_, _| {}),
-            account.clone(),
-            self.env.runtime.clone(),
-        );
-        ModuleContext {
-            id,
-            env: self.env.clone(),
-            config: toml::from_str(config).unwrap(),
-            tasks,
-            account,
-        }
+        let tasks = TaskSet::new(id, Arc::new(|_, _| {}), account.clone(), self.env.runtime.clone());
+        ModuleContext { id, env: self.env.clone(), config: toml::from_str(config).unwrap(), tasks, account }
     }
 }
 

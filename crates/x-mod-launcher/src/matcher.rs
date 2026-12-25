@@ -199,11 +199,7 @@ fn score_text(needle: &str, compact_needle: &str, nlen: usize, item: &Prepared) 
     for &ws in item.word_starts.iter().skip(1) {
         if hay[ws..].starts_with(needle) {
             let s = char_pos(hay, ws);
-            return Some((
-                Tier::WordBoundary,
-                in_band(Tier::WordBoundary, nlen, hlen),
-                vec![(s, s + nlen as u32)],
-            ));
+            return Some((Tier::WordBoundary, in_band(Tier::WordBoundary, nlen, hlen), vec![(s, s + nlen as u32)]));
         }
     }
     let clen = compact_needle.chars().count();
@@ -273,8 +269,7 @@ fn subsequence(needle: &str, nlen: usize, hay: &str) -> Option<Scored> {
 
 /// 초성열 위치 → 원문 글자 위치 (초성열은 공백을 뺀다).
 fn choseong_ranges(ranges: &[(u32, u32)], text: &str) -> Vec<(u32, u32)> {
-    let map: Vec<u32> =
-        text.chars().enumerate().filter(|(_, c)| !c.is_whitespace()).map(|(i, _)| i as u32).collect();
+    let map: Vec<u32> = text.chars().enumerate().filter(|(_, c)| !c.is_whitespace()).map(|(i, _)| i as u32).collect();
     ranges
         .iter()
         .filter_map(|&(s, e)| {

@@ -26,18 +26,16 @@ use parking_lot::RwLock;
 use serde_json::json;
 use x_core::scheduler::TimerId;
 use x_core::{
-    ArgKind, ArgSpec, ArgValue, Availability, CmdResult, CommandError, CommandSpec, Done, Feedback,
-    Grade, Invocation, LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance,
-    ModuleManifest, Origin, RecoveryContext, RecoveryReason, Risk, Tier, Undo,
+    ArgKind, ArgSpec, ArgValue, Availability, CmdResult, CommandError, CommandSpec, Done, Feedback, Grade, Invocation,
+    LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance, ModuleManifest, Origin, RecoveryContext,
+    RecoveryReason, Risk, Tier, Undo,
 };
 use x_i18n::LocalizedText;
 use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Companion, Remedy, SystemEvent};
 use x_viewmodel::{HudKind, HudVm, Level, StatusItemVm, TileState, TileVm, WidgetStyle};
 
 use crate::config::PowerConfig;
-use crate::session::{
-    Owner, Request, app_matches, describe, duration_text, next_local_time, reason_detail,
-};
+use crate::session::{Owner, Request, app_matches, describe, duration_text, next_local_time, reason_detail};
 
 pub const MODULE_ID: &str = "power";
 /// 상태 저장소 키: 진행 중인 사용자 세션 (FR-PWR-018).
@@ -52,21 +50,15 @@ pub const BATTERY_CHECK: Duration = Duration::from_secs(60);
 pub struct PowerModule;
 
 fn commands() -> Vec<CommandSpec> {
-    let charge_avail = Availability {
-        macos: Grade::B,
-        windows: Grade::C,
-        linux: Grade::C,
-    };
-    let charge_x = Availability {
-        macos: Grade::X,
-        windows: Grade::X,
-        linux: Grade::C,
-    };
+    let charge_avail = Availability { macos: Grade::B, windows: Grade::C, linux: Grade::C };
+    let charge_x = Availability { macos: Grade::X, windows: Grade::X, linux: Grade::C };
     let charge = |id: &str, icon: &str| {
-        CommandSpec::new(id, icon)
-            .risk(Risk::Privileged)
-            .availability(charge_avail)
-            .keywords(&["충전", "배터리", "charge", "battery"])
+        CommandSpec::new(id, icon).risk(Risk::Privileged).availability(charge_avail).keywords(&[
+            "충전",
+            "배터리",
+            "charge",
+            "battery",
+        ])
     };
     vec![
         CommandSpec::new("power.awake.toggle", "icon.power.awake")
@@ -86,12 +78,7 @@ fn commands() -> Vec<CommandSpec> {
             .undoable()
             .arg(ArgSpec::new("duration", ArgKind::Duration))
             .arg(ArgSpec::new("until", ArgKind::Time))
-            .arg(ArgSpec::new(
-                "while-app",
-                ArgKind::List {
-                    item: Box::new(ArgKind::String),
-                },
-            ))
+            .arg(ArgSpec::new("while-app", ArgKind::List { item: Box::new(ArgKind::String) }))
             .arg(ArgSpec::new("while-charging", ArgKind::Bool))
             .arg(ArgSpec {
                 // window 모듈의 `arg.display`(디스플레이 선택)와 뜻이 달라 키를 나눈다.
@@ -100,28 +87,11 @@ fn commands() -> Vec<CommandSpec> {
             })
             .arg(ArgSpec::new("closed-lid", ArgKind::Bool))
             .arg(ArgSpec::new("min-battery", ArgKind::Percent))
-            .signals(&[
-                "power.awake.active",
-                "power.awake.display",
-                "power.awake.closed-lid",
-            ])
-            .keywords(&[
-                "잠자기 방지 시작",
-                "깨어 있기",
-                "awake",
-                "keep awake",
-                "caffeine",
-                "until",
-            ]),
+            .signals(&["power.awake.active", "power.awake.display", "power.awake.closed-lid"])
+            .keywords(&["잠자기 방지 시작", "깨어 있기", "awake", "keep awake", "caffeine", "until"]),
         CommandSpec::new("power.awake.stop", "icon.power.awake-off")
             .signals(&["power.awake.active", "power.awake.display"])
-            .keywords(&[
-                "잠자기 방지 끄기",
-                "끝내기",
-                "awake off",
-                "stop",
-                "allow sleep",
-            ]),
+            .keywords(&["잠자기 방지 끄기", "끝내기", "awake off", "stop", "allow sleep"]),
         CommandSpec::new("power.awake.extend", "icon.power.awake")
             .undoable()
             .arg(ArgSpec::new("duration", ArgKind::Duration).required())
@@ -130,13 +100,9 @@ fn commands() -> Vec<CommandSpec> {
             .undoable()
             .arg(ArgSpec::new("limit", ArgKind::Percent).required())
             .keywords(&["충전 상한", "limit", "80%"]),
-        charge("power.charge.top-up", "icon.power.charge-full")
-            .undoable()
-            .keywords(&["지금 완충", "top up", "100%"]),
-        charge("power.charge.resume-limit", "icon.power.charge-limit")
-            .keywords(&["상한 복귀", "resume limit"]),
-        charge("power.charge.restore-default", "icon.power.charge-reset")
-            .keywords(&["기본 상태", "restore default"]),
+        charge("power.charge.top-up", "icon.power.charge-full").undoable().keywords(&["지금 완충", "top up", "100%"]),
+        charge("power.charge.resume-limit", "icon.power.charge-limit").keywords(&["상한 복귀", "resume limit"]),
+        charge("power.charge.restore-default", "icon.power.charge-reset").keywords(&["기본 상태", "restore default"]),
         charge("power.charge.discharge", "icon.power.discharge")
             .availability(charge_x)
             .tier(Tier::Pro)
@@ -165,11 +131,7 @@ impl ModuleFactory for PowerModule {
     fn manifest(&self) -> ModuleManifest {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.power");
         m.commands = commands();
-        m.signals = vec![
-            "power.awake.active",
-            "power.awake.display",
-            "power.awake.closed-lid",
-        ];
+        m.signals = vec!["power.awake.active", "power.awake.display", "power.awake.closed-lid"];
         // 저장된 세션을 시작 시 복구해야 하므로 즉시 로드한다 (FR-PWR-018).
         // 요청이 없으면 타이머·어서션이 없어 유휴 비용은 0이다.
         m.load = LoadPolicy::Eager;
@@ -178,45 +140,27 @@ impl ModuleFactory for PowerModule {
 
     async fn start(&self, ctx: ModuleContext) -> Result<Arc<dyn ModuleInstance>, ModuleError> {
         let cfg = PowerConfig::from_toml(&ctx.config);
-        let on_ac = ctx
-            .blocking(|p| p.system_state.on_ac_power().ok().flatten())
-            .await;
+        let on_ac = ctx.blocking(|p| p.system_state.on_ac_power().ok().flatten()).await;
         let inner = Arc::new(Inner {
             cfg: RwLock::new(cfg),
             clock: Clock::new(),
-            st: tokio::sync::Mutex::new(Awake {
-                on_ac,
-                next_id: 1,
-                ..Default::default()
-            }),
+            st: tokio::sync::Mutex::new(Awake { on_ac, next_id: 1, ..Default::default() }),
             ctx,
         });
         let weak = Arc::downgrade(&inner);
         let tasks = inner.ctx.tasks.clone();
-        inner
-            .ctx
-            .env
-            .platform
-            .system_state
-            .watch(Box::new(move |ev| {
-                if let Some(i) = weak.upgrade() {
-                    tasks.spawn(async move { i.on_system(ev).await });
-                }
-            }));
+        inner.ctx.env.platform.system_state.watch(Box::new(move |ev| {
+            if let Some(i) = weak.upgrade() {
+                tasks.spawn(async move { i.on_system(ev).await });
+            }
+        }));
         inner.restore().await;
         Ok(Arc::new(PowerInstance(inner)))
     }
 
-    async fn recover(
-        &self,
-        ctx: RecoveryContext,
-        reason: RecoveryReason,
-    ) -> Result<(), ModuleError> {
+    async fn recover(&self, ctx: RecoveryContext, reason: RecoveryReason) -> Result<(), ModuleError> {
         // 어서션은 OS가 프로세스 종료 시 놓는다. 끄거나 지우는 경우에만 저장된 세션을 버린다.
-        if matches!(
-            reason,
-            RecoveryReason::Disabled | RecoveryReason::Uninstall | RecoveryReason::SafeMode
-        ) {
+        if matches!(reason, RecoveryReason::Disabled | RecoveryReason::Uninstall | RecoveryReason::SafeMode) {
             ctx.state.remove(MODULE_ID, SESSION_KEY);
         }
         Ok(())
@@ -231,10 +175,7 @@ struct Clock {
 
 impl Clock {
     fn new() -> Self {
-        Self {
-            wall0: x_core::unix_now(),
-            mono0: tokio::time::Instant::now(),
-        }
+        Self { wall0: x_core::unix_now(), mono0: tokio::time::Instant::now() }
     }
     fn now(&self) -> i64 {
         x_core::unix_now().max(self.wall0 + self.mono0.elapsed().as_secs() as i64)
@@ -259,9 +200,7 @@ impl EndReason {
             EndReason::AppsQuit => LocalizedText::new("power.ended.apps_quit"),
             EndReason::Unplugged => LocalizedText::new("power.ended.unplugged"),
             EndReason::OnBattery => LocalizedText::new("power.ended.on_battery"),
-            EndReason::BatteryLow(p) => {
-                LocalizedText::new("power.ended.battery_low").arg("percent", p)
-            }
+            EndReason::BatteryLow(p) => LocalizedText::new("power.ended.battery_low").arg("percent", p),
             EndReason::LidClosed => LocalizedText::new("power.ended.lid_closed"),
         }
     }
@@ -312,10 +251,7 @@ impl Inner {
     }
 
     /// 스케줄러 콜백에서 비동기 작업을 띄우는 손잡이.
-    fn timer_fn(
-        self: &Arc<Self>,
-        f: fn(Arc<Inner>) -> futures_lite::BoxFut,
-    ) -> x_core::scheduler::TimerFn {
+    fn timer_fn(self: &Arc<Self>, f: fn(Arc<Inner>) -> futures_lite::BoxFut) -> x_core::scheduler::TimerFn {
         let weak = self.weak();
         let tasks = self.ctx.tasks.clone();
         Arc::new(move || {
@@ -335,27 +271,14 @@ impl Inner {
 
     async fn reconcile_inner(self: &Arc<Self>, st: &mut Awake) {
         let now = self.clock.now();
-        let effective: Vec<&Request> = st
-            .requests
-            .values()
-            .filter(|r| r.is_user() || !st.battery_low)
-            .collect();
+        let effective: Vec<&Request> = st.requests.values().filter(|r| r.is_user() || !st.battery_low).collect();
         let desired = if effective.is_empty() {
             None
         } else {
-            let kind = AwakeKind {
-                system: true,
-                display: effective.iter().any(|r| r.display),
-            };
-            let primary = effective
-                .iter()
-                .find(|r| r.is_user())
-                .copied()
-                .unwrap_or(effective[0]);
-            let reason = self.render(
-                &LocalizedText::new("power.reason")
-                    .arg("detail", self.render(&reason_detail(primary))),
-            );
+            let kind = AwakeKind { system: true, display: effective.iter().any(|r| r.display) };
+            let primary = effective.iter().find(|r| r.is_user()).copied().unwrap_or(effective[0]);
+            let reason =
+                self.render(&LocalizedText::new("power.reason").arg("detail", self.render(&reason_detail(primary))));
             Some((kind, reason))
         };
         let current = st.assertion.as_ref().map(|(_, k, r)| (*k, r.clone()));
@@ -390,11 +313,7 @@ impl Inner {
             if let Some(d) = earliest {
                 let delay = Duration::from_secs((d - now).max(0) as u64);
                 let f = self.timer_fn(|i| Box::pin(async move { i.on_expiry().await }));
-                let id = self
-                    .ctx
-                    .env
-                    .scheduler
-                    .after(delay, Some(self.ctx.account.clone()), f);
+                let id = self.ctx.env.scheduler.after(delay, Some(self.ctx.account.clone()), f);
                 st.expiry = Some((id, d));
             }
         }
@@ -415,11 +334,7 @@ impl Inner {
             }
             if let Some(p) = want {
                 let f = self.timer_fn(|i| Box::pin(async move { i.check_conditions().await }));
-                let id = self
-                    .ctx
-                    .env
-                    .scheduler
-                    .every(p, Some(self.ctx.account.clone()), f);
+                let id = self.ctx.env.scheduler.every(p, Some(self.ctx.account.clone()), f);
                 st.watch = Some((id, p));
             }
         }
@@ -437,10 +352,7 @@ impl Inner {
         let bus = &self.ctx.env.bus;
         let active = st.assertion.is_some();
         bus.set("power.awake.active", json!(active));
-        bus.set(
-            "power.awake.display",
-            json!(st.assertion.as_ref().is_some_and(|(_, k, _)| k.display)),
-        );
+        bus.set("power.awake.display", json!(st.assertion.as_ref().is_some_and(|(_, k, _)| k.display)));
         bus.set("power.awake.closed-lid", json!(false));
 
         let user = st.requests.values().find(|r| r.is_user());
@@ -454,16 +366,8 @@ impl Inner {
             id: "power.awake".into(),
             title: self.render(&LocalizedText::new("power.tile.awake")),
             subtitle: self.render(&subtitle),
-            icon: if active {
-                "icon.power.awake".into()
-            } else {
-                "icon.power.awake-off".into()
-            },
-            state: if active {
-                TileState::On
-            } else {
-                TileState::Off
-            },
+            icon: if active { "icon.power.awake".into() } else { "icon.power.awake-off".into() },
+            state: if active { TileState::On } else { TileState::Off },
             command: "power.awake.toggle".into(),
             cols: 2,
             rows: 1,
@@ -481,43 +385,28 @@ impl Inner {
                 rows: 1,
             });
         }
-        bus.set(
-            "ui.tiles.power",
-            serde_json::to_value(&tiles).unwrap_or_default(),
-        );
+        bus.set("ui.tiles.power", serde_json::to_value(&tiles).unwrap_or_default());
 
         let mut items = Vec::new();
         if active {
             let text = match user.and_then(|u| u.remaining(now)) {
-                Some(left) if self.cfg.read().awake.show_remaining => {
-                    self.render(&duration_text(left))
-                }
+                Some(left) if self.cfg.read().awake.show_remaining => self.render(&duration_text(left)),
                 _ => String::new(),
             };
             items.push(StatusItemVm {
                 id: "power.awake".into(),
-                style: if text.is_empty() {
-                    WidgetStyle::Icon
-                } else {
-                    WidgetStyle::Text
-                },
+                style: if text.is_empty() { WidgetStyle::Icon } else { WidgetStyle::Text },
                 icon: "icon.power.awake".into(),
                 text,
                 text2: String::new(),
                 fraction: None,
                 series: Vec::new(),
                 level: Level::Normal,
-                tooltip: self.render(
-                    &LocalizedText::new("power.status.tooltip")
-                        .arg("detail", self.render(&subtitle)),
-                ),
+                tooltip: self.render(&LocalizedText::new("power.status.tooltip").arg("detail", self.render(&subtitle))),
                 command: "power.awake.toggle".into(),
             });
         }
-        bus.set(
-            "ui.status.power",
-            serde_json::to_value(&items).unwrap_or_default(),
-        );
+        bus.set("ui.status.power", serde_json::to_value(&items).unwrap_or_default());
     }
 
     fn hud(&self, reason: &EndReason) {
@@ -553,12 +442,8 @@ impl Inner {
         // 이 타이머가 노린 마감은 단조 시간으로 이미 지났다. 벽시계로 지난 것도 함께 끝낸다.
         let target = st.expiry.take().map(|(_, d)| d).unwrap_or(i64::MIN);
         let now = self.clock.now().max(target);
-        let due: Vec<u64> = st
-            .requests
-            .values()
-            .filter(|r| r.deadline.is_some_and(|d| d <= now))
-            .map(|r| r.id)
-            .collect();
+        let due: Vec<u64> =
+            st.requests.values().filter(|r| r.deadline.is_some_and(|d| d <= now)).map(|r| r.id).collect();
         if due.is_empty() {
             self.reconcile(&mut st).await;
         } else {
@@ -569,12 +454,8 @@ impl Inner {
     /// 깨어난 뒤 등 벽시계 기준으로 마감을 다시 판정한다.
     async fn recheck_deadlines(self: &Arc<Self>, st: &mut Awake) {
         let now = self.clock.now();
-        let due: Vec<u64> = st
-            .requests
-            .values()
-            .filter(|r| r.deadline.is_some_and(|d| d <= now))
-            .map(|r| r.id)
-            .collect();
+        let due: Vec<u64> =
+            st.requests.values().filter(|r| r.deadline.is_some_and(|d| d <= now)).map(|r| r.id).collect();
         if !due.is_empty() {
             self.end(st, &due, Some(EndReason::Expired)).await;
         } else if let Some((t, _)) = st.expiry.take() {
@@ -601,11 +482,7 @@ impl Inner {
             .requests
             .values()
             .filter(|r| !r.while_apps.is_empty())
-            .filter(|r| {
-                !r.while_apps
-                    .iter()
-                    .any(|w| apps.iter().any(|a| a.running && app_matches(w, a)))
-            })
+            .filter(|r| !r.while_apps.iter().any(|w| apps.iter().any(|a| a.running && app_matches(w, a))))
             .map(|r| r.id)
             .collect();
         self.end(st, &gone, Some(EndReason::AppsQuit)).await;
@@ -627,18 +504,12 @@ impl Inner {
             }
         };
         let below = |r: &Request| r.min_battery > 0 && pct < r.min_battery as f32;
-        let users: Vec<u64> = st
-            .requests
-            .values()
-            .filter(|r| r.is_user() && below(r))
-            .map(|r| r.id)
-            .collect();
+        let users: Vec<u64> = st.requests.values().filter(|r| r.is_user() && below(r)).map(|r| r.id).collect();
         let low = st.requests.values().any(|r| !r.is_user() && below(r));
         let changed = low != st.battery_low;
         st.battery_low = low;
         if !users.is_empty() {
-            self.end(st, &users, Some(EndReason::BatteryLow(pct.round() as u8)))
-                .await;
+            self.end(st, &users, Some(EndReason::BatteryLow(pct.round() as u8))).await;
         } else if changed {
             self.reconcile(st).await;
         }
@@ -651,14 +522,8 @@ impl Inner {
             SystemEvent::PowerSourceChanged { on_ac } => {
                 st.on_ac = Some(on_ac);
                 if !on_ac {
-                    let unplugged: Vec<u64> = st
-                        .requests
-                        .values()
-                        .filter(|r| r.while_charging)
-                        .map(|r| r.id)
-                        .collect();
-                    self.end(&mut st, &unplugged, Some(EndReason::Unplugged))
-                        .await;
+                    let unplugged: Vec<u64> = st.requests.values().filter(|r| r.while_charging).map(|r| r.id).collect();
+                    self.end(&mut st, &unplugged, Some(EndReason::Unplugged)).await;
                     if cfg.end_on_battery {
                         let all: Vec<u64> = st.requests.keys().copied().collect();
                         self.end(&mut st, &all, Some(EndReason::OnBattery)).await;
@@ -707,44 +572,29 @@ impl Inner {
         let mut until = None;
         if let Some(d) = inv.i64_arg("duration") {
             if d < 0 {
-                return Err(CommandError::invalid(
-                    "duration",
-                    "power.awake.negative_duration",
-                ));
+                return Err(CommandError::invalid("duration", "power.awake.negative_duration"));
             }
             if d > 0 {
                 deadline = Some(now + d);
             }
         }
         if let Some(t) = inv.str_arg("until") {
-            let ts = next_local_time(now, t)
-                .ok_or_else(|| CommandError::invalid("until", "error.arg.type"))?;
+            let ts = next_local_time(now, t).ok_or_else(|| CommandError::invalid("until", "error.arg.type"))?;
             if deadline.is_none_or(|d| ts < d) {
                 deadline = Some(ts);
                 until = Some(t.to_string());
             }
         }
         let while_apps: Vec<String> = match inv.args.get("while-app") {
-            Some(ArgValue::List(v)) => v
-                .iter()
-                .filter_map(|a| a.as_str().map(str::to_string))
-                .collect(),
-            Some(ArgValue::Str(s)) => s
-                .split(',')
-                .map(|s| s.trim().to_string())
-                .filter(|s| !s.is_empty())
-                .collect(),
+            Some(ArgValue::List(v)) => v.iter().filter_map(|a| a.as_str().map(str::to_string)).collect(),
+            Some(ArgValue::Str(s)) => s.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
             _ => Vec::new(),
         };
         if !while_apps.is_empty() {
             let apps = self.running_apps().await?;
-            if !while_apps
-                .iter()
-                .any(|w| apps.iter().any(|a| a.running && app_matches(w, a)))
-            {
+            if !while_apps.iter().any(|w| apps.iter().any(|a| a.running && app_matches(w, a))) {
                 return Err(CommandError::Failed {
-                    reason: LocalizedText::new("power.awake.app_not_running")
-                        .arg("apps", while_apps.join(", ")),
+                    reason: LocalizedText::new("power.awake.app_not_running").arg("apps", while_apps.join(", ")),
                 });
             }
         }
@@ -760,10 +610,7 @@ impl Inner {
                 "power.awake.closed_lid_not_allowed"
             }));
         }
-        let min_battery = inv
-            .i64_arg("min-battery")
-            .map(|v| v.clamp(0, 100) as u8)
-            .unwrap_or(cfg.end_below_battery);
+        let min_battery = inv.i64_arg("min-battery").map(|v| v.clamp(0, 100) as u8).unwrap_or(cfg.end_below_battery);
         Ok(Request {
             id: 0,
             owner: Self::owner_of(&inv.origin),
@@ -791,8 +638,7 @@ impl Inner {
     }
 
     fn started_feedback(&self, req: &Request, now: i64, notes: &[LocalizedText]) -> Feedback {
-        let mut text =
-            LocalizedText::new("power.awake.on").arg("detail", self.render(&describe(req, now)));
+        let mut text = LocalizedText::new("power.awake.on").arg("detail", self.render(&describe(req, now)));
         if let Some(n) = notes.first() {
             text = LocalizedText::new("power.awake.on_note")
                 .arg("detail", self.render(&describe(req, now)))
@@ -833,10 +679,7 @@ impl Inner {
             self.end(&mut st, &all, None).await;
             return Ok(Done::ok()
                 .result(json!({ "active": false }))
-                .feedback(Feedback::info(
-                    "icon.power.awake-off",
-                    LocalizedText::new("power.awake.off"),
-                )));
+                .feedback(Feedback::info("icon.power.awake-off", LocalizedText::new("power.awake.off"))));
         }
         let d = self.cfg.read().awake.default_duration_s;
         let mut start = Invocation::new("power.awake.start", inv.origin.clone());
@@ -854,16 +697,11 @@ impl Inner {
         let mut st = self.st.lock().await;
         let all: Vec<u64> = st.requests.keys().copied().collect();
         self.end(&mut st, &all, None).await;
-        Ok(Done::ok().feedback(Feedback::info(
-            "icon.power.awake-off",
-            LocalizedText::new("power.awake.off"),
-        )))
+        Ok(Done::ok().feedback(Feedback::info("icon.power.awake-off", LocalizedText::new("power.awake.off"))))
     }
 
     async fn extend_cmd(self: &Arc<Self>, inv: &Invocation) -> CmdResult {
-        let delta = inv
-            .i64_arg("duration")
-            .ok_or_else(|| CommandError::invalid("duration", "error.arg.missing"))?;
+        let delta = inv.i64_arg("duration").ok_or_else(|| CommandError::invalid("duration", "error.arg.missing"))?;
         let mut st = self.st.lock().await;
         let now = self.clock.now();
         let Some(user) = st.requests.values().find(|r| r.is_user()).cloned() else {
@@ -873,50 +711,37 @@ impl Inner {
             Some(d) => d,
             None if delta > 0 => now,
             None => {
-                return Err(CommandError::invalid(
-                    "duration",
-                    "power.awake.extend_indefinite",
-                ));
+                return Err(CommandError::invalid("duration", "power.awake.extend_indefinite"));
             }
         };
         let new_deadline = base + delta;
         let id = user.id;
         let prev = (user.deadline, user.until.clone());
         let me = self.clone();
-        let undo = Undo::new(
-            LocalizedText::new("power.undo.extend"),
-            move || async move {
-                let mut st = me.st.lock().await;
-                if let Some(r) = st.requests.get_mut(&id) {
-                    r.deadline = prev.0;
-                    r.until = prev.1;
-                    me.reconcile(&mut st).await;
-                }
-                Ok(())
-            },
-        );
+        let undo = Undo::new(LocalizedText::new("power.undo.extend"), move || async move {
+            let mut st = me.st.lock().await;
+            if let Some(r) = st.requests.get_mut(&id) {
+                r.deadline = prev.0;
+                r.until = prev.1;
+                me.reconcile(&mut st).await;
+            }
+            Ok(())
+        });
         if new_deadline <= now {
             self.end(&mut st, &[id], None).await;
             return Ok(Done::ok()
                 .result(json!({ "active": false }))
-                .feedback(Feedback::info(
-                    "icon.power.awake-off",
-                    LocalizedText::new("power.awake.off"),
-                )));
+                .feedback(Feedback::info("icon.power.awake-off", LocalizedText::new("power.awake.off"))));
         }
         let r = st.requests.get_mut(&id).expect("방금 찾은 요청");
         r.deadline = Some(new_deadline);
         r.until = None;
         let fb = Feedback::success(
             "icon.power.awake",
-            LocalizedText::new("power.awake.extended")
-                .arg("detail", self.render(&describe(r, now))),
+            LocalizedText::new("power.awake.extended").arg("detail", self.render(&describe(r, now))),
         );
         self.reconcile(&mut st).await;
-        Ok(Done::ok()
-            .result(json!({ "deadline": new_deadline }))
-            .feedback(fb)
-            .undo(undo))
+        Ok(Done::ok().result(json!({ "deadline": new_deadline })).feedback(fb).undo(undo))
     }
 
     async fn battery_cmd(self: &Arc<Self>) -> CmdResult {
@@ -929,9 +754,7 @@ impl Inner {
         }
         let mut v = serde_json::to_value(&b).unwrap_or_default();
         v["status"] = json!(battery_status(&b));
-        Ok(Done::ok()
-            .result(v)
-            .feedback(Feedback::info("icon.power.battery", battery_summary(&b))))
+        Ok(Done::ok().result(v).feedback(Feedback::info("icon.power.battery", battery_summary(&b))))
     }
 
     /// 저장된 사용자 세션을 남은 조건 그대로 복구한다 (FR-PWR-018).
@@ -953,10 +776,7 @@ impl Inner {
         let unplugged = req.while_charging && st.on_ac == Some(false);
         let apps_gone = !req.while_apps.is_empty()
             && match self.running_apps().await {
-                Ok(apps) => !req
-                    .while_apps
-                    .iter()
-                    .any(|w| apps.iter().any(|a| a.running && app_matches(w, a))),
+                Ok(apps) => !req.while_apps.iter().any(|w| apps.iter().any(|a| a.running && app_matches(w, a))),
                 Err(_) => false,
             };
         if expired || unplugged || apps_gone || req.owner != Owner::User {
@@ -993,10 +813,7 @@ fn battery_status(b: &BatteryState) -> &'static str {
 }
 
 fn battery_summary(b: &BatteryState) -> LocalizedText {
-    let pct = b
-        .percent
-        .map(|p| format!("{}", p.round() as i64))
-        .unwrap_or_else(|| "—".into());
+    let pct = b.percent.map(|p| format!("{}", p.round() as i64)).unwrap_or_else(|| "—".into());
     LocalizedText::new(format!("power.battery.summary.{}", battery_status(b))).arg("percent", pct)
 }
 

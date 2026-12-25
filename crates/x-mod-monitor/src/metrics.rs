@@ -8,8 +8,8 @@ use std::collections::{BTreeSet, HashMap};
 use serde::Serialize;
 use tokio::time::Instant;
 use x_pal::{
-    BatteryState, CpuSample, CpuTicks, DiskIoCounters, MemoryPressure, MemorySample, NetCounters,
-    PalResult, ProcessSample, VolumeSample,
+    BatteryState, CpuSample, CpuTicks, DiskIoCounters, MemoryPressure, MemorySample, NetCounters, PalResult,
+    ProcessSample, VolumeSample,
 };
 
 /// 샘플러 구독 단위 (specs/05 §8.2).
@@ -96,11 +96,7 @@ pub struct CpuReading {
 pub fn cpu_reading(prev: &CpuSample, cur: &CpuSample) -> Option<CpuReading> {
     let total = cpu_usage(&prev.total, &cur.total)?;
     let cores = if prev.per_core.len() == cur.per_core.len() {
-        prev.per_core
-            .iter()
-            .zip(&cur.per_core)
-            .map(|(a, b)| cpu_usage(a, b).map(|u| u.percent))
-            .collect()
+        prev.per_core.iter().zip(&cur.per_core).map(|(a, b)| cpu_usage(a, b).map(|u| u.percent)).collect()
     } else {
         Vec::new()
     };
@@ -116,9 +112,7 @@ pub struct Counter {
 impl Counter {
     pub fn update(&mut self, value: u64, now: Instant) -> Option<f64> {
         let rate = match self.prev {
-            Some((v, t)) if value >= v && now > t => {
-                Some((value - v) as f64 / (now - t).as_secs_f64())
-            }
+            Some((v, t)) if value >= v && now > t => Some((value - v) as f64 / (now - t).as_secs_f64()),
             _ => None,
         };
         self.prev = Some((value, now));
@@ -142,8 +136,7 @@ pub struct MemoryReading {
 
 /// FR-MON-004, 005. OS가 압박 지표를 주지 않으면 여유 비율로 도출한다.
 pub fn memory_reading(m: &MemorySample) -> MemoryReading {
-    let used_percent =
-        (m.total_bytes > 0).then(|| m.used_bytes as f64 / m.total_bytes as f64 * 100.0);
+    let used_percent = (m.total_bytes > 0).then(|| m.used_bytes as f64 / m.total_bytes as f64 * 100.0);
     let pressure = m.pressure.or_else(|| {
         used_percent.map(|u| {
             let free = 100.0 - u;
@@ -221,17 +214,12 @@ pub struct ProcTracker {
 
 impl ProcTracker {
     pub fn update(&mut self, list: &[ProcessSample], now: Instant) -> Vec<ProcInfo> {
-        let wall_ns = self
-            .prev_at
-            .filter(|t| now > *t)
-            .map(|t| (now - t).as_nanos() as f64);
+        let wall_ns = self.prev_at.filter(|t| now > *t).map(|t| (now - t).as_nanos() as f64);
         let out = list
             .iter()
             .map(|p| {
                 let cpu = match (wall_ns, self.prev.get(&p.pid)) {
-                    (Some(w), Some(prev)) if p.cpu_time_ns >= *prev => {
-                        Some((p.cpu_time_ns - prev) as f64 / w * 100.0)
-                    }
+                    (Some(w), Some(prev)) if p.cpu_time_ns >= *prev => Some((p.cpu_time_ns - prev) as f64 / w * 100.0),
                     _ => None,
                 };
                 ProcInfo {
@@ -263,20 +251,12 @@ pub enum ProcSort {
 }
 
 /// 같은 앱의 보조 프로세스를 묶고 상위 N개를 고른다 (FR-MON-016, 070).
-pub fn top_processes(
-    list: &[ProcInfo],
-    sort: ProcSort,
-    n: usize,
-    group_by_app: bool,
-) -> Vec<ProcInfo> {
+pub fn top_processes(list: &[ProcInfo], sort: ProcSort, n: usize, group_by_app: bool) -> Vec<ProcInfo> {
     let mut rows: Vec<ProcInfo> = if group_by_app {
         let mut by: Vec<ProcInfo> = Vec::new();
         for p in list {
             let key = p.app_id.clone();
-            match key
-                .as_ref()
-                .and_then(|k| by.iter_mut().find(|x| x.app_id.as_ref() == Some(k)))
-            {
+            match key.as_ref().and_then(|k| by.iter_mut().find(|x| x.app_id.as_ref() == Some(k))) {
                 Some(g) => {
                     g.cpu_percent = match (g.cpu_percent, p.cpu_percent) {
                         (Some(a), Some(b)) => Some(a + b),
@@ -294,16 +274,9 @@ pub fn top_processes(
     };
     match sort {
         ProcSort::Cpu => rows.sort_by(|a, b| {
-            b.cpu_percent
-                .unwrap_or(-1.0)
-                .total_cmp(&a.cpu_percent.unwrap_or(-1.0))
-                .then(a.pid.cmp(&b.pid))
+            b.cpu_percent.unwrap_or(-1.0).total_cmp(&a.cpu_percent.unwrap_or(-1.0)).then(a.pid.cmp(&b.pid))
         }),
-        ProcSort::Memory => rows.sort_by(|a, b| {
-            b.resident_bytes
-                .cmp(&a.resident_bytes)
-                .then(a.pid.cmp(&b.pid))
-        }),
+        ProcSort::Memory => rows.sort_by(|a, b| b.resident_bytes.cmp(&a.resident_bytes).then(a.pid.cmp(&b.pid))),
     }
     rows.truncate(n);
     rows
@@ -419,8 +392,7 @@ impl Sampler {
             self.volumes = r.ok().map(|v| {
                 v.into_iter()
                     .map(|v| VolumeReading {
-                        free_percent: (v.total_bytes > 0)
-                            .then(|| v.free_bytes as f64 / v.total_bytes as f64 * 100.0),
+                        free_percent: (v.total_bytes > 0).then(|| v.free_bytes as f64 / v.total_bytes as f64 * 100.0),
                         id: v.id,
                         name: v.name,
                         total_bytes: v.total_bytes,
@@ -446,12 +418,7 @@ impl Sampler {
         }
     }
 
-    fn net_reading(
-        &mut self,
-        list: &[NetCounters],
-        now: Instant,
-        exclude: &[String],
-    ) -> NetReading {
+    fn net_reading(&mut self, list: &[NetCounters], now: Instant, exclude: &[String]) -> NetReading {
         let mut down = Some(0.0);
         let mut up = Some(0.0);
         let mut interfaces = Vec::new();
@@ -478,11 +445,7 @@ impl Sampler {
         }
         // 사라진 인터페이스는 계열을 끝낸다.
         self.net.retain(|k, _| seen.contains(k));
-        NetReading {
-            down,
-            up,
-            interfaces,
-        }
+        NetReading { down, up, interfaces }
     }
 
     /// 시스템 볼륨(처음 나오는 고정 볼륨).
@@ -502,22 +465,15 @@ pub fn sig2(v: f64) -> f64 {
 
 /// 사람이 읽는 크기 (`1.2M`, `80K`, `0B`). 단위 기호는 지역화하지 않는다.
 pub fn human_bytes(v: f64, bits: bool) -> String {
-    let (mut v, units): (f64, [&str; 5]) = if bits {
-        (v * 8.0, ["b", "Kb", "Mb", "Gb", "Tb"])
-    } else {
-        (v, ["B", "K", "M", "G", "T"])
-    };
+    let (mut v, units): (f64, [&str; 5]) =
+        if bits { (v * 8.0, ["b", "Kb", "Mb", "Gb", "Tb"]) } else { (v, ["B", "K", "M", "G", "T"]) };
     let base = if bits { 1000.0 } else { 1024.0 };
     let mut i = 0;
     while v >= 999.5 && i < units.len() - 1 {
         v /= base;
         i += 1;
     }
-    if i == 0 || v >= 9.95 {
-        format!("{:.0}{}", v, units[i])
-    } else {
-        format!("{:.1}{}", v, units[i])
-    }
+    if i == 0 || v >= 9.95 { format!("{:.0}{}", v, units[i]) } else { format!("{:.1}{}", v, units[i]) }
 }
 
 #[cfg(test)]
@@ -539,18 +495,8 @@ mod tests {
     /// FR-MON-001: 두 표본의 차이로 사용·시스템·유휴를 나눈다.
     #[test]
     fn cpu_from_ticks() {
-        let a = CpuTicks {
-            user: 100,
-            system: 50,
-            idle: 850,
-            nice: 0,
-        };
-        let b = CpuTicks {
-            user: 200,
-            system: 100,
-            idle: 1700,
-            nice: 0,
-        };
+        let a = CpuTicks { user: 100, system: 50, idle: 850, nice: 0 };
+        let b = CpuTicks { user: 200, system: 100, idle: 1700, nice: 0 };
         let u = cpu_usage(&a, &b).unwrap();
         assert!((u.percent - 15.0).abs() < 1e-9);
         assert!((u.user - 10.0).abs() < 1e-9);
@@ -573,16 +519,9 @@ mod tests {
 
     #[test]
     fn memory_pressure_derived_when_missing() {
-        let m = MemorySample {
-            total_bytes: 100,
-            used_bytes: 96,
-            ..Default::default()
-        };
+        let m = MemorySample { total_bytes: 100, used_bytes: 96, ..Default::default() };
         assert_eq!(memory_reading(&m).pressure, Some(MemoryPressure::Critical));
-        let m = MemorySample {
-            total_bytes: 0,
-            ..Default::default()
-        };
+        let m = MemorySample { total_bytes: 0, ..Default::default() };
         let r = memory_reading(&m);
         assert_eq!(r.used_percent, None);
         assert_eq!(r.pressure, None);
@@ -602,11 +541,7 @@ mod tests {
         let first = tr.update(&[p(1, "a", 0), p(2, "a", 0), p(3, "b", 0)], t0);
         assert!(first.iter().all(|x| x.cpu_percent.is_none()));
         let second = tr.update(
-            &[
-                p(1, "a", 100_000_000),
-                p(2, "a", 200_000_000),
-                p(3, "b", 500_000_000),
-            ],
+            &[p(1, "a", 100_000_000), p(2, "a", 200_000_000), p(3, "b", 500_000_000)],
             t0 + Duration::from_secs(1),
         );
         let top = top_processes(&second, ProcSort::Cpu, 5, true);

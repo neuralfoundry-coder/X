@@ -61,7 +61,9 @@ impl ControlHandler for H {
                 assert_eq!(params["args"]["secret"], "pw");
                 Ok(json!({"status": "done", "result": null, "message": null, "undoable": true}))
             }
-            ("command.run", _) => Err(RpcError::new(RpcError::COMMAND_FAILED, "unknown").with_data(json!({"exit_code": 64}))),
+            ("command.run", _) => {
+                Err(RpcError::new(RpcError::COMMAND_FAILED, "unknown").with_data(json!({"exit_code": 64})))
+            }
             ("config.get", _) => Ok(json!("ko")),
             _ => Err(RpcError::method_not_found(method)),
         }

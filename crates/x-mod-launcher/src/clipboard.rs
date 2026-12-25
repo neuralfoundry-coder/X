@@ -364,14 +364,10 @@ impl ClipStore {
             return Ok(());
         }
         let mut excess = total as u64 - max_total;
-        let mut stmt = conn
-            .prepare("SELECT id, size FROM items WHERE pinned = 0 ORDER BY seq ASC, id ASC")
-            .map_err(db_err)?;
-        let rows: Vec<(i64, i64)> = stmt
-            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
-            .map_err(db_err)?
-            .filter_map(Result::ok)
-            .collect();
+        let mut stmt =
+            conn.prepare("SELECT id, size FROM items WHERE pinned = 0 ORDER BY seq ASC, id ASC").map_err(db_err)?;
+        let rows: Vec<(i64, i64)> =
+            stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).map_err(db_err)?.filter_map(Result::ok).collect();
         drop(stmt);
         let mut removed = Vec::new();
         for (id, size) in rows {
@@ -486,10 +482,7 @@ impl ClipStore {
     }
 
     pub fn set_pinned(&self, id: i64, pinned: bool) -> Result<(), String> {
-        self.conn
-            .lock()
-            .execute("UPDATE items SET pinned = ?1 WHERE id = ?2", params![pinned, id])
-            .map_err(db_err)?;
+        self.conn.lock().execute("UPDATE items SET pinned = ?1 WHERE id = ?2", params![pinned, id]).map_err(db_err)?;
         if let Some(m) = self.cache.lock().iter_mut().find(|m| m.id == id) {
             m.pinned = pinned;
         }

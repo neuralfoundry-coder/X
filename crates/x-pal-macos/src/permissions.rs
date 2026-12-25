@@ -30,13 +30,9 @@ fn ax_trusted(prompt: bool) -> bool {
 
 pub fn settings_url(p: Permission) -> &'static str {
     match p {
-        Permission::Accessibility => {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-        }
+        Permission::Accessibility => "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility",
         Permission::InputMonitoring => "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent",
-        Permission::ScreenRecording => {
-            "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture"
-        }
+        Permission::ScreenRecording => "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
         Permission::FullDiskAccess => "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
         Permission::Automation => "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
         Permission::Notifications => "x-apple.systempreferences:com.apple.Notifications-Settings.extension",

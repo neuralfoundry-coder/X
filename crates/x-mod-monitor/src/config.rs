@@ -34,13 +34,7 @@ impl Metric {
         Metric::Power,
     ];
     /// M1에서 값을 읽는 지표.
-    pub const CORE: [Metric; 5] = [
-        Metric::Cpu,
-        Metric::Memory,
-        Metric::Disk,
-        Metric::Network,
-        Metric::Battery,
-    ];
+    pub const CORE: [Metric; 5] = [Metric::Cpu, Metric::Memory, Metric::Disk, Metric::Network, Metric::Battery];
 
     pub fn id(self) -> &'static str {
         match self {
@@ -57,9 +51,7 @@ impl Metric {
     }
 
     pub fn parse(s: &str) -> Option<Metric> {
-        Metric::ALL
-            .into_iter()
-            .find(|m| m.id().eq_ignore_ascii_case(s))
+        Metric::ALL.into_iter().find(|m| m.id().eq_ignore_ascii_case(s))
     }
 
     pub fn is_core(self) -> bool {
@@ -122,36 +114,11 @@ pub struct Widget {
 
 fn widget_default(m: Metric) -> Widget {
     match m {
-        Metric::Cpu => Widget {
-            enabled: true,
-            style: WidgetStyle::Sparkline,
-            warn: 70.0,
-            critical: 90.0,
-        },
-        Metric::Memory => Widget {
-            enabled: true,
-            style: WidgetStyle::Bar,
-            warn: 80.0,
-            critical: 90.0,
-        },
-        Metric::Network => Widget {
-            enabled: true,
-            style: WidgetStyle::Text,
-            warn: 0.0,
-            critical: 0.0,
-        },
-        Metric::Disk => Widget {
-            enabled: false,
-            style: WidgetStyle::Text,
-            warn: 85.0,
-            critical: 95.0,
-        },
-        _ => Widget {
-            enabled: false,
-            style: WidgetStyle::Text,
-            warn: 0.0,
-            critical: 0.0,
-        },
+        Metric::Cpu => Widget { enabled: true, style: WidgetStyle::Sparkline, warn: 70.0, critical: 90.0 },
+        Metric::Memory => Widget { enabled: true, style: WidgetStyle::Bar, warn: 80.0, critical: 90.0 },
+        Metric::Network => Widget { enabled: true, style: WidgetStyle::Text, warn: 0.0, critical: 0.0 },
+        Metric::Disk => Widget { enabled: false, style: WidgetStyle::Text, warn: 85.0, critical: 95.0 },
+        _ => Widget { enabled: false, style: WidgetStyle::Text, warn: 0.0, critical: 0.0 },
     }
 }
 
@@ -183,9 +150,7 @@ pub struct NetworkConfig {
 
 impl Default for NetworkConfig {
     fn default() -> Self {
-        Self {
-            exclude_interfaces: vec!["utun*".into(), "lo*".into()],
-        }
+        Self { exclude_interfaces: vec!["utun*".into(), "lo*".into()] }
     }
 }
 
@@ -248,10 +213,7 @@ fn secs(name: &str, s: &str, allowed: &[i64]) -> Result<Duration, String> {
 
 impl MonitorConfig {
     pub fn parse(v: &toml::Value) -> Result<Self, String> {
-        let raw: Raw = v
-            .clone()
-            .try_into()
-            .map_err(|e: toml::de::Error| e.message().to_string())?;
+        let raw: Raw = v.clone().try_into().map_err(|e: toml::de::Error| e.message().to_string())?;
         let interval = secs("interval", &raw.interval, &[1, 2, 5, 10])?;
         let panel_interval = secs("panel_interval", &raw.panel_interval, &[1, 2])?;
         if !(1..=5).contains(&raw.battery_factor) {
@@ -264,10 +226,7 @@ impl MonitorConfig {
         for m in Metric::ALL {
             let mut w = widget_default(m);
             if let Some(t) = raw.widgets.per_metric.get(m.id()) {
-                let c: WidgetConfig = t
-                    .clone()
-                    .try_into()
-                    .map_err(|_| format!("widgets.{}", m.id()))?;
+                let c: WidgetConfig = t.clone().try_into().map_err(|_| format!("widgets.{}", m.id()))?;
                 if let Some(e) = c.enabled {
                     w.enabled = e;
                 }
@@ -308,10 +267,7 @@ impl MonitorConfig {
     }
 
     pub fn widget(&self, m: Metric) -> Widget {
-        self.widgets
-            .get(&m)
-            .copied()
-            .unwrap_or_else(|| widget_default(m))
+        self.widgets.get(&m).copied().unwrap_or_else(|| widget_default(m))
     }
 
     pub fn any_widget_enabled(&self) -> bool {
@@ -320,11 +276,7 @@ impl MonitorConfig {
 
     /// 표시 순서대로 켜진 위젯.
     pub fn enabled_widgets(&self) -> Vec<Metric> {
-        self.order
-            .iter()
-            .copied()
-            .filter(|m| self.widget(*m).enabled)
-            .collect()
+        self.order.iter().copied().filter(|m| self.widget(*m).enabled).collect()
     }
 }
 
@@ -370,10 +322,7 @@ mod tests {
         assert_eq!(c.widget(Metric::Cpu).style, WidgetStyle::Sparkline);
         assert_eq!(c.widget(Metric::Memory).style, WidgetStyle::Bar);
         assert_eq!(c.widget(Metric::Network).style, WidgetStyle::Text);
-        assert_eq!(
-            c.enabled_widgets(),
-            vec![Metric::Cpu, Metric::Memory, Metric::Network]
-        );
+        assert_eq!(c.enabled_widgets(), vec![Metric::Cpu, Metric::Memory, Metric::Network]);
         assert_eq!(c.layout, Layout::Combined);
     }
 

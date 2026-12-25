@@ -81,24 +81,12 @@ impl WindowConfig {
         });
         let d = Self::default();
         let inner = raw.gap.unwrap_or(0).clamp(0, 64) as i32;
-        let outer = raw
-            .gap_outer
-            .map(|g| g.clamp(0, 64) as i32)
-            .unwrap_or(inner);
+        let outer = raw.gap_outer.map(|g| g.clamp(0, 64) as i32).unwrap_or(inner);
         let cycle = match raw.snap.cycle {
             None => d.cycle,
-            Some(list) => list
-                .iter()
-                .filter_map(|s| parse_fraction(s))
-                .take(5)
-                .collect(),
+            Some(list) => list.iter().filter_map(|s| parse_fraction(s)).take(5).collect(),
         };
-        let almost_maximize = raw
-            .snap
-            .almost_maximize
-            .as_ref()
-            .and_then(parse_ratio)
-            .unwrap_or(d.almost_maximize);
+        let almost_maximize = raw.snap.almost_maximize.as_ref().and_then(parse_ratio).unwrap_or(d.almost_maximize);
         let quirks = raw
             .quirk
             .into_iter()
@@ -114,13 +102,7 @@ impl WindowConfig {
                 (app, out)
             })
             .collect();
-        Self {
-            gaps: Gaps { inner, outer },
-            ignore: raw.ignore.into_iter().collect(),
-            cycle,
-            almost_maximize,
-            quirks,
-        }
+        Self { gaps: Gaps { inner, outer }, ignore: raw.ignore.into_iter().collect(), cycle, almost_maximize, quirks }
     }
 }
 
@@ -149,12 +131,6 @@ mod tests {
         assert_eq!(c.cycle, vec![(1, 2), (3, 4)]);
         assert!((c.almost_maximize - 0.8).abs() < 1e-6);
         assert!(c.ignore.contains("com.example.game"));
-        assert_eq!(
-            c.quirks["com.example.term"],
-            Quirk {
-                no_resize: true,
-                settle_ms: 50
-            }
-        );
+        assert_eq!(c.quirks["com.example.term"], Quirk { no_resize: true, settle_ms: 50 });
     }
 }

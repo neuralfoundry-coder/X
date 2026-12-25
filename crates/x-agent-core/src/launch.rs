@@ -76,10 +76,7 @@ pub fn clear_crashes(data: &Path) {
 
 /// 감시 스레드 (07 §10 "x-agent 멈춤"). 코어 런타임이 2초 넘게 응답하지 않으면
 /// 훅을 제거하고 "bypassed" 표식을 남긴 뒤 스스로 종료해 재시작되게 한다.
-pub fn spawn_watchdog(
-    runtime: &tokio::runtime::Handle,
-    on_hang: impl Fn() + Send + 'static,
-) -> Arc<AtomicU64> {
+pub fn spawn_watchdog(runtime: &tokio::runtime::Handle, on_hang: impl Fn() + Send + 'static) -> Arc<AtomicU64> {
     let beat = Arc::new(AtomicU64::new(x_core::monotonic_us()));
     let b = beat.clone();
     runtime.spawn(async move {
@@ -93,12 +90,14 @@ pub fn spawn_watchdog(
     let b = beat.clone();
     std::thread::Builder::new()
         .name("x-watchdog".into())
-        .spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(1));
-            let age = x_core::monotonic_us().saturating_sub(b.load(Ordering::Relaxed));
-            if age > 2_500_000 {
-                on_hang();
-                std::process::abort();
+        .spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_secs(1));
+                let age = x_core::monotonic_us().saturating_sub(b.load(Ordering::Relaxed));
+                if age > 2_500_000 {
+                    on_hang();
+                    std::process::abort();
+                }
             }
         })
         .expect("감시 스레드");

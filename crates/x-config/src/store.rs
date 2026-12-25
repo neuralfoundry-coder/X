@@ -339,9 +339,8 @@ impl ConfigStore {
         }
 
         let os_prefix = vec!["os".to_string(), os.to_string()];
-        let mut raw_layers: Vec<(Source, Table, Option<ConfigFile>, Vec<String>)> = vec![
-            (Source::File, without_os(&config.table), Some(ConfigFile::Config), vec![]),
-        ];
+        let mut raw_layers: Vec<(Source, Table, Option<ConfigFile>, Vec<String>)> =
+            vec![(Source::File, without_os(&config.table), Some(ConfigFile::Config), vec![])];
         if let Some(t) = os_table(&config.table, os) {
             raw_layers.push((Source::OsOverride, t, Some(ConfigFile::Config), os_prefix.clone()));
         }
@@ -524,7 +523,10 @@ impl ConfigStore {
 
     fn validate_for_write(&self, key: &str, v: &Value, file: Option<&Path>) -> Result<Value, ConfigError> {
         if key.is_empty() || key.split('.').any(str::is_empty) {
-            return Err(ConfigError::Edit { file: file.map(Path::to_path_buf).unwrap_or_default(), reason: "empty key".into() });
+            return Err(ConfigError::Edit {
+                file: file.map(Path::to_path_buf).unwrap_or_default(),
+                reason: "empty key".into(),
+            });
         }
         self.schema.read().check_value(key, v).map_err(|(kind, message)| ConfigError::Invalid {
             key: key.to_string(),
@@ -578,8 +580,10 @@ impl ConfigStore {
         };
         let src = old.as_deref().unwrap_or("");
         // 문법 오류가 있는 파일은 고쳐 쓰지 않는다 (FR-SET-066).
-        let mut doc: toml_edit::DocumentMut =
-            src.parse().map_err(|e: toml_edit::TomlError| ConfigError::Edit { file: path.clone(), reason: e.message().to_string() })?;
+        let mut doc: toml_edit::DocumentMut = src.parse().map_err(|e: toml_edit::TomlError| ConfigError::Edit {
+            file: path.clone(),
+            reason: e.message().to_string(),
+        })?;
         if doc.get("schema").and_then(|i| i.as_integer()).is_some_and(|v| v > SUPPORTED_SCHEMA) {
             return Err(ConfigError::Edit { file: path, reason: "newer schema".into() });
         }
@@ -606,9 +610,8 @@ impl ConfigStore {
 fn parse_both(content: &str) -> Result<(toml_edit::Document<String>, Table), (Option<usize>, String)> {
     let doc = toml_edit::Document::parse(content.to_string())
         .map_err(|e| (e.span().map(|s| offset_to_line(content, s.start)), e.message().to_string()))?;
-    let table: Table = toml::from_str(content).map_err(|e| {
-        (e.span().map(|s| offset_to_line(content, s.start)), e.message().to_string())
-    })?;
+    let table: Table = toml::from_str(content)
+        .map_err(|e| (e.span().map(|s| offset_to_line(content, s.start)), e.message().to_string()))?;
     Ok((doc, table))
 }
 

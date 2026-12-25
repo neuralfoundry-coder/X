@@ -48,9 +48,14 @@ pub struct ActionVm {
 pub enum PaletteMode {
     Root,
     /// 인자 입력: 왼쪽 커맨드 칩, 오른쪽 필요한 인자 이름 (FR-LAU-007).
-    Args { chip: String, arg_label: String },
+    Args {
+        chip: String,
+        arg_label: String,
+    },
     /// 하위 화면 (클립보드, 파일 …).
-    Sub { title: String },
+    Sub {
+        title: String,
+    },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -139,12 +144,21 @@ impl PaletteVm {
 #[serde(tag = "intent", rename_all = "snake_case")]
 pub enum PaletteIntent {
     /// 조합 중인 글자를 포함한 입력 (FR-LAU-031).
-    QueryChanged { text: String, composing: bool },
-    Move { delta: i32 },
+    QueryChanged {
+        text: String,
+        composing: bool,
+    },
+    Move {
+        delta: i32,
+    },
     /// Enter (`secondary`는 ⌘Enter).
-    Activate { secondary: bool },
+    Activate {
+        secondary: bool,
+    },
     /// ⌘1–9 또는 클릭.
-    ActivateRow { id: String },
+    ActivateRow {
+        id: String,
+    },
     /// ⌘K
     ToggleActions,
     Back,
@@ -234,14 +248,34 @@ pub struct PanelVm {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum ControlVm {
-    Toggle { on: bool },
-    Number { value: f64, min: f64, max: f64, step: f64, unit: String },
-    Text { value: String },
-    Choice { value: String, options: Vec<(String, String)> },
-    List { values: Vec<String> },
-    Shortcut { value: String, conflict: Option<String> },
+    Toggle {
+        on: bool,
+    },
+    Number {
+        value: f64,
+        min: f64,
+        max: f64,
+        step: f64,
+        unit: String,
+    },
+    Text {
+        value: String,
+    },
+    Choice {
+        value: String,
+        options: Vec<(String, String)>,
+    },
+    List {
+        values: Vec<String>,
+    },
+    Shortcut {
+        value: String,
+        conflict: Option<String>,
+    },
     /// 읽기 전용 표시.
-    Info { value: String },
+    Info {
+        value: String,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -310,13 +344,27 @@ pub struct SettingsVm {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "intent", rename_all = "snake_case")]
 pub enum SettingsIntent {
-    Navigate { page: String },
-    Search { text: String },
+    Navigate {
+        page: String,
+    },
+    Search {
+        text: String,
+    },
     /// 값은 TOML 리터럴 문자열 (`8`, `true`, `"text"`, `["a"]`).
-    SetValue { key: String, toml_value: String },
-    ResetKey { key: String },
-    ResetSection { section: String },
-    SetModuleEnabled { module: String, enabled: bool },
+    SetValue {
+        key: String,
+        toml_value: String,
+    },
+    ResetKey {
+        key: String,
+    },
+    ResetSection {
+        section: String,
+    },
+    SetModuleEnabled {
+        module: String,
+        enabled: bool,
+    },
     RevealConfig,
     Close,
 }

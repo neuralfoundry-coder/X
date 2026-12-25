@@ -10,8 +10,7 @@ use futures::FutureExt;
 use parking_lot::Mutex;
 use serde::Serialize;
 use x_pal::input::{
-    Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, ScrollRule,
-    hook_queue,
+    Chord, EmergencyCombo, HookCore, HookMsg, HookShared, HookStats, HookTable, InputHub, ScrollRule, hook_queue,
 };
 use x_pal::{Capability, PalResult};
 
@@ -94,11 +93,9 @@ impl ModuleManager {
         let mut slots = BTreeMap::new();
         for f in factories {
             let manifest = f.manifest();
-            let enabled = config(manifest.id)
-                .get("enabled")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(manifest.enabled_by_default)
-                || manifest.system;
+            let enabled =
+                config(manifest.id).get("enabled").and_then(|v| v.as_bool()).unwrap_or(manifest.enabled_by_default)
+                    || manifest.system;
             slots.insert(
                 manifest.id,
                 Slot {
@@ -270,13 +267,8 @@ impl ModuleManager {
             }
         });
         let tasks = TaskSet::new(mid, on_panic, account.clone(), self.env.runtime.clone());
-        let ctx = ModuleContext {
-            id: mid,
-            env: self.env.clone(),
-            config: (self.config)(mid),
-            tasks: tasks.clone(),
-            account,
-        };
+        let ctx =
+            ModuleContext { id: mid, env: self.env.clone(), config: (self.config)(mid), tasks: tasks.clone(), account };
         let started = AssertUnwindSafe(factory.start(ctx)).catch_unwind().await;
         let result = match started {
             Ok(Ok(i)) => Ok(i),
@@ -537,7 +529,11 @@ impl InputService {
     }
 
     /// 단축키 표를 바꾼다 (커맨드 시스템).
-    pub fn set_hotkeys(&self, hotkeys: HashMap<Chord, u32>, passthrough: Vec<(String, Option<Chord>)>) -> PalResult<()> {
+    pub fn set_hotkeys(
+        &self,
+        hotkeys: HashMap<Chord, u32>,
+        passthrough: Vec<(String, Option<Chord>)>,
+    ) -> PalResult<()> {
         {
             let mut c = self.contrib.lock();
             c.hotkeys = hotkeys;

@@ -122,10 +122,7 @@ impl Catalog {
 
     /// `{name}` 자리에 인자를 넣어 문자열을 만든다.
     pub fn render(&self, lang: Lang, text: &LocalizedText) -> String {
-        let template = self
-            .get(lang, &text.key)
-            .or_else(|| self.get(Lang::En, &text.key))
-            .unwrap_or(&text.key);
+        let template = self.get(lang, &text.key).or_else(|| self.get(Lang::En, &text.key)).unwrap_or(&text.key);
         let mut out = template.replace("{product}", PRODUCT_NAME);
         for (name, value) in &text.args {
             out = out.replace(&format!("{{{name}}}"), value);

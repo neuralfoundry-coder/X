@@ -34,7 +34,12 @@ fn create_assertion(kind: &str, reason: &str) -> PalResult<u32> {
     let mut id = 0u32;
     // SAFETY: 유효한 CFString 두 개와 출력 포인터.
     let r = unsafe {
-        IOPMAssertionCreateWithName(ty.as_concrete_TypeRef(), kIOPMAssertionLevelOn, name.as_concrete_TypeRef(), &mut id)
+        IOPMAssertionCreateWithName(
+            ty.as_concrete_TypeRef(),
+            kIOPMAssertionLevelOn,
+            name.as_concrete_TypeRef(),
+            &mut id,
+        )
     };
     if r == 0 { Ok(id) } else { Err(PalError::Os(format!("IOPMAssertionCreateWithName {r:#x}"))) }
 }

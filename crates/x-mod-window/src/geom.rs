@@ -25,14 +25,7 @@ pub struct GridSpan {
 
 impl GridSpan {
     pub const fn new(cols: u8, rows: u8, col: u8, row: u8, col_span: u8, row_span: u8) -> Self {
-        Self {
-            cols,
-            rows,
-            col,
-            row,
-            col_span,
-            row_span,
-        }
+        Self { cols, rows, col, row, col_span, row_span }
     }
 
     /// 격자 안에 들어가는 올바른 칸 묶음인가.
@@ -79,10 +72,7 @@ pub fn anchor(pos: &Position) -> (Edge, Edge) {
                     (false, false) => Edge::Center,
                 }
             };
-            (
-                axis(g.col, g.col_span, g.cols),
-                axis(g.row, g.row_span, g.rows),
-            )
+            (axis(g.col, g.col_span, g.cols), axis(g.row, g.row_span, g.rows))
         }
         Position::Centered { .. } | Position::CenterKeepSize => (Edge::Center, Edge::Center),
     }
@@ -91,12 +81,7 @@ pub fn anchor(pos: &Position) -> (Edge, Edge) {
 /// 작업 영역에서 바깥 간격을 뺀 사각형.
 pub fn inner_area(work: Rect, gaps: Gaps) -> Rect {
     let o = gaps.outer.max(0);
-    Rect::new(
-        work.x + o,
-        work.y + o,
-        (work.w - 2 * o).max(1),
-        (work.h - 2 * o).max(1),
-    )
+    Rect::new(work.x + o, work.y + o, (work.w - 2 * o).max(1), (work.h - 2 * o).max(1))
 }
 
 /// 한 축을 `n` 칸으로 나눈다. (시작 좌표 오프셋, 길이) 목록.
@@ -130,11 +115,7 @@ pub fn snap_rect(work: Rect, gaps: Gaps, pos: Position, current: Rect) -> Rect {
     let gap = gaps.inner.max(0);
     match pos {
         Position::Grid(g) => {
-            let g = if g.is_valid() {
-                g
-            } else {
-                GridSpan::new(1, 1, 0, 0, 1, 1)
-            };
+            let g = if g.is_valid() { g } else { GridSpan::new(1, 1, 0, 0, 1, 1) };
             let xs = cells(area.w, g.cols, gap);
             let ys = cells(area.h, g.rows, gap);
             let (x, w) = span(&xs, g.col, g.col_span, gap);
@@ -142,11 +123,7 @@ pub fn snap_rect(work: Rect, gaps: Gaps, pos: Position, current: Rect) -> Rect {
             Rect::new(area.x + x, area.y + y, w.max(1), h.max(1))
         }
         Position::Centered { ratio } => {
-            let r = if ratio.is_finite() {
-                ratio.clamp(0.01, 1.0)
-            } else {
-                1.0
-            };
+            let r = if ratio.is_finite() { ratio.clamp(0.01, 1.0) } else { 1.0 };
             let w = ((area.w as f64 * r as f64).round() as i32).clamp(1, area.w);
             let h = ((area.h as f64 * r as f64).round() as i32).clamp(1, area.h);
             Rect::new(area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h)
@@ -203,16 +180,8 @@ pub fn transfer(frame: Rect, from_work: Rect, to_work: Rect) -> Rect {
 
 /// 사각형을 영역 안으로 민다 (크기는 영역보다 크면 그대로 두고 왼쪽 위를 맞춘다).
 pub fn push_inside(r: Rect, area: Rect) -> Rect {
-    let x = if r.w >= area.w {
-        area.x
-    } else {
-        r.x.clamp(area.x, area.right() - r.w)
-    };
-    let y = if r.h >= area.h {
-        area.y
-    } else {
-        r.y.clamp(area.y, area.bottom() - r.h)
-    };
+    let x = if r.w >= area.w { area.x } else { r.x.clamp(area.x, area.right() - r.w) };
+    let y = if r.h >= area.h { area.y } else { r.y.clamp(area.y, area.bottom() - r.h) };
     Rect::new(x, y, r.w, r.h)
 }
 
@@ -291,8 +260,7 @@ mod tests {
     }
 
     fn work_strategy() -> impl Strategy<Value = Rect> {
-        (-3000i32..3000, -2000i32..2000, 400i32..6000, 300i32..4000)
-            .prop_map(|(x, y, w, h)| Rect::new(x, y, w, h))
+        (-3000i32..3000, -2000i32..2000, 400i32..6000, 300i32..4000).prop_map(|(x, y, w, h)| Rect::new(x, y, w, h))
     }
 
     fn grid_strategy() -> impl Strategy<Value = (u8, u8)> {

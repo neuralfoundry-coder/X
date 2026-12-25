@@ -1,7 +1,7 @@
 //! `command.*`, `settings.*` 처리 (코어가 직접 맡는 시스템 모듈).
 
-use std::sync::{Arc, Weak};
 use std::sync::atomic::Ordering;
+use std::sync::{Arc, Weak};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -123,7 +123,13 @@ impl CoreHandler for SettingsHandler {
                 let change = a.config.reload();
                 let n = change.errors.iter().filter(|e| e.is_error()).count();
                 a.on_config_change(x_config::ConfigChange {
-                    sections: a.config.effective_all().keys().cloned().chain([x_config::KEYMAP_SECTION.to_string()]).collect(),
+                    sections: a
+                        .config
+                        .effective_all()
+                        .keys()
+                        .cloned()
+                        .chain([x_config::KEYMAP_SECTION.to_string()])
+                        .collect(),
                     errors: change.errors,
                 })
                 .await;
@@ -134,11 +140,8 @@ impl CoreHandler for SettingsHandler {
             }
             "settings.config.reset" => {
                 let section = inv.str_arg("section").unwrap_or("").to_string();
-                let sections: Vec<String> = if section.is_empty() {
-                    a.config.effective_all().keys().cloned().collect()
-                } else {
-                    vec![section]
-                };
+                let sections: Vec<String> =
+                    if section.is_empty() { a.config.effective_all().keys().cloned().collect() } else { vec![section] };
                 for s in sections {
                     if let Ok(c) = a.config.reset_section(&s, x_config::Target::Config) {
                         a.on_config_change(c).await;

@@ -76,10 +76,7 @@ pub struct ChargeConfig {
 
 impl Default for ChargeConfig {
     fn default() -> Self {
-        Self {
-            enabled: false,
-            limit: 80,
-        }
+        Self { enabled: false, limit: 80 }
     }
 }
 
@@ -106,19 +103,11 @@ impl PowerConfig {
                 .unwrap_or(d.default_duration_s),
             presets_s: a
                 .presets
-                .map(|p| {
-                    p.iter()
-                        .filter_map(|s| parse_duration(s))
-                        .filter(|s| *s > 0)
-                        .collect()
-                })
+                .map(|p| p.iter().filter_map(|s| parse_duration(s)).filter(|s| *s > 0).collect())
                 .unwrap_or(d.presets_s),
             allow_display_sleep: a.allow_display_sleep.unwrap_or(d.allow_display_sleep),
             prevent_screensaver: a.prevent_screensaver.unwrap_or(d.prevent_screensaver),
-            end_below_battery: a
-                .end_below_battery
-                .map(|v| v.clamp(0, 100) as u8)
-                .unwrap_or(d.end_below_battery),
+            end_below_battery: a.end_below_battery.map(|v| v.clamp(0, 100) as u8).unwrap_or(d.end_below_battery),
             end_on_battery: a.end_on_battery.unwrap_or(d.end_on_battery),
             end_on_lid_close: a.end_on_lid_close.unwrap_or(d.end_on_lid_close),
             closed_lid_allowed: a.closed_lid_allowed.unwrap_or(d.closed_lid_allowed),
@@ -128,11 +117,7 @@ impl PowerConfig {
         let dc = ChargeConfig::default();
         let charge = ChargeConfig {
             enabled: raw.charge.enabled.unwrap_or(dc.enabled),
-            limit: raw
-                .charge
-                .limit
-                .map(|v| v.clamp(50, 100) as u8)
-                .unwrap_or(dc.limit),
+            limit: raw.charge.limit.map(|v| v.clamp(50, 100) as u8).unwrap_or(dc.limit),
         };
         Self { awake, charge }
     }
@@ -144,10 +129,7 @@ mod tests {
 
     #[test]
     fn parses_spec_defaults_and_overrides() {
-        assert_eq!(
-            PowerConfig::from_toml(&toml::Value::Table(Default::default())),
-            PowerConfig::default()
-        );
+        assert_eq!(PowerConfig::from_toml(&toml::Value::Table(Default::default())), PowerConfig::default());
         let v: toml::Value = toml::from_str(
             r#"
             [awake]

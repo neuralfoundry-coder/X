@@ -151,7 +151,8 @@ fn unknown_key_suggestion() {
 #[test]
 fn set_preserves_comments_and_is_deterministic() {
     let t = tempfile::tempdir().unwrap();
-    let src = "# 내 설정\nschema = 1\n\n[window]\n# 간격\ngap = 8 # px\nignore = [\"a\"]\n\n[settings]\nlanguage = \"ko\"\n";
+    let src =
+        "# 내 설정\nschema = 1\n\n[window]\n# 간격\ngap = 8 # px\nignore = [\"a\"]\n\n[settings]\nlanguage = \"ko\"\n";
     write(t.path(), "config.toml", src);
     let s = store(t.path());
     s.reload();

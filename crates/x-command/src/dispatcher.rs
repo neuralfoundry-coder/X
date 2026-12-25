@@ -255,17 +255,31 @@ impl Dispatcher {
     fn check_risk(&self, spec: &CommandSpec, inv: &Invocation) -> Result<(), CommandError> {
         let allowed = || self.policy.read().cli_allowed.contains(&spec.id);
         match (spec.risk, &inv.origin) {
-            (Risk::Safe, Origin::Extension(_)) => Err(CommandError::Denied { reason: "error.command.extension".into() }),
+            (Risk::Safe, Origin::Extension(_)) => {
+                Err(CommandError::Denied { reason: "error.command.extension".into() })
+            }
             (Risk::Safe, Origin::Url(_)) if !inv.context.confirmed => Err(CommandError::NeedsConfirmation),
             (Risk::Safe, _) => Ok(()),
             (Risk::Confirm, o) if o.is_user_surface() => {
-                if inv.context.confirmed { Ok(()) } else { Err(CommandError::NeedsConfirmation) }
+                if inv.context.confirmed {
+                    Ok(())
+                } else {
+                    Err(CommandError::NeedsConfirmation)
+                }
             }
             (Risk::Confirm, Origin::Cli) | (Risk::Privileged, Origin::Cli) => {
-                if allowed() { Ok(()) } else { Err(CommandError::Denied { reason: "error.command.cli_not_allowed".into() }) }
+                if allowed() {
+                    Ok(())
+                } else {
+                    Err(CommandError::Denied { reason: "error.command.cli_not_allowed".into() })
+                }
             }
             (Risk::Confirm | Risk::Privileged, Origin::Url(_)) => {
-                if inv.context.confirmed { Ok(()) } else { Err(CommandError::NeedsConfirmation) }
+                if inv.context.confirmed {
+                    Ok(())
+                } else {
+                    Err(CommandError::NeedsConfirmation)
+                }
             }
             (Risk::Privileged, o) if o.is_user_surface() => Ok(()),
             (_, Origin::Internal) => Ok(()),
@@ -279,7 +293,10 @@ impl Dispatcher {
         let Some(entry) = self.undo.pop() else { return Err(CommandError::NothingToUndo) };
         let label = entry.undo.label.clone();
         (entry.undo.run)().await?;
-        Ok(Done::ok().feedback(Feedback::success("icon.command.undo", LocalizedText::new("command.history.undone").arg("what", label.key))))
+        Ok(Done::ok().feedback(Feedback::success(
+            "icon.command.undo",
+            LocalizedText::new("command.history.undone").arg("what", label.key),
+        )))
     }
 }
 

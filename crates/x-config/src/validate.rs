@@ -144,11 +144,12 @@ fn walk(
                 // 빈 표로 정의된 기본값은 아무 키나 받는 열린 표로 본다.
                 let open_parent = defaults.is_some_and(|d| d.is_empty()) && !path.is_empty();
                 if !open_parent {
-                    let suggestion = defaults
-                        .and_then(|d| nearest(k, d.keys().map(String::as_str)))
-                        .map(|s| join(path, s));
+                    let suggestion =
+                        defaults.and_then(|d| nearest(k, d.keys().map(String::as_str))).map(|s| join(path, s));
                     let message = match &suggestion {
-                        Some(s) => LocalizedText::new("config.issue.unknown_suggest").arg("key", &p).arg("suggestion", s),
+                        Some(s) => {
+                            LocalizedText::new("config.issue.unknown_suggest").arg("key", &p).arg("suggestion", s)
+                        }
                         None => LocalizedText::new("config.issue.unknown").arg("key", &p),
                     };
                     issues.push(ctx.issue(Severity::Warning, &p, IssueKind::UnknownKey { suggestion }, message));

@@ -67,7 +67,8 @@ impl ControlHandler for Handler {
                     .filter(|e| module.is_none_or(|m| e.module == m))
                     .filter(|e| {
                         query.as_ref().is_none_or(|q| {
-                            e.spec.id.as_str().contains(q.as_str()) || a.localizer.render(&e.spec.title).to_lowercase().contains(q.as_str())
+                            e.spec.id.as_str().contains(q.as_str())
+                                || a.localizer.render(&e.spec.title).to_lowercase().contains(q.as_str())
                         })
                     })
                     .map(|e| {
@@ -118,7 +119,10 @@ impl ControlHandler for Handler {
                 } else {
                     x_config::Target::Config
                 };
-                let change = a.config.set(key, &value, target).map_err(|e| RpcError::invalid_params(a.localizer.render(&e.message())))?;
+                let change = a
+                    .config
+                    .set(key, &value, target)
+                    .map_err(|e| RpcError::invalid_params(a.localizer.render(&e.message())))?;
                 a.on_config_change(change).await;
                 Ok(json!({ "ok": true }))
             }
@@ -169,7 +173,9 @@ impl ControlHandler for Handler {
                 if topic.starts_with("ui.") {
                     continue;
                 }
-                if (topics.is_empty() || topics.iter().any(|t| topic.starts_with(t.as_str()))) && tx.send(payload).is_err() {
+                if (topics.is_empty() || topics.iter().any(|t| topic.starts_with(t.as_str())))
+                    && tx.send(payload).is_err()
+                {
                     break;
                 }
             }

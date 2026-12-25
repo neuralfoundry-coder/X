@@ -86,8 +86,20 @@ pub fn format_chord_display(c: &Chord, os: OsKind) -> String {
         Key::Right => "→".to_string(),
         Key::Up => "↑".to_string(),
         Key::Down => "↓".to_string(),
-        Key::Enter => if os == OsKind::Macos { "↩".to_string() } else { "Enter".to_string() },
-        Key::Backspace => if os == OsKind::Macos { "⌫".to_string() } else { "Backspace".to_string() },
+        Key::Enter => {
+            if os == OsKind::Macos {
+                "↩".to_string()
+            } else {
+                "Enter".to_string()
+            }
+        }
+        Key::Backspace => {
+            if os == OsKind::Macos {
+                "⌫".to_string()
+            } else {
+                "Backspace".to_string()
+            }
+        }
         Key::Space => "Space".to_string(),
         Key::Escape => "Esc".to_string(),
         k => k.name(),
@@ -168,9 +180,18 @@ pub struct Exception {
 #[derive(Clone, Debug, PartialEq)]
 pub enum KeymapIssue {
     /// 같은 조합이 여러 커맨드에 배정됨 (FR-CMD-021).
-    Duplicate { chord: String, commands: Vec<String> },
-    Unparsable { command: String, value: String },
-    Reserved { command: String, value: String },
+    Duplicate {
+        chord: String,
+        commands: Vec<String>,
+    },
+    Unparsable {
+        command: String,
+        value: String,
+    },
+    Reserved {
+        command: String,
+        value: String,
+    },
 }
 
 /// 유효 단축키 표.
@@ -187,10 +208,8 @@ impl Keymap {
     /// `launcher_enabled`가 false면 팔레트 단축키를 최소 팔레트로 돌린다.
     pub fn build(file: &toml::Table, os: OsKind, launcher_enabled: bool) -> Keymap {
         let mut km = Keymap::default();
-        let mut raw: BTreeMap<String, Vec<String>> = DEFAULT_BINDINGS
-            .iter()
-            .map(|(c, k)| ((*c).to_string(), vec![(*k).to_string()]))
-            .collect();
+        let mut raw: BTreeMap<String, Vec<String>> =
+            DEFAULT_BINDINGS.iter().map(|(c, k)| ((*c).to_string(), vec![(*k).to_string()])).collect();
         let mut overlay = |t: Option<&toml::Value>| {
             if let Some(toml::Value::Table(b)) = t {
                 for (cmd, v) in b {

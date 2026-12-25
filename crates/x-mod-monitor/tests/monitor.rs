@@ -5,9 +5,7 @@ use std::sync::Arc;
 use common::{Harness, advance_ms, settle};
 use serde_json::{Value, json};
 use x_core::bus::CoreEvent;
-use x_core::{
-    ArgValue, CommandError, Invocation, LoadPolicy, ModuleFactory, ModuleInstance, Origin,
-};
+use x_core::{ArgValue, CommandError, Invocation, LoadPolicy, ModuleFactory, ModuleInstance, Origin};
 use x_i18n::{Catalog, Lang};
 use x_mod_monitor::{BUS_STATUS, BUS_TILES, MonitorModule};
 use x_pal::{CpuTicks, NetCounters, ProcessSample, SystemEvent};
@@ -16,27 +14,15 @@ use x_pal_fake::Call;
 const SEPARATE: &str = "[widgets]\nlayout = \"separate\"\n";
 
 async fn start(h: &Harness, cfg: &str) -> Arc<dyn ModuleInstance> {
-    MonitorModule
-        .start(h.ctx("monitor", cfg))
-        .await
-        .expect("start")
+    MonitorModule.start(h.ctx("monitor", cfg)).await.expect("start")
 }
 
 fn ticks(user: u64, system: u64, idle: u64) -> CpuTicks {
-    CpuTicks {
-        user,
-        system,
-        idle,
-        nice: 0,
-    }
+    CpuTicks { user, system, idle, nice: 0 }
 }
 
 fn net(name: &str, rx: u64, tx: u64) -> NetCounters {
-    NetCounters {
-        interface: name.into(),
-        rx_bytes: rx,
-        tx_bytes: tx,
-    }
+    NetCounters { interface: name.into(), rx_bytes: rx, tx_bytes: tx }
 }
 
 fn sig(h: &Harness, id: &str) -> Option<Value> {
@@ -62,15 +48,9 @@ fn manifest_strings_and_load_policy() {
             }
         }
     }
-    let quit = m
-        .commands
-        .iter()
-        .find(|c| c.id.as_str() == "monitor.process.force-quit")
-        .unwrap();
+    let quit = m.commands.iter().find(|c| c.id.as_str() == "monitor.process.force-quit").unwrap();
     assert_eq!(quit.risk, x_core::Risk::Confirm);
-    let LoadPolicy::EagerIf(f) = m.load else {
-        panic!("EagerIf")
-    };
+    let LoadPolicy::EagerIf(f) = m.load else { panic!("EagerIf") };
     assert!(f(&toml::Value::Table(Default::default())));
     let off: toml::Value = toml::from_str(NO_WIDGETS).unwrap();
     assert!(!f(&off));
@@ -82,21 +62,12 @@ async fn cpu_percent_from_two_samples() {
     let h = Harness::new();
     h.fake.with(|w| w.cpu.total = ticks(100, 50, 850));
     let _m = start(&h, SEPARATE).await;
-    assert_eq!(
-        sig(&h, "monitor.cpu.percent"),
-        Some(Value::Null),
-        "첫 표본은 값 없음 (FR-MON-018)"
-    );
+    assert_eq!(sig(&h, "monitor.cpu.percent"), Some(Value::Null), "첫 표본은 값 없음 (FR-MON-018)");
     h.fake.with(|w| w.cpu.total = ticks(200, 100, 1700));
     advance_ms(2_100).await;
     assert_eq!(sig(&h, "monitor.cpu.percent"), Some(json!(15)));
     let items = sig(&h, BUS_STATUS).unwrap();
-    let cpu = items
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|i| i["id"] == "monitor.cpu")
-        .unwrap();
+    let cpu = items.as_array().unwrap().iter().find(|i| i["id"] == "monitor.cpu").unwrap();
     assert_eq!(cpu["text"], json!(" 15%"));
     assert_eq!(cpu["style"], json!("sparkline"));
     assert_eq!(cpu["series"], json!([0.15f32]));
@@ -138,7 +109,8 @@ async fn wake_drops_next_rate_sample() {
     assert_eq!(sig(&h, "monitor.network.down-rate"), Some(Value::Null));
 }
 
-const NO_WIDGETS: &str = "[widgets.cpu]\nenabled = false\n[widgets.memory]\nenabled = false\n[widgets.network]\nenabled = false\n";
+const NO_WIDGETS: &str =
+    "[widgets.cpu]\nenabled = false\n[widgets.memory]\nenabled = false\n[widgets.network]\nenabled = false\n";
 
 /// FR-MON-021, §10: 위젯도 패널도 없으면 타이머가 없고 깨어남이 0이다.
 #[tokio::test(start_paused = true)]
@@ -153,8 +125,7 @@ async fn no_wakeups_without_demand() {
     // 위젯을 켜면 구독이 생기고, 끄면 다시 0.
     let done = m
         .handle(
-            Invocation::new("monitor.widget.toggle", Origin::Palette)
-                .with_arg("metric", ArgValue::Str("cpu".into())),
+            Invocation::new("monitor.widget.toggle", Origin::Palette).with_arg("metric", ArgValue::Str("cpu".into())),
         )
         .await
         .unwrap();
@@ -172,27 +143,14 @@ async fn no_wakeups_without_demand() {
 async fn network_exclude_glob() {
     let h = Harness::new();
     let cfg = format!("{SEPARATE}[network]\nexclude_interfaces = [\"utun*\", \"lo*\"]\n");
-    h.fake
-        .with(|w| w.network = vec![net("en0", 0, 0), net("utun3", 0, 0), net("lo0", 0, 0)]);
+    h.fake.with(|w| w.network = vec![net("en0", 0, 0), net("utun3", 0, 0), net("lo0", 0, 0)]);
     let m = start(&h, &cfg).await;
-    h.fake.with(|w| {
-        w.network = vec![
-            net("en0", 2_000, 0),
-            net("utun3", 50_000, 0),
-            net("lo0", 70_000, 0),
-        ]
-    });
+    h.fake.with(|w| w.network = vec![net("en0", 2_000, 0), net("utun3", 50_000, 0), net("lo0", 70_000, 0)]);
     advance_ms(2_000).await;
     assert_eq!(sig(&h, "monitor.network.down-rate"), Some(json!(1000.0)));
     let st = m.status();
     let ifaces = st["metrics"]["network"]["interfaces"].as_array().unwrap();
-    assert_eq!(
-        ifaces
-            .iter()
-            .filter(|i| i["excluded"] == json!(true))
-            .count(),
-        2
-    );
+    assert_eq!(ifaces.iter().filter(|i| i["excluded"] == json!(true)).count(), 2);
 }
 
 /// FR-MON-032: 표시 값이 바뀔 때만 위젯을 다시 보낸다.
@@ -244,8 +202,7 @@ async fn battery_factor_stretches_interval() {
     assert_eq!(m.status()["interval_ms"], json!(4000));
     advance_ms(8_100).await;
     assert_eq!(wakeups(&h), 2);
-    h.fake
-        .emit_system(SystemEvent::PowerSourceChanged { on_ac: true });
+    h.fake.emit_system(SystemEvent::PowerSourceChanged { on_ac: true });
     settle().await;
     assert_eq!(m.status()["interval_ms"], json!(2000));
     // 화면이 잠기면 표시용 구독을 멈춘다 (FR-MON-024).
@@ -269,33 +226,17 @@ async fn panel_toggle_publishes_tiles() {
         }]
     });
     let m = start(&h, SEPARATE).await;
-    let r = m
-        .handle(Invocation::new("monitor.panel.toggle", Origin::Hotkey))
-        .await
-        .unwrap();
+    let r = m.handle(Invocation::new("monitor.panel.toggle", Origin::Hotkey)).await.unwrap();
     assert_eq!(r.result.unwrap()["open"], json!(true));
-    assert_eq!(
-        m.status()["interval_ms"],
-        json!(1000),
-        "배터리여도 패널은 1초"
-    );
+    assert_eq!(m.status()["interval_ms"], json!(1000), "배터리여도 패널은 1초");
     let tiles = sig(&h, BUS_TILES).unwrap();
     let tiles = tiles.as_array().unwrap();
-    assert!(
-        tiles
-            .iter()
-            .any(|t| t["id"] == "monitor.cpu" && t["state"] == "on")
-    );
+    assert!(tiles.iter().any(|t| t["id"] == "monitor.cpu" && t["state"] == "on"));
     assert!(tiles.iter().any(|t| t["id"] == "monitor.battery"));
-    let temp = tiles
-        .iter()
-        .find(|t| t["id"] == "monitor.temperature")
-        .unwrap();
+    let temp = tiles.iter().find(|t| t["id"] == "monitor.temperature").unwrap();
     assert_eq!(temp["state"], json!("unavailable"));
     assert!(m.status()["processes"].is_array());
-    m.handle(Invocation::new("monitor.panel.toggle", Origin::Hotkey))
-        .await
-        .unwrap();
+    m.handle(Invocation::new("monitor.panel.toggle", Origin::Hotkey)).await.unwrap();
     assert_eq!(m.status()["interval_ms"], json!(4000));
 }
 
@@ -320,20 +261,13 @@ async fn processes_show_and_quit() {
                 cpu_time_ns: 0,
                 resident_bytes: 99,
             },
-            ProcessSample {
-                pid: me,
-                name: "x-agent".into(),
-                app_id: None,
-                cpu_time_ns: 0,
-                resident_bytes: 1,
-            },
+            ProcessSample { pid: me, name: "x-agent".into(), app_id: None, cpu_time_ns: 0, resident_bytes: 1 },
         ]
     });
     let m = start(&h, NO_WIDGETS).await;
     let r = m
         .handle(
-            Invocation::new("monitor.process.show", Origin::Palette)
-                .with_arg("sort", ArgValue::Str("memory".into())),
+            Invocation::new("monitor.process.show", Origin::Palette).with_arg("sort", ArgValue::Str("memory".into())),
         )
         .await
         .unwrap()
@@ -343,14 +277,12 @@ async fn processes_show_and_quit() {
     assert_eq!(r["processes"][0]["cpu_percent"], json!(0.0));
 
     m.handle(
-        Invocation::new("monitor.process.quit", Origin::Palette)
-            .with_arg("process", ArgValue::Str("editor".into())),
+        Invocation::new("monitor.process.quit", Origin::Palette).with_arg("process", ArgValue::Str("editor".into())),
     )
     .await
     .unwrap();
     m.handle(
-        Invocation::new("monitor.process.force-quit", Origin::Palette)
-            .with_arg("process", ArgValue::Str("200".into())),
+        Invocation::new("monitor.process.force-quit", Origin::Palette).with_arg("process", ArgValue::Str("200".into())),
     )
     .await
     .unwrap();
@@ -358,16 +290,14 @@ async fn processes_show_and_quit() {
     assert!(h.fake.calls().contains(&Call::Terminate(200, true)));
     let err = m
         .handle(
-            Invocation::new("monitor.process.quit", Origin::Palette)
-                .with_arg("process", ArgValue::Str(me.to_string())),
+            Invocation::new("monitor.process.quit", Origin::Palette).with_arg("process", ArgValue::Str(me.to_string())),
         )
         .await
         .unwrap_err();
     assert!(matches!(err, CommandError::Denied { .. }));
     let err = m
         .handle(
-            Invocation::new("monitor.process.quit", Origin::Palette)
-                .with_arg("process", ArgValue::Str("nope".into())),
+            Invocation::new("monitor.process.quit", Origin::Palette).with_arg("process", ArgValue::Str("nope".into())),
         )
         .await
         .unwrap_err();
@@ -386,23 +316,9 @@ async fn unsupported_and_later_commands() {
         )
         .await
         .unwrap_err();
-    assert!(matches!(
-        err,
-        CommandError::Unavailable {
-            capability: x_pal::Capability::Unsupported { .. },
-            ..
-        }
-    ));
-    for id in [
-        "monitor.history.show",
-        "monitor.alert.pause",
-        "monitor.runner.toggle",
-        "monitor.receipt.show",
-    ] {
-        let err = m
-            .handle(Invocation::new(id, Origin::Palette))
-            .await
-            .unwrap_err();
+    assert!(matches!(err, CommandError::Unavailable { capability: x_pal::Capability::Unsupported { .. }, .. }));
+    for id in ["monitor.history.show", "monitor.alert.pause", "monitor.runner.toggle", "monitor.receipt.show"] {
+        let err = m.handle(Invocation::new(id, Origin::Palette)).await.unwrap_err();
         assert_eq!(err.message().key, "monitor.not_in_this_version", "{id}");
     }
 }
@@ -412,11 +328,7 @@ async fn unsupported_and_later_commands() {
 async fn snapshot_one_shot() {
     let h = Harness::new();
     h.fake.with(|w| {
-        w.memory = x_pal::MemorySample {
-            total_bytes: 200,
-            used_bytes: 50,
-            ..Default::default()
-        };
+        w.memory = x_pal::MemorySample { total_bytes: 200, used_bytes: 50, ..Default::default() };
         w.volumes = vec![x_pal::VolumeSample {
             id: "root".into(),
             name: "Macintosh HD".into(),
@@ -427,17 +339,15 @@ async fn snapshot_one_shot() {
     });
     let m = start(&h, NO_WIDGETS).await;
     let r = m
-        .handle(
-            Invocation::new("monitor.snapshot.get", Origin::Cli).with_arg(
-                "metrics",
-                ArgValue::List(vec![
-                    ArgValue::Str("cpu".into()),
-                    ArgValue::Str("memory".into()),
-                    ArgValue::Str("disk".into()),
-                    ArgValue::Str("temperature".into()),
-                ]),
-            ),
-        )
+        .handle(Invocation::new("monitor.snapshot.get", Origin::Cli).with_arg(
+            "metrics",
+            ArgValue::List(vec![
+                ArgValue::Str("cpu".into()),
+                ArgValue::Str("memory".into()),
+                ArgValue::Str("disk".into()),
+                ArgValue::Str("temperature".into()),
+            ]),
+        ))
         .await
         .unwrap()
         .result
@@ -463,13 +373,7 @@ async fn style_interval_and_pause() {
         .await
         .unwrap();
     let style = |h: &Harness| {
-        sig(h, BUS_STATUS)
-            .unwrap()
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|i| i["id"] == "monitor.cpu")
-            .unwrap()["style"]
+        sig(h, BUS_STATUS).unwrap().as_array().unwrap().iter().find(|i| i["id"] == "monitor.cpu").unwrap()["style"]
             .clone()
     };
     assert_eq!(style(&h), json!("bar"));
@@ -484,12 +388,9 @@ async fn style_interval_and_pause() {
     .unwrap();
     assert_eq!(m.status()["interval_ms"], json!(10_000));
 
-    m.handle(
-        Invocation::new("monitor.sampling.pause", Origin::Palette)
-            .with_arg("duration", ArgValue::Int(60)),
-    )
-    .await
-    .unwrap();
+    m.handle(Invocation::new("monitor.sampling.pause", Origin::Palette).with_arg("duration", ArgValue::Int(60)))
+        .await
+        .unwrap();
     assert_eq!(m.status()["paused"], json!(true));
     let before = wakeups(&h);
     advance_ms(30_000).await;

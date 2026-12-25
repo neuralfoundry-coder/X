@@ -16,10 +16,8 @@ use crate::cf;
 use crate::ws;
 
 fn app_dirs() -> Vec<PathBuf> {
-    let mut v: Vec<PathBuf> = ["/Applications", "/System/Applications", "/System/Applications/Utilities"]
-        .iter()
-        .map(PathBuf::from)
-        .collect();
+    let mut v: Vec<PathBuf> =
+        ["/Applications", "/System/Applications", "/System/Applications/Utilities"].iter().map(PathBuf::from).collect();
     if let Some(home) = std::env::var_os("HOME") {
         v.push(Path::new(&home).join("Applications"));
     }

@@ -80,7 +80,9 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(query_arg())
             .keywords(&["windows", "switch", "창", "전환"]),
         c("launcher.selection.actions", "icon.launcher.actions").permission(Permission::Accessibility),
-        c("launcher.quicklink.open", "icon.launcher.link").arg(arg("name", ArgKind::String).required()).arg(query_arg()),
+        c("launcher.quicklink.open", "icon.launcher.link")
+            .arg(arg("name", ArgKind::String).required())
+            .arg(query_arg()),
         c("launcher.quicklink.create", "icon.launcher.link").arg(arg("url", ArgKind::String)),
         c("launcher.calculator.update-rates", "icon.launcher.calc"),
         c("launcher.index.rebuild", "icon.launcher.refresh").arg(enum_arg("target", &["apps", "files", "all"])),
@@ -88,9 +90,15 @@ pub fn commands() -> Vec<CommandSpec> {
         c("launcher.system.lock", "icon.launcher.lock").keywords(&["lock", "잠금"]),
         c("launcher.system.sleep", "icon.launcher.sleep").keywords(&["sleep", "잠자기"]),
         c("launcher.system.mute", "icon.launcher.mute").keywords(&["mute", "음소거"]),
-        c("launcher.system.restart", "icon.launcher.restart").keywords(&["restart", "reboot", "재시동", "재부팅"]).risk(Risk::Confirm),
-        c("launcher.system.shutdown", "icon.launcher.power").keywords(&["shutdown", "power off", "종료"]).risk(Risk::Confirm),
-        c("launcher.system.logout", "icon.launcher.logout").keywords(&["logout", "log out", "로그아웃"]).risk(Risk::Confirm),
+        c("launcher.system.restart", "icon.launcher.restart")
+            .keywords(&["restart", "reboot", "재시동", "재부팅"])
+            .risk(Risk::Confirm),
+        c("launcher.system.shutdown", "icon.launcher.power")
+            .keywords(&["shutdown", "power off", "종료"])
+            .risk(Risk::Confirm),
+        c("launcher.system.logout", "icon.launcher.logout")
+            .keywords(&["logout", "log out", "로그아웃"])
+            .risk(Risk::Confirm),
         c("launcher.system.empty-trash", "icon.launcher.trash").keywords(&["trash", "휴지통"]).risk(Risk::Confirm),
     ]
 }

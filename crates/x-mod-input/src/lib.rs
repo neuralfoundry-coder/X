@@ -17,8 +17,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use x_core::{
-    ArgKind, ArgSpec, CommandSpec, LoadPolicy, ModuleContext, ModuleError, ModuleFactory,
-    ModuleInstance, ModuleManifest, RecoveryContext, RecoveryReason,
+    ArgKind, ArgSpec, CommandSpec, LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance,
+    ModuleManifest, RecoveryContext, RecoveryReason,
 };
 use x_i18n::LocalizedText;
 use x_pal::Permission;
@@ -46,9 +46,7 @@ fn arg(name: &str, kind: ArgKind) -> ArgSpec {
 }
 
 fn enum_kind(values: &[&str]) -> ArgKind {
-    ArgKind::Enum {
-        values: values.iter().map(|s| s.to_string()).collect(),
-    }
+    ArgKind::Enum { values: values.iter().map(|s| s.to_string()).collect() }
 }
 
 pub fn commands() -> Vec<CommandSpec> {
@@ -68,13 +66,7 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(scheme())
             .undoable(),
         CommandSpec::new("input.pointer.set", "icon.input.pointer")
-            .arg(arg(
-                "speed",
-                ArgKind::Float {
-                    min: Some(0.0),
-                    max: Some(1.0),
-                },
-            ))
+            .arg(arg("speed", ArgKind::Float { min: Some(0.0), max: Some(1.0) }))
             .arg(arg("acceleration", ArgKind::Bool))
             .arg(scheme())
             .undoable(),
@@ -83,9 +75,7 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(arg("on", ArgKind::Bool))
             .undoable(),
         CommandSpec::new("input.scheme.show", "icon.input.scheme"),
-        CommandSpec::new("input.exception.toggle", "icon.input.exception")
-            .arg(arg("app", ArgKind::String))
-            .undoable(),
+        CommandSpec::new("input.exception.toggle", "icon.input.exception").arg(arg("app", ArgKind::String)).undoable(),
         CommandSpec::new("input.device.list", "icon.input.device"),
     ]
 }
@@ -106,11 +96,7 @@ impl ModuleFactory for InputModule {
     }
 
     /// 장부만으로 OS 포인터 설정을 되돌린다 (FR-INP-045).
-    async fn recover(
-        &self,
-        ctx: RecoveryContext,
-        _reason: RecoveryReason,
-    ) -> Result<(), ModuleError> {
+    async fn recover(&self, ctx: RecoveryContext, _reason: RecoveryReason) -> Result<(), ModuleError> {
         let platform = ctx.platform.clone();
         let ledger = ctx.ledger.clone();
         tokio::task::spawn_blocking(move || restore_pointer(&platform, ledger.as_ref()))

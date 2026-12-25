@@ -56,11 +56,7 @@ pub struct SafetyConfig {
 
 impl Default for SafetyConfig {
     fn default() -> Self {
-        Self {
-            bypass: EmergencyCombo::BothShiftEsc,
-            trip_count: 3,
-            trip_window_s: 60,
-        }
+        Self { bypass: EmergencyCombo::BothShiftEsc, trip_count: 3, trip_window_s: 60 }
     }
 }
 
@@ -101,29 +97,14 @@ impl ScrollPatch {
         macro_rules! m {
             ($($f:ident),*) => { $( if o.$f.is_some() { self.$f = o.$f.clone(); } )* };
         }
-        m!(
-            direction,
-            direction_horizontal,
-            speed,
-            smooth,
-            step,
-            gain,
-            duration_ms,
-            easing,
-            modifier
-        );
+        m!(direction, direction_horizontal, speed, smooth, step, gain, duration_ms, easing, modifier);
     }
 
     pub fn validate(&self) -> Result<(), String> {
         range("scroll.speed", self.speed, 0.1, 10.0)?;
         range("scroll.step", self.step, 10.0, 200.0)?;
         range("scroll.gain", self.gain, 1.0, 10.0)?;
-        range(
-            "scroll.duration_ms",
-            self.duration_ms.map(|v| v as f64),
-            80.0,
-            1000.0,
-        )?;
+        range("scroll.duration_ms", self.duration_ms.map(|v| v as f64), 80.0, 1000.0)?;
         Ok(())
     }
 }
@@ -275,10 +256,7 @@ impl InputConfig {
     /// 설정 구획을 읽는다. 기본 구획이나 안전 설정이 잘못되면 오류(이전 테이블을 유지),
     /// 스킴 하나가 잘못되면 그 스킴만 건너뛴다 (specs/07 §6, §11).
     pub fn parse(v: &toml::Value) -> Result<(Self, Vec<String>), String> {
-        let mut cfg: InputConfig = v
-            .clone()
-            .try_into()
-            .map_err(|e: toml::de::Error| e.message().to_string())?;
+        let mut cfg: InputConfig = v.clone().try_into().map_err(|e: toml::de::Error| e.message().to_string())?;
         if !(2..=10).contains(&cfg.safety.trip_count) {
             return Err("safety.trip_count".into());
         }
@@ -410,15 +388,9 @@ if = { device-class = "joystick" }
         assert_eq!(c.safety.bypass, EmergencyCombo::EscFive);
         assert_eq!(c.scheme.len(), 2);
         assert_eq!(skipped.len(), 1);
-        assert_eq!(
-            c.scheme[0].scroll.direction,
-            Some(ScrollDirection::Standard)
-        );
+        assert_eq!(c.scheme[0].scroll.direction, Some(ScrollDirection::Standard));
         assert_eq!(c.scheme[0].pointer.acceleration, Some(Acceleration::Off));
-        assert_eq!(
-            c.scheme[1].cond.app.as_ref().unwrap().to_vec(),
-            vec!["com.example.game"]
-        );
+        assert_eq!(c.scheme[1].cond.app.as_ref().unwrap().to_vec(), vec!["com.example.game"]);
     }
 
     #[test]

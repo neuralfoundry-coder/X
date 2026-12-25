@@ -27,27 +27,136 @@ use crate::services::DeviceClass;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[repr(u16)]
 pub enum Key {
-    A = 1, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
-    Num0, Num1, Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9,
-    Left, Right, Up, Down,
-    Enter, Space, Backspace, Tab, Escape, Delete, Home, End, PageUp, PageDown,
-    F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
-    F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24,
-    Minus, Equal, LeftBracket, RightBracket, Backslash, Semicolon, Quote, Comma, Period, Slash, Grave,
-    LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftCmd, RightCmd, CapsLock, Fn,
+    A = 1,
+    B,
+    C,
+    D,
+    E,
+    F,
+    G,
+    H,
+    I,
+    J,
+    K,
+    L,
+    M,
+    N,
+    O,
+    P,
+    Q,
+    R,
+    S,
+    T,
+    U,
+    V,
+    W,
+    X,
+    Y,
+    Z,
+    Num0,
+    Num1,
+    Num2,
+    Num3,
+    Num4,
+    Num5,
+    Num6,
+    Num7,
+    Num8,
+    Num9,
+    Left,
+    Right,
+    Up,
+    Down,
+    Enter,
+    Space,
+    Backspace,
+    Tab,
+    Escape,
+    Delete,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    F1,
+    F2,
+    F3,
+    F4,
+    F5,
+    F6,
+    F7,
+    F8,
+    F9,
+    F10,
+    F11,
+    F12,
+    F13,
+    F14,
+    F15,
+    F16,
+    F17,
+    F18,
+    F19,
+    F20,
+    F21,
+    F22,
+    F23,
+    F24,
+    Minus,
+    Equal,
+    LeftBracket,
+    RightBracket,
+    Backslash,
+    Semicolon,
+    Quote,
+    Comma,
+    Period,
+    Slash,
+    Grave,
+    LeftShift,
+    RightShift,
+    LeftCtrl,
+    RightCtrl,
+    LeftAlt,
+    RightAlt,
+    LeftCmd,
+    RightCmd,
+    CapsLock,
+    Fn,
 }
 
 impl Key {
     const NAMED: &'static [(&'static str, Key)] = &[
-        ("Left", Key::Left), ("Right", Key::Right), ("Up", Key::Up), ("Down", Key::Down),
-        ("Enter", Key::Enter), ("Return", Key::Enter), ("Space", Key::Space),
-        ("Backspace", Key::Backspace), ("Tab", Key::Tab), ("Esc", Key::Escape),
-        ("Escape", Key::Escape), ("Delete", Key::Delete), ("Home", Key::Home), ("End", Key::End),
-        ("PageUp", Key::PageUp), ("PageDown", Key::PageDown),
-        ("-", Key::Minus), ("=", Key::Equal), ("[", Key::LeftBracket), ("]", Key::RightBracket),
-        ("\\", Key::Backslash), (";", Key::Semicolon), ("'", Key::Quote), (",", Key::Comma),
-        (".", Key::Period), ("/", Key::Slash), ("`", Key::Grave),
-        ("←", Key::Left), ("→", Key::Right), ("↑", Key::Up), ("↓", Key::Down),
+        ("Left", Key::Left),
+        ("Right", Key::Right),
+        ("Up", Key::Up),
+        ("Down", Key::Down),
+        ("Enter", Key::Enter),
+        ("Return", Key::Enter),
+        ("Space", Key::Space),
+        ("Backspace", Key::Backspace),
+        ("Tab", Key::Tab),
+        ("Esc", Key::Escape),
+        ("Escape", Key::Escape),
+        ("Delete", Key::Delete),
+        ("Home", Key::Home),
+        ("End", Key::End),
+        ("PageUp", Key::PageUp),
+        ("PageDown", Key::PageDown),
+        ("-", Key::Minus),
+        ("=", Key::Equal),
+        ("[", Key::LeftBracket),
+        ("]", Key::RightBracket),
+        ("\\", Key::Backslash),
+        (";", Key::Semicolon),
+        ("'", Key::Quote),
+        (",", Key::Comma),
+        (".", Key::Period),
+        ("/", Key::Slash),
+        ("`", Key::Grave),
+        ("←", Key::Left),
+        ("→", Key::Right),
+        ("↑", Key::Up),
+        ("↓", Key::Down),
     ];
 
     /// 설정 파일 표기(`Left`, `A`, `1`, `F5`, `/`)를 키로.
@@ -103,13 +212,101 @@ impl Key {
 const ALL_KEYS: &[Key] = {
     use Key::*;
     &[
-        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z, Num0, Num1,
-        Num2, Num3, Num4, Num5, Num6, Num7, Num8, Num9, Left, Right, Up, Down, Enter, Space,
-        Backspace, Tab, Escape, Delete, Home, End, PageUp, PageDown, F1, F2, F3, F4, F5, F6, F7,
-        F8, F9, F10, F11, F12, F13, F14, F15, F16, F17, F18, F19, F20, F21, F22, F23, F24, Minus,
-        Equal, LeftBracket, RightBracket, Backslash, Semicolon, Quote, Comma, Period, Slash,
-        Grave, LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftCmd, RightCmd,
-        CapsLock, Fn,
+        A,
+        B,
+        C,
+        D,
+        E,
+        F,
+        G,
+        H,
+        I,
+        J,
+        K,
+        L,
+        M,
+        N,
+        O,
+        P,
+        Q,
+        R,
+        S,
+        T,
+        U,
+        V,
+        W,
+        X,
+        Y,
+        Z,
+        Num0,
+        Num1,
+        Num2,
+        Num3,
+        Num4,
+        Num5,
+        Num6,
+        Num7,
+        Num8,
+        Num9,
+        Left,
+        Right,
+        Up,
+        Down,
+        Enter,
+        Space,
+        Backspace,
+        Tab,
+        Escape,
+        Delete,
+        Home,
+        End,
+        PageUp,
+        PageDown,
+        F1,
+        F2,
+        F3,
+        F4,
+        F5,
+        F6,
+        F7,
+        F8,
+        F9,
+        F10,
+        F11,
+        F12,
+        F13,
+        F14,
+        F15,
+        F16,
+        F17,
+        F18,
+        F19,
+        F20,
+        F21,
+        F22,
+        F23,
+        F24,
+        Minus,
+        Equal,
+        LeftBracket,
+        RightBracket,
+        Backslash,
+        Semicolon,
+        Quote,
+        Comma,
+        Period,
+        Slash,
+        Grave,
+        LeftShift,
+        RightShift,
+        LeftCtrl,
+        RightCtrl,
+        LeftAlt,
+        RightAlt,
+        LeftCmd,
+        RightCmd,
+        CapsLock,
+        Fn,
     ]
 };
 
@@ -151,14 +348,33 @@ pub struct Chord {
 /// 네이티브 이벤트를 정규화한 것. 할당 없는 `Copy` 타입이다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RawEvent {
-    KeyDown { key: Key, mods: Mods, repeat: bool },
-    KeyUp { key: Key, mods: Mods },
+    KeyDown {
+        key: Key,
+        mods: Mods,
+        repeat: bool,
+    },
+    KeyUp {
+        key: Key,
+        mods: Mods,
+    },
     /// 수식키 상태 변화. 좌우 Shift 구분을 위해 키를 담는다.
-    Modifier { key: Key, down: bool, mods: Mods },
+    Modifier {
+        key: Key,
+        down: bool,
+        mods: Mods,
+    },
     /// `continuous`는 트랙패드처럼 픽셀 단위 연속 스크롤.
-    Scroll { dx: f32, dy: f32, continuous: bool, device: DeviceClass },
+    Scroll {
+        dx: f32,
+        dy: f32,
+        continuous: bool,
+        device: DeviceClass,
+    },
     MouseMove,
-    MouseButton { button: u8, down: bool },
+    MouseButton {
+        button: u8,
+        down: bool,
+    },
 }
 
 /// 콜백이 OS에 돌려줄 결정.
@@ -167,15 +383,26 @@ pub enum Decision {
     Pass,
     Block,
     /// 스크롤 값을 바꿔 통과.
-    ReplaceScroll { dx: f32, dy: f32 },
+    ReplaceScroll {
+        dx: f32,
+        dy: f32,
+    },
 }
 
 /// 큐로 코어에 넘기는 사본. `Copy`라 넣을 때 할당이 없다.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum HookMsg {
-    Hotkey { slot: u32, repeat: bool },
+    Hotkey {
+        slot: u32,
+        repeat: bool,
+    },
     /// 부드러운 스크롤 합성 요청 (FR-INP-024). 값은 줄(틱) 단위.
-    SmoothScroll { dx: f32, dy: f32, at_us: u64, device: DeviceClass },
+    SmoothScroll {
+        dx: f32,
+        dy: f32,
+        at_us: u64,
+        device: DeviceClass,
+    },
     /// 부드러운 스크롤 취소 조건 (FR-INP-029).
     CancelSmooth,
     /// 비상 해제가 걸렸다 (07 §6.1 규칙 7).
@@ -205,8 +432,7 @@ pub struct ScrollParams {
 }
 
 impl ScrollParams {
-    pub const IDENTITY: ScrollParams =
-        ScrollParams { invert_v: false, invert_h: false, speed: 1.0, smooth: false };
+    pub const IDENTITY: ScrollParams = ScrollParams { invert_v: false, invert_h: false, speed: 1.0, smooth: false };
 
     pub fn is_identity(&self) -> bool {
         !self.invert_v && !self.invert_h && (self.speed - 1.0).abs() < f32::EPSILON && !self.smooth
@@ -456,16 +682,11 @@ impl HookCore {
                 let Some(&slot) = table.hotkeys.get(&chord) else {
                     return Decision::Pass;
                 };
-                if table.passthrough.contains(&(app_slot, None))
-                    || table.passthrough.contains(&(app_slot, Some(chord)))
+                if table.passthrough.contains(&(app_slot, None)) || table.passthrough.contains(&(app_slot, Some(chord)))
                 {
                     return Decision::Pass;
                 }
-                if self.push(HookMsg::Hotkey { slot, repeat }, now_us) {
-                    Decision::Block
-                } else {
-                    Decision::Pass
-                }
+                if self.push(HookMsg::Hotkey { slot, repeat }, now_us) { Decision::Block } else { Decision::Pass }
             }
             RawEvent::Scroll { dx, dy, continuous, device } => {
                 if !table.scroll_enabled {
@@ -646,10 +867,7 @@ mod tests {
         let (mut core, _rx, _) = setup(table_with_hotkey());
         assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000), Decision::Block);
         // 소비자가 비우지 않은 채 100 ms 넘게 지남
-        assert_eq!(
-            core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 1),
-            Decision::Pass
-        );
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 1), Decision::Pass);
     }
 
     #[test]
@@ -658,10 +876,7 @@ mod tests {
         core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000);
         rx.pop().unwrap();
         shared.mark_drained(2_000);
-        assert_eq!(
-            core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 5),
-            Decision::Block
-        );
+        assert_eq!(core.on_event(&kd(Key::Left, Mods::CTRL | Mods::ALT), false, 1_000 + STALL_US + 5), Decision::Block);
     }
 
     #[test]

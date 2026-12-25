@@ -462,7 +462,8 @@ async fn calculator_row_on_top_fr_lau_100() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn palette_vm_holds_at_most_12_rows_fr_lau_021() {
-    let apps: Vec<AppEntry> = (0..50).map(|i| app(&format!("com.test.app{i:02}"), &format!("Appy {i:02}"), None)).collect();
+    let apps: Vec<AppEntry> =
+        (0..50).map(|i| app(&format!("com.test.app{i:02}"), &format!("Appy {i:02}"), None)).collect();
     let h = Harness::with("", apps, Vec::new()).await;
     h.run("launcher.palette.open").await.unwrap();
     let vm = h.query("appy").await;
@@ -513,7 +514,11 @@ async fn files_in_root_after_three_chars_fr_lau_042() {
     let h = Harness::new("").await;
     h.fake.with(|w| {
         w.files = (0..10)
-            .map(|i| FileHit { path: format!("/Users/u/Documents/report{i}.pdf"), name: format!("report{i}.pdf"), is_dir: false })
+            .map(|i| FileHit {
+                path: format!("/Users/u/Documents/report{i}.pdf"),
+                name: format!("report{i}.pdf"),
+                is_dir: false,
+            })
             .collect();
         w.files.push(FileHit { path: "/Users/u/.hidden/report.txt".into(), name: "report.txt".into(), is_dir: false });
     });
@@ -746,7 +751,13 @@ fn bench_search_budget() {
     }
     let names = ["카카오톡", "Google Chrome", "계산기", "Visual Studio Code", "메모", "Safari", "슬랙", "포토샵"];
     let apps: Vec<AppEntry> = (0..500)
-        .map(|i| app(&format!("com.bench.app{i}"), &format!("{} {i}", names[i % 8]), Some(&format!("{} 앱{i}", names[(i + 3) % 8]))))
+        .map(|i| {
+            app(
+                &format!("com.bench.app{i}"),
+                &format!("{} {i}", names[i % 8]),
+                Some(&format!("{} 앱{i}", names[(i + 3) % 8])),
+            )
+        })
         .collect();
     let mut e = Engine::new();
     let t0 = std::time::Instant::now();
@@ -758,7 +769,8 @@ fn bench_search_budget() {
         u.record(&format!("q{i}"), &format!("cmd:bench.group-{}.action-{i}", i % 37), 1_000_000 - i);
     }
     let opts = SearchOpts { now: 1_000_000, ..Default::default() };
-    let queries = ["w", "win", "window snap", "ㅋㅋㅇ", "zkzkdh", "캌", "초개ㅡㄷ", "vsc", "왼쪽", "ㅊ", "awake 2h", "xyzq"];
+    let queries =
+        ["w", "win", "window snap", "ㅋㅋㅇ", "zkzkdh", "캌", "초개ㅡㄷ", "vsc", "왼쪽", "ㅊ", "awake 2h", "xyzq"];
     let mut worst = Duration::ZERO;
     for q in queries {
         // 첫 실행은 스레드 지역 매처 준비를 포함한다.

@@ -51,8 +51,7 @@ pub enum SnapKind {
 
 pub fn snap_kind(cmd: &str) -> Option<SnapKind> {
     use Cycled::*;
-    let grid =
-        |c, r, col, row| SnapKind::Fixed(Position::Grid(GridSpan::new(c, r, col, row, 1, 1)));
+    let grid = |c, r, col, row| SnapKind::Fixed(Position::Grid(GridSpan::new(c, r, col, row, 1, 1)));
     Some(match cmd.strip_prefix("window.snap.")? {
         "left-half" => SnapKind::Cycled(Left),
         "right-half" => SnapKind::Cycled(Right),
@@ -92,156 +91,33 @@ pub fn thirds(work: Rect, start: u8, span: u8) -> Position {
 
 /// (스냅 커맨드 이름, 아이콘, 키워드)
 const SNAPS: &[(&str, &str, &[&str])] = &[
-    (
-        "left-half",
-        "icon.window.left-half",
-        &["왼쪽", "절반", "반", "left", "half"],
-    ),
-    (
-        "right-half",
-        "icon.window.right-half",
-        &["오른쪽", "절반", "반", "right", "half"],
-    ),
-    (
-        "top-half",
-        "icon.window.top-half",
-        &["위", "절반", "반", "top", "half"],
-    ),
-    (
-        "bottom-half",
-        "icon.window.bottom-half",
-        &["아래", "절반", "반", "bottom", "half"],
-    ),
-    (
-        "top-left",
-        "icon.window.top-left",
-        &[
-            "왼쪽 위",
-            "4분할",
-            "모서리",
-            "top left",
-            "quarter",
-            "corner",
-        ],
-    ),
-    (
-        "top-right",
-        "icon.window.top-right",
-        &[
-            "오른쪽 위",
-            "4분할",
-            "모서리",
-            "top right",
-            "quarter",
-            "corner",
-        ],
-    ),
-    (
-        "bottom-left",
-        "icon.window.bottom-left",
-        &[
-            "왼쪽 아래",
-            "4분할",
-            "모서리",
-            "bottom left",
-            "quarter",
-            "corner",
-        ],
-    ),
+    ("left-half", "icon.window.left-half", &["왼쪽", "절반", "반", "left", "half"]),
+    ("right-half", "icon.window.right-half", &["오른쪽", "절반", "반", "right", "half"]),
+    ("top-half", "icon.window.top-half", &["위", "절반", "반", "top", "half"]),
+    ("bottom-half", "icon.window.bottom-half", &["아래", "절반", "반", "bottom", "half"]),
+    ("top-left", "icon.window.top-left", &["왼쪽 위", "4분할", "모서리", "top left", "quarter", "corner"]),
+    ("top-right", "icon.window.top-right", &["오른쪽 위", "4분할", "모서리", "top right", "quarter", "corner"]),
+    ("bottom-left", "icon.window.bottom-left", &["왼쪽 아래", "4분할", "모서리", "bottom left", "quarter", "corner"]),
     (
         "bottom-right",
         "icon.window.bottom-right",
-        &[
-            "오른쪽 아래",
-            "4분할",
-            "모서리",
-            "bottom right",
-            "quarter",
-            "corner",
-        ],
+        &["오른쪽 아래", "4분할", "모서리", "bottom right", "quarter", "corner"],
     ),
-    (
-        "first-third",
-        "icon.window.first-third",
-        &["첫째", "3분할", "삼분할", "first", "third"],
-    ),
-    (
-        "center-third",
-        "icon.window.center-third",
-        &["가운데", "3분할", "삼분할", "center", "middle", "third"],
-    ),
-    (
-        "last-third",
-        "icon.window.last-third",
-        &["마지막", "3분할", "삼분할", "last", "third"],
-    ),
-    (
-        "first-two-thirds",
-        "icon.window.first-two-thirds",
-        &["첫째", "2/3", "삼분의 이", "first", "two thirds"],
-    ),
-    (
-        "last-two-thirds",
-        "icon.window.last-two-thirds",
-        &["마지막", "2/3", "삼분의 이", "last", "two thirds"],
-    ),
-    (
-        "top-left-sixth",
-        "icon.window.sixth",
-        &["6분할", "왼쪽 위", "sixth", "top left"],
-    ),
-    (
-        "top-center-sixth",
-        "icon.window.sixth",
-        &["6분할", "가운데 위", "sixth", "top center"],
-    ),
-    (
-        "top-right-sixth",
-        "icon.window.sixth",
-        &["6분할", "오른쪽 위", "sixth", "top right"],
-    ),
-    (
-        "bottom-left-sixth",
-        "icon.window.sixth",
-        &["6분할", "왼쪽 아래", "sixth", "bottom left"],
-    ),
-    (
-        "bottom-center-sixth",
-        "icon.window.sixth",
-        &["6분할", "가운데 아래", "sixth", "bottom center"],
-    ),
-    (
-        "bottom-right-sixth",
-        "icon.window.sixth",
-        &["6분할", "오른쪽 아래", "sixth", "bottom right"],
-    ),
-    (
-        "maximize",
-        "icon.window.maximize",
-        &["최대화", "크게", "전체", "maximize", "fill", "full"],
-    ),
-    (
-        "almost-maximize",
-        "icon.window.almost-maximize",
-        &["거의 최대화", "크게", "almost maximize", "large"],
-    ),
-    (
-        "center",
-        "icon.window.center",
-        &["가운데", "중앙", "center", "middle"],
-    ),
-    (
-        "restore",
-        "icon.window.restore",
-        &[
-            "원래 크기",
-            "복원",
-            "되돌리기",
-            "restore",
-            "original",
-            "unsnap",
-        ],
-    ),
+    ("first-third", "icon.window.first-third", &["첫째", "3분할", "삼분할", "first", "third"]),
+    ("center-third", "icon.window.center-third", &["가운데", "3분할", "삼분할", "center", "middle", "third"]),
+    ("last-third", "icon.window.last-third", &["마지막", "3분할", "삼분할", "last", "third"]),
+    ("first-two-thirds", "icon.window.first-two-thirds", &["첫째", "2/3", "삼분의 이", "first", "two thirds"]),
+    ("last-two-thirds", "icon.window.last-two-thirds", &["마지막", "2/3", "삼분의 이", "last", "two thirds"]),
+    ("top-left-sixth", "icon.window.sixth", &["6분할", "왼쪽 위", "sixth", "top left"]),
+    ("top-center-sixth", "icon.window.sixth", &["6분할", "가운데 위", "sixth", "top center"]),
+    ("top-right-sixth", "icon.window.sixth", &["6분할", "오른쪽 위", "sixth", "top right"]),
+    ("bottom-left-sixth", "icon.window.sixth", &["6분할", "왼쪽 아래", "sixth", "bottom left"]),
+    ("bottom-center-sixth", "icon.window.sixth", &["6분할", "가운데 아래", "sixth", "bottom center"]),
+    ("bottom-right-sixth", "icon.window.sixth", &["6분할", "오른쪽 아래", "sixth", "bottom right"]),
+    ("maximize", "icon.window.maximize", &["최대화", "크게", "전체", "maximize", "fill", "full"]),
+    ("almost-maximize", "icon.window.almost-maximize", &["거의 최대화", "크게", "almost maximize", "large"]),
+    ("center", "icon.window.center", &["가운데", "중앙", "center", "middle"]),
+    ("restore", "icon.window.restore", &["원래 크기", "복원", "되돌리기", "restore", "original", "unsnap"]),
 ];
 
 const COMMON_KW: &[&str] = &["창", "스냅", "배치", "window", "snap"];
@@ -265,53 +141,37 @@ pub fn all() -> Vec<CommandSpec> {
     for (name, icon, kw) in SNAPS {
         v.push(placement(&format!("window.snap.{name}"), icon).keywords(kw));
     }
-    v.push(
-        placement("window.display.previous", "icon.window.display-previous").keywords(&[
-            "이전 디스플레이",
-            "모니터",
-            "화면",
-            "previous display",
-            "monitor",
-            "screen",
-        ]),
-    );
-    v.push(
-        placement("window.display.next", "icon.window.display-next").keywords(&[
-            "다음 디스플레이",
-            "모니터",
-            "화면",
-            "next display",
-            "monitor",
-            "screen",
-        ]),
-    );
-    let desktop = Availability {
-        macos: Grade::X,
-        windows: Grade::B,
-        linux: Grade::A,
-    };
-    v.push(
-        placement("window.desktop.previous", "icon.window.desktop-previous")
-            .availability(desktop)
-            .keywords(&[
-                "이전 데스크톱",
-                "가상 데스크톱",
-                "previous desktop",
-                "space",
-                "workspace",
-            ]),
-    );
-    v.push(
-        placement("window.desktop.next", "icon.window.desktop-next")
-            .availability(desktop)
-            .keywords(&[
-                "다음 데스크톱",
-                "가상 데스크톱",
-                "next desktop",
-                "space",
-                "workspace",
-            ]),
-    );
+    v.push(placement("window.display.previous", "icon.window.display-previous").keywords(&[
+        "이전 디스플레이",
+        "모니터",
+        "화면",
+        "previous display",
+        "monitor",
+        "screen",
+    ]));
+    v.push(placement("window.display.next", "icon.window.display-next").keywords(&[
+        "다음 디스플레이",
+        "모니터",
+        "화면",
+        "next display",
+        "monitor",
+        "screen",
+    ]));
+    let desktop = Availability { macos: Grade::X, windows: Grade::B, linux: Grade::A };
+    v.push(placement("window.desktop.previous", "icon.window.desktop-previous").availability(desktop).keywords(&[
+        "이전 데스크톱",
+        "가상 데스크톱",
+        "previous desktop",
+        "space",
+        "workspace",
+    ]));
+    v.push(placement("window.desktop.next", "icon.window.desktop-next").availability(desktop).keywords(&[
+        "다음 데스크톱",
+        "가상 데스크톱",
+        "next desktop",
+        "space",
+        "workspace",
+    ]));
     v.push(
         CommandSpec::new("window.radial.show", "icon.window.radial")
             .concurrency(Concurrency::Ignore)
@@ -322,16 +182,7 @@ pub fn all() -> Vec<CommandSpec> {
     v.push(
         placement("window.zone.snap", "icon.window.zone")
             .tier(Tier::Pro)
-            .arg(
-                ArgSpec::new(
-                    "index",
-                    ArgKind::Int {
-                        min: Some(1),
-                        max: Some(288),
-                    },
-                )
-                .required(),
-            )
+            .arg(ArgSpec::new("index", ArgKind::Int { min: Some(1), max: Some(288) }).required())
             .arg(ArgSpec::new("set", ArgKind::String))
             .keywords(&["구역", "영역", "zone", "area"]),
     );
@@ -396,14 +247,7 @@ pub fn all() -> Vec<CommandSpec> {
 
 /// 이번 버전(M1)에서 구현하지 않은 커맨드.
 pub fn not_in_this_version(cmd: &str) -> bool {
-    [
-        "window.desktop.",
-        "window.radial.",
-        "window.zone.",
-        "window.rule.",
-        "window.layout.",
-        "window.drag.",
-    ]
-    .iter()
-    .any(|p| cmd.starts_with(p))
+    ["window.desktop.", "window.radial.", "window.zone.", "window.rule.", "window.layout.", "window.drag."]
+        .iter()
+        .any(|p| cmd.starts_with(p))
 }

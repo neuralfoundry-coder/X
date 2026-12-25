@@ -151,7 +151,9 @@ fn tokens() -> Result<()> {
             ));
             css.push_str(&format!("  --x-{cssname}: {light};\n  --x-{cssname}-dark: {dark};\n"));
             xaml.push_str(&format!("  <Color x:Key=\"{k}\">{light}</Color>\n"));
-        } else if let (Some(size), Some(weight)) = (v.get("size").and_then(Value::as_f64), v.get("weight").and_then(Value::as_str)) {
+        } else if let (Some(size), Some(weight)) =
+            (v.get("size").and_then(Value::as_f64), v.get("weight").and_then(Value::as_str))
+        {
             let w = match weight {
                 "semibold" => ".semibold",
                 "medium" => ".medium",
@@ -185,12 +187,9 @@ fn tokens() -> Result<()> {
 // ───────────────────────────── 의존 규칙 ─────────────────────────────
 
 fn check_deps() -> Result<()> {
-    let meta: Value = serde_json::from_str(&output(Command::new(cargo()).args([
-        "metadata",
-        "--format-version",
-        "1",
-        "--no-deps",
-    ]).current_dir(root()))?)?;
+    let meta: Value = serde_json::from_str(&output(
+        Command::new(cargo()).args(["metadata", "--format-version", "1", "--no-deps"]).current_dir(root()),
+    )?)?;
     let mut errors = Vec::new();
     let pal_impls = ["x-pal-macos", "x-pal-windows", "x-pal-linux"];
     let public = ["x-pal", "x-pal-fake", "x-pal-macos", "x-pal-windows", "x-pal-linux", "x-ipc"];
@@ -303,7 +302,11 @@ fn bundle() -> Result<()> {
     fs::create_dir_all(&macos)?;
     fs::create_dir_all(&res)?;
     fs::create_dir_all(&agents)?;
-    let swift_bin = output(Command::new("swift").args(["build", "-c", "release", "--show-bin-path", "--package-path"]).arg(r.join("apps/macos")))?;
+    let swift_bin = output(
+        Command::new("swift")
+            .args(["build", "-c", "release", "--show-bin-path", "--package-path"])
+            .arg(r.join("apps/macos")),
+    )?;
     let swift_bin = PathBuf::from(swift_bin.trim());
     fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
     fs::copy(target_dir().join("release/xctl"), macos.join("xctl"))?;

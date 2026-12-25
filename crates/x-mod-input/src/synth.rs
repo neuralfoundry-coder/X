@@ -50,16 +50,10 @@ impl Synth {
         let (tx, rx) = mpsc::channel::<SynthMsg>();
         let stop = Arc::new(AtomicBool::new(false));
         let stop2 = stop.clone();
-        let handle = std::thread::Builder::new()
-            .name("x-input-synth".into())
-            .spawn(move || {
-                run(rx, stop2, hub, lookup, active_app);
-            })?;
-        Ok(Self {
-            tx: Mutex::new(tx),
-            thread: handle.thread().clone(),
-            stop,
-        })
+        let handle = std::thread::Builder::new().name("x-input-synth".into()).spawn(move || {
+            run(rx, stop2, hub, lookup, active_app);
+        })?;
+        Ok(Self { tx: Mutex::new(tx), thread: handle.thread().clone(), stop })
     }
 
     pub fn send(&self, msg: SynthMsg) {
@@ -93,12 +87,7 @@ fn run(
         }
         loop {
             match rx.try_recv() {
-                Ok(SynthMsg::Input {
-                    dx,
-                    dy,
-                    at_us,
-                    device,
-                }) => {
+                Ok(SynthMsg::Input { dx, dy, at_us, device }) => {
                     let now = x_core::monotonic_us();
                     let params = lookup.lock().get(active_app.lock().as_deref(), device);
                     let mut s = state.unwrap_or_else(|| SmoothState::new(params));

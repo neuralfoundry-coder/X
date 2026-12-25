@@ -67,11 +67,7 @@ pub fn next_local_time(now: i64, hhmm: &str) -> Option<i64> {
 
 /// 유닉스 초 → 지역 `HH:MM`.
 pub fn local_hhmm(ts: i64) -> String {
-    Local
-        .timestamp_opt(ts, 0)
-        .single()
-        .map(|d| d.format("%H:%M").to_string())
-        .unwrap_or_else(|| "--:--".into())
+    Local.timestamp_opt(ts, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_else(|| "--:--".into())
 }
 
 /// 남은 시간 문구. 분 단위로 올림한다 ("1시간 59분 남음").
@@ -139,10 +135,7 @@ pub fn app_matches(want: &str, app: &x_pal::AppEntry) -> bool {
     let w = want.trim();
     app.id.eq_ignore_ascii_case(w)
         || app.name.eq_ignore_ascii_case(w)
-        || app
-            .localized_names
-            .iter()
-            .any(|(_, n)| n.eq_ignore_ascii_case(w))
+        || app.localized_names.iter().any(|(_, n)| n.eq_ignore_ascii_case(w))
 }
 
 #[cfg(test)]

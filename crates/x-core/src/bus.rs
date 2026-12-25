@@ -10,9 +10,19 @@ use tokio::sync::broadcast;
 /// 코어 이벤트.
 #[derive(Clone, Debug, PartialEq)]
 pub enum CoreEvent {
-    Signal { id: String, value: Value },
-    ModuleState { module: String, state: String },
-    CommandRun { command: String, origin: String, ok: bool },
+    Signal {
+        id: String,
+        value: Value,
+    },
+    ModuleState {
+        module: String,
+        state: String,
+    },
+    CommandRun {
+        command: String,
+        origin: String,
+        ok: bool,
+    },
     /// 입력 비상 해제가 걸렸다.
     InputBypassed,
     InputResumed,

@@ -1,8 +1,8 @@
 //! 메뉴바 항목과 X 패널 합성 (07 §6 상태 항목 호스트). 모듈은 `ui.status.<모듈>`,
 //! `ui.tiles.<모듈>` 신호로 자기 몫을 내보내고 여기서 합쳐 셸에 넘긴다.
 
-use std::sync::{Arc, Weak};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Weak};
 
 use parking_lot::{Mutex, RwLock};
 use x_core::{CommandCatalog, CommandEntry};
@@ -101,18 +101,17 @@ impl StatusComposer {
             .collect();
         tiles.sort_by_key(|t| order.iter().position(|o| t.id.starts_with(o.as_str())).unwrap_or(usize::MAX));
         use x_store::ActivityLog;
-        let recent: Vec<String> = a
-            .db
-            .recent(3)
-            .into_iter()
-            .map(|r| {
-                a.dispatcher
-                    .registry()
-                    .get(&x_core::CommandId::new(&r.command))
-                    .map(|e| a.localizer.render(&e.spec.title))
-                    .unwrap_or(r.command)
-            })
-            .collect();
+        let recent: Vec<String> =
+            a.db.recent(3)
+                .into_iter()
+                .map(|r| {
+                    a.dispatcher
+                        .registry()
+                        .get(&x_core::CommandId::new(&r.command))
+                        .map(|e| a.localizer.render(&e.spec.title))
+                        .unwrap_or(r.command)
+                })
+                .collect();
         let vm = PanelVm { visible: self.panel_visible(), tiles, recent };
         {
             let mut last = self.last_panel.lock();

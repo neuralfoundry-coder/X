@@ -138,9 +138,8 @@ async fn accept_loop(listener: UnixListener, handler: Arc<dyn ControlHandler>, m
 }
 
 fn line(v: &impl serde::Serialize) -> String {
-    serde_json::to_string(v).unwrap_or_else(|_| {
-        r#"{"jsonrpc":"2.0","error":{"code":-32603,"message":"serialize"},"id":null}"#.to_string()
-    })
+    serde_json::to_string(v)
+        .unwrap_or_else(|_| r#"{"jsonrpc":"2.0","error":{"code":-32603,"message":"serialize"},"id":null}"#.to_string())
 }
 
 async fn serve_conn(stream: UnixStream, handler: Arc<dyn ControlHandler>) {
@@ -162,14 +161,18 @@ async fn serve_conn(stream: UnixStream, handler: Arc<dyn ControlHandler>) {
         }
         let req: Request = match serde_json::from_str::<Value>(&l) {
             Err(e) => {
-                let _ = tx.send(line(&Response::err(Value::Null, RpcError::new(RpcError::PARSE_ERROR, e.to_string())))).await;
+                let _ = tx
+                    .send(line(&Response::err(Value::Null, RpcError::new(RpcError::PARSE_ERROR, e.to_string()))))
+                    .await;
                 continue;
             }
             Ok(v) => match serde_json::from_value::<Request>(v.clone()) {
                 Ok(r) if r.jsonrpc == "2.0" => r,
                 _ => {
                     let id = v.get("id").cloned().unwrap_or(Value::Null);
-                    let _ = tx.send(line(&Response::err(id, RpcError::new(RpcError::INVALID_REQUEST, "invalid request")))).await;
+                    let _ = tx
+                        .send(line(&Response::err(id, RpcError::new(RpcError::INVALID_REQUEST, "invalid request"))))
+                        .await;
                     continue;
                 }
             },
@@ -212,7 +215,9 @@ async fn serve_conn(stream: UnixStream, handler: Arc<dyn ControlHandler>) {
         // 연결이 끊겨도 진행 중인 커맨드는 끝까지 실행한다 (응답만 버린다).
         tokio::spawn(async move {
             // 처리기 패닉이 연결을 멈춘 채 두지 않도록 오류 응답으로 바꾼다.
-            let res = match futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(h.call(&req.method, params))).await {
+            let res = match futures::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(h.call(&req.method, params)))
+                .await
+            {
                 Ok(r) => r,
                 Err(_) => Err(RpcError::internal("handler panicked")),
             };

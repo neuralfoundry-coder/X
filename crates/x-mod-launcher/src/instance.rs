@@ -13,8 +13,8 @@ use serde_json::json;
 use x_core::args::{first_missing, parse_value};
 use x_core::scheduler::TimerId;
 use x_core::{
-    ArgKind, ArgValue, ArgValues, CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext,
-    ModuleError, ModuleInstance, Origin,
+    ArgKind, ArgValue, ArgValues, CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError,
+    ModuleInstance, Origin,
 };
 use x_i18n::LocalizedText;
 use x_pal::{Capability, ClipContent, SystemAction, WindowId};
@@ -411,13 +411,15 @@ impl Shared {
                 if let Some(d) = date {
                     use chrono::Datelike;
                     let wd = loc.text(&format!("launcher.calc.weekday.{}", d.weekday().num_days_from_monday()));
-                    parts.push(loc.render(
-                        &LocalizedText::new("launcher.calc.date")
-                            .arg("y", d.year())
-                            .arg("m", d.month())
-                            .arg("d", d.day())
-                            .arg("wd", wd),
-                    ));
+                    parts.push(
+                        loc.render(
+                            &LocalizedText::new("launcher.calc.date")
+                                .arg("y", d.year())
+                                .arg("m", d.month())
+                                .arg("d", d.day())
+                                .arg("wd", wd),
+                        ),
+                    );
                 }
                 if let Some(n) = until {
                     let key = if n >= 0 { "launcher.calc.days_left" } else { "launcher.calc.days_ago" };
@@ -490,7 +492,8 @@ impl Shared {
 
     fn clipboard_rows(&self, q: &str) -> (Vec<Hit>, Option<LocalizedText>) {
         let Some(store) = self.clip.read().clone() else {
-            let key = if self.watch.lock().locked { "launcher.clipboard.locked" } else { "launcher.clipboard.disabled" };
+            let key =
+                if self.watch.lock().locked { "launcher.clipboard.locked" } else { "launcher.clipboard.disabled" };
             return (Vec::new(), Some(LocalizedText::new(key)));
         };
         let loc = &self.ctx.env.localizer;
@@ -587,9 +590,7 @@ impl Shared {
             (Some(args), Target::Command { spec, .. }) => spec
                 .args
                 .iter()
-                .filter_map(|s| {
-                    args.get(&s.name).map(|v| format!("{}: {}", self.render(&s.label), arg_display(v)))
-                })
+                .filter_map(|s| args.get(&s.name).map(|v| format!("{}: {}", self.render(&s.label), arg_display(v))))
                 .collect::<Vec<_>>()
                 .join(" · "),
             _ => h.data.subtitle.clone(),
@@ -644,7 +645,8 @@ impl Shared {
         let (mode, placeholder) = match &st.mode {
             Mode::Root => (PaletteMode::Root, self.text("launcher.palette.placeholder")),
             Mode::Args(a) => {
-                let label = first_missing(&a.spec.args, &a.collected).map(|m| self.render(&m.label)).unwrap_or_default();
+                let label =
+                    first_missing(&a.spec.args, &a.collected).map(|m| self.render(&m.label)).unwrap_or_default();
                 (PaletteMode::Args { chip: a.title.clone(), arg_label: label.clone() }, label)
             }
             Mode::Sub(k) => (PaletteMode::Sub { title: self.text(k.title_key()) }, self.text(k.placeholder_key())),
@@ -733,8 +735,7 @@ impl Shared {
                             .collect()
                     })
                     .unwrap_or_else(|| self.text("launcher.clipboard.oversize"));
-                let image_png =
-                    content.and_then(|c| c.image_png).filter(|i| i.len() <= 2 * 1024 * 1024);
+                let image_png = content.and_then(|c| c.image_png).filter(|i| i.len() <= 2 * 1024 * 1024);
                 let kind_key = match meta.kind {
                     ClipKind::Text => "launcher.clipboard.kind.text",
                     ClipKind::Image => "launcher.clipboard.kind.image",
@@ -756,12 +757,9 @@ impl Shared {
                 }
                 Some(PreviewVm { title: String::new(), body, image_png, meta: m })
             }
-            Target::Calc { expr, .. } => Some(PreviewVm {
-                title: h.data.title.clone(),
-                body: expr.clone(),
-                image_png: None,
-                meta: Vec::new(),
-            }),
+            Target::Calc { expr, .. } => {
+                Some(PreviewVm { title: h.data.title.clone(), body: expr.clone(), image_png: None, meta: Vec::new() })
+            }
             _ => None,
         }
     }
@@ -950,7 +948,14 @@ impl Shared {
         self.ctx.env.state.set(MODULE, "frecency", u.to_json());
     }
 
-    fn invoke_command(&self, st: &mut PaletteState, row_id: &str, learn: &str, spec_id: &str, args: ArgValues) -> Vec<Effect> {
+    fn invoke_command(
+        &self,
+        st: &mut PaletteState,
+        row_id: &str,
+        learn: &str,
+        spec_id: &str,
+        args: ArgValues,
+    ) -> Vec<Effect> {
         self.hide(st);
         self.record_usage(learn, row_id);
         let mut inv = Invocation::new(spec_id.to_string(), Origin::Palette);
@@ -1098,14 +1103,10 @@ impl Shared {
                     self.spawn_file_query(st);
                     return Vec::new();
                 }
-                let first = self
-                    .engine
-                    .read()
-                    .find(&format!("cmd:{target}"))
-                    .and_then(|e| match &e.data.target {
-                        Target::Command { spec, .. } => spec.args.first().map(|a| a.name.clone()),
-                        _ => None,
-                    });
+                let first = self.engine.read().find(&format!("cmd:{target}")).and_then(|e| match &e.data.target {
+                    Target::Command { spec, .. } => spec.args.first().map(|a| a.name.clone()),
+                    _ => None,
+                });
                 let mut args = ArgValues::new();
                 if let Some(name) = first {
                     args.insert(name, ArgValue::Str(query.clone()));
@@ -1169,7 +1170,9 @@ impl Shared {
                     let _ = s
                         .ctx
                         .blocking(move |p| {
-                            for proc_ in p.processes.list()?.into_iter().filter(|x| x.app_id.as_deref() == Some(&app_id)) {
+                            for proc_ in
+                                p.processes.list()?.into_iter().filter(|x| x.app_id.as_deref() == Some(&app_id))
+                            {
                                 p.processes.terminate(proc_.pid, force)?;
                             }
                             Ok::<(), x_pal::PalError>(())
@@ -1429,9 +1432,10 @@ impl Shared {
                     .await
                     .map_err(|_| CommandError::failed("launcher.error.clipboard"))?
                     .map_err(|_| CommandError::failed("launcher.error.clipboard"))?;
-                Ok(Done::ok()
-                    .result(json!({ "removed": n }))
-                    .feedback(Feedback::success("icon.launcher.trash", LocalizedText::new("launcher.clipboard.cleared"))))
+                Ok(Done::ok().result(json!({ "removed": n })).feedback(Feedback::success(
+                    "icon.launcher.trash",
+                    LocalizedText::new("launcher.clipboard.cleared"),
+                )))
             }
             "launcher.index.rebuild" => {
                 let target = inv.str_arg("target").unwrap_or("all").to_string();
@@ -1443,19 +1447,15 @@ impl Shared {
                     self.refresh_commands();
                     self.reload_apps().await;
                 }
-                Ok(Done::ok().feedback(Feedback::success(
-                    "icon.launcher.refresh",
-                    LocalizedText::new("launcher.index.rebuilt"),
-                )))
+                Ok(Done::ok()
+                    .feedback(Feedback::success("icon.launcher.refresh", LocalizedText::new("launcher.index.rebuilt"))))
             }
             "launcher.history.clear" => {
                 let mut u = self.usage.lock();
                 u.clear();
                 self.ctx.env.state.set(MODULE, "frecency", u.to_json());
-                Ok(Done::ok().feedback(Feedback::success(
-                    "icon.launcher.trash",
-                    LocalizedText::new("launcher.history.cleared"),
-                )))
+                Ok(Done::ok()
+                    .feedback(Feedback::success("icon.launcher.trash", LocalizedText::new("launcher.history.cleared"))))
             }
             "launcher.system.lock" => self.system(SystemAction::Lock).await,
             "launcher.system.sleep" => self.system(SystemAction::Sleep).await,

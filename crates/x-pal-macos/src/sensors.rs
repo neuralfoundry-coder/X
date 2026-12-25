@@ -8,8 +8,8 @@ use core_foundation::base::TCFType;
 use core_foundation::string::CFString;
 use core_foundation_sys::base::kCFAllocatorDefault;
 use x_pal::{
-    Capability, CpuSample, CpuTicks, DiskIoCounters, MemoryPressure, MemorySample, NetCounters, PalError,
-    PalResult, ProcessSample, Processes, SensorGroup, Sensors, VolumeSample,
+    Capability, CpuSample, CpuTicks, DiskIoCounters, MemoryPressure, MemorySample, NetCounters, PalError, PalResult,
+    ProcessSample, Processes, SensorGroup, Sensors, VolumeSample,
 };
 
 use crate::cf;
@@ -41,7 +41,12 @@ fn cpu_sample() -> PalResult<CpuSample> {
     unsafe {
         let slice = std::slice::from_raw_parts(info, count as usize);
         for c in slice.as_chunks::<4>().0.iter().take(ncpu as usize) {
-            let t = CpuTicks { user: c[0] as u32 as u64, system: c[1] as u32 as u64, idle: c[2] as u32 as u64, nice: c[3] as u32 as u64 };
+            let t = CpuTicks {
+                user: c[0] as u32 as u64,
+                system: c[1] as u32 as u64,
+                idle: c[2] as u32 as u64,
+                nice: c[3] as u32 as u64,
+            };
             s.total.user += t.user;
             s.total.system += t.system;
             s.total.idle += t.idle;
@@ -113,11 +118,7 @@ fn volumes() -> PalResult<Vec<VolumeSample>> {
             continue;
         }
         let bsize = m.f_bsize as u64;
-        let name = if path == "/" {
-            "/".to_string()
-        } else {
-            path.rsplit('/').next().unwrap_or(&path).to_string()
-        };
+        let name = if path == "/" { "/".to_string() } else { path.rsplit('/').next().unwrap_or(&path).to_string() };
         out.push(VolumeSample {
             id: cstr_field(&m.f_mntfromname),
             name,
@@ -173,7 +174,9 @@ fn network() -> PalResult<Vec<NetCounters>> {
     let mut buf = vec![0u8; len + 512];
     len = buf.len();
     // SAFETY: 버퍼 크기를 정확히 넘긴다.
-    let r = unsafe { libc::sysctl(mib.as_mut_ptr(), 6, buf.as_mut_ptr() as *mut c_void, &mut len, std::ptr::null_mut(), 0) };
+    let r = unsafe {
+        libc::sysctl(mib.as_mut_ptr(), 6, buf.as_mut_ptr() as *mut c_void, &mut len, std::ptr::null_mut(), 0)
+    };
     if r != 0 {
         return Err(PalError::Os("sysctl NET_RT_IFLIST2".into()));
     }
@@ -274,9 +277,8 @@ impl Processes for MacProcesses {
         }
         let mut pids = vec![0i32; n as usize + 64];
         // SAFETY: 버퍼 크기(바이트)를 정확히 넘긴다.
-        let n = unsafe {
-            libc::proc_listallpids(pids.as_mut_ptr() as *mut c_void, (pids.len() * size_of::<i32>()) as i32)
-        };
+        let n =
+            unsafe { libc::proc_listallpids(pids.as_mut_ptr() as *mut c_void, (pids.len() * size_of::<i32>()) as i32) };
         if n <= 0 {
             return Err(PalError::Os("proc_listallpids".into()));
         }
@@ -300,7 +302,13 @@ impl Processes for MacProcesses {
             } else {
                 (0, 0)
             };
-            out.push(ProcessSample { pid, name, app_id: apps.get(&pid).cloned(), cpu_time_ns: cpu, resident_bytes: rss });
+            out.push(ProcessSample {
+                pid,
+                name,
+                app_id: apps.get(&pid).cloned(),
+                cpu_time_ns: cpu,
+                resident_bytes: rss,
+            });
         }
         Ok(out)
     }

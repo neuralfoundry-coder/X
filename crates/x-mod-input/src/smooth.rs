@@ -57,12 +57,7 @@ pub struct SmoothParams {
 
 impl Default for SmoothParams {
     fn default() -> Self {
-        Self {
-            step: 40.0,
-            gain: 2.5,
-            duration_us: 300_000,
-            easing: Easing::ExpoOut,
-        }
+        Self { step: 40.0, gain: 2.5, duration_us: 300_000, easing: Easing::ExpoOut }
     }
 }
 
@@ -132,14 +127,7 @@ pub struct SmoothState {
 
 impl SmoothState {
     pub fn new(params: SmoothParams) -> Self {
-        Self {
-            params,
-            x: Axis::default(),
-            y: Axis::default(),
-            t0_us: 0,
-            last_input_at: None,
-            active: false,
-        }
+        Self { params, x: Axis::default(), y: Axis::default(), t0_us: 0, last_input_at: None, active: false }
     }
 
     fn frac(&self, now_us: u64) -> f64 {
@@ -161,13 +149,7 @@ impl SmoothState {
 
 /// 휠 입력을 더한다. `dx_ticks`, `dy_ticks`는 방향·배율을 적용한 칸 수다.
 /// `input_at_us`는 훅 시각(증폭 판정), `now_us`는 합성 스레드 시각(보간 시작)이다.
-pub fn add_input(
-    mut s: SmoothState,
-    dx_ticks: f64,
-    dy_ticks: f64,
-    input_at_us: u64,
-    now_us: u64,
-) -> SmoothState {
+pub fn add_input(mut s: SmoothState, dx_ticks: f64, dy_ticks: f64, input_at_us: u64, now_us: u64) -> SmoothState {
     let (cx, cy) = s.current(now_us);
     let gap = s.last_input_at.map(|l| input_at_us.saturating_sub(l));
     let factor = gain_factor(gap, &s.params);
@@ -197,11 +179,7 @@ pub fn step(mut s: SmoothState, now_us: u64) -> ((f64, f64), SmoothState) {
         return ((0.0, 0.0), s);
     }
     let done = now_us.saturating_sub(s.t0_us) >= s.params.duration_us;
-    let (px, py) = if done {
-        (s.x.target, s.y.target)
-    } else {
-        s.current(now_us)
-    };
+    let (px, py) = if done { (s.x.target, s.y.target) } else { s.current(now_us) };
     let mut out = [0.0; 2];
     for (i, (axis, p)) in [(&mut s.x, px), (&mut s.y, py)].into_iter().enumerate() {
         axis.pos = p;
@@ -242,11 +220,7 @@ mod tests {
 
     #[test]
     fn gain_factor_law() {
-        let p = SmoothParams {
-            gain: 3.0,
-            duration_us: 300_000,
-            ..Default::default()
-        };
+        let p = SmoothParams { gain: 3.0, duration_us: 300_000, ..Default::default() };
         assert_eq!(gain_factor(None, &p), 1.0);
         assert_eq!(gain_factor(Some(300_000), &p), 1.0);
         assert_eq!(gain_factor(Some(1_000_000), &p), 1.0);
@@ -258,12 +232,7 @@ mod tests {
 
     #[test]
     fn easing_endpoints() {
-        for e in [
-            Easing::ExpoOut,
-            Easing::CubicOut,
-            Easing::QuadOut,
-            Easing::Linear,
-        ] {
+        for e in [Easing::ExpoOut, Easing::CubicOut, Easing::QuadOut, Easing::Linear] {
             assert_eq!(e.apply(0.0), 0.0);
             assert_eq!(e.apply(1.0), 1.0);
             assert!(e.apply(0.5) >= 0.5);
@@ -307,12 +276,7 @@ mod tests {
     }
 
     fn easing() -> impl Strategy<Value = Easing> {
-        prop_oneof![
-            Just(Easing::ExpoOut),
-            Just(Easing::CubicOut),
-            Just(Easing::QuadOut),
-            Just(Easing::Linear)
-        ]
+        prop_oneof![Just(Easing::ExpoOut), Just(Easing::CubicOut), Just(Easing::QuadOut), Just(Easing::Linear)]
     }
 
     proptest! {

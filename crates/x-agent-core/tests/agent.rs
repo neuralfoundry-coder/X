@@ -70,7 +70,10 @@ async fn left_half_via_three_surfaces() {
         let (a, _rec) = start(&fake, surface).await;
         match surface {
             "hotkey" => {
-                let d = fake.inject(RawEvent::KeyDown { key: Key::Left, mods: Mods::CTRL | Mods::ALT, repeat: false }, x_pal::input::monotonic_us());
+                let d = fake.inject(
+                    RawEvent::KeyDown { key: Key::Left, mods: Mods::CTRL | Mods::ALT, repeat: false },
+                    x_pal::input::monotonic_us(),
+                );
                 assert_eq!(d, Decision::Block, "Mod+← 는 가로채야 한다");
             }
             "palette" => {

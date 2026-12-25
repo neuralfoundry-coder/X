@@ -7,8 +7,8 @@ use objc2::runtime::ProtocolObject;
 use objc2_app_kit::{NSBitmapImageFileType, NSBitmapImageRep, NSPasteboard, NSPasteboardWriting};
 use objc2_foundation::{NSArray, NSData, NSDictionary, NSString, NSURL};
 use x_pal::{
-    Capability, ClipContent, Clipboard, PalError, PalResult, Permission, Remedy, Secrets, SystemAction,
-    SystemActions, TextInjection,
+    Capability, ClipContent, Clipboard, PalError, PalResult, Permission, Remedy, Secrets, SystemAction, SystemActions,
+    TextInjection,
 };
 
 use crate::ffi::*;
@@ -51,8 +51,7 @@ impl Clipboard for MacClipboard {
     fn read(&self) -> PalResult<ClipContent> {
         Ok(autoreleasepool(|_| {
             let pb = NSPasteboard::generalPasteboard();
-            let types: Vec<String> =
-                pb.types().map(|t| t.iter().map(|s| s.to_string()).collect()).unwrap_or_default();
+            let types: Vec<String> = pb.types().map(|t| t.iter().map(|s| s.to_string()).collect()).unwrap_or_default();
             let has = |t: &str| types.iter().any(|x| x == t);
             let mut c = ClipContent {
                 concealed: has(T_CONCEALED),
@@ -79,7 +78,8 @@ impl Clipboard for MacClipboard {
                 }
                 // TODO: NSColor 보관 데이터(com.apple.cocoa.pasteboard.color) 해석.
             }
-            c.source_app = pb.stringForType(&ns(T_SOURCE)).map(|s| s.to_string()).or_else(|| ws::frontmost()?.bundle_id);
+            c.source_app =
+                pb.stringForType(&ns(T_SOURCE)).map(|s| s.to_string()).or_else(|| ws::frontmost()?.bundle_id);
             c
         }))
     }
@@ -117,7 +117,6 @@ impl Clipboard for MacClipboard {
 // ───────────────────────────── 붙여넣기 ─────────────────────────────
 
 pub struct MacText;
-
 
 fn ax_trusted() -> bool {
     // SAFETY: 인자 없는 조회.

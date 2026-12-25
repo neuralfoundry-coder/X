@@ -122,10 +122,18 @@ impl Availability {
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum ArgKind {
     Bool,
-    Int { min: Option<i64>, max: Option<i64> },
-    Float { min: Option<f64>, max: Option<f64> },
+    Int {
+        min: Option<i64>,
+        max: Option<i64>,
+    },
+    Float {
+        min: Option<f64>,
+        max: Option<f64>,
+    },
     String,
-    Enum { values: Vec<String> },
+    Enum {
+        values: Vec<String>,
+    },
     /// `2h`, `90s`, `1h30m`
     Duration,
     /// `07:00`, `오후 5시`
@@ -133,7 +141,9 @@ pub enum ArgKind {
     /// `80%`
     Percent,
     Path,
-    List { item: Box<ArgKind> },
+    List {
+        item: Box<ArgKind>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -546,9 +556,7 @@ impl CommandError {
             CommandError::ModuleDisabled { module } => {
                 LocalizedText::new("error.module.disabled").arg("module", module)
             }
-            CommandError::ModuleFaulted { module } => {
-                LocalizedText::new("error.module.faulted").arg("module", module)
-            }
+            CommandError::ModuleFaulted { module } => LocalizedText::new("error.module.faulted").arg("module", module),
             CommandError::NeedsConfirmation => LocalizedText::new("error.command.needs_confirmation"),
             CommandError::Denied { reason } => reason.clone(),
             CommandError::ProRequired => LocalizedText::new("error.command.pro_required"),
@@ -563,14 +571,12 @@ impl CommandError {
 impl From<PalError> for CommandError {
     fn from(e: PalError) -> Self {
         match e {
-            PalError::Unsupported { reason } => CommandError::Unavailable {
-                capability: Capability::Unsupported { reason: reason.clone() },
-                reason,
-            },
-            PalError::Blocked { reason, remedy } => CommandError::Unavailable {
-                capability: Capability::Blocked { reason: reason.clone(), remedy },
-                reason,
-            },
+            PalError::Unsupported { reason } => {
+                CommandError::Unavailable { capability: Capability::Unsupported { reason: reason.clone() }, reason }
+            }
+            PalError::Blocked { reason, remedy } => {
+                CommandError::Unavailable { capability: Capability::Blocked { reason: reason.clone(), remedy }, reason }
+            }
             PalError::NotFound => CommandError::failed("error.pal.not_found"),
             PalError::Timeout => CommandError::failed("error.pal.timeout"),
             PalError::Rejected { reason } => CommandError::Failed { reason },

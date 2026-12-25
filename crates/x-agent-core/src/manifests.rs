@@ -19,9 +19,13 @@ pub fn command_manifest() -> ModuleManifest {
             .arg(ArgSpec::new("duration", ArgKind::Duration))
             .keywords(&["pause", "일시 정지"]),
         CommandSpec::new("command.palette.toggle", "icon.launcher").concurrency(Concurrency::Ignore),
-        CommandSpec::new("command.panel.toggle", "icon.x").arg(ArgSpec::new("tile", ArgKind::String)).concurrency(Concurrency::Ignore),
+        CommandSpec::new("command.panel.toggle", "icon.x")
+            .arg(ArgSpec::new("tile", ArgKind::String))
+            .concurrency(Concurrency::Ignore),
         CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)),
-        CommandSpec::new("command.macro.run", "icon.command").arg(ArgSpec::new("name", ArgKind::String).required()).tier(Tier::Pro),
+        CommandSpec::new("command.macro.run", "icon.command")
+            .arg(ArgSpec::new("name", ArgKind::String).required())
+            .tier(Tier::Pro),
         CommandSpec::new("command.script.reload", "icon.command"),
     ];
     m
@@ -31,16 +35,23 @@ pub fn settings_manifest() -> ModuleManifest {
     let mut m = ModuleManifest::new("settings", "icon.settings");
     m.system = true;
     m.load = LoadPolicy::Eager;
-    let module = || ArgSpec::new("module", ArgKind::Enum {
-        values: ["launcher", "window", "power", "input", "monitor"].iter().map(|s| s.to_string()).collect(),
-    })
-    .required();
+    let module = || {
+        ArgSpec::new(
+            "module",
+            ArgKind::Enum {
+                values: ["launcher", "window", "power", "input", "monitor"].iter().map(|s| s.to_string()).collect(),
+            },
+        )
+        .required()
+    };
     m.commands = vec![
         CommandSpec::new("settings.window.open", "icon.settings")
             .arg(ArgSpec::new("path", ArgKind::String))
             .keywords(&["settings", "preferences", "설정", "환경설정"]),
         CommandSpec::new("settings.onboarding.start", "icon.settings").arg(ArgSpec::new("step", ArgKind::String)),
-        CommandSpec::new("settings.permissions.show", "icon.settings").arg(ArgSpec::new("permission", ArgKind::String)).keywords(&["permissions", "권한"]),
+        CommandSpec::new("settings.permissions.show", "icon.settings")
+            .arg(ArgSpec::new("permission", ArgKind::String))
+            .keywords(&["permissions", "권한"]),
         CommandSpec::new("settings.module.enable", "icon.settings").arg(module()),
         CommandSpec::new("settings.module.disable", "icon.settings").arg(module()),
         CommandSpec::new("settings.config.reveal", "icon.settings").keywords(&["config file", "설정 파일"]),

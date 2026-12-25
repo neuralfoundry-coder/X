@@ -55,15 +55,36 @@ impl Source {
 /// 결과를 실행할 때 필요한 것.
 #[derive(Clone, Debug)]
 pub enum Target {
-    Command { spec: Arc<CommandSpec>, disabled: Option<LocalizedText> },
-    App { id: String, path: String },
-    File { path: String, is_dir: bool },
-    Window { id: WindowId },
-    Clip { id: i64 },
-    Calc { copy: String, expr: String },
+    Command {
+        spec: Arc<CommandSpec>,
+        disabled: Option<LocalizedText>,
+    },
+    App {
+        id: String,
+        path: String,
+    },
+    File {
+        path: String,
+        is_dir: bool,
+    },
+    Window {
+        id: WindowId,
+    },
+    Clip {
+        id: i64,
+    },
+    Calc {
+        copy: String,
+        expr: String,
+    },
     /// 폴백: `quicklink:<이름>` 또는 커맨드 ID. 질의 전체가 첫 인자다.
-    Fallback { target: String, query: String },
-    ArgValue { value: x_core::ArgValue },
+    Fallback {
+        target: String,
+        query: String,
+    },
+    ArgValue {
+        value: x_core::ArgValue,
+    },
     None,
 }
 
@@ -296,8 +317,7 @@ impl Engine {
             let keys = match self.cmd_cache.get(&id) {
                 Some((s, k)) if *s == sig => k.clone(),
                 _ => {
-                    let mut k: Vec<(Prepared, f32)> =
-                        titles.iter().map(|t| (self.matcher.prepare(t), 1.0)).collect();
+                    let mut k: Vec<(Prepared, f32)> = titles.iter().map(|t| (self.matcher.prepare(t), 1.0)).collect();
                     k.extend(aliases.iter().map(|a| (self.matcher.prepare(a), 1.0)));
                     k.extend(words.iter().map(|w| (self.matcher.prepare(w), 0.95)));
                     k.push((self.matcher.prepare(&id), 0.8));

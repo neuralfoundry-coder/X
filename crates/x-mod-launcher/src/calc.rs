@@ -339,7 +339,9 @@ const UNITS: &[Unit] = &[
     // 무게 (kg)
     Unit { names: &["mg", "밀리그램"], symbol: "mg", dim: Dim::Mass, factor: 1e-6 },
     Unit { names: &["g", "gram", "grams", "그램"], symbol: "g", dim: Dim::Mass, factor: 0.001 },
-    Unit { names: &["kg", "kilogram", "kilograms", "킬로그램", "킬로"], symbol: "kg", dim: Dim::Mass, factor: 1.0 },
+    Unit {
+        names: &["kg", "kilogram", "kilograms", "킬로그램", "킬로"], symbol: "kg", dim: Dim::Mass, factor: 1.0
+    },
     Unit { names: &["t", "ton", "tons", "톤"], symbol: "t", dim: Dim::Mass, factor: 1000.0 },
     Unit { names: &["lb", "lbs", "pound", "pounds", "파운드"], symbol: "lb", dim: Dim::Mass, factor: 0.453_592_37 },
     Unit { names: &["oz", "ounce", "ounces", "온스"], symbol: "oz", dim: Dim::Mass, factor: 0.028_349_523_125 },
@@ -382,7 +384,9 @@ const UNITS: &[Unit] = &[
     Unit { names: &["week", "weeks"], symbol: "week", dim: Dim::Time, factor: 604_800.0 },
     // 속도 (m/s)
     Unit { names: &["m/s", "mps"], symbol: "m/s", dim: Dim::Speed, factor: 1.0 },
-    Unit { names: &["km/h", "kmh", "kph", "킬로미터매시"], symbol: "km/h", dim: Dim::Speed, factor: 1000.0 / 3600.0 },
+    Unit {
+        names: &["km/h", "kmh", "kph", "킬로미터매시"], symbol: "km/h", dim: Dim::Speed, factor: 1000.0 / 3600.0
+    },
     Unit { names: &["mph"], symbol: "mph", dim: Dim::Speed, factor: 0.447_04 },
     Unit { names: &["knot", "knots", "kn", "노트"], symbol: "kn", dim: Dim::Speed, factor: 1852.0 / 3600.0 },
 ];
@@ -504,9 +508,8 @@ fn eval_units(s: &str, decimals: u32) -> Option<CalcOutcome> {
     Some(CalcOutcome::Value { display, copy, expr })
 }
 
-const CURRENCIES: &[&str] = &[
-    "usd", "krw", "eur", "jpy", "cny", "gbp", "달러", "원", "엔", "유로", "위안", "파운드화", "$", "€", "¥", "₩",
-];
+const CURRENCIES: &[&str] =
+    &["usd", "krw", "eur", "jpy", "cny", "gbp", "달러", "원", "엔", "유로", "위안", "파운드화", "$", "€", "¥", "₩"];
 
 fn looks_like_currency(s: &str) -> bool {
     let t = s.trim();

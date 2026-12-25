@@ -21,10 +21,7 @@ pub fn parse_value(kind: &ArgKind, raw: &str) -> Option<ArgValue> {
         ArgKind::Int { .. } => s.parse::<i64>().ok().map(ArgValue::Int),
         ArgKind::Float { .. } => s.parse::<f64>().ok().filter(|f| f.is_finite()).map(ArgValue::Float),
         ArgKind::String | ArgKind::Path => (!s.is_empty()).then(|| ArgValue::Str(s.to_string())),
-        ArgKind::Enum { values } => values
-            .iter()
-            .find(|v| v.eq_ignore_ascii_case(s))
-            .map(|v| ArgValue::Str(v.clone())),
+        ArgKind::Enum { values } => values.iter().find(|v| v.eq_ignore_ascii_case(s)).map(|v| ArgValue::Str(v.clone())),
         ArgKind::Duration => parse_duration(s).map(ArgValue::Int),
         ArgKind::Time => parse_time(s).map(|(h, m)| ArgValue::Str(format!("{h:02}:{m:02}"))),
         ArgKind::Percent => parse_percent(s).map(ArgValue::Int),
@@ -104,7 +101,13 @@ pub fn parse_time(s: &str) -> Option<(u32, u32)> {
     }
     let (h, m) = if let Some((h, rest)) = t.split_once('시') {
         let m = rest.trim().trim_end_matches('분').trim();
-        let m = if m.is_empty() { 0 } else if m == "반" { 30 } else { m.parse().ok()? };
+        let m = if m.is_empty() {
+            0
+        } else if m == "반" {
+            30
+        } else {
+            m.parse().ok()?
+        };
         (h.trim().parse::<u32>().ok()?, m)
     } else if let Some((h, m)) = t.split_once(':') {
         (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?)
@@ -162,8 +165,8 @@ pub fn validate(specs: &[ArgSpec], args: &mut ArgValues) -> Result<(), CommandEr
                 }
             }
             Some(v) => {
-                let normalized = normalize(&spec.kind, v)
-                    .ok_or_else(|| CommandError::invalid(&spec.name, "error.arg.type"))?;
+                let normalized =
+                    normalize(&spec.kind, v).ok_or_else(|| CommandError::invalid(&spec.name, "error.arg.type"))?;
                 check_range(&spec.kind, &normalized)
                     .map_err(|_| CommandError::invalid(&spec.name, "error.arg.range"))?;
                 args.insert(spec.name.clone(), normalized);
@@ -190,9 +193,7 @@ fn normalize(kind: &ArgKind, v: &ArgValue) -> Option<ArgValue> {
 
 fn check_range(kind: &ArgKind, v: &ArgValue) -> Result<(), ()> {
     match (kind, v) {
-        (ArgKind::Int { min, max }, ArgValue::Int(i))
-            if min.is_some_and(|m| *i < m) || max.is_some_and(|m| *i > m) =>
-        {
+        (ArgKind::Int { min, max }, ArgValue::Int(i)) if min.is_some_and(|m| *i < m) || max.is_some_and(|m| *i > m) => {
             return Err(());
         }
         (ArgKind::Float { min, max }, ArgValue::Float(f))
@@ -235,9 +236,8 @@ pub fn match_tokens(specs: &[ArgSpec], tokens: &[&str]) -> (ArgValues, Vec<Strin
         leftover.push((*tok).to_string());
     }
     if !leftover.is_empty()
-        && let Some(spec) = specs
-            .iter()
-            .find(|s| !out.contains_key(&s.name) && matches!(s.kind, ArgKind::String | ArgKind::Path))
+        && let Some(spec) =
+            specs.iter().find(|s| !out.contains_key(&s.name) && matches!(s.kind, ArgKind::String | ArgKind::Path))
     {
         out.insert(spec.name.clone(), ArgValue::Str(leftover.join(" ")));
         leftover.clear();

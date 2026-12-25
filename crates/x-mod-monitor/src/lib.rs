@@ -15,8 +15,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use x_core::{
-    ArgKind, ArgSpec, CommandError, CommandSpec, LoadPolicy, ModuleContext, ModuleError,
-    ModuleFactory, ModuleInstance, ModuleManifest, Risk, Tier,
+    ArgKind, ArgSpec, CommandError, CommandSpec, LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance,
+    ModuleManifest, Risk, Tier,
 };
 use x_i18n::LocalizedText;
 use x_pal::Capability;
@@ -56,9 +56,7 @@ fn arg(name: &str, kind: ArgKind) -> ArgSpec {
 }
 
 fn enum_kind(values: &[&str]) -> ArgKind {
-    ArgKind::Enum {
-        values: values.iter().map(|s| s.to_string()).collect(),
-    }
+    ArgKind::Enum { values: values.iter().map(|s| s.to_string()).collect() }
 }
 
 fn metric_kind() -> ArgKind {
@@ -68,8 +66,7 @@ fn metric_kind() -> ArgKind {
 pub fn commands() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("monitor.panel.toggle", "icon.monitor"),
-        CommandSpec::new("monitor.detail.show", "icon.monitor")
-            .arg(arg("metric", metric_kind()).required()),
+        CommandSpec::new("monitor.detail.show", "icon.monitor").arg(arg("metric", metric_kind()).required()),
         CommandSpec::new("monitor.widget.toggle", "icon.monitor")
             .arg(arg("metric", metric_kind()).required())
             .undoable(),
@@ -80,14 +77,9 @@ pub fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("monitor.sampling.set-interval", "icon.monitor")
             .arg(arg("interval", ArgKind::Duration).required())
             .undoable(),
-        CommandSpec::new("monitor.sampling.pause", "icon.monitor")
-            .arg(arg("duration", ArgKind::Duration)),
-        CommandSpec::new("monitor.snapshot.get", "icon.monitor").arg(arg(
-            "metrics",
-            ArgKind::List {
-                item: Box::new(metric_kind()),
-            },
-        )),
+        CommandSpec::new("monitor.sampling.pause", "icon.monitor").arg(arg("duration", ArgKind::Duration)),
+        CommandSpec::new("monitor.snapshot.get", "icon.monitor")
+            .arg(arg("metrics", ArgKind::List { item: Box::new(metric_kind()) })),
         CommandSpec::new("monitor.process.show", "icon.monitor.process")
             .arg(arg("sort", enum_kind(&["cpu", "memory"]))),
         CommandSpec::new("monitor.process.quit", "icon.monitor.process")
@@ -102,12 +94,7 @@ pub fn commands() -> Vec<CommandSpec> {
         CommandSpec::new("monitor.history.export", "icon.monitor.history")
             .arg(arg("format", enum_kind(&["csv", "json"])).required())
             .arg(arg("range", enum_kind(&["1h", "24h", "30d"])).required())
-            .arg(arg(
-                "metrics",
-                ArgKind::List {
-                    item: Box::new(metric_kind()),
-                },
-            ))
+            .arg(arg("metrics", ArgKind::List { item: Box::new(metric_kind()) }))
             .arg(arg("path", ArgKind::Path))
             .tier(Tier::Pro),
         CommandSpec::new("monitor.history.clear", "icon.monitor.history").risk(Risk::Confirm),
@@ -122,9 +109,7 @@ pub fn commands() -> Vec<CommandSpec> {
 
 /// 메뉴바 위젯을 표시 중이면 시작 시 즉시 로드 (specs/05 로드 방식).
 fn eager_if(v: &toml::Value) -> bool {
-    MonitorConfig::parse(v)
-        .map(|c| c.any_widget_enabled())
-        .unwrap_or(true)
+    MonitorConfig::parse(v).map(|c| c.any_widget_enabled()).unwrap_or(true)
 }
 
 #[async_trait]

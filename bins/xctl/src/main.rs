@@ -89,8 +89,12 @@ enum ConfigCmd {
 
 #[derive(Subcommand, Debug)]
 enum SignalCmd {
-    Get { id: String },
-    List { prefix: Option<String> },
+    Get {
+        id: String,
+    },
+    List {
+        prefix: Option<String>,
+    },
     Watch {
         #[arg(required = true)]
         ids: Vec<String>,

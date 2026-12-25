@@ -158,7 +158,11 @@ impl Agent {
         Ok(agent)
     }
 
-    fn build(opts: AgentOptions, runtime: Option<tokio::runtime::Runtime>, handle: tokio::runtime::Handle) -> Result<Arc<Agent>> {
+    fn build(
+        opts: AgentOptions,
+        runtime: Option<tokio::runtime::Runtime>,
+        handle: tokio::runtime::Handle,
+    ) -> Result<Arc<Agent>> {
         let dirs = opts.dirs.unwrap_or_else(Dirs::resolve);
         dirs.ensure().context("디렉터리")?;
         let launch = launch::on_start(&dirs.data, &dirs.safe_mode_marker());
@@ -167,7 +171,13 @@ impl Agent {
         let config = Arc::new(
             ConfigStore::new(dirs.clone(), default_config(), os.config_key())
                 .with_ranges(config_ranges())
-                .with_open_prefixes(&["input.scheme", "window.quirk", "window.zone_set", "window.rule", "monitor.alerts"]),
+                .with_open_prefixes(&[
+                    "input.scheme",
+                    "window.quirk",
+                    "window.zone_set",
+                    "window.rule",
+                    "monitor.alerts",
+                ]),
         );
         config.reload();
         let lang_setting =
@@ -417,12 +427,21 @@ impl Agent {
             match s.as_str() {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
                 "settings" => {
-                    let l = self.config.get("settings.language").and_then(|v| v.as_str().map(String::from)).unwrap_or_default();
+                    let l = self
+                        .config
+                        .get("settings.language")
+                        .and_then(|v| v.as_str().map(String::from))
+                        .unwrap_or_default();
                     self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
                 }
                 "input" => {
                     let _ = self.input.set_emergency_combo(
-                        match self.config.get("input.safety.bypass").and_then(|v| v.as_str().map(String::from)).as_deref() {
+                        match self
+                            .config
+                            .get("input.safety.bypass")
+                            .and_then(|v| v.as_str().map(String::from))
+                            .as_deref()
+                        {
                             Some("esc-x5") => x_pal::input::EmergencyCombo::EscFive,
                             _ => x_pal::input::EmergencyCombo::BothShiftEsc,
                         },

@@ -15,8 +15,7 @@ use core_foundation::string::CFString;
 use core_foundation_sys::base::{CFEqual, CFRelease, CFRetain};
 use parking_lot::Mutex;
 use x_pal::{
-    Capability, Listener, PalError, PalResult, Permission, Rect, Remedy, WindowEvent, WindowId, WindowInfo,
-    Windows,
+    Capability, Listener, PalError, PalResult, Permission, Rect, Remedy, WindowEvent, WindowId, WindowInfo, Windows,
 };
 
 use crate::cf;
@@ -223,7 +222,9 @@ impl MacWindows {
             Some(wid) => hi | wid as u64,
             None => {
                 let existing = map.iter().find(|(k, v)| (*k >> 32) == hi >> 32 && v.same(el)).map(|(k, _)| *k);
-                existing.unwrap_or_else(|| hi | 0x8000_0000 | (self.next.fetch_add(1, Ordering::Relaxed) & 0x7FFF_FFFF) as u64)
+                existing.unwrap_or_else(|| {
+                    hi | 0x8000_0000 | (self.next.fetch_add(1, Ordering::Relaxed) & 0x7FFF_FFFF) as u64
+                })
             }
         };
         map.insert(id, el.clone());
@@ -250,8 +251,8 @@ impl MacWindows {
         let size: CGSize = el.value("AXSize", kAXValueCGSizeType).map_err(map_ax)?;
         let role = el.string("AXRole").unwrap_or_default();
         let subrole = el.string("AXSubrole").unwrap_or_default();
-        let is_dialog = role == "AXSheet"
-            || matches!(subrole.as_str(), "AXDialog" | "AXSystemDialog" | "AXSystemFloatingWindow");
+        let is_dialog =
+            role == "AXSheet" || matches!(subrole.as_str(), "AXDialog" | "AXSystemDialog" | "AXSystemFloatingWindow");
         Ok(WindowInfo {
             id,
             app_id: app_id.or_else(|| ws::bundle_id_for_pid(pid)).unwrap_or_else(|| pid.to_string()),

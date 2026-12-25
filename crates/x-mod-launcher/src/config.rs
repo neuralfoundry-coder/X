@@ -53,12 +53,7 @@ pub struct PaletteCfg {
 
 impl Default for PaletteCfg {
     fn default() -> Self {
-        Self {
-            display: "active-window".into(),
-            close_on_blur: true,
-            restore_within: "90s".into(),
-            show_preview: true,
-        }
+        Self { display: "active-window".into(), close_on_blur: true, restore_within: "90s".into(), show_preview: true }
     }
 }
 
@@ -87,11 +82,7 @@ impl Default for SearchCfg {
             layout_correction: true,
             choseong: true,
             transliteration_aliases: true,
-            fallbacks: vec![
-                "quicklink:google".into(),
-                "quicklink:naver".into(),
-                "launcher.files.search".into(),
-            ],
+            fallbacks: vec!["quicklink:google".into(), "quicklink:naver".into(), "launcher.files.search".into()],
         }
     }
 }
@@ -226,8 +217,7 @@ impl ClipboardCfg {
     }
     pub fn is_excluded(&self, app: &str) -> bool {
         let a = app.to_ascii_lowercase();
-        DEFAULT_EXCLUDED_APPS.iter().any(|x| *x == a)
-            || self.exclude_apps.iter().any(|x| x.eq_ignore_ascii_case(app))
+        DEFAULT_EXCLUDED_APPS.iter().any(|x| *x == a) || self.exclude_apps.iter().any(|x| x.eq_ignore_ascii_case(app))
     }
     pub fn paste_by_default(&self) -> bool {
         self.default_action != "copy"
@@ -284,7 +274,8 @@ mod tests {
 
     #[test]
     fn partial_source_table() {
-        let v: toml::Value = toml::from_str("[sources]\nfiles = { max_in_root = 2 }\n[clipboard]\nenabled = false").unwrap();
+        let v: toml::Value =
+            toml::from_str("[sources]\nfiles = { max_in_root = 2 }\n[clipboard]\nenabled = false").unwrap();
         let c = LauncherConfig::from_value(&v);
         assert_eq!(c.sources.files().max_in_root, 2);
         assert!(c.sources.files().in_root);

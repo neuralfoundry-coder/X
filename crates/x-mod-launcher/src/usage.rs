@@ -102,9 +102,10 @@ impl Usage {
         {
             return 10.0;
         }
-        let related = self.learned.iter().any(|(q, l)| {
-            l.result == result && (q.starts_with(query_key) || query_key.starts_with(q.as_str()))
-        });
+        let related = self
+            .learned
+            .iter()
+            .any(|(q, l)| l.result == result && (q.starts_with(query_key) || query_key.starts_with(q.as_str())));
         if related { 0.2 } else { 0.0 }
     }
 

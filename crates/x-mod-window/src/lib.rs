@@ -23,20 +23,16 @@ use async_trait::async_trait;
 use parking_lot::{Mutex, RwLock};
 use serde_json::json;
 use x_core::{
-    CmdResult, CommandError, Done, Feedback, Invocation, LoadPolicy, ModuleContext, ModuleError,
-    ModuleFactory, ModuleInstance, ModuleManifest, Undo,
+    CmdResult, CommandError, Done, Feedback, Invocation, LoadPolicy, ModuleContext, ModuleError, ModuleFactory,
+    ModuleInstance, ModuleManifest, Undo,
 };
 use x_i18n::LocalizedText;
-use x_pal::{
-    Capability, Display, PalError, PalResult, Permission, Platform, Rect, WindowEvent, WindowId,
-    WindowInfo,
-};
+use x_pal::{Capability, Display, PalError, PalResult, Permission, Platform, Rect, WindowEvent, WindowId, WindowInfo};
 
 use crate::commands::{SnapKind, snap_kind};
 use crate::config::{Quirk, WindowConfig};
 use crate::geom::{
-    Edge, Placement, Position, align, anchor, cycle_index, inner_area, push_inside, snap_rect,
-    transfer,
+    Edge, Placement, Position, align, anchor, cycle_index, inner_area, push_inside, snap_rect, transfer,
 };
 
 /// 모듈 ID.
@@ -58,11 +54,7 @@ impl ModuleFactory for WindowModule {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.window");
         m.commands = commands::all();
         m.permissions = vec![Permission::Accessibility];
-        m.signals = vec![
-            "window.layout.active",
-            "window.drag.active",
-            "window.ignore.apps",
-        ];
+        m.signals = vec!["window.layout.active", "window.drag.active", "window.ignore.apps"];
         // 드래그 스냅은 M1에 없으므로 첫 호출 시 로드한다 (§8.1).
         m.load = LoadPolicy::OnDemand;
         m
@@ -73,11 +65,7 @@ impl ModuleFactory for WindowModule {
         let (added, removed) = load_ignore_overrides(&ctx);
         let inner = Arc::new(Inner {
             cfg: RwLock::new(cfg),
-            state: Mutex::new(State {
-                ignore_added: added,
-                ignore_removed: removed,
-                ..Default::default()
-            }),
+            state: Mutex::new(State { ignore_added: added, ignore_removed: removed, ..Default::default() }),
             place_lock: tokio::sync::Mutex::new(()),
             ctx,
         });
@@ -97,11 +85,7 @@ impl ModuleFactory for WindowModule {
 
 fn load_ignore_overrides(ctx: &ModuleContext) -> (BTreeSet<String>, BTreeSet<String>) {
     let read = |key: &str| -> BTreeSet<String> {
-        ctx.env
-            .state
-            .get(MODULE_ID, key)
-            .and_then(|v| serde_json::from_value(v).ok())
-            .unwrap_or_default()
+        ctx.env.state.get(MODULE_ID, key).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
     };
     (read("ignore_added"), read("ignore_removed"))
 }
@@ -141,9 +125,7 @@ struct Applied {
 }
 
 fn fail_with(key: &str, app: &str) -> CommandError {
-    CommandError::Failed {
-        reason: LocalizedText::new(key).arg("app", app),
-    }
+    CommandError::Failed { reason: LocalizedText::new(key).arg("app", app) }
 }
 
 fn not_in_this_version() -> CommandError {
@@ -197,22 +179,13 @@ impl Inner {
 
     /// 단축키 계층이 제외 앱에서 스냅 단축키를 통과시키도록 신호로 알린다 (FR-WIN-012).
     fn publish_ignore(&self) {
-        self.ctx
-            .env
-            .bus
-            .set("window.ignore.apps", json!(self.effective_ignore()));
+        self.ctx.env.bus.set("window.ignore.apps", json!(self.effective_ignore()));
     }
 
     fn persist_ignore(&self) {
         let st = self.state.lock();
-        self.ctx
-            .env
-            .state
-            .set(MODULE_ID, "ignore_added", json!(st.ignore_added));
-        self.ctx
-            .env
-            .state
-            .set(MODULE_ID, "ignore_removed", json!(st.ignore_removed));
+        self.ctx.env.state.set(MODULE_ID, "ignore_added", json!(st.ignore_added));
+        self.ctx.env.state.set(MODULE_ID, "ignore_removed", json!(st.ignore_removed));
     }
 
     /// 대상 창을 찾고 배치할 수 있는지 판정한다 (FR-WIN-011, 012, 015).
@@ -267,12 +240,7 @@ impl Inner {
         Ok(d)
     }
 
-    async fn set_and_read(
-        &self,
-        id: WindowId,
-        r: Rect,
-        settle_ms: u64,
-    ) -> Result<Rect, CommandError> {
+    async fn set_and_read(&self, id: WindowId, r: Rect, settle_ms: u64) -> Result<Rect, CommandError> {
         self.pal(move |p| p.windows.set_frame(id, r)).await?;
         if settle_ms > 0 {
             tokio::time::sleep(Duration::from_millis(settle_ms)).await;
@@ -301,25 +269,18 @@ impl Inner {
         }
         let size_kept = quirk.no_resize || !win.resizable;
         if got.approx_eq(&req, VERIFY_TOL) {
-            return Ok(Applied {
-                actual: got,
-                partial: size_kept && !req.approx_eq(&target, VERIFY_TOL),
-            });
+            return Ok(Applied { actual: got, partial: size_kept && !req.approx_eq(&target, VERIFY_TOL) });
         }
         let fixed = push_inside(align(target, got.w, got.h, anchor), area);
         if !fixed.approx_eq(&got, VERIFY_TOL) {
             got = self.set_and_read(win.id, fixed, quirk.settle_ms).await?;
         }
-        Ok(Applied {
-            actual: got,
-            partial: true,
-        })
+        Ok(Applied { actual: got, partial: true })
     }
 
     fn partial_feedback(&self, app: &str) -> Option<Feedback> {
         let first = self.state.lock().warned_partial.insert(app.to_string());
-        first
-            .then(|| Feedback::warning("icon.window.partial", LocalizedText::new("window.partial")))
+        first.then(|| Feedback::warning("icon.window.partial", LocalizedText::new("window.partial")))
     }
 
     fn quirk(&self, app: &str) -> Quirk {
@@ -341,18 +302,12 @@ impl Inner {
         let me = self.clone();
         let id = win.id;
         let before = win.frame;
-        done.undo(Undo::new(
-            LocalizedText::new("window.undo.label"),
-            move || async move { me.undo_frame(id, before, prev).await },
-        ))
+        done.undo(Undo::new(LocalizedText::new("window.undo.label"), move || async move {
+            me.undo_frame(id, before, prev).await
+        }))
     }
 
-    async fn undo_frame(
-        self: Arc<Self>,
-        id: WindowId,
-        before: Rect,
-        prev: WinMem,
-    ) -> Result<(), CommandError> {
+    async fn undo_frame(self: Arc<Self>, id: WindowId, before: Rect, prev: WinMem) -> Result<(), CommandError> {
         let _g = self.place_lock.lock().await;
         let win = match self.pal(move |p| p.windows.get(id)).await {
             Ok(w) => w,
@@ -362,12 +317,9 @@ impl Inner {
             Err(e) => return Err(e),
         };
         let displays = self.displays().await?;
-        let area = best_display(&displays, before)
-            .map(|d| d.work_area)
-            .unwrap_or(before);
+        let area = best_display(&displays, before).map(|d| d.work_area).unwrap_or(before);
         let quirk = self.quirk(&win.app_id);
-        self.execute(&win, before, (Edge::Start, Edge::Start), area, quirk)
-            .await?;
+        self.execute(&win, before, (Edge::Start, Edge::Start), area, quirk).await?;
         self.state.lock().mem.insert(id, prev);
         Ok(())
     }
@@ -376,39 +328,20 @@ impl Inner {
         let _g = self.place_lock.lock().await;
         let win = self.target_window(inv).await?;
         let displays = self.displays().await?;
-        let disp = best_display(&displays, win.frame)
-            .cloned()
-            .ok_or_else(|| CommandError::failed("window.display.none"))?;
+        let disp =
+            best_display(&displays, win.frame).cloned().ok_or_else(|| CommandError::failed("window.display.none"))?;
         let cfg = self.cfg.read().clone();
         let work = disp.work_area;
-        let prev = self
-            .state
-            .lock()
-            .mem
-            .get(&win.id)
-            .cloned()
-            .unwrap_or_default();
+        let prev = self.state.lock().mem.get(&win.id).cloned().unwrap_or_default();
         let quirk = self.quirk(&win.app_id);
         let cmd = inv.command.as_str().to_string();
 
         if kind == SnapKind::Restore {
-            let free = prev
-                .free
-                .ok_or_else(|| CommandError::failed("window.restore.no_free_frame"))?;
-            let area = best_display(&displays, free)
-                .map(|d| d.work_area)
-                .unwrap_or(work);
+            let free = prev.free.ok_or_else(|| CommandError::failed("window.restore.no_free_frame"))?;
+            let area = best_display(&displays, free).map(|d| d.work_area).unwrap_or(work);
             let target = push_inside(free, area);
-            let applied = self
-                .execute(&win, target, (Edge::Start, Edge::Start), area, quirk)
-                .await?;
-            self.state.lock().mem.insert(
-                win.id,
-                WinMem {
-                    free: prev.free,
-                    last: None,
-                },
-            );
+            let applied = self.execute(&win, target, (Edge::Start, Edge::Start), area, quirk).await?;
+            self.state.lock().mem.insert(win.id, WinMem { free: prev.free, last: None });
             return Ok(self.done(&win, prev, applied));
         }
 
@@ -425,40 +358,15 @@ impl Inner {
             }
             SnapKind::Fixed(p) => (p, 0),
             SnapKind::Thirds { start, span } => (commands::thirds(work, start, span), 0),
-            SnapKind::AlmostMaximize => (
-                Position::Centered {
-                    ratio: cfg.almost_maximize,
-                },
-                0,
-            ),
+            SnapKind::AlmostMaximize => (Position::Centered { ratio: cfg.almost_maximize }, 0),
             SnapKind::Restore => unreachable!("위에서 처리했다"),
         };
         let target = snap_rect(work, cfg.gaps, pos, win.frame);
-        let applied = self
-            .execute(
-                &win,
-                target,
-                anchor(&pos),
-                inner_area(work, cfg.gaps),
-                quirk,
-            )
-            .await?;
-        let snapped = prev
-            .last
-            .as_ref()
-            .is_some_and(|p| p.result.approx_eq(&win.frame, CYCLE_TOL));
+        let applied = self.execute(&win, target, anchor(&pos), inner_area(work, cfg.gaps), quirk).await?;
+        let snapped = prev.last.as_ref().is_some_and(|p| p.result.approx_eq(&win.frame, CYCLE_TOL));
         let mem = WinMem {
-            free: if snapped && prev.free.is_some() {
-                prev.free
-            } else {
-                Some(win.frame)
-            },
-            last: Some(Placement {
-                command: cmd,
-                position: pos,
-                result: applied.actual,
-                cycle,
-            }),
+            free: if snapped && prev.free.is_some() { prev.free } else { Some(win.frame) },
+            last: Some(Placement { command: cmd, position: pos, result: applied.actual, cycle }),
         };
         self.state.lock().mem.insert(win.id, mem);
         Ok(self.done(&win, prev, applied))
@@ -471,50 +379,28 @@ impl Inner {
         if displays.len() < 2 {
             return Err(CommandError::failed("window.display.only_one"));
         }
-        let from = best_display(&displays, win.frame)
-            .cloned()
-            .ok_or_else(|| CommandError::failed("window.display.none"))?;
+        let from =
+            best_display(&displays, win.frame).cloned().ok_or_else(|| CommandError::failed("window.display.none"))?;
         let i = displays.iter().position(|d| d.id == from.id).unwrap_or(0);
         let n = displays.len();
-        let to = displays[if forward {
-            (i + 1) % n
-        } else {
-            (i + n - 1) % n
-        }]
-        .clone();
+        let to = displays[if forward { (i + 1) % n } else { (i + n - 1) % n }].clone();
         let cfg = self.cfg.read().clone();
-        let prev = self
-            .state
-            .lock()
-            .mem
-            .get(&win.id)
-            .cloned()
-            .unwrap_or_default();
+        let prev = self.state.lock().mem.get(&win.id).cloned().unwrap_or_default();
         let quirk = self.quirk(&win.app_id);
         // 스냅된 창은 같은 스냅 위치를 대상 디스플레이에서 다시 계산한다 (FR-WIN-021).
-        let snapped = prev
-            .last
-            .clone()
-            .filter(|p| p.result.approx_eq(&win.frame, CYCLE_TOL));
+        let snapped = prev.last.clone().filter(|p| p.result.approx_eq(&win.frame, CYCLE_TOL));
         let (target, anc, area) = match &snapped {
             Some(p) => (
                 snap_rect(to.work_area, cfg.gaps, p.position, win.frame),
                 anchor(&p.position),
                 inner_area(to.work_area, cfg.gaps),
             ),
-            None => (
-                transfer(win.frame, from.work_area, to.work_area),
-                (Edge::Start, Edge::Start),
-                to.work_area,
-            ),
+            None => (transfer(win.frame, from.work_area, to.work_area), (Edge::Start, Edge::Start), to.work_area),
         };
         let applied = self.execute(&win, target, anc, area, quirk).await?;
         let mem = WinMem {
             free: prev.free.or(Some(win.frame)),
-            last: snapped.map(|p| Placement {
-                result: applied.actual,
-                ..p
-            }),
+            last: snapped.map(|p| Placement { result: applied.actual, ..p }),
         };
         self.state.lock().mem.insert(win.id, mem);
         Ok(self.done(&win, prev, applied))
@@ -524,12 +410,7 @@ impl Inner {
         let app = match inv.str_arg("app") {
             Some(a) => Some(a.to_string()),
             None => {
-                let focused = self
-                    .pal(|p| p.windows.focused())
-                    .await
-                    .ok()
-                    .flatten()
-                    .map(|w| w.app_id);
+                let focused = self.pal(|p| p.windows.focused()).await.ok().flatten().map(|w| w.app_id);
                 focused.or_else(|| inv.context.active_app.clone())
             }
         };
@@ -540,31 +421,21 @@ impl Inner {
             (st.ignore_added.clone(), st.ignore_removed.clone())
         };
         self.set_ignored(&app, !was);
-        let key = if was {
-            "window.ignore.removed"
-        } else {
-            "window.ignore.added"
-        };
+        let key = if was { "window.ignore.removed" } else { "window.ignore.added" };
         let me = self.clone();
         Ok(Done::ok()
             .result(json!({ "app": app, "ignored": !was }))
-            .feedback(Feedback::success(
-                "icon.window.ignore",
-                LocalizedText::new(key).arg("app", &app),
-            ))
-            .undo(Undo::new(
-                LocalizedText::new("window.ignore.undo"),
-                move || async move {
-                    {
-                        let mut st = me.state.lock();
-                        st.ignore_added = snapshot.0;
-                        st.ignore_removed = snapshot.1;
-                    }
-                    me.persist_ignore();
-                    me.publish_ignore();
-                    Ok(())
-                },
-            )))
+            .feedback(Feedback::success("icon.window.ignore", LocalizedText::new(key).arg("app", &app)))
+            .undo(Undo::new(LocalizedText::new("window.ignore.undo"), move || async move {
+                {
+                    let mut st = me.state.lock();
+                    st.ignore_added = snapshot.0;
+                    st.ignore_removed = snapshot.1;
+                }
+                me.persist_ignore();
+                me.publish_ignore();
+                Ok(())
+            })))
     }
 
     fn set_ignored(&self, app: &str, ignored: bool) {
@@ -632,12 +503,8 @@ impl ModuleInstance for WindowInstance {
 impl Inner {
     fn effective_ignore_locked(&self, st: &State) -> Vec<String> {
         let cfg = self.cfg.read();
-        let mut set: BTreeSet<String> = cfg
-            .ignore
-            .iter()
-            .filter(|a| !st.ignore_removed.contains(*a))
-            .cloned()
-            .collect();
+        let mut set: BTreeSet<String> =
+            cfg.ignore.iter().filter(|a| !st.ignore_removed.contains(*a)).cloned().collect();
         set.extend(st.ignore_added.iter().cloned());
         set.into_iter().collect()
     }

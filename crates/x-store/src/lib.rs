@@ -292,7 +292,8 @@ impl StateStore for StateDb {
     }
 
     fn remove(&self, module: &str, key: &str) {
-        let _ = self.conn.lock().execute("DELETE FROM module_state WHERE module = ?1 AND key = ?2", params![module, key]);
+        let _ =
+            self.conn.lock().execute("DELETE FROM module_state WHERE module = ?1 AND key = ?2", params![module, key]);
     }
 }
 
@@ -311,8 +312,9 @@ impl ActivityLog for StateDb {
     fn recent(&self, n: usize) -> Vec<ActivityRecord> {
         let conn = self.conn.lock();
         let run = || -> rusqlite::Result<Vec<ActivityRecord>> {
-            let mut st =
-                conn.prepare("SELECT ts, command, origin, status, message FROM activity ORDER BY ts DESC, id DESC LIMIT ?1")?;
+            let mut st = conn.prepare(
+                "SELECT ts, command, origin, status, message FROM activity ORDER BY ts DESC, id DESC LIMIT ?1",
+            )?;
             let rows = st.query_map(params![n as i64], |r| {
                 Ok(ActivityRecord {
                     ts: r.get(0)?,
