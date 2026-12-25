@@ -32,11 +32,12 @@ pub fn until<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
     }
 }
 
-/// 단축키 하나(`W-F1`)만 남긴 openbox 설정. 다른 앱과의 충돌 시험에 쓴다.
+/// 단축키 하나(`W-F1`)와 제목 표시줄 끌기만 남긴 openbox 설정. 다른 앱과의 충돌 시험에 쓴다.
 const OPENBOX: &str = r#"<?xml version="1.0"?><openbox_config xmlns="http://openbox.org/3.4/rc">
 <theme><name>Clearlooks</name></theme>
 <keyboard><keybind key="W-F1"><action name="Restart"/></keybind></keyboard>
-<mouse></mouse></openbox_config>"#;
+<mouse><dragThreshold>2</dragThreshold><screenEdgeWarpTime>0</screenEdgeWarpTime><context name="Titlebar">
+<mousebind button="Left" action="Drag"><action name="Move"/></mousebind></context></mouse></openbox_config>"#;
 
 /// Xvfb와 (원하면) openbox.
 pub struct XServer {

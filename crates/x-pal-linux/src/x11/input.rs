@@ -194,9 +194,18 @@ impl Engine {
     }
 
     /// 쌓인 이벤트를 모두 처리한다. 오류면 연결이 끊긴 것이다.
+    ///
+    /// 처리하면서 서버의 답을 기다리면 그사이 온 이벤트가 연결 안의 큐로 들어간다. 소켓은 비어 있어
+    /// `poll`이 깨우지 못하므로, 아무것도 하지 않은 바퀴가 나올 때까지 돈다.
     pub fn pump(&mut self, core: &mut HookCore) -> PalResult<()> {
-        let mut moved = false;
+        while self.pump_once(core)? {}
+        Ok(())
+    }
+
+    fn pump_once(&mut self, core: &mut HookCore) -> PalResult<bool> {
+        let (mut moved, mut busy) = (false, false);
         while let Some(e) = self.x.conn.poll_for_event().map_err(err)? {
+            busy = true;
             let t0 = std::time::Instant::now();
             let was = self.shape();
             let motion = matches!(e, Event::XinputRawMotion(_));
@@ -220,8 +229,10 @@ impl Engine {
         if self.pending.is_some_and(|p| monotonic_us() > p.0) {
             self.pending = None;
             self.refresh(core)?;
+            busy = true;
         }
-        self.x.flush()
+        self.x.flush()?;
+        Ok(busy)
     }
 
     fn shape(&self) -> (bool, bool, bool) {

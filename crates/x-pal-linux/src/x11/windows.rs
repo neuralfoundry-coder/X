@@ -10,6 +10,7 @@ use x11rb::protocol::xproto::*;
 
 use super::{X11, err};
 use crate::desktop::AppIndex;
+use crate::util::run;
 
 pub struct X11Windows {
     x: Arc<X11>,
@@ -22,6 +23,22 @@ type Extents = [i32; 4];
 fn extents(x: &X11, w: Window, name: Atom) -> Extents {
     let v = x.prop32(w, name).unwrap_or_default();
     <[u32; 4]>::try_from(v).map(|a| a.map(|n| n as i32)).unwrap_or_default()
+}
+
+/// 창을 감싼 가장 바깥 창을 찾아 이동을 듣는다. 감싸지 않았으면 자기 자신이다.
+fn watch_frame(x: &X11, w: Window) -> Window {
+    let mut f = w;
+    while let Some(t) = x.conn.query_tree(f).ok().and_then(|c| c.reply().ok()) {
+        if t.parent == t.root || t.parent == x11rb::NONE {
+            break;
+        }
+        f = t.parent;
+    }
+    if f != w {
+        let m = ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY);
+        let _ = x.conn.change_window_attributes(f, &m).map(|c| c.ignore_error());
+    }
+    f
 }
 
 /// 도크가 예약한 자리: 왼쪽, 오른쪽, 위, 아래.
@@ -145,6 +162,33 @@ impl X11Windows {
     }
 }
 
+/// 창 관리자의 가장자리 타일링이 켜져 있는가. 모르는 창 관리자면 `None`이고, 그때는 사용자에게 묻는다 (FR-WIN-038).
+fn native_tiling(wm: &str, read: impl Fn(&str, &[&str]) -> Option<String>) -> Option<bool> {
+    let flag = |s: String| match s.trim() {
+        "true" => Some(true),
+        "false" => Some(false),
+        _ => None,
+    };
+    match wm {
+        "GNOME Shell" | "Mutter" => read("gsettings", &["get", "org.gnome.mutter", "edge-tiling"]).and_then(flag),
+        "Mutter (Muffin)" | "Muffin" => {
+            read("gsettings", &["get", "org.cinnamon.muffin", "edge-tiling"]).and_then(flag)
+        }
+        "Marco" => read("gsettings", &["get", "org.mate.Marco.general", "allow-tiling"]).and_then(flag),
+        "Xfwm4" => read("xfconf-query", &["-c", "xfwm4", "-p", "/general/tile_on_move"]).and_then(flag),
+        "KWin" => {
+            let v = ["kreadconfig6", "kreadconfig5"].into_iter().find_map(|k| {
+                let args = ["--file", "kwinrc", "--group", "Windows", "--key", "ElectricBorderTiling"];
+                read(k, &[&args[..], &["--default", "true"]].concat())
+            });
+            v.and_then(flag)
+        }
+        // 끌어서 붙이는 기능이 아예 없는 것들.
+        "Openbox" | "Fluxbox" | "IceWM" | "i3" | "bspwm" | "dwm" | "LG3D" => Some(false),
+        _ => None,
+    }
+}
+
 impl Windows for X11Windows {
     fn capabilities(&self) -> Capability {
         let (x, a) = (&self.x, &self.x.atoms);
@@ -226,10 +270,11 @@ impl Windows for X11Windows {
             return;
         }
         let _ = std::thread::Builder::new().name("x-windows".into()).spawn(move || {
-            let mut known: HashMap<Window, ()> = HashMap::new();
+            // 앱 창 → 창 관리자가 씌운 가장 바깥 창.
+            let mut known: HashMap<Window, Window> = HashMap::new();
             let mut last = active(&x);
             let mut last_app = last.map(|w| app_id(&x, &me.apps, w));
-            let sync = |known: &mut HashMap<Window, ()>, tell: bool| {
+            let sync = |known: &mut HashMap<Window, Window>, tell: bool| {
                 let now = me.stack().unwrap_or_default();
                 for w in &now {
                     if known.contains_key(w) || !me.ordinary(*w) {
@@ -238,7 +283,7 @@ impl Windows for X11Windows {
                     // 이동을 알려면 창마다 골라야 한다. 닫힌 창의 오류는 무시한다.
                     let m = ChangeWindowAttributesAux::new().event_mask(EventMask::STRUCTURE_NOTIFY);
                     let _ = x.conn.change_window_attributes(*w, &m).map(|c| c.ignore_error());
-                    known.insert(*w, ());
+                    known.insert(*w, watch_frame(&x, *w));
                     if tell {
                         listener(WindowEvent::Created(WindowId((*w).into())));
                     }
@@ -268,13 +313,31 @@ impl Windows for X11Windows {
                             listener(WindowEvent::AppActivated(app));
                         }
                     }
-                    Event::ConfigureNotify(c) if known.contains_key(&c.window) => {
-                        listener(WindowEvent::Moved(WindowId(c.window.into())));
+                    // 끄는 동안 앱 창에는 알리지 않고 테두리 창만 옮기는 창 관리자(openbox 등)가 있다 (FR-WIN-033).
+                    Event::ConfigureNotify(c) => {
+                        let hit = known.iter().find(|(w, f)| **w == c.window || **f == c.window);
+                        if let Some((w, _)) = hit {
+                            listener(WindowEvent::Moved(WindowId((*w).into())));
+                        }
+                    }
+                    Event::ReparentNotify(r) => {
+                        if let Some(f) = known.get_mut(&r.window) {
+                            *f = watch_frame(&x, r.window);
+                            let _ = x.flush();
+                        }
                     }
                     _ => {}
                 }
             }
         });
+    }
+
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        let (x, a) = (&self.x, &self.x.atoms);
+        let check = x.prop32(x.root, a._NET_SUPPORTING_WM_CHECK)?.first().copied();
+        let name = check.and_then(|w| x.prop_bytes(w, a._NET_WM_NAME).ok()).unwrap_or_default();
+        let enabled = native_tiling(&String::from_utf8_lossy(&name), |p, a| run(p, a).ok());
+        Ok(EdgeTiling { enabled, settings_url: None })
     }
 
     fn frontmost_app(&self) -> PalResult<Option<String>> {
@@ -290,5 +353,24 @@ impl Windows for X11Windows {
             .stack()?
             .into_iter()
             .any(|w| self.ordinary(w) && !self.here(w).unwrap_or(true) && app_id(&self.x, &self.apps, w) == app))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fr_win_038_native_tiling_is_read_per_window_manager() {
+        let on = |_: &str, _: &[&str]| Some("true\n".to_string());
+        let none = |_: &str, _: &[&str]| None;
+        assert_eq!(native_tiling("GNOME Shell", on), Some(true));
+        assert_eq!(native_tiling("Xfwm4", |_, _| Some("false".into())), Some(false));
+        assert_eq!(native_tiling("GNOME Shell", none), None, "읽지 못하면 묻는다");
+        assert_eq!(native_tiling("Openbox", none), Some(false));
+        assert_eq!(native_tiling("Unknown", on), None);
+        // Plasma 5만 있어도 읽는다.
+        let five = |p: &str, _: &[&str]| (p == "kreadconfig5").then(|| "false".to_string());
+        assert_eq!(native_tiling("KWin", five), Some(false));
     }
 }

@@ -3,9 +3,9 @@
 
 mod common;
 
-use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use common::{XServer, dirs, put, until};
@@ -488,6 +488,33 @@ fn fr_win_033_055_drags_are_seen_and_modifier_drag_is_taken() {
     app.key(Key::LeftCtrl, false);
     assert!(h.got().contains(&HookMsg::Drag(DragMsg::Cancel)));
     assert!(app.seen().iter().all(|(_, k)| k != "Esc" && !k.starts_with('b')));
+}
+
+/// 창 관리자가 포인터를 잡고 창을 끄는 동안에도 누름·이동·뗌과 창의 이동이 보인다.
+#[test]
+fn fr_win_033_title_bar_drags_are_seen_while_the_window_manager_grabs() {
+    let (s, d) = (XServer::start(true), dirs());
+    let p = pal(&s, &d);
+    until("창 관리자", || p.windows.capabilities().is_available().then_some(()));
+    let app = App::open(&s, "app", Rect::new(300, 300, 400, 300)).focused(&p);
+    let moved = Arc::new(Mutex::new(0));
+    let (m, id) = (moved.clone(), app.id());
+    p.windows.watch(Box::new(move |e| *m.lock().unwrap() += u32::from(e == WindowEvent::Moved(id))));
+    let drag = DragTable { candidate: true, ..Default::default() };
+    let h = Hook::install(&p, HookTable { drag, ..Default::default() });
+    let f = p.windows.get(app.id()).unwrap().frame;
+    let (x, y) = (f.x + 200, f.y + 8);
+    app.move_to(x as i16, y as i16);
+    app.button(1, true);
+    (1..=5).for_each(|i| app.move_to((x + i * 10) as i16, y as i16));
+    until("끄는 중의 이동", || (*moved.lock().unwrap() > 1).then_some(()));
+    app.button(1, false);
+    let got = h.got();
+    let start = x_pal::Point { x, y };
+    assert!(matches!(got[0], HookMsg::Drag(DragMsg::Candidate { start: s, .. }) if s == start), "{got:?}");
+    assert_eq!(got.last(), Some(&HookMsg::Drag(DragMsg::End { at: x_pal::Point { x: x + 50, y } })));
+    // 끌기 시작 거리를 빼는지는 창 관리자마다 다르다.
+    assert!((p.windows.get(app.id()).unwrap().frame.x - f.x - 50).abs() <= 2);
 }
 
 #[test]

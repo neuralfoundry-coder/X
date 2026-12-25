@@ -104,6 +104,10 @@ impl Loop {
     fn run(mut self) -> PalResult<()> {
         self.core.prepare();
         self.refresh()?;
+        if let Some(e) = &mut self.engine {
+            // 잡는 동안 온 것은 이미 연결 안에 있어 `poll`이 알려 주지 않는다.
+            e.pump(&mut self.core)?;
+        }
         loop {
             let shared = self.core.shared().clone();
             let oldest = shared.oldest_pending_us.load(Ordering::Acquire);
