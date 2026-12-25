@@ -32,6 +32,23 @@ action_denied = "시스템 정책이 이 동작을 막고 있습니다"
 portal_denied = "데스크톱의 동의 창에서 거절했거나 취소했습니다"
 tray_owned = "트레이는 데스크톱 환경의 것이라 다른 앱의 항목을 숨기거나 옮길 수 없습니다"
 no_tray_settings = "이 데스크톱에는 열 수 있는 트레이 설정이 없습니다"
+no_origin_mark = "Linux에는 파일의 다운로드 출처를 표시하는 공통 방법이 없습니다"
+not_installed = "설치한 X에서만 할 수 있습니다. 패키지로 설치한 뒤 다시 시도하세요"
+no_shortcut_list = "이 데스크톱의 단축키 목록을 읽을 수 없습니다"
+package_update = "Linux에서는 배포판의 패키지 관리자로 업데이트하세요"
+no_capture = "이 환경에서는 화면을 읽을 수 없습니다. 데스크톱 포털(xdg-desktop-portal)이 필요합니다"
+capture_format = "이 화면의 픽셀 형식은 지원하지 않습니다"
+no_picker = "데스크톱의 화면 선택 창이 없습니다"
+no_pointer_position = "Wayland에서는 포인터 위치를 읽을 수 없습니다"
+no_ocr = "글자 인식에는 tesseract가 필요합니다. 패키지 관리자로 설치하세요"
+no_ocr_language = "고른 언어의 tesseract 자료가 없습니다. 언어 패키지를 설치하세요"
+no_barcode = "QR 코드와 바코드를 읽으려면 zbar 도구(zbarimg)가 필요합니다"
+no_record = "Linux의 화면 녹화는 아직 지원하지 않습니다"
+no_open_with = "이 앱은 파일을 넘겨 열 수 없습니다"
+
+[pal.linux.shortcut]
+workspace = "작업 공간 이동"
+other = "데스크톱 단축키"
 
 [pal.charge]
 no_driver = "이 노트북의 드라이버는 충전 상한을 지원하지 않습니다"

@@ -3,6 +3,7 @@
 pub mod clipboard;
 pub mod displays;
 pub mod idle;
+pub mod screencopy;
 
 use wayland_client::globals::{GlobalList, GlobalListContents, registry_queue_init};
 use wayland_client::protocol::wl_registry;

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use x_pal::input::{Chord, Key, Mods};
 use x_pal::*;
 
-use crate::bus::{Buses, LOGIND, call, proxy};
+use crate::bus::{Buses, LOGIND, Target, call, proxy};
 use crate::util::{Roots, entries, io_err, run, which};
 use crate::x11::X11;
 
@@ -100,16 +100,58 @@ impl SystemActions for LinuxActions {
     }
 }
 
-/// 활성 앱에 `Ctrl+V`를 보낸다.
+/// 활성 앱에 키와 글자를 보낸다.
 pub struct LinuxText {
     x11: Option<Arc<X11>>,
     buses: Buses,
     portal: crate::portal::Keyboard,
 }
 
+const FCITX: Target =
+    Target { system: false, name: "org.fcitx.Fcitx5", path: "/controller", iface: "org.fcitx.Fcitx.Controller1" };
+
+/// 유니코드 문자의 X 키심.
+pub fn keysym(c: char) -> u32 {
+    match c {
+        '\n' | '\r' => 0xff0d,
+        '\t' => 0xff09,
+        ' '..='~' | '\u{a0}'..='\u{ff}' => c as u32,
+        c => 0x0100_0000 | c as u32,
+    }
+}
+
+/// 입력기 이름 → 자판. fcitx는 `keyboard-us`, ibus는 `xkb:us::eng`처럼 바탕 배열을 이름에 적는다.
+fn layout_of_engine(name: &str) -> InputLayout {
+    match name {
+        "keyboard-us" | "keyboard-kr" | "xkb:us::eng" | "xkb:kr::kor" | "xkb:kr:kr104:kor" => InputLayout::Latin,
+        // fcitx5의 한글 입력기가 활성이면 한글 상태다. ibus-hangul은 안에서 한/영을 바꾸므로 알 수 없다.
+        "hangul" => InputLayout::Unknown,
+        _ => InputLayout::Other,
+    }
+}
+
 impl LinuxText {
     pub fn new(x11: Option<Arc<X11>>, buses: Buses) -> Self {
         Self { x11, buses, portal: crate::portal::Keyboard::new() }
+    }
+
+    fn chord(&self, c: Chord, times: usize) -> PalResult<()> {
+        if let Some(x) = &self.x11 {
+            // 단축키로 불렀을 때 아직 누르고 있는 수식키가 섞이지 않게 잠깐 뗀다.
+            return x.without_mods(|x| {
+                (0..times).try_for_each(|_| x.fake_chord(c, true).and_then(|()| x.fake_chord(c, false)))
+            });
+        }
+        if !crate::portal::Keyboard::available(&self.buses) {
+            return TextInjection::capabilities(self).require();
+        }
+        let code = |k: Key| x_ipc::inputd::key_to_evdev(k).map(i32::from);
+        let key = code(c.key).ok_or_else(|| PalError::unsupported("pal.linux.no_key"))?;
+        let ctrl = c.mods.contains(Mods::CTRL).then(|| code(Key::LeftCtrl)).flatten();
+        let mut one: Vec<(i32, bool)> = ctrl.iter().map(|k| (*k, true)).collect();
+        one.extend([(key, true), (key, false)]);
+        one.extend(ctrl.iter().map(|k| (*k, false)));
+        self.portal.send(&self.buses, &one.repeat(times), false)
     }
 }
 
@@ -123,18 +165,44 @@ impl TextInjection for LinuxText {
     }
 
     fn paste(&self) -> PalResult<()> {
-        match &self.x11 {
-            Some(x) => {
-                let c = Chord { mods: Mods::CTRL, key: Key::V };
-                // 단축키로 불렀을 때 아직 누르고 있는 수식키가 섞이지 않게 잠깐 뗀다.
-                x.without_mods(|x| {
-                    x.fake_chord(c, true)?;
-                    x.fake_chord(c, false)
-                })
-            }
-            None if crate::portal::Keyboard::available(&self.buses) => self.portal.paste(&self.buses),
-            None => TextInjection::capabilities(self).require(),
+        self.chord(Chord { mods: Mods::CTRL, key: Key::V }, 1)
+    }
+
+    fn copy(&self) -> PalResult<()> {
+        self.chord(Chord { mods: Mods::CTRL, key: Key::C }, 1)
+    }
+
+    fn tap(&self, key: Key, count: usize) -> PalResult<()> {
+        if count == 0 { Ok(()) } else { self.chord(Chord { mods: Mods::NONE, key }, count) }
+    }
+
+    fn type_text(&self, text: &str) -> PalResult<()> {
+        if let Some(x) = &self.x11 {
+            return x.without_mods(|x| x.type_text(text));
         }
+        if !crate::portal::Keyboard::available(&self.buses) {
+            return TextInjection::capabilities(self).require();
+        }
+        let keys: Vec<(i32, bool)> =
+            text.chars().map(|c| keysym(c) as i32).flat_map(|k| [(k, true), (k, false)]).collect();
+        self.portal.send(&self.buses, &keys, true)
+    }
+
+    /// 암호 입력란은 알 수 없다. 자판은 입력기가 알려 줄 때만, 입력기가 없으면 XKB 배열로 안다.
+    fn input_state(&self) -> PalResult<InputState> {
+        let engine = if self.buses.has(false, FCITX.name) {
+            self.buses.proxy(FCITX).and_then(|p| call::<_, String>(&p, "CurrentInputMethod", &())).ok()
+        } else if std::env::var("XMODIFIERS").is_ok_and(|v| v.contains("ibus")) && which("ibus").is_some() {
+            run("ibus", &["engine"]).ok().map(|s| s.trim().to_string())
+        } else {
+            let us = |(l, v): (String, String)| match (l.as_str(), v.as_str()) {
+                ("us" | "gb" | "au" | "kr", "" | "intl" | "kr104") => InputLayout::Latin,
+                _ => InputLayout::Other,
+            };
+            let layout = self.x11.as_ref().and_then(|x| x.xkb_layout()).map_or(InputLayout::Unknown, us);
+            return Ok(InputState { secure: false, layout });
+        };
+        Ok(InputState { secure: false, layout: engine.map_or(InputLayout::Unknown, |e| layout_of_engine(&e)) })
     }
 }
 
@@ -142,6 +210,14 @@ impl TextInjection for LinuxText {
 mod tests {
     use super::*;
     use crate::util::testfs::tree;
+
+    #[test]
+    fn keysyms_and_engines() {
+        assert_eq!([keysym('a'), keysym('é'), keysym('한'), keysym('\n')], [0x61, 0xe9, 0x0100_d55c, 0xff0d]);
+        assert_eq!(layout_of_engine("keyboard-us"), InputLayout::Latin);
+        assert_eq!(layout_of_engine("hangul"), InputLayout::Unknown);
+        assert_eq!(layout_of_engine("mozc"), InputLayout::Other);
+    }
 
     #[test]
     fn fr_lau_044_empty_trash_removes_only_its_contents() {

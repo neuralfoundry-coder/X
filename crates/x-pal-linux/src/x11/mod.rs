@@ -1,5 +1,6 @@
 //! X11 연결 (x11rb, 순수 Rust). 요청용 연결 하나를 나눠 쓰고, 이벤트를 기다리는 일은 저마다 새 연결을 연다.
 
+pub mod capture;
 pub mod clipboard;
 pub mod displays;
 pub mod input;
@@ -59,6 +60,13 @@ x11rb::atom_manager! {
         COLOR: b"application/x-color",
         PASSWORD_HINT: b"x-kde-passwordManagerHint",
         FROM_X: b"dev.x.agent.self",
+        SELF_TRANSIENT: b"dev.x.agent.transient",
+        TEXT_HTML: b"text/html",
+        TEXT_RTF: b"text/rtf",
+        APP_RTF: b"application/rtf",
+        _XKB_RULES_NAMES,
+        _XROOTPMAP_ID,
+        _NET_WM_CM_S0,
         X_CLIP: b"_X_AGENT_CLIP",
         EDID,
     }
@@ -241,6 +249,69 @@ impl X11 {
             }
         }
         f(self)
+    }
+
+    /// 지금의 배열과 변형 (`us`, `dvorak`). 여러 개면 지금 쓰는 묶음의 것이다.
+    pub fn xkb_layout(&self) -> Option<(String, String)> {
+        use x11rb::protocol::xkb::{ConnectionExt as _, ID};
+        // 규칙\0모델\0배열\0변형\0옵션\0
+        let raw = self.prop_bytes(self.root, self.atoms._XKB_RULES_NAMES).ok()?;
+        let f: Vec<String> = raw.split(|b| *b == 0).map(|s| String::from_utf8_lossy(s).into_owned()).collect();
+        let _ = self.conn.xkb_use_extension(1, 0).ok()?.reply().ok()?;
+        let group = self.conn.xkb_get_state(ID::USE_CORE_KBD.into()).ok()?.reply().map_or(0, |s| s.group.into());
+        let nth = |i: usize| f.get(i).and_then(|s| s.split(',').nth(usize::from(u8::from(group)))).unwrap_or("");
+        Some((nth(2).to_string(), nth(3).to_string())).filter(|l| !l.0.is_empty())
+    }
+
+    /// 글자를 자판과 무관하게 넣는다. 쓰지 않는 키 번호에 글자를 잠깐 얹고 그 키를 누른다.
+    pub fn type_text(&self, text: &str) -> PalResult<()> {
+        /// 앱이 바뀐 자판 표를 다시 읽을 시간. 너무 빨리 되돌리면 엉뚱한 글자가 들어간다.
+        const SETTLE: Duration = Duration::from_millis(40);
+        let setup = self.conn.setup();
+        let (min, count) = (setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
+        let map = self.conn.get_keyboard_mapping(min, count).map_err(err)?.reply().map_err(err)?;
+        let per = usize::from(map.keysyms_per_keycode).max(1);
+        let spare: Vec<u8> = (min..=setup.max_keycode)
+            .zip(map.keysyms.chunks(per))
+            .filter(|(code, k)| k.iter().all(|s| *s == 0) && key_of(*code).is_none())
+            .map(|(code, _)| code)
+            .take(16)
+            .collect();
+        if spare.is_empty() {
+            return Err(PalError::Os("no spare keycode".into()));
+        }
+        let put = |code: u8, sym: u32| {
+            let c = self.conn.change_keyboard_mapping(1, code, 2, &[sym, sym]).map_err(err)?;
+            c.check().map_err(err)
+        };
+        let mut rest = text.chars().peekable();
+        let mut r = Ok(());
+        while r.is_ok() && rest.peek().is_some() {
+            let (mut syms, mut codes) = (Vec::new(), Vec::new());
+            while let Some(c) = rest.peek() {
+                let s = crate::actions::keysym(*c);
+                let i = syms.iter().position(|x| *x == s).unwrap_or(syms.len());
+                if i == spare.len() {
+                    break;
+                }
+                if i == syms.len() {
+                    syms.push(s);
+                }
+                codes.push(spare[i]);
+                rest.next();
+            }
+            r = syms.iter().zip(&spare).try_for_each(|(s, code)| put(*code, *s));
+            std::thread::sleep(SETTLE);
+            for code in codes {
+                r = r.and_then(|()| self.fake_key(code, true)).and_then(|()| self.fake_key(code, false));
+            }
+            std::thread::sleep(SETTLE);
+        }
+        // 실패해도 얹은 글자는 거둔다.
+        for code in spare {
+            let _ = put(code, 0);
+        }
+        r
     }
 
     /// 루트 창에서 XInput2 이벤트를 고른다.

@@ -15,8 +15,9 @@ use crate::util::Roots;
 use crate::wayland::idle::IdleTracker;
 use crate::x11::X11;
 use crate::{
-    LinuxInput, actions, apps, battery, charge, devices, files, menubar, network, notifications, peripherals, pointer,
-    power, processes, secrets, sensors, state, sway, wayland, x11,
+    LinuxInput, actions, apps, battery, capture, charge, devices, file_ops, files, host, menubar, network,
+    notifications, peripherals, pointer, portal, power, processes, secrets, selection, sensors, state, sway, wayland,
+    x11,
 };
 
 /// 이 세션의 PAL.
@@ -77,10 +78,14 @@ pub fn platform_with(session: &Session, roots: Roots, buses: Buses) -> Platform 
         },
         None => Arc::new(Unsupported),
     };
+    let x11_clip = x11.as_ref().and_then(|x| {
+        let c = x11::clipboard::X11Clipboard::new(x.clone(), index.clone()).ok()?;
+        Some((x.clone(), Arc::new(c)))
+    });
     let clipboard: Arc<dyn Clipboard> = match &x11 {
-        Some(x) => match x11::clipboard::X11Clipboard::new(x.clone(), index.clone()) {
-            Ok(c) => Arc::new(c),
-            Err(_) => Arc::new(Unsupported),
+        Some(_) => match &x11_clip {
+            Some((_, c)) => c.clone(),
+            None => Arc::new(Unsupported),
         },
         None if wayland => match wayland::clipboard::WaylandClipboard::start() {
             Ok(c) => Arc::new(c),
@@ -91,8 +96,20 @@ pub fn platform_with(session: &Session, roots: Roots, buses: Buses) -> Platform 
     let procs: Arc<dyn Processes> =
         Arc::new(processes::LinuxProcesses::new(roots.clone(), index.clone(), windows.clone()));
 
+    let screen = match &x11 {
+        Some(x) => x11::capture::X11Capture::new(x).map_or(capture::Screen::None, capture::Screen::X11),
+        None if wayland && wayland::screencopy::available() => capture::Screen::Copy,
+        None if wayland && portal::has_screenshot(&buses) => capture::Screen::Portal,
+        None => capture::Screen::None,
+    };
+    let shots = capture::LinuxCapture::new(screen, windows.clone(), displays.clone(), index.clone(), buses.clone());
+
     Platform {
         displays,
+        capture: Arc::new(shots),
+        selection: Arc::new(selection::LinuxSelection::new(x11_clip)),
+        file_ops: Arc::new(file_ops::LinuxFileOps::new(roots.clone())),
+        host: Arc::new(host::LinuxHost::new(roots.clone(), buses.clone(), x11.clone())),
         input: Arc::new(LinuxInput::new(x11.clone(), buses.clone(), &roots)),
         power: Arc::new(power::LinuxPower::new(buses.clone(), x11.clone())),
         battery: Arc::new(battery::LinuxBattery::new(roots.clone(), buses.clone())),
@@ -113,7 +130,6 @@ pub fn platform_with(session: &Session, roots: Roots, buses: Buses) -> Platform 
         peripherals: Arc::new(peripherals::LinuxPeripherals::new(roots, buses)),
         processes: procs,
         windows,
-        // capture, selection, file_ops는 아직 없다.
         ..x_pal::unsupported::platform(OsKind::Linux)
     }
 }

@@ -5719,9 +5719,13 @@ dependencies = [
 name = "x-pal-linux"
 version = "0.1.0"
 dependencies = [
+ "cairo-rs",
  "libc",
  "notify",
+ "pango",
+ "pangocairo",
  "parking_lot",
+ "png",
  "rtrb",
  "serde",
  "serde_json",

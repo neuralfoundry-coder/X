@@ -18,7 +18,7 @@ use wayland_protocols_wlr::data_control::v1::client::{
 };
 use x_pal::*;
 
-use crate::x11::clipboard::{encode, parse_uris};
+use crate::x11::clipboard::{decode_html, encode, is_meta, parse_uris};
 
 const ANSWER: Duration = Duration::from_secs(2);
 const MAX: usize = 64 << 20;
@@ -102,6 +102,7 @@ impl Clipboard for WaylandClipboard {
         let Some((o, mimes)) = self.shared.current.lock().clone() else { return Ok(out) };
         let has = |m: &str| mimes.iter().any(|x| x == m);
         out.from_self = has("dev.x.agent.self");
+        out.transient = has("dev.x.agent.transient");
         if has("x-kde-passwordManagerHint") && self.fetch(&o, "x-kde-passwordManagerHint")?.starts_with(b"secret") {
             out.concealed = true;
             return Ok(out);
@@ -112,6 +113,12 @@ impl Clipboard for WaylandClipboard {
         if has("image/png") {
             out.image_png = Some(self.fetch(&o, "image/png")?);
         }
+        if has("text/html") {
+            out.html = Some(decode_html(&self.fetch(&o, "text/html")?));
+        }
+        if let Some(m) = ["text/rtf", "application/rtf"].into_iter().find(|m| has(m)) {
+            out.rtf = Some(self.fetch(&o, m)?);
+        }
         if let Some(m) = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"].into_iter().find(|m| has(m)) {
             out.text = Some(String::from_utf8_lossy(&self.fetch(&o, m)?).into_owned());
         }
@@ -119,12 +126,59 @@ impl Clipboard for WaylandClipboard {
     }
 
     fn write(&self, content: &ClipContent) -> PalResult<()> {
-        let data: HashMap<String, Vec<u8>> = encode(content).into_iter().map(|(k, v)| (k.to_string(), v)).collect();
-        let mimes: Vec<String> = data.keys().cloned().collect();
-        let s = self.manager.create_data_source(&self.qh, Arc::new(data));
-        mimes.into_iter().for_each(|m| s.offer(m));
-        self.device.set_selection(Some(&s));
-        self.conn.flush().map_err(|_| PalError::Os("wayland".into()))
+        self.offer(encode(content).into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+    }
+
+    fn formats(&self) -> PalResult<ClipFormats> {
+        let Some((o, mimes)) = self.shared.current.lock().clone() else { return Ok(ClipFormats::default()) };
+        let has = |m: &str| mimes.iter().any(|x| x == m);
+        let hint = "x-kde-passwordManagerHint";
+        Ok(ClipFormats {
+            concealed: has(hint) && self.fetch(&o, hint)?.starts_with(b"secret"),
+            transient: has("dev.x.agent.transient"),
+            from_self: has("dev.x.agent.self"),
+            // 컴포지터가 어느 앱이 썼는지 알려 주지 않는다.
+            source_app: None,
+        })
+    }
+
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        let Some((o, mimes)) = self.shared.current.lock().clone() else { return Ok(ClipSnapshot::default()) };
+        let (mut item, mut total) = (Vec::new(), 0);
+        for m in mimes.iter().filter(|m| !is_meta(m)) {
+            let b = self.fetch(&o, m)?;
+            total += b.len();
+            if total > MAX {
+                return Err(PalError::Os("clipboard too large".into()));
+            }
+            item.push((m.clone(), b));
+        }
+        Ok(ClipSnapshot(if item.is_empty() { Vec::new() } else { vec![item] }))
+    }
+
+    fn restore(&self, snapshot: &ClipSnapshot) -> PalResult<()> {
+        self.offer(snapshot.0.iter().flatten().cloned().collect())
+    }
+}
+
+impl WaylandClipboard {
+    /// 내용을 내놓고, 바뀐 횟수에 반영될 때까지 기다린다. 비었으면 클립보드를 비운다.
+    fn offer(&self, data: HashMap<String, Vec<u8>>) -> PalResult<()> {
+        let before = self.shared.count.load(Ordering::Acquire);
+        if data.is_empty() {
+            self.device.set_selection(None);
+        } else {
+            let mimes: Vec<String> = data.keys().cloned().collect();
+            let s = self.manager.create_data_source(&self.qh, Arc::new(data));
+            mimes.into_iter().for_each(|m| s.offer(m));
+            self.device.set_selection(Some(&s));
+        }
+        self.conn.flush().map_err(|_| PalError::Os("wayland".into()))?;
+        let end = Instant::now() + Duration::from_millis(300);
+        while self.shared.count.load(Ordering::Acquire) == before && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
     }
 }
 

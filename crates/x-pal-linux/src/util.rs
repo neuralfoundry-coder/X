@@ -17,6 +17,9 @@ pub struct Roots {
     pub data_home: PathBuf,
     /// `$XDG_DATA_HOME` 다음에 보는 폴더들.
     pub data_dirs: Vec<PathBuf>,
+    /// `$XDG_CONFIG_HOME`
+    pub config_home: PathBuf,
+    pub etc: PathBuf,
     /// `$XDG_RUNTIME_DIR`
     pub runtime: Option<PathBuf>,
 }
@@ -32,6 +35,8 @@ impl Roots {
             sys: "/sys".into(),
             dev: "/dev".into(),
             data_home: abs("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share")),
+            config_home: abs("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config")),
+            etc: "/etc".into(),
             data_dirs: dirs.split(':').filter(|d| d.starts_with('/')).map(PathBuf::from).collect(),
             runtime: abs("XDG_RUNTIME_DIR"),
         }
@@ -44,6 +49,8 @@ impl Roots {
             sys: dir.join("sys"),
             dev: dir.join("dev"),
             data_home: dir.join("data"),
+            config_home: dir.join("config"),
+            etc: dir.join("etc"),
             data_dirs: vec![dir.join("share")],
             runtime: Some(dir.join("run")),
         }
@@ -87,6 +94,20 @@ pub fn which(name: &str) -> Option<PathBuf> {
 }
 
 const TIMEOUT: Duration = Duration::from_secs(5);
+
+/// 옆에 임시 파일을 쓰고 이름을 바꾼다. 중간에 끊겨도 원래 파일이 남는다.
+pub fn write_atomic(p: &Path, text: &str) -> PalResult<()> {
+    let dir = p.parent().ok_or(PalError::NotFound)?;
+    std::fs::create_dir_all(dir).map_err(io_err)?;
+    // 설정 파일이 링크면(dotfiles) 가리키는 파일을 고친다.
+    let real = std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let tmp = real.with_file_name(format!(".{}.x-{}", file_name(&real), std::process::id()));
+    let r = std::fs::write(&tmp, text).and_then(|()| std::fs::rename(&tmp, &real));
+    if r.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    r.map_err(io_err)
+}
 
 /// 정해진 도구를 시간 제한을 두고 실행하고 표준 출력을 돌려준다.
 pub fn run(program: &str, args: &[&str]) -> PalResult<String> {

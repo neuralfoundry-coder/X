@@ -135,6 +135,34 @@ fn fr_win_085_sway_displays_windows_clipboard_and_reasons() {
     let r = q.clipboard.read().unwrap();
     assert!(r.concealed && r.text.is_none());
 
+    // 떠 두었다가 되돌리기 (FR-LAU-066).
+    let kept = ClipContent { text: Some("원래".into()), html: Some("<i>원래</i>".into()), ..Default::default() };
+    q.clipboard.write(&kept).unwrap();
+    let snap = q.clipboard.take_snapshot().unwrap();
+    q.clipboard.write(&ClipContent { text: Some("잠깐".into()), transient: true, ..Default::default() }).unwrap();
+    assert!(q.clipboard.formats().unwrap().transient);
+    q.clipboard.restore(&snap).unwrap();
+    let r = q.clipboard.read().unwrap();
+    assert_eq!((r.text, r.html), (kept.text, kept.html));
+
+    // 화면 읽기 (wlr-screencopy): 배율 2 디스플레이는 물리 픽셀로 온다 (FR-CAP-001, 026).
+    assert!(p.capture.capabilities().is_available());
+    let still = |id: &str, rect| {
+        let t = CaptureTarget::Display { id: DisplayId(id.into()), rect };
+        p.capture.still(&t, &CaptureOptions::default()).unwrap()
+    };
+    let i = still("HEADLESS-2", None);
+    assert_eq!((i.w, i.h, i.scale), (1280, 720, 2.0));
+    until("창 a가 찍힌다", || {
+        let i = still("HEADLESS-1", Some(RectF::new(90.0, 70.0, 800.0, 600.0)));
+        assert_eq!((i.w, i.h, i.scale), (800, 600, 1.0));
+        let seen: std::collections::HashSet<[u8; 4]> = i.rgba.as_chunks::<4>().0.iter().copied().collect();
+        (seen.len() > 1).then_some(())
+    });
+    assert!(p.capture.windows().unwrap().iter().any(|w| w.app_id == "org.test.a"));
+    assert!(p.capture.pointer().is_err() && p.capture.pick().is_err());
+    assert!(p.selection.read().unwrap().is_empty(), "Wayland의 선택은 복사 합성으로 읽는다");
+
     // 유휴: 컴포지터의 알림으로 안다.
     until("유휴", || (p.system_state.idle_seconds().unwrap() >= 1.0).then_some(()));
 

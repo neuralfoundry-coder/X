@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
 use x_pal::drag::{PointerEvent, PointerPhase};
-use x_pal::input::{Chord, Decision, EventMeta, EventOrigin, HookCore, Key, Mods, RawEvent, monotonic_us};
+use x_pal::input::{Chord, Decision, EventMeta, EventOrigin, HookCore, HookMsg, Key, Mods, RawEvent, monotonic_us};
 use x_pal::{PalResult, Point};
 use x11rb::connection::Connection as _;
 use x11rb::protocol::Event;
@@ -43,6 +43,8 @@ pub struct Engine {
     tracking: bool,
     /// 수식키 드래그로 막고 있는 버튼.
     dragging: Option<u8>,
+    /// 지금 눌린 수식키. 원시 이벤트에는 수식키 상태가 없다.
+    held: HashSet<Key>,
     failed: HashSet<Grab>,
 }
 
@@ -65,7 +67,14 @@ impl Engine {
             let kbd = u16::from(xkb::ID::USE_CORE_KBD);
             let _ = x.conn.xkb_per_client_flags(kbd, flag, flag, none, none, none).map_err(err)?.reply();
         }
+        let map = x.conn.query_keymap().map_err(err)?.reply().map_err(err)?.keys;
+        let held = (8..=255u8)
+            .filter(|c| map[usize::from(*c) / 8] >> (c % 8) & 1 == 1)
+            .filter_map(key_of)
+            .filter(|k| k.is_modifier())
+            .collect();
         Ok(Self {
+            held,
             x,
             own: own.clone(),
             keys: HashSet::new(),
@@ -115,6 +124,9 @@ impl Engine {
             }
             if table.drag.candidate {
                 raw = raw | XIEventMask::RAW_BUTTON_PRESS | XIEventMask::RAW_BUTTON_RELEASE;
+            }
+            if table.key_copy || shared.observe.load(Ordering::Relaxed) {
+                raw |= XIEventMask::RAW_BUTTON_PRESS;
             }
             if self.tracking || shared.track_display.load(Ordering::Relaxed) {
                 raw |= XIEventMask::RAW_MOTION;
@@ -251,9 +263,13 @@ impl Engine {
             Event::XinputRawKeyRelease(r) => self.raw_key(core, r, false, now),
             Event::KeyPress(k) => self.key(core, k, true, now)?,
             Event::KeyRelease(k) => self.key(core, k, false, now)?,
-            Event::XinputRawButtonPress(b) if b.detail == 1 && self.dragging.is_none() => {
+            Event::XinputRawButtonPress(b) if self.dragging.is_none() => {
                 let p = self.x.pointer()?;
                 let mods = mods_of(p.mask);
+                self.watch_button(core, b.detail, mods, now);
+                if b.detail != 1 || !core.shared().table.load().drag.candidate {
+                    return Ok(());
+                }
                 // 수식키 드래그의 조합이면 그랩 이벤트가 따로 온다.
                 if core.shared().table.load().drag.modifier != Some(mods) {
                     self.start_tracking(core, Point { x: p.root_x.into(), y: p.root_y.into() }, mods, now);
@@ -328,7 +344,47 @@ impl Engine {
         Ok(())
     }
 
-    /// 원시 키: 양쪽 Shift와 Esc만 본다. 어떤 키인지는 기록하지 않는다.
+    /// 그랩하지 않은 키의 사본. 그랩한 키는 판정기가 스스로 넘긴다 (FR-LAU-096, FR-CAP-060).
+    fn watch_key(&self, core: &mut HookCore, code: u8, key: Key, repeat: bool, now: u64) {
+        let sides = [
+            (Mods::SHIFT, [Key::LeftShift, Key::RightShift]),
+            (Mods::CTRL, [Key::LeftCtrl, Key::RightCtrl]),
+            (Mods::ALT, [Key::LeftAlt, Key::RightAlt]),
+            (Mods::CMD, [Key::LeftCmd, Key::RightCmd]),
+        ];
+        let on = |k: &[Key; 2]| k.iter().any(|k| self.held.contains(k));
+        let mods = sides.iter().filter(|(_, k)| on(k)).fold(Mods::NONE, |a, (m, _)| a | *m);
+        let any = u16::from(ModMask::ANY);
+        if self.pending.is_some() || [mask_of(mods), any].iter().any(|m| self.keys.contains(&(code, *m))) {
+            return;
+        }
+        let s = core.shared().clone();
+        let (t, context) = (s.table.load(), s.context.load(Ordering::Acquire));
+        if t.key_copy && !t.key_copy_excluded.contains(&((context & 0xFFFF_FFFF) as u32)) {
+            core.deliver(HookMsg::Key { key, mods, repeat, context: (context >> 32) as u32 }, now);
+        }
+        if !repeat && s.observe.load(Ordering::Relaxed) {
+            core.deliver(HookMsg::ObservedKey { key, mods }, now);
+        }
+    }
+
+    fn watch_button(&self, core: &mut HookCore, detail: u32, mods: Mods, now: u64) {
+        // 4–7은 스크롤이다.
+        if (4..=7).contains(&detail) || core.shared().bypass.load(Ordering::Acquire) {
+            return;
+        }
+        let s = core.shared().clone();
+        let t = s.table.load();
+        if t.key_copy {
+            core.deliver(HookMsg::KeyReset, now);
+        }
+        // 수식키 드래그로 막는 누름은 판정기가 관찰한다.
+        if s.observe.load(Ordering::Relaxed) && t.drag.modifier != Some(mods) {
+            core.deliver(HookMsg::ObservedClick, now);
+        }
+    }
+
+    /// 원시 키. 판정에는 양쪽 Shift와 Esc만 쓴다. 어떤 키인지는 기록하지 않는다.
     fn raw_key(&mut self, core: &mut HookCore, r: &xinput::RawKeyPressEvent, down: bool, now: u64) {
         let Ok(code) = u8::try_from(r.detail) else { return };
         if self.own.take_own(code, down) {
@@ -337,6 +393,13 @@ impl Engine {
         }
         self.own_raw.remove(&(code, down));
         let Some(key) = key_of(code) else { return };
+        if key.is_modifier() {
+            if down {
+                self.held.insert(key)
+            } else {
+                self.held.remove(&key)
+            };
+        }
         let repeat = r.flags.contains(xinput::KeyEventFlags::KEY_REPEAT);
         match key {
             Key::LeftShift | Key::RightShift => {
@@ -354,6 +417,9 @@ impl Engine {
                     core.on_event(&RawEvent::KeyDown { key, mods: Mods::NONE, repeat }, false, now);
                     self.pending = None;
                 }
+            }
+            _ if down && !key.is_modifier() && !core.shared().bypass.load(Ordering::Acquire) => {
+                self.watch_key(core, code, key, repeat, now);
             }
             _ => {}
         }

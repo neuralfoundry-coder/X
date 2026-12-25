@@ -572,3 +572,249 @@ fn fr_pwr_019_idle_time_and_nudge() {
     let at = app.c.query_pointer(app.root).unwrap().reply().unwrap();
     assert_eq!((at.root_x, at.root_y), (300, 300), "포인터는 제자리로 돌아온다");
 }
+
+#[test]
+fn fr_lau_096_fr_cap_060_keys_are_copied_without_being_taken() {
+    let (s, d) = (XServer::start(true), dirs());
+    let p = pal(&s, &d);
+    let app = App::open(&s, "app", Rect::new(50, 50, 400, 300)).focused(&p);
+    let mut t = HookTable { key_copy: true, ..Default::default() };
+    t.hotkeys.insert(chord(Mods::CTRL, Key::J), 3);
+    let h = Hook::install(&p, t);
+    let copies = |v: Vec<HookMsg>| -> Vec<(Mods, Key)> {
+        v.into_iter()
+            .filter_map(|m| if let HookMsg::Key { key, mods, .. } = m { Some((mods, key)) } else { None })
+            .collect()
+    };
+    app.tap(&[Key::A]);
+    app.tap(&[Key::LeftShift, Key::B]);
+    assert_eq!(copies(h.got()), [(Mods::NONE, Key::A), (Mods::SHIFT, Key::B)]);
+    assert_eq!(app.seen().iter().filter(|e| e.0).count(), 3, "앱도 모두 받는다");
+    // 단축키로 잡은 키는 한 번만 온다.
+    app.tap(&[Key::LeftCtrl, Key::J]);
+    let v = h.got();
+    assert!(v.iter().any(|m| matches!(m, HookMsg::Hotkey { slot: 3, .. })), "{v:?}");
+    assert_eq!(copies(v), [(Mods::CTRL, Key::J)]);
+    // X가 넣은 키는 사본이 아니다.
+    p.text.tap(Key::C, 2).unwrap();
+    assert!(copies(h.got()).is_empty());
+    app.move_to(200, 200);
+    app.button(1, true);
+    app.button(1, false);
+    app.button(4, true);
+    app.button(4, false);
+    assert_eq!(h.got().iter().filter(|m| **m == HookMsg::KeyReset).count(), 1, "클릭은 입력을 끊고 스크롤은 아니다");
+    // 제외한 앱에서는 넘기지 않는다.
+    h.shared.set_active_app_slot(9);
+    h.set(&p, |t| {
+        t.key_copy_excluded.insert(9);
+    });
+    app.tap(&[Key::A]);
+    assert!(copies(h.got()).is_empty());
+    // 녹화 관찰.
+    h.shared.observe.store(true, Ordering::Relaxed);
+    h.set(&p, |t| t.key_copy = false);
+    app.tap(&[Key::LeftCtrl, Key::K]);
+    app.button(3, true);
+    app.button(3, false);
+    let v = h.got();
+    assert_eq!(v, [HookMsg::ObservedKey { key: Key::K, mods: Mods::CTRL }, HookMsg::ObservedClick]);
+    p.input.uninstall();
+}
+
+/// 글 한 칸짜리 GTK 앱. 글이 바뀔 때마다 파일에 적는다.
+fn entry(s: &XServer, d: &tempfile::TempDir, text: &str) -> (common::Proc, std::path::PathBuf) {
+    let out = d.path().join("entry.txt");
+    let py = format!(
+        "import gi\ngi.require_version('Gtk','4.0')\nfrom gi.repository import Gtk\nout={:?}\n\
+         def save(e,*a): open(out+'.t','w').write(e.get_text()); import os; os.rename(out+'.t',out)\n\
+         def go(a):\n w=Gtk.ApplicationWindow(application=a,title='t'); e=Gtk.Entry(text={text:?}); w.set_child(e); \
+         e.connect('changed',save); w.present(); e.grab_focus(); e.select_region(0,-1); save(e)\n\
+         a=Gtk.Application(application_id='org.test.entry',flags=32)\na.connect('activate',go)\na.run()",
+        out.to_str().unwrap()
+    );
+    let mut c = std::process::Command::new("python3");
+    c.args(["-c", &py]).env("DISPLAY", &s.display).env("GDK_BACKEND", "x11").env("GSK_RENDERER", "cairo");
+    c.env("GTK_A11Y", "none").env("GTK_IM_MODULE", "gtk-im-context-simple");
+    (common::spawn(c.stderr(std::process::Stdio::null())), out)
+}
+
+#[test]
+fn fr_lau_062_066_selection_copy_and_typing_in_a_real_app() {
+    let (s, d) = (XServer::start(true), dirs());
+    let p = pal(&s, &d);
+    let (_app, out) = entry(&s, &d, "고른 글 text");
+    until("창", || p.windows.focused().unwrap());
+    // 접근성 대신 PRIMARY로 읽는다. 클립보드는 그대로다.
+    let n = p.clipboard.change_count().unwrap();
+    // GTK는 모두 고르기(Ctrl+A)를 PRIMARY로 내놓지 않는다. 그때는 모듈이 복사 합성으로 넘어간다.
+    p.text.tap(Key::Home, 1).unwrap();
+    let all = chord(Mods::SHIFT, Key::End);
+    p.input.synthesize_chord(all, true).unwrap();
+    p.input.synthesize_chord(all, false).unwrap();
+    until("선택", || (p.selection.read().unwrap().text.as_deref() == Some("고른 글 text")).then_some(()));
+    assert_eq!(p.clipboard.change_count().unwrap(), n);
+    // 다른 앱이 앞에 있으면 남아 있는 선택을 쓰지 않는다.
+    let other = App::open(&s, "other", Rect::new(500, 400, 200, 100)).focused(&p);
+    assert!(p.selection.read().unwrap().is_empty());
+    let first = p.windows.list().unwrap().into_iter().find(|w| w.id != other.id()).unwrap();
+    p.windows.focus(first.id).unwrap();
+    until("포커스", || (p.windows.focused().unwrap()?.id == first.id).then_some(()));
+
+    // 복사 합성과 원래 클립보드 되돌리기 (FR-LAU-066).
+    let before = ClipContent {
+        text: Some("원래".into()),
+        html: Some("<b>원래</b>".into()),
+        rtf: Some(b"{\\rtf1 x}".to_vec()),
+        ..Default::default()
+    };
+    p.clipboard.write(&before).unwrap();
+    let snap = p.clipboard.take_snapshot().unwrap();
+    let n = p.clipboard.change_count().unwrap();
+    p.text.copy().unwrap();
+    until("복사", || (p.clipboard.change_count().unwrap() != n).then_some(()));
+    assert_eq!(p.clipboard.read().unwrap().text.as_deref(), Some("고른 글 text"));
+    assert!(!p.clipboard.formats().unwrap().from_self);
+    p.clipboard.restore(&snap).unwrap();
+    let r = p.clipboard.read().unwrap();
+    assert_eq!((r.text, r.html, r.rtf), (before.text, before.html, before.rtf));
+
+    // 쓴 직후의 횟수로 자기가 쓴 것인지 가린다 (FR-LAU-074).
+    p.clipboard.write(&ClipContent { text: Some("붙임".into()), transient: true, ..Default::default() }).unwrap();
+    let n = p.clipboard.change_count().unwrap();
+    let f = p.clipboard.formats().unwrap();
+    assert!(f.from_self && f.transient && !f.concealed);
+    std::thread::sleep(Duration::from_millis(100));
+    assert_eq!(p.clipboard.change_count().unwrap(), n, "횟수가 늦게 오르지 않는다");
+
+    // 글자 넣기: 자판에 없는 글자, 한 번에 얹을 수 있는 것보다 많은 글자.
+    let is = |want: &str| until(want, || (std::fs::read_to_string(&out).ok()? == want).then_some(()));
+    let long = "한글 é→! Ab가나다라마바사아자차카타파하 xyz";
+    p.text.type_text(long).unwrap();
+    is(long);
+    p.text.tap(Key::Backspace, 4).unwrap();
+    is("한글 é→! Ab가나다라마바사아자차카타파하");
+    p.text.tap(Key::Left, 1).unwrap();
+    p.text.paste().unwrap();
+    is("한글 é→! Ab가나다라마바사아자차카타파붙임하");
+    // 빌려 쓴 키 번호는 돌려놓는다.
+    let k = p.text.input_state().unwrap();
+    assert_eq!((k.layout, k.secure), (InputLayout::Latin, false));
+    // 빈 클립보드도 그대로 되돌린다.
+    p.clipboard.restore(&ClipSnapshot::default()).unwrap();
+    assert_eq!(p.clipboard.read().unwrap(), ClipContent::default());
+}
+
+#[test]
+fn fr_cap_002_004_090_stills_of_displays_and_windows() {
+    let (s, d) = (XServer::start(false), dirs());
+    let p = pal(&s, &d);
+    let open = |class: &str, r: Rect, color: u32, pid: u32| {
+        let a = App::open(&s, class, r);
+        a.c.change_property32(PropMode::REPLACE, a.w, a.atom("_NET_WM_PID"), AtomEnum::CARDINAL, &[pid]).unwrap();
+        a.c.change_window_attributes(a.w, &ChangeWindowAttributesAux::new().background_pixel(color)).unwrap();
+        a.c.clear_area(true, a.w, 0, 0, 0, 0).unwrap();
+        a.c.sync().unwrap();
+        a
+    };
+    let me = std::process::id();
+    let red = open("red", Rect::new(100, 100, 300, 200), 0xff_0000, 1);
+    let _green = open("green", Rect::new(200, 150, 300, 200), 0x00_ff00, 1);
+    // X의 창이 두 창에 걸쳐 있다.
+    let own = open("x", Rect::new(150, 120, 100, 100), 0x00_00ff, me);
+    let id = p.displays.displays().unwrap()[0].id.clone();
+    let o = CaptureOptions::default();
+    let shot = |rect: Option<RectF>, o: &CaptureOptions| {
+        p.capture.still(&CaptureTarget::Display { id: id.clone(), rect }, o).unwrap()
+    };
+    std::thread::sleep(Duration::from_millis(100));
+    let i = shot(None, &o);
+    assert_eq!((i.w, i.h), (1600, 900));
+    let (r, g, b, k) = ([255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [0, 0, 0, 255]);
+    assert_eq!((i.get(110, 110), i.get(300, 300), i.get(10, 10)), (r, g, k));
+    // X의 창이 있던 자리에는 아래 창이 보인다 (FR-CAP-090).
+    assert_eq!((i.get(160, 130), i.get(230, 200)), (r, g));
+    // 고정 창은 남긴다 (FR-CAP-091).
+    let i = shot(None, &CaptureOptions { keep_own: vec![own.w], ..Default::default() });
+    assert_eq!(i.get(160, 130), b);
+    // 영역은 전역 좌표다. 화면 밖은 잘린다.
+    let i = shot(Some(RectF::new(390.0, 140.0, 20.0, 20.0)), &o);
+    assert_eq!((i.w, i.h, i.get(0, 0), i.get(19, 19)), (20, 20, r, g));
+    let edge = shot(Some(RectF::new(1590.0, 890.0, 50.0, 50.0)), &o);
+    assert_eq!((edge.w, edge.h), (10, 10));
+    // 포인터 (FR-CAP-092).
+    red.c.xtest_fake_input(MOTION_NOTIFY_EVENT, 0, 0, red.root, 700, 500, 0).unwrap();
+    red.c.sync().unwrap();
+    assert_eq!(p.capture.pointer().unwrap(), x_pal::Point { x: 700, y: 500 });
+    let near = Some(RectF::new(680.0, 480.0, 40.0, 40.0));
+    let with = shot(near, &CaptureOptions { cursor: true, ..Default::default() });
+    assert_ne!(with, shot(near, &o));
+    // 가려진 창도 자기 내용으로 채운다 (FR-CAP-002).
+    let w = p.capture.still(&CaptureTarget::Window(red.w), &o).unwrap();
+    assert_eq!((w.w, w.h), (300, 200));
+    assert!(w.rgba.as_chunks::<4>().0.iter().all(|c| *c == r));
+    red.c.unmap_window(red.w).unwrap();
+    red.c.sync().unwrap();
+    assert_eq!(p.capture.still(&CaptureTarget::Window(red.w), &o), Err(PalError::NotFound));
+    assert!(!p.capture.record_capabilities().is_available());
+}
+
+#[test]
+fn fr_cap_011_windows_are_listed_front_to_back_without_own() {
+    let (s, d) = (XServer::start(true), dirs());
+    let p = pal(&s, &d);
+    let a = App::open(&s, "a", Rect::new(50, 50, 400, 300)).focused(&p);
+    let own = App::open(&s, "x", Rect::new(80, 80, 200, 200)).focused(&p);
+    let pid = [std::process::id()];
+    own.c.change_property32(PropMode::REPLACE, own.w, own.atom("_NET_WM_PID"), AtomEnum::CARDINAL, &pid).unwrap();
+    own.c.sync().unwrap();
+    let b = App::open(&s, "b", Rect::new(200, 200, 300, 200)).focused(&p);
+    let v = p.capture.windows().unwrap();
+    assert_eq!(v.iter().map(|w| w.id).collect::<Vec<_>>(), [b.w, a.w]);
+    assert_eq!(v[0].frame, p.windows.get(b.id()).unwrap().frame);
+    // 창 관리자의 테두리도 창의 일부다.
+    let i = p.capture.still(&CaptureTarget::Window(b.w), &CaptureOptions::default()).unwrap();
+    assert_eq!((i.w as i32, i.h as i32), (v[0].frame.w, v[0].frame.h));
+}
+
+#[test]
+fn fr_cap_065_067_text_and_codes_are_recognized() {
+    let (s, d) = (XServer::start(false), dirs());
+    let p = pal(&s, &d);
+    let langs = p.capture.ocr_languages().unwrap();
+    assert!(langs.contains(&"ko".into()) && langs.contains(&"en".into()), "{langs:?}");
+    let spec = TextSpec {
+        text: "화면 캡처 Hello World".into(),
+        font: String::new(),
+        size: 36.0,
+        bold: false,
+        color: [0, 0, 0, 255],
+    };
+    let img = p.capture.rasterize_text(&spec).unwrap();
+    // 여백이 없으면 인식기가 첫 글자를 놓친다.
+    let mut page = PixelImage::filled(img.w + 80, img.h + 80, 1.0, [255, 255, 255, 255]);
+    for y in 0..img.h {
+        for x in 0..img.w {
+            let c = img.get(x, y);
+            let v = 255 - c[3];
+            page.set(x + 40, y + 40, [v, v, v, 255]);
+        }
+    }
+    let v = p.capture.ocr(&page, &["ko".into(), "en".into()]).unwrap();
+    let text: String = v.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
+    assert!(text.contains("Hello") && text.contains("화면"), "{text}");
+    assert!(p.capture.ocr(&page, &["ja".into()]).is_err(), "자료가 없는 언어");
+    assert!(p.capture.codes(&page).unwrap().is_empty());
+
+    let png = include_bytes!("../../x-pal-macos/src/capture/testdata/qr.png");
+    let mut r = png::Decoder::new(std::io::Cursor::new(&png[..]));
+    r.set_transformations(png::Transformations::normalize_to_color8() | png::Transformations::ALPHA);
+    let mut r = r.read_info().unwrap();
+    let mut b = vec![0; r.output_buffer_size().unwrap()];
+    let i = r.next_frame(&mut b).unwrap();
+    let n = b.len() / (i.width * i.height) as usize;
+    let rgba = b.chunks(n).flat_map(|c| [c[0], c[0], c[0], 255]).collect();
+    let v = p.capture.codes(&PixelImage { w: i.width, h: i.height, scale: 1.0, rgba }).unwrap();
+    assert_eq!(v.len(), 1);
+    assert!(v[0].kind == "qr" && !v[0].text.is_empty() && v[0].rect.w > 50.0, "{v:?}");
+}

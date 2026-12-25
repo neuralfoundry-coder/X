@@ -175,10 +175,6 @@ pub struct Keyboard {
     session: Mutex<Option<OwnedObjectPath>>,
 }
 
-/// evdev 키 번호.
-const KEY_LEFTCTRL: i32 = 29;
-const KEY_V: i32 = 47;
-
 impl Keyboard {
     pub fn new() -> Self {
         Self { session: Mutex::new(None) }
@@ -192,7 +188,8 @@ impl Keyboard {
             .is_ok_and(|t| t & 1 != 0)
     }
 
-    pub fn paste(&self, buses: &Buses) -> PalResult<()> {
+    /// 차례로 누르고 뗀다. `keysym`이면 값이 XKB 키심, 아니면 evdev 번호다.
+    pub fn send(&self, buses: &Buses, keys: &[(i32, bool)], keysym: bool) -> PalResult<()> {
         let conn = buses.session()?;
         let p = proxy(&conn, NAME, PATH, "org.freedesktop.portal.RemoteDesktop")?;
         let mut session = self.session.lock();
@@ -204,8 +201,9 @@ impl Keyboard {
             *session = Some(s);
         }
         let Some(s) = session.clone() else { return Err(PalError::NotFound) };
-        for (key, down) in [(KEY_LEFTCTRL, 1u32), (KEY_V, 1), (KEY_V, 0), (KEY_LEFTCTRL, 0)] {
-            if let Err(e) = call::<_, ()>(&p, "NotifyKeyboardKeycode", &(s.clone(), Options::new(), key, down)) {
+        let method = if keysym { "NotifyKeyboardKeysym" } else { "NotifyKeyboardKeycode" };
+        for (key, down) in keys {
+            if let Err(e) = call::<_, ()>(&p, method, &(s.clone(), Options::new(), *key, u32::from(*down))) {
                 // 사용자가 세션을 끝냈으면 다음에 다시 묻는다.
                 *session = None;
                 return Err(e);
@@ -213,6 +211,24 @@ impl Keyboard {
         }
         Ok(())
     }
+}
+
+/// 화면 한 장을 찍는다. `interactive`면 데스크톱의 선택 화면이 뜬다. 결과는 포털이 만든 PNG 파일이다.
+pub fn screenshot(buses: &Buses, interactive: bool) -> PalResult<std::path::PathBuf> {
+    let conn = buses.session()?;
+    let p = proxy(&conn, NAME, PATH, "org.freedesktop.portal.Screenshot")?;
+    let r = request(&conn, &p, "Screenshot", |t| {
+        ("", Options::from([("handle_token", t.to_string().into()), ("interactive", interactive.into())]))
+    })?;
+    let uri = r.get("uri").and_then(|v| <&str>::try_from(v).ok()).and_then(crate::files::uri_path);
+    uri.map(Into::into).ok_or(PalError::NotFound)
+}
+
+pub fn has_screenshot(buses: &Buses) -> bool {
+    let Ok(c) = buses.session() else { return false };
+    proxy(&c, NAME, PATH, "org.freedesktop.portal.Screenshot")
+        .and_then(|p| crate::bus::prop::<u32>(&p, "version"))
+        .is_ok()
 }
 
 #[cfg(test)]

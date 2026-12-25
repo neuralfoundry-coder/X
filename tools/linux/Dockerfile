@@ -17,5 +17,9 @@ RUN curl -fsSL https://sh.rustup.rs | CARGO_HOME=/opt/rustbin sh -s -- -y --no-m
 
 # rust-toolchain.toml의 다른 OS 타깃까지 내려받지 않게 툴체인을 고정한다.
 ENV CARGO_HOME=/cache/cargo CARGO_TARGET_DIR=/cache/target RUSTUP_TOOLCHAIN=1.99.1 LANG=C.UTF-8
+
+# 글자 인식과 바코드 (있을 때만 쓰는 외부 도구).
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-kor zbar-tools \
+    && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 USER dev
 WORKDIR /src

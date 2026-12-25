@@ -125,6 +125,24 @@ impl Apps for LinuxApps {
         self.spawn(&e)
     }
 
+    /// 실행 줄에 파일이나 주소 자리가 없는 앱은 끝에 붙인다. 파일만 받는 앱에는 `file://`를 경로로 바꿔 준다.
+    fn open_with(&self, id: &str, target: &str) -> PalResult<()> {
+        let mut e = self.index.get(id).ok_or(PalError::NotFound)?;
+        let path = crate::files::uri_path(target).unwrap_or_else(|| target.to_string());
+        if path.starts_with('/') && !std::path::Path::new(&path).exists() {
+            return Err(PalError::NotFound);
+        }
+        if e.argv.is_empty() {
+            return Err(PalError::unsupported("pal.linux.no_open_with"));
+        }
+        // `-`로 시작하는 이름이 선택지로 읽히지 않게 절대 경로나 주소만 넘긴다.
+        if !path.starts_with('/') && !path.contains("://") && !path.starts_with("mailto:") {
+            return Err(PalError::NotFound);
+        }
+        e.argv.push(path);
+        self.spawn(&e)
+    }
+
     fn watch(&self, listener: Listener<()>) {
         let index = self.index.clone();
         watch_dirs(self.index.dirs(), true, Duration::from_millis(500), move || {

@@ -127,9 +127,13 @@ impl X11Clipboard {
 
     /// 형식 하나를 읽는다. 없으면 `None`.
     fn fetch(x: &X11, w: Window, target: Atom) -> PalResult<Option<Vec<u8>>> {
+        Self::fetch_from(x, w, x.atoms.CLIPBOARD, target)
+    }
+
+    fn fetch_from(x: &X11, w: Window, selection: Atom, target: Atom) -> PalResult<Option<Vec<u8>>> {
         let prop = x.atoms.X_CLIP;
         while x.conn.poll_for_event().map_err(err)?.is_some() {}
-        x.conn.convert_selection(w, x.atoms.CLIPBOARD, target, prop, x11rb::CURRENT_TIME).map_err(err)?;
+        x.conn.convert_selection(w, selection, target, prop, x11rb::CURRENT_TIME).map_err(err)?;
         x.flush()?;
         let end = Instant::now() + ANSWER;
         let n = wait(x, end, |e| match e {
@@ -164,6 +168,59 @@ impl X11Clipboard {
             }
         }
     }
+
+    fn owner_of(x: &X11, selection: Atom) -> PalResult<Window> {
+        Ok(x.conn.get_selection_owner(selection).map_err(err)?.reply().map_err(err)?.owner)
+    }
+
+    fn targets(x: &X11, w: Window) -> PalResult<Vec<Atom>> {
+        if Self::owner_of(x, x.atoms.CLIPBOARD)? == x11rb::NONE {
+            return Ok(Vec::new());
+        }
+        let raw = Self::fetch(x, w, x.atoms.TARGETS)?.unwrap_or_default();
+        Ok(raw.as_chunks::<4>().0.iter().map(|b| u32::from_ne_bytes(*b)).collect())
+    }
+
+    /// `active` 창과 같은 앱(같은 X 연결)이 내놓은 PRIMARY 글. 다른 앱의 것이면 `None`.
+    pub fn primary_of(&self, active: Window) -> PalResult<Option<String>> {
+        let g = self.reader.lock();
+        let (x, w) = (&g.0, g.1);
+        let owner = Self::owner_of(x, AtomEnum::PRIMARY.into())?;
+        let mask = !x.conn.setup().resource_id_mask;
+        if active == x11rb::NONE || owner == x11rb::NONE || owner & mask != active & mask {
+            return Ok(None);
+        }
+        let raw = Self::fetch_from(x, w, AtomEnum::PRIMARY.into(), x.atoms.UTF8_STRING)?;
+        Ok(raw.map(|b| String::from_utf8_lossy(&b).into_owned()))
+    }
+
+    /// 내용을 내놓고, 바뀐 횟수에 반영될 때까지 기다린다. 비었으면 클립보드를 비운다.
+    fn offer(&self, fresh: Offer) -> PalResult<()> {
+        let x = &self.owner;
+        let before = self.count.load(Ordering::Acquire);
+        let to = if fresh.is_empty() { x11rb::NONE } else { self.window };
+        let clip = x.atoms.CLIPBOARD;
+        let had = Self::owner_of(x, clip)? != x11rb::NONE;
+        *self.offer.lock() = fresh;
+        x.conn.set_selection_owner(to, clip, x11rb::CURRENT_TIME).map_err(err)?.check().map_err(err)?;
+        if to != x11rb::NONE && Self::owner_of(x, clip)? != to {
+            return Err(PalError::Os("selection owner".into()));
+        }
+        // 부른 쪽은 바로 횟수를 읽어 자기가 쓴 것인지 가린다.
+        let end = Instant::now() + Duration::from_millis(300);
+        while (had || to != x11rb::NONE) && self.count.load(Ordering::Acquire) == before && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        Ok(())
+    }
+}
+
+/// 되돌릴 때 뜻이 없는 형식: 규약이 정한 물음과 다른 형식에서 다시 만들 수 있는 것.
+pub fn is_meta(name: &str) -> bool {
+    matches!(
+        name,
+        "TARGETS" | "TIMESTAMP" | "MULTIPLE" | "SAVE_TARGETS" | "DELETE" | "INSERT_SELECTION" | "INSERT_PROPERTY"
+    ) || name.starts_with("image/") && name != "image/png"
 }
 
 /// 한 번에 보낼 수 있는 크기.
@@ -248,6 +305,16 @@ pub fn encode(c: &ClipContent) -> Vec<(&'static str, Vec<u8>)> {
             v.push((k, t.clone().into_bytes()));
         }
     }
+    if let Some(h) = &c.html {
+        v.push(("text/html", h.clone().into_bytes()));
+    }
+    if let Some(r) = &c.rtf {
+        v.push(("text/rtf", r.clone()));
+        v.push(("application/rtf", r.clone()));
+    }
+    if c.transient {
+        v.push(("dev.x.agent.transient", b"1".to_vec()));
+    }
     if c.concealed {
         v.push(("x-kde-passwordManagerHint", b"secret".to_vec()));
     }
@@ -268,21 +335,14 @@ impl Clipboard for X11Clipboard {
         let g = self.reader.lock();
         let (x, w) = (&g.0, g.1);
         let a = &x.atoms;
-        let has_owner =
-            x.conn.get_selection_owner(a.CLIPBOARD).map_err(err)?.reply().map_err(err)?.owner != x11rb::NONE;
         let mut out = ClipContent::default();
-        if !has_owner {
+        let targets = Self::targets(x, w)?;
+        if targets.is_empty() {
             return Ok(out);
         }
-        let targets: Vec<Atom> = Self::fetch(x, w, a.TARGETS)?
-            .unwrap_or_default()
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| u32::from_ne_bytes(*b))
-            .collect();
         let has = |t: Atom| targets.contains(&t);
         out.from_self = has(a.FROM_X);
+        out.transient = has(a.SELF_TRANSIENT);
         out.source_app = self.source.lock().clone().filter(|_| !out.from_self);
         // 숨김 항목은 내용을 읽지도 않는다 (FR-LAU-074).
         if has(a.PASSWORD_HINT) && Self::fetch(x, w, a.PASSWORD_HINT)?.is_some_and(|v| v.starts_with(b"secret")) {
@@ -294,6 +354,12 @@ impl Clipboard for X11Clipboard {
         }
         if has(a.IMAGE_PNG) {
             out.image_png = Self::fetch(x, w, a.IMAGE_PNG)?;
+        }
+        if has(a.TEXT_HTML) {
+            out.html = Self::fetch(x, w, a.TEXT_HTML)?.map(|b| decode_html(&b));
+        }
+        if let Some(t) = [a.TEXT_RTF, a.APP_RTF].into_iter().find(|t| has(*t)) {
+            out.rtf = Self::fetch(x, w, t)?;
         }
         if let Some(t) = [a.UTF8_STRING, a.TEXT_PLAIN_UTF8, a.TEXT_PLAIN].into_iter().find(|t| has(*t)) {
             out.text = Self::fetch(x, w, t)?.map(|b| String::from_utf8_lossy(&b).into_owned());
@@ -310,14 +376,63 @@ impl Clipboard for X11Clipboard {
         for (name, data) in encode(content) {
             fresh.push((x.conn.intern_atom(false, name.as_bytes()).map_err(err)?.reply().map_err(err)?.atom, data));
         }
-        let mut offer = self.offer.lock();
-        *offer = fresh;
-        x.conn
-            .set_selection_owner(self.window, x.atoms.CLIPBOARD, x11rb::CURRENT_TIME)
-            .map_err(err)?
-            .check()
-            .map_err(err)?;
-        let now = x.conn.get_selection_owner(x.atoms.CLIPBOARD).map_err(err)?.reply().map_err(err)?.owner;
-        if now == self.window { Ok(()) } else { Err(PalError::Os("selection owner".into())) }
+        self.offer(fresh)
+    }
+
+    fn formats(&self) -> PalResult<ClipFormats> {
+        let g = self.reader.lock();
+        let (x, w) = (&g.0, g.1);
+        let a = &x.atoms;
+        let t = Self::targets(x, w)?;
+        let from_self = t.contains(&a.FROM_X);
+        let hint = || Self::fetch(x, w, a.PASSWORD_HINT).ok().flatten().is_some_and(|v| v.starts_with(b"secret"));
+        Ok(ClipFormats {
+            concealed: t.contains(&a.PASSWORD_HINT) && hint(),
+            transient: t.contains(&a.SELF_TRANSIENT),
+            from_self,
+            source_app: self.source.lock().clone().filter(|_| !from_self),
+        })
+    }
+
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        let g = self.reader.lock();
+        let (x, w) = (&g.0, g.1);
+        let (mut item, mut total) = (Vec::new(), 0);
+        for t in Self::targets(x, w)? {
+            let name = x.conn.get_atom_name(t).map_err(err)?.reply().map_err(err)?.name;
+            let name = String::from_utf8_lossy(&name).into_owned();
+            if is_meta(&name) {
+                continue;
+            }
+            if let Some(b) = Self::fetch(x, w, t)? {
+                total += b.len();
+                if total > MAX {
+                    // 일부만 되돌리면 사용자의 내용을 잃는다.
+                    return Err(PalError::Os("clipboard too large".into()));
+                }
+                item.push((name, b));
+            }
+        }
+        Ok(ClipSnapshot(if item.is_empty() { Vec::new() } else { vec![item] }))
+    }
+
+    fn restore(&self, snapshot: &ClipSnapshot) -> PalResult<()> {
+        let mut fresh = Vec::new();
+        for (name, data) in snapshot.0.iter().flatten() {
+            let a = self.owner.conn.intern_atom(false, name.as_bytes()).map_err(err)?.reply().map_err(err)?.atom;
+            fresh.push((a, data.clone()));
+        }
+        self.offer(fresh)
+    }
+}
+
+/// HTML은 UTF-8이 보통이지만 UTF-16으로 내놓는 앱(Firefox)도 있다.
+pub fn decode_html(b: &[u8]) -> String {
+    match b {
+        [0xff, 0xfe, rest @ ..] => {
+            let u: Vec<u16> = rest.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
+            String::from_utf16_lossy(&u)
+        }
+        _ => String::from_utf8_lossy(b).trim_end_matches('\0').to_string(),
     }
 }

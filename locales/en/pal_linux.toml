@@ -32,6 +32,23 @@ action_denied = "System policy does not allow this action"
 portal_denied = "The request was declined or cancelled in the desktop's consent dialog"
 tray_owned = "The tray belongs to the desktop environment, so other apps' items cannot be hidden or moved"
 no_tray_settings = "This desktop has no tray settings to open"
+no_origin_mark = "Linux has no common way to mark where a file was downloaded from"
+not_installed = "Available only when X is installed from a package"
+no_shortcut_list = "The shortcuts of this desktop cannot be read"
+package_update = "On Linux, update X with your package manager"
+no_capture = "The screen cannot be read here. A desktop portal (xdg-desktop-portal) is required"
+capture_format = "The pixel format of this screen is not supported"
+no_picker = "This desktop has no screen picker"
+no_pointer_position = "Wayland does not reveal the pointer position"
+no_ocr = "Text recognition needs tesseract. Install it with your package manager"
+no_ocr_language = "No tesseract data for the chosen languages. Install the language packages"
+no_barcode = "Reading QR codes and barcodes needs the zbar tools (zbarimg)"
+no_record = "Screen recording is not supported on Linux yet"
+no_open_with = "This app cannot open a file passed to it"
+
+[pal.linux.shortcut]
+workspace = "Switch workspace"
+other = "Desktop shortcut"
 
 [pal.charge]
 no_driver = "This laptop's driver does not support a charge limit"
