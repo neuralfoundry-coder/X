@@ -82,6 +82,8 @@ pub enum Permission {
     FullDiskAccess,
     Automation,
     Notifications,
+    Microphone,
+    Camera,
 }
 
 impl Permission {
@@ -93,6 +95,8 @@ impl Permission {
             Permission::FullDiskAccess => "full-disk-access",
             Permission::Automation => "automation",
             Permission::Notifications => "notifications",
+            Permission::Microphone => "microphone",
+            Permission::Camera => "camera",
         }
     }
 }

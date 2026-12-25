@@ -35,6 +35,8 @@ pub fn settings_url(p: Permission) -> &'static str {
         Permission::ScreenRecording => "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture",
         Permission::FullDiskAccess => "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles",
         Permission::Automation => "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation",
+        Permission::Microphone => "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone",
+        Permission::Camera => "x-apple.systempreferences:com.apple.preference.security?Privacy_Camera",
         Permission::Notifications => "x-apple.systempreferences:com.apple.Notifications-Settings.extension",
     }
 }
