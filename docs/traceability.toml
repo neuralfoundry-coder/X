@@ -1667,71 +1667,89 @@ status = "n/a"
 device = false
 
 ["FR-INP-001"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_inp_001_config_file_reaches_the_hook", "fr_inp_001_empty_config_is_identity"]
 
 ["FR-INP-002"]
 status = "partial"
 device = false
+note = "Magic Mouse의 스크롤은 연속 값이라 트랙패드로 분류된다. 공개 API로는 구분할 수 없다"
+tests = ["fr_inp_002_021_per_device_class_direction"]
 
 ["FR-INP-003"]
-status = "missing"
+status = "partial"
 device = false
+note = "휠과 버튼만 장치를 판별한다(IOHIDManager). 트랙패드·Magic Mouse가 둘 이상이면 어느 장치의 스크롤인지 알 수 없다. 판별은 실기 확인 전이다"
+tests = ["fr_inp_003_005_device_and_display_conditions", "fr_inp_003_specific_device"]
 
 ["FR-INP-004"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_004_043_app_condition"]
 
 ["FR-INP-005"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_003_005_device_and_display_conditions", "fr_inp_005_display_condition"]
 
 ["FR-INP-006"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["specificity_and_inheritance"]
+tests = ["fr_inp_006_007_resolve_properties", "fr_inp_006_tie_later_wins", "fr_inp_006_weights_are_summed"]
 
 ["FR-INP-007"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_006_007_resolve_properties", "specificity_and_inheritance"]
 
 ["FR-INP-008"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_008_table_stays_small"]
 
 ["FR-INP-009"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["scheme_toggle_and_show"]
+tests = ["fr_inp_009_012_065_settings_page", "scheme_toggle_and_show"]
 
 ["FR-INP-010"]
 status = "partial"
 device = false
+note = "스킴 켜고 끄기와 덮어쓰기용 scheme_enabled는 된다. 프로필이 실제로 덮어쓰는 경로는 자동화 모듈이 붙어야 한다"
+tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "scheme_toggle_and_show"]
 
 ["FR-INP-011"]
-status = "missing"
+status = "partial"
 device = false
+note = "LinearMouse 설정을 스킴으로 바꾸는 함수만 있다. 온보딩 화면 연결과 Mos 가져오기(CC BY-NC라 형식을 확인하지 않음)가 없다"
+tests = ["fr_inp_011_broken_file_is_an_error", "fr_inp_011_linearmouse_becomes_schemes"]
 
 ["FR-INP-012"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_inp_009_012_065_settings_page", "fr_inp_012_device_alias_and_ambiguity", "fr_inp_012_device_alias_survives_reopen"]
 
 ["FR-INP-020"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["direction_inversion_is_final_direction", "fr_inp_032_scale_and_invert"]
 
 ["FR-INP-021"]
 status = "partial"
 device = false
+note = "FR-INP-002·003과 같은 한계: Magic Mouse의 스크롤은 트랙패드 설정을 따른다"
+tests = ["fr_inp_002_021_per_device_class_direction", "fr_inp_003_specific_device"]
 
 ["FR-INP-022"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_002_021_per_device_class_direction"]
 
 ["FR-INP-023"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["direction_inversion_is_final_direction", "direction_is_final_not_relative", "fr_inp_023_reads_os_direction"]
+tests = ["direction_inversion_is_final_direction", "direction_is_final_not_relative", "fr_inp_023_follows_os_direction_change", "fr_inp_023_reads_os_direction"]
 
 ["FR-INP-024"]
 status = "tested"
@@ -1739,25 +1757,30 @@ device = false
 tests = ["smoothing_emits_synth_scroll_summing_to_request"]
 
 ["FR-INP-025"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_025_026_step_duration_and_easing"]
 
 ["FR-INP-026"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_inp_025_026_step_duration_and_easing"]
 
 ["FR-INP-027"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["smoothing_emits_synth_scroll_summing_to_request"]
 
 ["FR-INP-028"]
-status = "partial"
+status = "tested"
 device = false
+note = "실제 화면에서의 지연과 흔들림은 재지 않았다"
+tests = ["fr_inp_028_first_frame_always_moves", "fr_inp_028_paced_by_display_refresh"]
 
 ["FR-INP-029"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["opposite_input_discards_remaining"]
+tests = ["fr_inp_029_smoothing_is_cancelled", "opposite_input_discards_remaining"]
 
 ["FR-INP-030"]
 status = "tested"
@@ -1765,12 +1788,15 @@ device = false
 tests = ["single_tick_emits_exact_step", "smoothing_emits_synth_scroll_summing_to_request"]
 
 ["FR-INP-031"]
-status = "missing"
+status = "tested"
 device = false
+note = "확대·축소는 키 조합(⌘= / ⌘-)으로 낸다"
+tests = ["fr_inp_031_modifier_scroll", "fr_inp_031_rewrite_moves_axis_and_clears_modifier"]
 
 ["FR-INP-032"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_004_043_app_condition", "fr_inp_032_scale_and_invert"]
 
 ["FR-INP-033"]
 status = "tested"
@@ -1778,8 +1804,9 @@ device = false
 tests = ["exception_is_identity_rule", "per_app_exception"]
 
 ["FR-INP-034"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_inp_034_fullscreen_off", "fr_inp_034_suspended_passes", "per_app_exception"]
 
 ["FR-INP-040"]
 status = "tested"
@@ -1787,74 +1814,96 @@ device = false
 tests = ["fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value"]
 
 ["FR-INP-041"]
-status = "partial"
+status = "tested"
 device = false
+note = "가짜 PAL로 시험했다. macOS에서 실제로 쓰는 일은 실기 확인 전이다"
+tests = ["fr_inp_040_041_scaling_and_linear_switch", "pointer_recover_restores_original"]
 
 ["FR-INP-042"]
-status = "missing"
+status = "tested"
 device = false
+note = "가짜 PAL로 시험했다. macOS에서 실제로 쓰는 일은 실기 확인 전이다"
+tests = ["fr_inp_042_044_unsupported_is_reported", "fr_inp_042_per_device_pointer"]
 
 ["FR-INP-043"]
-status = "partial"
+status = "tested"
 device = false
+note = "50 ms 기한은 실기에서 재지 않았다"
+tests = ["fr_inp_004_043_app_condition", "fr_inp_043_display_change_is_reported_once"]
 
 ["FR-INP-044"]
-status = "missing"
-device = false
-
-["FR-INP-045"]
 status = "partial"
 device = false
-tests = ["emergency_bypass_then_resume", "fr_inp_045_restores_absent_pointer_value", "pointer_recover_restores_original"]
+note = "설정·검증·복원은 있으나 macOS에 곡선을 넣을 공개 경로가 없어 Unsupported를 보고한다"
+tests = ["fr_inp_042_044_unsupported_is_reported", "fr_inp_044_curve_applied_and_cleared"]
+
+["FR-INP-045"]
+status = "tested"
+device = false
+tests = ["emergency_bypass_then_resume", "fr_inp_042_per_device_pointer", "fr_inp_045_restores_absent_pointer_value", "pointer_recover_restores_original"]
 
 ["FR-INP-050"]
-status = "missing"
+status = "tested"
 device = false
+note = "macOS에서는 ⌘[ / ⌘]를 낸다"
+tests = ["fr_inp_050_051_back_and_custom_keys"]
 
 ["FR-INP-051"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_050_051_back_and_custom_keys", "fr_inp_051_chord_presses_modifiers_around_key"]
 
 ["FR-INP-052"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_052_command_press_and_hold"]
 
 ["FR-INP-053"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_053_button_event_is_rewritten", "fr_inp_053_cycle_is_rejected", "fr_inp_053_disable_and_remap"]
 
 ["FR-INP-054"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_054_button_set_command", "fr_inp_054_primary_buttons_always_pass", "fr_inp_054_primary_click_cannot_be_reassigned"]
 
 ["FR-INP-055"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_055_056_gesture", "fr_inp_055_gesture_compiles_and_ids_are_stable"]
 
 ["FR-INP-056"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_055_056_gesture"]
 
 ["FR-INP-057"]
-status = "missing"
+status = "partial"
 device = false
+note = "훅과 InputService::set_mouse_hotkeys까지 있다. keymap.toml의 버튼 표기와 등록은 커맨드 시스템(FR-CMD-019)이 해야 한다. 왼쪽·오른쪽 버튼은 받지 않는다"
+tests = ["fr_inp_057_mouse_hotkey"]
 
 ["FR-INP-060"]
-status = "implemented"
+status = "tested"
 device = false
+note = "판정부의 할당 0회와 p99를 잰다. 실제 탭에서의 1시간 부하는 재지 않았다"
+tests = ["fr_inp_060_hook_never_allocates_and_meets_budget"]
 
 ["FR-INP-061"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_060_hook_never_allocates_and_meets_budget", "fr_inp_061_release_matches_press_across_table_swap"]
 
 ["FR-INP-062"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_062_dead_hook_is_replaced_after_wake", "three_reinstalls_trip"]
 
 ["FR-INP-063"]
 status = "tested"
 device = false
-tests = ["fr_inp_063_resume_survives_restart_and_disabled_module", "three_reinstalls_trip"]
+tests = ["fr_inp_063_resume_survives_restart_and_disabled_module", "fr_inp_063_second_trip_suggests_diagnosis", "three_reinstalls_trip"]
 
 ["FR-INP-064"]
 status = "tested"
@@ -1864,23 +1913,28 @@ tests = ["emergency_bypass_then_resume"]
 ["FR-INP-065"]
 status = "partial"
 device = false
+note = "설정 화면 아래쪽에 항상 보인다. 온보딩 화면의 표시가 없다"
+tests = ["fr_inp_009_012_065_settings_page"]
 
 ["FR-INP-066"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["stalled_consumer_passes_through"]
+tests = ["fr_inp_066_stalled_synth_passes_through", "stalled_consumer_passes_through"]
 
 ["FR-INP-067"]
-status = "implemented"
+status = "tested"
 device = false
+tests = ["fr_inp_067_068_event_origin", "fr_inp_067_068_synthetic_input_passes", "synthetic_events_are_not_transformed"]
 
 ["FR-INP-068"]
-status = "missing"
+status = "tested"
 device = false
+tests = ["fr_inp_067_068_event_origin", "fr_inp_067_068_synthetic_input_passes"]
 
 ["FR-INP-069"]
-status = "partial"
+status = "tested"
 device = false
+tests = ["fr_inp_069_held_keys_are_released", "fr_inp_069_lost_release_requests_release_all", "fr_inp_069_remapped_button_is_not_released_twice"]
 
 ["FR-INP-075"]
 status = "n/a"
