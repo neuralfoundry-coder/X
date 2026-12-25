@@ -3,7 +3,7 @@
 use x_pal::OsKind;
 use x_viewmodel::sheet::RunnerVm;
 
-/// X가 그린 캐릭터 (FR-MON-082). 그림은 `design/runner`에서 만든다.
+/// X가 그린 캐릭터 (FR-MON-082). 그림은 셸이 한 번 그려 캐시한다.
 pub const CHARACTERS: [&str; 3] = ["tumble", "hopper", "orbit"];
 
 /// 설정값 `default`는 첫 캐릭터다.

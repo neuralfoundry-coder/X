@@ -384,7 +384,7 @@ impl Inner {
             return Err(CommandError::invalid("path", "monitor.history.path"));
         }
         let ok = self.ctx.blocking(move |_| write_file(&path, &text, overwrite)).await;
-        ok.map_err(|k| CommandError::failed(k))?;
+        ok.map_err(CommandError::failed)?;
         Ok(Done::ok()
             .feedback(Feedback::success("icon.monitor.history", "monitor.feedback.exported"))
             .result(json!({ "points": points })))

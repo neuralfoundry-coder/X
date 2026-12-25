@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use x_core::Localizer;
 use x_i18n::LocalizedText;
+use x_viewmodel::sheet::{ActionVm, ActionsVm};
 use x_viewmodel::{Level, StatusItemVm, TileState, TileVm, WidgetStyle};
 
 use crate::config::{Layout, MemUnit, Metric, MonitorConfig, NetUnit, TempUnit, Widget};
@@ -282,6 +283,51 @@ fn combined(t: &Text, metrics: &[Metric], s: &Hub) -> StatusItemVm {
         command: "monitor.panel.toggle".into(),
         args_json: String::new(),
     }
+}
+
+/// 위젯의 보조 클릭 메뉴 (FR-MON-034): 모양, 숨기기, 설정.
+pub fn menus(cfg: &MonitorConfig, loc: &Localizer, access: &AccessMap) -> Vec<ActionsVm> {
+    let t = Text { loc, cfg };
+    let item = |label: String, command: &str, args: serde_json::Value, selected: bool| ActionVm {
+        label,
+        command: command.into(),
+        args_json: args.to_string(),
+        selected,
+    };
+    let hide =
+        |m: Metric, label: String| item(label, "monitor.widget.toggle", serde_json::json!({ "metric": m.id() }), false);
+    let settings = || {
+        let args = serde_json::json!({ "path": "monitor" });
+        item(loc.text("monitor.menu.settings"), "settings.window.open", args, false)
+    };
+    let metrics = visible(cfg, access);
+    if cfg.layout == Layout::Combined && !metrics.is_empty() {
+        let mut items: Vec<ActionVm> = metrics
+            .into_iter()
+            .map(|m| hide(m, loc.render(&LocalizedText::new("monitor.menu.hide_metric").arg("metric", t.metric(m)))))
+            .collect();
+        items.push(settings());
+        return vec![ActionsVm { target: "monitor.combined".into(), on_tile: false, items }];
+    }
+    let menu = |m: Metric| {
+        let mut items = Vec::new();
+        if !matches!(m, Metric::Network | Metric::Fan | Metric::Power) {
+            for (id, style) in
+                [("text", WidgetStyle::Text), ("bar", WidgetStyle::Bar), ("sparkline", WidgetStyle::Sparkline)]
+            {
+                items.push(item(
+                    loc.text(&format!("monitor.menu.style_{id}")),
+                    "monitor.widget.set-style",
+                    serde_json::json!({ "metric": m.id(), "style": id }),
+                    cfg.widget(m).style == style,
+                ));
+            }
+        }
+        items.push(hide(m, loc.text("monitor.menu.hide")));
+        items.push(settings());
+        ActionsVm { target: format!("monitor.{}", m.id()), on_tile: false, items }
+    };
+    metrics.into_iter().map(menu).collect()
 }
 
 /// 대시보드 타일 (FR-MON-041, 042). 값을 얻을 수 없는 지표는 이유를 보이거나 숨긴다 (§7.3).

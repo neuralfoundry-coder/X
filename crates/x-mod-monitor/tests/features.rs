@@ -116,6 +116,114 @@ async fn fr_mon_034_sheet_anchor() {
     assert_eq!(h.sink.views.lock().len(), n);
 }
 
+/// FR-MON-034: 보조 클릭 메뉴는 모양·숨기기·설정이고, 구성이 바뀔 때만 다시 보낸다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_034_widget_menu() {
+    let h = Harness::new();
+    let m = start(&h, "[widgets]\nlayout = \"separate\"\n").await;
+    let menus = |h: &Harness| -> Vec<Value> {
+        h.sink.views.lock().iter().filter(|(k, _)| k == "actions").map(|(_, v)| v.clone()).collect()
+    };
+    let first = menus(&h);
+    let cpu = first.iter().find(|v| v["target"] == "monitor.cpu").unwrap();
+    assert_eq!(cpu["on_tile"], json!(false));
+    let items = cpu["items"].as_array().unwrap();
+    assert_eq!(items.iter().filter(|i| i["selected"] == json!(true)).count(), 1);
+    let hide = items.iter().find(|i| i["command"] == "monitor.widget.toggle").unwrap();
+    assert_eq!(items.last().unwrap()["command"], json!("settings.window.open"));
+    advance_ms(6_000).await;
+    assert_eq!(menus(&h).len(), first.len(), "값이 바뀌는 것만으로는 보내지 않는다");
+    // 메뉴가 보내는 그대로 부르면 위젯이 사라진다.
+    let args: Value = serde_json::from_str(hide["args_json"].as_str().unwrap()).unwrap();
+    run(&m, "monitor.widget.toggle", &[("metric", args["metric"].as_str().unwrap())], Origin::Panel).await.unwrap();
+    let items = h.env.bus.get(x_mod_monitor::BUS_STATUS).unwrap();
+    assert!(!items.as_array().unwrap().iter().any(|i| i["id"] == "monitor.cpu"));
+
+    let h = Harness::new();
+    let _m = start(&h, "").await;
+    let all = menus(&h);
+    assert_eq!((all.len(), &all[0]["target"]), (1, &json!("monitor.combined")));
+}
+
+/// FR-MON-030, 031, 033: 결합 위젯은 항목 하나에 두 줄이고, 값의 자릿수가 바뀌어도 글자 수는 같다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_031_033_combined_widget_keeps_its_width() {
+    let h = Harness::new();
+    let _m = start(&h, "").await;
+    let item = |h: &Harness| h.env.bus.get(x_mod_monitor::BUS_STATUS).unwrap()[0].clone();
+    let mut widths = std::collections::BTreeSet::new();
+    for busy in [5, 42, 100] {
+        burn(&h, busy);
+        advance_ms(2_000).await;
+        let v = item(&h);
+        assert_eq!(v["id"], json!("monitor.combined"));
+        assert!(!v["text2"].as_str().unwrap().is_empty());
+        widths.insert(v["text"].as_str().unwrap().chars().count());
+    }
+    assert_eq!(widths.len(), 1, "{widths:?}");
+}
+
+/// FR-MON-004, 005, 007–009: 메모리 분류·스왑·압박, 볼륨, 디스크와 네트워크 속도.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_004_009_memory_volumes_and_rates() {
+    let h = Harness::new();
+    h.fake.with(|w| {
+        w.memory = MemorySample {
+            total_bytes: 1000,
+            used_bytes: 600,
+            categories: vec![("app".into(), 400), ("compressed".into(), 200)],
+            swap_used_bytes: Some(4096),
+            pressure: Some(x_pal::MemoryPressure::Warning),
+        };
+        w.volumes = vec![x_pal::VolumeSample {
+            id: "root".into(),
+            name: "Disk".into(),
+            total_bytes: 100,
+            free_bytes: 25,
+            removable: false,
+        }];
+        w.network = vec![NetCounters { interface: "en0".into(), ..Default::default() }];
+    });
+    let m = start(&h, QUIET).await;
+    h.env.bus.set("ui.panel.visible", json!(true));
+    settle().await;
+    for _ in 0..2 {
+        h.fake.with(|w| {
+            w.disk_io.read_bytes += 3_000;
+            w.disk_io.write_bytes += 1_000;
+            w.network[0].rx_bytes += 2_000;
+            w.network[0].tx_bytes += 500;
+        });
+        advance_ms(1_000).await;
+    }
+    let v = m.status()["metrics"].clone();
+    assert_eq!(v["disk"]["read"].as_f64().unwrap().round(), 3_000.0, "{v}");
+    assert_eq!(v["disk"]["volumes"][0]["free_percent"], json!(25.0));
+    assert_eq!(v["network"]["down"].as_f64().unwrap().round(), 2_000.0);
+    assert_eq!(v["network"]["up"].as_f64().unwrap().round(), 500.0);
+    run(&m, "monitor.detail.show", &[("metric", "memory")], Origin::Panel).await.unwrap();
+    let vm = h.view("sheet").unwrap();
+    assert!(section(&vm, "pressure").is_some() && section(&vm, "swap").is_some(), "{vm}");
+    assert!(section(&vm, "app").unwrap()["value"].as_str().unwrap().starts_with("400"), "{vm}");
+}
+
+/// FR-MON-012: 배터리 상세는 잔량·사이클·건강을 보이고, 배터리가 없으면 지표가 없다.
+#[tokio::test(start_paused = true)]
+async fn fr_mon_012_battery_detail() {
+    let h = Harness::new();
+    h.fake.with(|w| {
+        w.battery.percent = Some(80.0);
+        w.battery.present = true;
+        w.battery.cycle_count = Some(120);
+    });
+    let m = start(&h, QUIET).await;
+    run(&m, "monitor.detail.show", &[("metric", "battery")], Origin::Palette).await.unwrap();
+    advance_ms(1_000).await;
+    let vm = h.view("sheet").unwrap();
+    assert!(vm["value"].as_str().unwrap().contains("80"), "{vm}");
+    assert!(vm["sections"].to_string().contains("120"), "{vm}");
+}
+
 /// FR-MON-043: 1시간까지는 Free, 24시간·30일은 Pro.
 #[tokio::test(start_paused = true)]
 async fn fr_mon_043_long_ranges_are_pro() {

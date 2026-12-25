@@ -175,6 +175,8 @@ pub const RUNNER_KIND: &str = "runner";
 pub struct ActionsVm {
     /// 상태 항목 ID 또는 타일 ID.
     pub target: String,
+    /// 패널의 같은 ID 타일 아래에도 단추로 보인다.
+    pub on_tile: bool,
     pub items: Vec<ActionVm>,
 }
 

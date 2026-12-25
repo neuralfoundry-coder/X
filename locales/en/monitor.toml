@@ -352,3 +352,11 @@ note = "CPU time and wakeups hint at power use. Module memory is approximate. Th
 [cmd."monitor.view.intent"]
 title = "Monitor View Action"
 desc = "Handle an action from a monitor view"
+
+[monitor.menu]
+hide = "Hide widget"
+hide_metric = "Hide {metric}"
+settings = "Widget settings…"
+style_text = "Text"
+style_bar = "Bar"
+style_sparkline = "Sparkline"

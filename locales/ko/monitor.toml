@@ -352,3 +352,11 @@ note = "CPU 시간과 깨어남 횟수로 전력 영향을 짐작할 수 있습�
 [cmd."monitor.view.intent"]
 title = "모니터 화면 조작"
 desc = "모니터 화면에서 보낸 조작을 처리합니다"
+
+[monitor.menu]
+hide = "위젯 숨기기"
+hide_metric = "{metric} 숨기기"
+settings = "위젯 설정…"
+style_text = "글자"
+style_bar = "막대"
+style_sparkline = "작은 그래프"

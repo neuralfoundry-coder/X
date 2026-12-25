@@ -18,7 +18,7 @@ use x_core::scheduler::TimerId;
 use x_core::{CmdResult, Invocation, ModuleContext, ModuleError, ModuleInstance, PowerHint};
 use x_i18n::LocalizedText;
 use x_pal::{Capability, Notification, OsKind, Platform, SensorGroup, SystemEvent};
-use x_viewmodel::sheet::{RUNNER_KIND, RunnerVm, SHEET_KIND, SheetVm};
+use x_viewmodel::sheet::{ACTIONS_KIND, ActionsVm, RUNNER_KIND, RunnerVm, SHEET_KIND, SheetVm};
 use x_viewmodel::{HudKind, HudVm};
 
 use crate::alerts::{self, AlertDef, Alerts, Change};
@@ -28,7 +28,7 @@ use crate::metrics::{Hub, ProcInfo, ProcSort, sig2, top_processes};
 use crate::receipt::{Snapshots, rows};
 use crate::runner::{Conditions, Steps, view as runner_view};
 use crate::sheets::{self, Confirm, Ctx, Open};
-use crate::widgets::{Access, AccessMap, Rings, percent, status_items, tiles, visible};
+use crate::widgets::{Access, AccessMap, Rings, menus, percent, status_items, tiles, visible};
 use crate::{MODULE_ID, STATE_OVERLAY};
 
 /// 한 번 읽기에서 속도 계산용 두 표본 사이 간격.
@@ -76,6 +76,9 @@ fn signal_group(id: &str) -> Option<Group> {
     })
 }
 
+/// 그래프 선: 이름과 점들.
+type Lines = Vec<(String, Vec<Point>)>;
+
 pub(crate) struct State {
     pub base: MonitorConfig,
     pub overlay: Overlay,
@@ -102,7 +105,8 @@ pub(crate) struct State {
     /// 열려 있는 시트와 확인을 기다리는 일.
     pub open: Option<Open>,
     pub confirm: Option<Confirm>,
-    chart: Option<(Instant, Metric, Range, Vec<(String, Vec<Point>)>)>,
+    chart: Option<(Instant, Metric, Range, Lines)>,
+    last_menus: Vec<ActionsVm>,
     /// 시트를 그리는 순서. 늦게 끝난 옛 그림이 새 그림을 덮지 않게 한다.
     drawn: u64,
     shown: u64,
@@ -281,6 +285,7 @@ impl MonitorInstance {
                 open: None,
                 confirm: None,
                 chart: None,
+                last_menus: Vec::new(),
                 drawn: 0,
                 shown: 0,
             }),
@@ -583,9 +588,12 @@ impl Inner {
     /// 위젯은 표시 값이 바뀔 때만 다시 보낸다 (FR-MON-032).
     pub fn publish(&self) {
         let loc = &self.ctx.env.localizer;
-        let (status, tiles) = {
+        let (status, tiles, changed) = {
             let mut s = self.s.lock();
             let cfg = s.cfg();
+            let all = menus(&cfg, loc, &s.access);
+            let changed: Vec<ActionsVm> = all.iter().filter(|m| !s.last_menus.contains(m)).cloned().collect();
+            s.last_menus = all;
             let items = status_items(&cfg, &s.hub, &s.rings, loc, &s.access);
             let v = serde_json::to_value(items).unwrap_or(Value::Null);
             let status = (s.last_status.as_ref() != Some(&v)).then(|| {
@@ -594,8 +602,11 @@ impl Inner {
             });
             let tiles =
                 s.panel_open.then(|| serde_json::to_value(tiles(&cfg, &s.hub, loc, &s.access)).unwrap_or(Value::Null));
-            (status, tiles)
+            (status, tiles, changed)
         };
+        for m in changed {
+            self.ctx.env.shell.view(ACTIONS_KIND, serde_json::to_value(m).unwrap_or(Value::Null));
+        }
         if let Some(v) = status {
             self.ctx.env.bus.set(BUS_STATUS, v);
         }

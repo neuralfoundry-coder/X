@@ -316,7 +316,7 @@ async fn fr_pwr_055_known_tool_is_reported() {
                 id: "x".into(),
                 name: "AlDente".into(),
                 localized_names: vec![],
-                path: String::new().into(),
+                path: String::new(),
                 running: true,
             }]
         });
