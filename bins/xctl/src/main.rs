@@ -4,7 +4,7 @@
 //! (`CommandError::exit_code`, sysexits 관례), 그 밖의 실패 1.
 #![forbid(unsafe_code)]
 
-use std::io::Read;
+use std::io::{IsTerminal, Read};
 use std::process::ExitCode;
 use std::time::{Duration, Instant};
 
@@ -31,6 +31,8 @@ struct Cli {
 enum Cmd {
     /// 커맨드 실행
     Run(RunArgs),
+    /// 실행 중인 커맨드 취소 (실행 번호는 진행 줄에 나온다)
+    Cancel { run: u64 },
     /// 커맨드 목록
     List {
         #[arg(long)]
@@ -242,13 +244,30 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
                 args.insert(k.clone(), Value::String(s.to_string()));
             }
             let mut c = connect(ui, dirs, a.start)?;
-            let out = call(ui, &mut c, "command.run", json!({ "id": a.id, "args": args }))?;
+            // 진행률은 표준 오류로. 표준 출력은 결과 JSON만 쓴다.
+            let show = !ui.json && std::io::stderr().is_terminal();
+            let out = c
+                .call_with("command.run", json!({ "id": a.id, "args": args }), |n| {
+                    if show && n.method == x_control::PROGRESS_METHOD {
+                        eprintln!("{}", progress_line(&n.params));
+                    }
+                })
+                .map_err(|e| client_error(ui, e))?;
             ui.print(&out);
             match out.get("status").and_then(Value::as_str) {
                 Some("failed") => Err(1),
                 Some("cancelled") => Err(75),
                 _ => Ok(()),
             }
+        }
+        Cmd::Cancel { run } => {
+            let mut c = connect(ui, dirs, false)?;
+            let v = call(ui, &mut c, "command.cancel", json!({ "run": run }))?;
+            if v["cancelled"] == json!(true) {
+                return Ok(());
+            }
+            ui.err(LocalizedText::new("command.run.finished"));
+            Err(1)
         }
         Cmd::List { module, query } => {
             let mut c = connect(ui, dirs, false)?;
@@ -307,6 +326,12 @@ fn run(cmd: Cmd, ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
         }
         Cmd::Recover => recover(ui, dirs),
     }
+}
+
+/// `[12]  40%  설명`
+fn progress_line(p: &Value) -> String {
+    let pct = p["fraction"].as_f64().map(|f| format!("{:3.0}%  ", f * 100.0)).unwrap_or_default();
+    format!("[{}]  {pct}{}", p["run"], p["text"].as_str().unwrap_or_default()).trim_end().to_string()
 }
 
 /// 커맨드 제목: 서버가 렌더링한 문자열이거나 사전 키 객체.
@@ -415,4 +440,15 @@ fn recover(ui: &Ui, dirs: &Dirs) -> Result<(), u8> {
     ui.print(&serde_json::to_value(&entries).unwrap_or(Value::Null));
     ui.err(LocalizedText::new("xctl.recover.listed").arg("count", entries.len()));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fr_cmd_034_progress_line() {
+        assert_eq!(progress_line(&json!({"run": 12, "fraction": 0.4, "text": "압축"})), "[12]   40%  압축");
+        assert_eq!(progress_line(&json!({"run": 3, "fraction": null, "text": null})), "[3]");
+    }
 }

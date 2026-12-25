@@ -10,10 +10,12 @@
 
 mod control;
 mod core_cmds;
+mod core_views;
 mod hud;
 pub mod launch;
 pub mod manifests;
 mod palette;
+mod scripts;
 mod settings_ui;
 mod status;
 
@@ -81,6 +83,10 @@ pub struct Agent {
     pub(crate) system_lang: String,
     pub(crate) watchers: Mutex<Vec<Box<dyn std::any::Any + Send>>>,
     pub(crate) hud: Arc<hud::HudRouter>,
+    pub(crate) views: core_views::CoreViews,
+    pub(crate) scripts: scripts::Scripts,
+    /// 단축키 일시 정지: 사용자가 멈춤, 전체 화면 앱이라 멈춤.
+    pause: Mutex<(bool, bool)>,
     /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
     palette_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
     settings_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
@@ -114,6 +120,7 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("settings.backup.history_days", (7.0, 365.0)),
         ("command.chord_timeout_ms", (500.0, 5000.0)),
         ("command.activity_retention_days", (1.0, 365.0)),
+        ("command.script_timeout_s", (1.0, 600.0)),
         ("launcher.search.frecency_half_life_days", (1.0, 90.0)),
         ("launcher.clipboard.retention_days", (0.0, 90.0)),
         ("launcher.clipboard.max_total_mb", (100.0, 20480.0)),
@@ -286,6 +293,9 @@ impl Agent {
             system_lang: opts.system_lang,
             watchers: Mutex::new(Vec::new()),
             hud,
+            views: Default::default(),
+            scripts: Default::default(),
+            pause: Default::default(),
             palette_tx,
             settings_tx,
         });
@@ -301,6 +311,13 @@ impl Agent {
         agent.handle.spawn(async move {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
+                if json.get("view").is_some() {
+                    match serde_json::from_value(json) {
+                        Ok(i) => a.views.intent(&a, i).await,
+                        Err(e) => tracing::warn!(error = %e, "모르는 화면 의도"),
+                    }
+                    continue;
+                }
                 a.settings.intent(&a, json).await;
             }
         });
@@ -311,6 +328,7 @@ impl Agent {
         let commands = Arc::new(core_cmds::CommandHandler::new(Arc::downgrade(&a)));
         d.register_core("command", commands.clone());
         d.register_fallback("input.transform.resume", commands);
+        d.register_core(x_command::USER_MODULE, Arc::new(scripts::ScriptHandler(Arc::downgrade(&a))));
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         if opts.control_api {
@@ -359,10 +377,17 @@ impl Agent {
         });
         // 활성 앱: 단축키 통과와 앱별 규칙이 본다. 입력 모듈이 꺼져 있어도 따라가야 하므로 코어가 맡는다.
         {
-            let input = Arc::downgrade(&self.input);
+            let me = Arc::downgrade(&self);
             self.manager.env().platform.windows.watch(Box::new(move |ev| {
-                if let (x_pal::WindowEvent::AppActivated(id), Some(i)) = (ev, input.upgrade()) {
-                    i.set_active_app(&id);
+                let Some(a) = me.upgrade() else { return };
+                if let x_pal::WindowEvent::AppActivated(id) = &ev {
+                    a.input.set_active_app(id);
+                }
+                if matches!(
+                    ev,
+                    x_pal::WindowEvent::AppActivated(_) | x_pal::WindowEvent::Focused(_) | x_pal::WindowEvent::Moved(_)
+                ) {
+                    a.on_focus_changed();
                 }
             }));
             let p = self.manager.env().platform.clone();
@@ -371,8 +396,10 @@ impl Agent {
             }
         }
         self.apply_core_settings();
+        self.reload_scripts();
         self.apply_user_commands();
         self.apply_keymap();
+        self.on_focus_changed();
         self.watch_bus();
         self.watch_config();
         let me = Arc::downgrade(&self);
@@ -412,6 +439,73 @@ impl Agent {
             inv.context.repeat = repeat;
             let _ = me.dispatcher.run(inv).await;
         });
+    }
+
+    /// 사용자가 단축키를 멈추거나 다시 켠다.
+    pub(crate) fn set_hotkeys_paused(&self, paused: bool) -> x_pal::PalResult<()> {
+        let v = {
+            let mut p = self.pause.lock();
+            p.0 = paused;
+            p.0 || p.1
+        };
+        self.input.set_hotkeys_paused(v)
+    }
+
+    pub(crate) fn hotkeys_paused_by_user(&self) -> bool {
+        self.pause.lock().0
+    }
+
+    /// 활성 창이 바뀌었다: 전체 화면 일시 정지와 보안 입력 표시를 다시 본다.
+    fn on_focus_changed(self: &Arc<Self>) {
+        self.check_secure_input();
+        if !self.config.get("command.pause_in_fullscreen").and_then(|v| v.as_bool()).unwrap_or(false) {
+            // 켜져 있다가 꺼졌으면 멈춤도 푼다.
+            self.set_fullscreen_pause(false);
+            return;
+        }
+        let me = self.clone();
+        // 창 조회는 다른 앱의 응답을 기다릴 수 있다.
+        self.handle.spawn_blocking(move || {
+            let full = me.manager.env().platform.windows.focused().ok().flatten().is_some_and(|w| w.fullscreen);
+            me.set_fullscreen_pause(full);
+        });
+    }
+
+    fn set_fullscreen_pause(&self, full: bool) {
+        let v = {
+            let mut p = self.pause.lock();
+            if p.1 == full {
+                return;
+            }
+            p.1 = full;
+            p.0 || p.1
+        };
+        if let Err(e) = self.input.set_hotkeys_paused(v) {
+            tracing::warn!(error = %e, "전체 화면 일시 정지를 적용하지 못함");
+        }
+    }
+
+    /// 암호 입력란에서는 OS가 키를 주지 않아 단축키가 동작하지 않는다. 신호로 알리고 풀릴 때까지만 다시 본다.
+    fn check_secure_input(self: &Arc<Self>) {
+        let on = self.manager.env().platform.host.secure_input();
+        let bus = &self.manager.env().bus;
+        let was = bus.get("command.secure-input.active").and_then(|v| v.as_bool()).unwrap_or(false);
+        bus.set("command.secure-input.active", serde_json::json!(on));
+        if on != was {
+            self.status.publish(self);
+        }
+        if on {
+            let me = Arc::downgrade(self);
+            self.manager.env().scheduler.after(
+                std::time::Duration::from_secs(5),
+                None,
+                Arc::new(move || {
+                    if let Some(a) = me.upgrade() {
+                        a.check_secure_input();
+                    }
+                }),
+            );
+        }
     }
 
     fn sequence_timeout_ms(&self) -> u64 {
@@ -459,7 +553,11 @@ impl Agent {
     /// 단축키 표를 훅에 반영한다.
     pub(crate) fn apply_keymap(&self) {
         let launcher = self.manager.is_available("launcher");
-        let km = Keymap::build(&self.config.keymap(), self.manager.env().platform.os, launcher);
+        let platform = &self.manager.env().platform;
+        let mut km = Keymap::build(&self.config.keymap(), platform.os, launcher);
+        if self.config.get("command.key_mode").and_then(|v| v.as_str().map(|s| s == "character")).unwrap_or(false) {
+            km.layout = platform.host.key_layout();
+        }
         let (mut map, mut slots) = km.hook_map();
         // 꺼진 모듈이나 등록되지 않은 커맨드의 단축키는 가로채지 않는다.
         let reg = self.dispatcher.registry();
@@ -503,7 +601,7 @@ impl Agent {
     }
 
     /// 프리셋·매크로를 레지스트리에 넣는다. 틀린 항목은 빼고 첫 이유를 알린다.
-    fn apply_user_commands(&self) {
+    pub(crate) fn apply_user_commands(&self) {
         let issues = self.dispatcher.set_user_commands(&self.config.commands());
         for i in &issues {
             tracing::warn!(id = %i.id, reason = %i.reason.key, "사용자 커맨드를 쓸 수 없음");
@@ -517,15 +615,15 @@ impl Agent {
     fn grant_trust(&self, id: &CommandId, trust: &str) -> bool {
         let Some((kind, source)) = trust.split_once(':') else { return false };
         for (target, risk) in self.dispatcher.targets(id) {
-            // URL의 "항상 허용"은 안전한 커맨드에만 있다.
-            if kind == "url" && risk != x_core::Risk::Safe {
+            // URL과 다른 클라이언트의 "항상 허용"은 안전한 커맨드에만 있다.
+            if kind != "cli" && risk != x_core::Risk::Safe {
                 return false;
             }
             if let Err(e) = self.db.trust_add(kind, source, target.as_str()) {
                 tracing::warn!(error = %e, "허용 기록 실패");
             }
         }
-        kind == "url"
+        kind != "cli"
     }
 
     /// 창 관리에서 제외한 앱. 창 모듈은 첫 호출 때 로드되므로 그 전에는 설정과 저장된 기록에서 읽는다.
@@ -625,6 +723,10 @@ impl Agent {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
                 "command" => {
                     self.apply_core_settings();
+                    self.reload_scripts();
+                    self.apply_user_commands();
+                    self.on_focus_changed();
+                    self.status.refresh_panel(self);
                     self.apply_keymap();
                 }
                 x_config::COMMANDS_SECTION => {
@@ -683,7 +785,20 @@ impl Agent {
         command: &str,
         args: serde_json::Value,
         origin: Origin,
+        confirmed: bool,
+    ) -> Result<Outcome, CommandError> {
+        self.invoke_from(command, args, origin, confirmed, None, None).await
+    }
+
+    /// `client`는 `xctl`이 아닌 제어 API 클라이언트의 실행 파일, `watch`는 진행률을 받을 곳.
+    pub(crate) async fn invoke_from(
+        self: &Arc<Self>,
+        command: &str,
+        args: serde_json::Value,
+        origin: Origin,
         mut confirmed: bool,
+        client: Option<String>,
+        watch: Option<x_command::RunProgressFn>,
     ) -> Result<Outcome, CommandError> {
         let id = CommandId::new(command);
         let specs = self.dispatcher.registry().get(&id).map(|e| e.spec.args.clone()).unwrap_or_default();
@@ -725,7 +840,8 @@ impl Agent {
             }
         }
         inv.context.confirmed = confirmed;
-        self.dispatcher.run(inv).await
+        inv.context.client = client;
+        self.dispatcher.run_with(inv, watch).await
     }
 
     /// 팔레트 의도. 런처가 켜져 있으면 런처로, 아니면 최소 팔레트로.

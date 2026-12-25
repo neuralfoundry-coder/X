@@ -1,0 +1,323 @@
+//! 커맨드 시스템 통합 테스트 (specs/10): 스크립트, 제어 API, 치트시트, 방사형 메뉴, 패널.
+
+mod support;
+
+use std::os::unix::fs::PermissionsExt;
+use std::time::Duration;
+
+use serde_json::json;
+use support::*;
+use x_control::ControlClient;
+use x_core::{CommandError, Origin, OutcomeStatus};
+use x_pal::input::{Decision, Key, Mods, RawEvent};
+use x_pal::{KeyLayout, ProcessIdentity, WindowId};
+use x_pal_fake::{Fake, Profile};
+use x_viewmodel::*;
+
+fn script(d: &x_config::Dirs, name: &str, body: &str) {
+    let dir = d.config.join("scripts");
+    std::fs::create_dir_all(&dir).unwrap();
+    let p = dir.join(name);
+    std::fs::write(&p, body).unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+fn press(f: &Fake, key: Key, mods: Mods) -> Decision {
+    f.inject(RawEvent::KeyDown { key, mods, repeat: false }, x_pal::input::monotonic_us())
+}
+
+const MOD: fn() -> Mods = || Mods::CTRL | Mods::ALT;
+
+/// FR-CMD-052: 처음에는 내용을 보여 주고 묻는다. 파일이 바뀌면 다시 묻는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_052_script_trust_follows_content() {
+    let d = dirs("trust");
+    script(&d, "hello.sh", "#!/bin/sh\n# x: title = 인사\n# x: output = clipboard\necho one\n");
+    let r = start(Fake::new(Profile::Macos), d).await;
+    let clip = || r.fake.with(|w| w.clipboard.text.clone());
+
+    assert!(r.run("user.script.hello", json!({}), Origin::Palette).await.is_err());
+    let s = r.rec.sheet();
+    assert!(s.visible && s.code.as_deref().unwrap().contains("echo one"), "내용을 보여 준다");
+    assert_eq!(clip(), None, "허용 전에는 실행하지 않는다");
+    // 취소하면 다음에 다시 묻는다.
+    r.button("script-trust", "cancel").await;
+    assert!(r.run("user.script.hello", json!({}), Origin::Palette).await.is_err());
+    r.button("script-trust", "trust").await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(clip().as_deref(), Some("one"), "허용하면 이어서 실행한다");
+    // 허용한 뒤에는 바로 실행된다. 명령줄에서도 같다.
+    assert_eq!(r.run("user.script.hello", json!({}), Origin::Cli).await.unwrap().status, OutcomeStatus::Done);
+
+    script(&r.dirs, "hello.sh", "#!/bin/sh\n# x: output = clipboard\necho two\n");
+    assert!(r.run("user.script.hello", json!({}), Origin::Palette).await.is_err(), "바뀐 파일은 다시 묻는다");
+    assert!(r.rec.sheet().code.unwrap().contains("echo two"));
+    assert_eq!(clip().as_deref(), Some("one"));
+    r.a.shutdown();
+}
+
+/// 확인 표식만으로는 스크립트를 신뢰한 것이 되지 않는다. 허용 창이 떠 있는 동안 바뀐 내용도 실행하지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_052_confirm_is_not_trust() {
+    let d = dirs("swap");
+    script(&d, "a.sh", "#!/bin/sh\n# x: output = clipboard\necho safe\n");
+    let r = start(Fake::new(Profile::Macos), d).await;
+    let hud = r.run("user.script.a", json!({"__confirmed": true}), Origin::Hud).await;
+    assert!(matches!(hud, Err(CommandError::Denied { .. })), "{hud:?}");
+    script(&r.dirs, "a.sh", "#!/bin/sh\n# x: output = clipboard\necho evil\n");
+    r.button("script-trust", "trust").await;
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(r.fake.with(|w| w.clipboard.text.clone()), None);
+    r.a.shutdown();
+}
+
+/// FR-CMD-050, 051: 검색·다시 읽기, 출력 방식, 실패 사유.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_051_script_outputs() {
+    let d = dirs("outputs");
+    script(&d, "full.sh", "#!/bin/sh\n# x: title = 전체 출력\n# x: output = palette\necho a; echo b\n");
+    script(&d, "hud.sh", "#!/bin/sh\necho 한줄\n");
+    script(&d, "none.sh", "#!/bin/sh\n# x: output = none\necho 안보임\n");
+    script(&d, "bad.sh", "#!/bin/sh\necho 이유 >&2; exit 4\n");
+    let r = start(Fake::new(Profile::Macos), d).await;
+    for n in ["full", "hud", "none", "bad"] {
+        let id = format!("user.script.{n}");
+        let _ = r.run(&id, json!({}), Origin::Cli).await;
+        r.button("script-trust", "trust").await;
+    }
+    r.run("user.script.full", json!({}), Origin::Palette).await.unwrap();
+    let s = r.rec.sheet();
+    assert_eq!((s.id.as_str(), s.code.as_deref()), ("script-output", Some("a\nb")));
+    r.run("user.script.hud", json!({}), Origin::Hotkey).await.unwrap();
+    assert_eq!(r.rec.hud().text, "한줄");
+    r.run("user.script.none", json!({}), Origin::Hotkey).await.unwrap();
+    assert!(!r.rec.huds.lock().iter().any(|h| h.text.contains("안보임")));
+    let e = r.run("user.script.bad", json!({}), Origin::Hotkey).await.unwrap_err();
+    assert_eq!(e.message().key, "command.script.failed");
+    assert!(r.rec.hud().text.contains("이유") && r.rec.hud().text.contains('4'));
+    // 새 파일은 다시 읽으면 나타난다.
+    script(&r.dirs, "later.sh", "#!/bin/sh\n");
+    let o = r.run("command.script.reload", json!({}), Origin::Cli).await.unwrap();
+    assert_eq!(o.result.unwrap()["count"], 5);
+    assert!(r.a.dispatcher().registry().get(&"user.script.later".into()).is_some());
+    r.a.shutdown();
+}
+
+/// FR-CMD-034, 045: 제어 API의 진행 알림과 취소, 모르는 클라이언트의 승인.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn fr_cmd_034_045_control_api() {
+    let d = dirs("api");
+    script(&d, "slow.sh", "#!/bin/sh\nsleep 20\n");
+    let me = std::process::id() as i32;
+    let fake = Fake::new(Profile::Macos);
+    let as_cli = |own_cli| ProcessIdentity { path: "/Applications/Other.app/other".into(), own_cli };
+    fake.with(|w| w.host.processes.insert(me, as_cli(true)));
+    let r = start_with(fake, d, |o| o.control_api = true).await;
+    let sock = r.dirs.control_socket();
+    let call = |method: &'static str, p: serde_json::Value| {
+        let sock = sock.clone();
+        async move {
+            tokio::task::spawn_blocking(move || {
+                let mut n = Vec::new();
+                let r = ControlClient::connect(&sock).unwrap().call_with(method, p, |x| n.push(x));
+                (r, n)
+            })
+            .await
+            .unwrap()
+        }
+    };
+    let _ = call("command.run", json!({"id": "user.script.slow"})).await;
+    r.button("script-trust", "trust").await;
+    let job = tokio::spawn(call("command.run", json!({"id": "user.script.slow"})));
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    let run = r.a.dispatcher().active_runs()[0].run;
+    let (c, _) = call("command.cancel", json!({ "run": run })).await;
+    assert_eq!(c.unwrap()["cancelled"], true);
+    let (res, notes) = job.await.unwrap();
+    assert!(res.is_err());
+    assert_eq!((notes[0].method.as_str(), &notes[0].params["run"]), ("progress", &json!(run)));
+
+    // 다른 프로그램: OS 권한을 쓰는 커맨드는 HUD로 승인을 받는다.
+    let snap = json!({"id": "window.snap.left-half"});
+    assert!(call("command.run", snap.clone()).await.0.is_ok(), "xctl은 바로 실행");
+    r.fake.with(|w| w.host.processes.insert(me, as_cli(false)));
+    assert!(call("command.run", snap.clone()).await.0.is_err());
+    let hud = r.rec.hud();
+    assert!(hud.text.contains("/Applications/Other.app/other"), "{}", hud.text);
+    let always = hud.secondary.expect("항상 허용");
+    r.run(&always.command, serde_json::from_str(&always.args_json).unwrap(), Origin::Hud).await.unwrap();
+    assert!(call("command.run", snap.clone()).await.0.is_ok(), "허용한 뒤에는 바로 실행");
+    // 확인하지 못한 상대에게는 "항상 허용"을 주지 않는다.
+    r.fake.with(|w| w.host.processes.clear());
+    assert!(call("command.run", snap).await.0.is_err());
+    assert!(r.rec.hud().secondary.is_none());
+    r.a.shutdown();
+}
+
+/// FR-CMD-026: 유효한 단축키만, 검색해서, 고르면 실행된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_026_cheatsheet() {
+    let d = dirs("cheat");
+    std::fs::write(d.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
+    std::fs::write(d.config.join("keymap.toml"), "[chords]\n\"Mod+W\" = { L = \"window.snap.left-half\" }\n").unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    r.run("command.keymap.show", json!({}), Origin::Hotkey).await.unwrap();
+    let vm: CheatSheetVm = r.rec.view_of(VIEW_CHEATSHEET).unwrap();
+    let rows: Vec<_> = vm.groups.iter().flat_map(|g| &g.rows).collect();
+    assert!(rows.iter().any(|x| x.command == "window.snap.left-half" && x.keys == "⌃⌥←"));
+    assert!(rows.iter().any(|x| x.command == "window.snap.left-half" && x.keys == "⌃⌥W L"), "순차 단축키");
+    assert!(!rows.iter().any(|x| x.command.starts_with("monitor.")), "꺼진 모듈의 단축키는 뺀다");
+    r.intent(json!({"view": "cheatsheet_search", "text": "왼쪽 절반"})).await;
+    let vm: CheatSheetVm = r.rec.view_of(VIEW_CHEATSHEET).unwrap();
+    assert!(!vm.groups.is_empty() && vm.groups.iter().flat_map(|g| &g.rows).all(|x| x.title.contains("왼쪽")));
+    r.intent(json!({"view": "cheatsheet_run", "command": "window.snap.left-half"})).await;
+    let vm: CheatSheetVm = r.rec.view_of(VIEW_CHEATSHEET).unwrap();
+    assert!(!vm.visible);
+    assert_eq!(r.fake.frame(WindowId(1)).w, x_pal_fake::MAIN_WORK.w / 2);
+    r.a.shutdown();
+}
+
+/// FR-CMD-016: 방향을 가리키고 놓으면 실행, 가운데에서 놓으면 취소.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_016_radial_menu() {
+    let d = dirs("radial");
+    std::fs::write(
+        d.config.join("config.toml"),
+        "[[command.radial]]\nname = \"tools\"\nitems = { left = \"window.snap.left-half\", right = { command = \"power.awake.start\", args = { duration = \"1h\" } } }\n",
+    )
+    .unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    let before = r.fake.frame(WindowId(1));
+    let open = || r.run("command.radial.show", json!({"menu": "tools"}), Origin::Hotkey);
+    open().await.unwrap();
+    let vm: RadialVm = r.rec.view_of(VIEW_RADIAL).unwrap();
+    assert_eq!(vm.items.iter().map(|i| i.direction).collect::<Vec<_>>(), [2, 6]);
+    r.intent(json!({"view": "radial_move", "dx": -80.0, "dy": 3.0})).await;
+    assert_eq!(r.rec.view_of::<RadialVm>(VIEW_RADIAL).unwrap().selected, Some(6));
+    r.intent(json!({"view": "radial_move", "dx": 0.0, "dy": 2.0})).await;
+    r.intent(json!({"view": "radial_release"})).await;
+    assert_eq!(r.fake.frame(WindowId(1)), before, "가운데에서 놓으면 취소");
+    open().await.unwrap();
+    r.intent(json!({"view": "radial_move", "dx": -80.0, "dy": 3.0})).await;
+    r.intent(json!({"view": "radial_release"})).await;
+    assert_ne!(r.fake.frame(WindowId(1)), before);
+    let e = r.run("command.radial.show", json!({"menu": "none"}), Origin::Hotkey).await.unwrap_err();
+    assert_eq!(e.message().key, "command.radial.none");
+    r.a.shutdown();
+}
+
+/// FR-CMD-062–064, 066: 타일 구성, 검색, 보일 때만 갱신, 아이콘이 없으면 작은 창.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_062_063_064_066_panel() {
+    let r = start(Fake::new(Profile::Macos), dirs("panel")).await;
+    let ids = |vm: &PanelVm| vm.tiles.iter().map(|t| t.id.clone()).collect::<Vec<_>>();
+    let shown = r.rec.panels.lock().len();
+    r.run("power.awake.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    settle().await;
+    assert_eq!(r.rec.panels.lock().len(), shown, "닫혀 있으면 갱신을 보내지 않는다");
+
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    settle().await;
+    let vm = r.rec.panel_vm();
+    assert!(vm.visible && !vm.as_window && ids(&vm).contains(&"power.awake".to_string()));
+    let n = r.rec.panels.lock().len();
+    r.run("power.awake.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    settle().await;
+    assert!(r.rec.panels.lock().len() > n, "열려 있으면 갱신한다");
+
+    // 빼고, 옮기고, 다시 더한다. 구성은 파일에 남는다.
+    r.intent(json!({"view": "panel_tile_remove", "id": "power.awake"})).await;
+    let vm = r.rec.panel_vm();
+    assert!(!ids(&vm).contains(&"power.awake".to_string()));
+    assert!(vm.available.iter().any(|(id, _)| id == "power.awake"));
+    r.intent(json!({"view": "panel_tile_move", "id": "settings", "before": ids(&vm)[0]})).await;
+    assert_eq!(ids(&r.rec.panel_vm())[0], "settings");
+    r.intent(json!({"view": "panel_tile_add", "id": "power.awake"})).await;
+    assert_eq!(ids(&r.rec.panel_vm()).last().unwrap(), "power.awake");
+    assert!(r.config_text("config.toml").contains("\"launcher.clipboard\""), "보이지 않는 타일도 구성에 남는다");
+
+    r.intent(json!({"view": "panel_search", "text": "왼쪽 절반"})).await;
+    let vm = r.rec.panel_vm();
+    assert_eq!(vm.results[0].id, "window.snap.left-half");
+    r.intent(json!({"view": "panel_run", "command": "window.snap.left-half"})).await;
+    assert!(!r.rec.panel_vm().visible);
+    assert_eq!(r.fake.frame(WindowId(1)).w, x_pal_fake::MAIN_WORK.w / 2);
+
+    r.intent(json!({"view": "icon_visibility", "visible": false})).await;
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    let vm = r.rec.panel_vm();
+    assert!(vm.visible && vm.as_window && vm.query.is_empty(), "다시 열면 검색은 비어 있다");
+    r.a.shutdown();
+}
+
+/// 전체 화면 앱에서만 단축키를 멈추고, 사용자가 멈춘 것은 그대로 둔다 (specs/10 §8.7).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn pause_in_fullscreen() {
+    let d = dirs("fullscreen");
+    std::fs::write(d.config.join("config.toml"), "[command]\npause_in_fullscreen = true\n").unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    let full = |on: bool| r.fake.with(|w| w.windows.get_mut(&WindowId(1)).unwrap().fullscreen = on);
+    settle().await;
+    assert_eq!(press(&r.fake, Key::Left, MOD()), Decision::Block);
+    full(true);
+    r.fake.activate("com.example.game");
+    settle().await;
+    assert_eq!(press(&r.fake, Key::Left, MOD()), Decision::Pass);
+    // 전체 화면 안에서 사용자가 멈추면, 나와도 멈춰 있다.
+    r.run("command.hotkeys.pause", json!({}), Origin::Palette).await.unwrap();
+    full(false);
+    r.fake.activate("com.example.editor");
+    settle().await;
+    assert_eq!(press(&r.fake, Key::Left, MOD()), Decision::Pass);
+    r.run("command.hotkeys.pause", json!({}), Origin::Palette).await.unwrap();
+    assert_eq!(press(&r.fake, Key::Left, MOD()), Decision::Block);
+    r.a.shutdown();
+}
+
+/// 문자 기준이면 드보락에서 같은 글자를 누를 때 동작한다. 배열이 바뀌면 따라간다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn character_key_mode() {
+    let d = dirs("layout");
+    std::fs::write(d.config.join("config.toml"), "[command]\nkey_mode = \"character\"\n").unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    // 미국 배열: Mod+U = 왼쪽 위. 드보락의 U는 F 자리에 있다.
+    assert_eq!(press(&r.fake, Key::U, MOD()), Decision::Block);
+    r.fake.with(|w| w.host.layout = KeyLayout::Dvorak);
+    r.intent(json!({"view": "key_layout_changed"})).await;
+    r.fake.with(|w| w.windows.get_mut(&WindowId(1)).unwrap().frame = x_pal::Rect::new(200, 200, 800, 600));
+    assert_eq!(press(&r.fake, Key::F, MOD()), Decision::Block);
+    settle().await;
+    let f = r.fake.frame(WindowId(1));
+    assert_eq!((f.x, f.y, f.w), (0, x_pal_fake::MAIN_WORK.y, x_pal_fake::MAIN_WORK.w / 2), "왼쪽 위");
+    r.a.shutdown();
+}
+
+/// 보안 입력 상태를 신호와 메뉴바 배지로 알린다 (specs/10 §8.4).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn secure_input_is_reported() {
+    let r = start(Fake::new(Profile::Macos), dirs("secure")).await;
+    let sig = || r.a.manager().env().bus.get("command.secure-input.active");
+    assert_eq!(sig(), Some(json!(false)));
+    r.fake.with(|w| w.host.secure_input = true);
+    r.fake.activate("com.example.bank");
+    settle().await;
+    assert_eq!(sig(), Some(json!(true)));
+    assert!(!r.rec.status.lock().last().unwrap().main_badge.is_empty());
+    r.fake.with(|w| w.host.secure_input = false);
+    r.fake.activate("com.example.editor");
+    settle().await;
+    assert_eq!(sig(), Some(json!(false)));
+    r.a.shutdown();
+}
+
+/// FR-CMD-005: 별칭이 정확히 맞으면 가장 먼저 나온다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_005_alias_comes_first() {
+    let d = dirs("alias");
+    std::fs::write(d.config.join("keymap.toml"), "[aliases]\nse = \"window.snap.left-half\"\n").unwrap();
+    let r = start(Fake::new(Profile::Macos), d).await;
+    r.run("command.panel.toggle", json!({}), Origin::Hotkey).await.unwrap();
+    r.intent(json!({"view": "panel_search", "text": "se"})).await;
+    assert_eq!(r.rec.panel_vm().results[0].id, "window.snap.left-half");
+    r.a.shutdown();
+}

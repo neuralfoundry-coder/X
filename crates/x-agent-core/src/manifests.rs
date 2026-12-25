@@ -22,11 +22,16 @@ pub fn command_manifest() -> ModuleManifest {
         CommandSpec::new("command.panel.toggle", "icon.x")
             .arg(ArgSpec::new("tile", ArgKind::String))
             .concurrency(Concurrency::Ignore),
-        CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)).planned(),
+        CommandSpec::new("command.radial.show", "icon.command").arg(ArgSpec::new("menu", ArgKind::String)),
         CommandSpec::new("command.macro.run", "icon.command")
             .arg(ArgSpec::new("name", ArgKind::String).required())
             .tier(Tier::Pro),
-        CommandSpec::new("command.script.reload", "icon.command").planned(),
+        CommandSpec::new("command.script.reload", "icon.command"),
+        CommandSpec {
+            hidden: true,
+            ..CommandSpec::new("command.run.cancel", "icon.command")
+                .arg(ArgSpec::new("run", ArgKind::Int { min: Some(1), max: None }).required())
+        },
     ];
     m
 }

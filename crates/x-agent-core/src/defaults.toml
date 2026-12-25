@@ -19,6 +19,9 @@ key_mode = "physical"
 chord_timeout_ms = 1500       # 500–5000
 pause_in_fullscreen = false
 activity_retention_days = 30  # 1–365
+script_dirs = ["scripts"]
+script_timeout_s = 30         # 1–600
+radial = []
 
 [command.panel]
 tiles = ["power.awake", "power.battery", "monitor.cpu", "monitor.memory", "input.transform", "window.layout", "launcher.clipboard"]

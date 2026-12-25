@@ -477,20 +477,20 @@ async fn fr_win_012_ignored_app_receives_snap_keys() {
     a.shutdown();
 }
 
-/// FR-CMD-021: 아직 구현하지 않은 커맨드는 이유를 알리고 단축키를 가로채지 않는다.
+/// FR-CMD-003, 021: 실행할 수 없는 커맨드(꺼진 모듈)는 이유를 알리고 단축키를 가로채지 않는다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn planned_commands_do_not_take_hotkeys() {
+async fn fr_cmd_003_unavailable_commands_do_not_take_hotkeys() {
     let fake = Fake::new(Profile::Macos);
     let dirs = tmp_dirs("planned");
     dirs.ensure().unwrap();
-    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"command.script.reload\" = \"Ctrl+Alt+Y\"\n")
-        .unwrap();
+    std::fs::write(dirs.config.join("keymap.toml"), "[bindings]\n\"monitor.panel.toggle\" = \"Ctrl+Alt+Y\"\n").unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, _) = start_with(&fake, dirs).await;
     let t = x_pal::input::monotonic_us();
     let d = fake.inject(RawEvent::KeyDown { key: Key::Y, mods: Mods::CTRL | Mods::ALT, repeat: false }, t);
     assert_eq!(d, Decision::Pass);
-    let r = a.invoke_async("command.script.reload", NONE(), Origin::Palette, false).await;
-    assert!(matches!(r, Err(x_core::CommandError::Unavailable { .. })), "{r:?}");
+    let r = a.invoke_async("monitor.panel.toggle", NONE(), Origin::Palette, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::ModuleDisabled { .. })), "{r:?}");
     a.shutdown();
 }
 
@@ -654,9 +654,10 @@ async fn fr_cmd_018_sequence_shows_hint_and_runs() {
     dirs.ensure().unwrap();
     std::fs::write(
         dirs.config.join("keymap.toml"),
-        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"command.script.reload\" }\n",
+        "[chords]\n\"Ctrl+Alt+W\" = { L = \"window.snap.left-half\" }\n\"Ctrl+Alt+Y\" = { L = \"monitor.panel.toggle\" }\n",
     )
     .unwrap();
+    std::fs::write(dirs.config.join("config.toml"), "[monitor]\nenabled = false\n").unwrap();
     let (a, rec) = start_with(&fake, dirs).await;
     let press = |key, mods| {
         let t = x_pal::input::monotonic_us();

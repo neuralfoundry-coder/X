@@ -43,23 +43,27 @@ impl CoreHandler for CommandHandler {
                 Ok(Done::ok())
             }
             "command.panel.toggle" => {
-                let v = !a.status.panel_visible();
+                let tile = inv.str_arg("tile").map(String::from);
+                let v = tile.is_some() || !a.status.panel_visible();
+                a.status.focus_tile(tile);
                 a.panel(v);
                 Ok(Done::ok())
             }
             "command.hotkeys.pause" => {
-                let paused = !a.input.hotkeys_paused();
-                a.input.set_hotkeys_paused(paused).map_err(CommandError::from)?;
+                let paused = !a.hotkeys_paused_by_user();
+                a.set_hotkeys_paused(paused).map_err(CommandError::from)?;
                 if let Some(t) = self.pause_timer.lock().take() {
                     a.manager.env().scheduler.cancel(t);
                 }
                 if paused && let Some(secs) = inv.i64_arg("duration").filter(|s| *s > 0) {
-                    let input = a.input.clone();
+                    let me = self.agent.clone();
                     let t = a.manager.env().scheduler.after(
                         Duration::from_secs(secs as u64),
                         None,
                         Arc::new(move || {
-                            let _ = input.set_hotkeys_paused(false);
+                            if let Some(a) = me.upgrade() {
+                                let _ = a.set_hotkeys_paused(false);
+                            }
                         }),
                     );
                     *self.pause_timer.lock() = Some(t);
@@ -69,9 +73,37 @@ impl CoreHandler for CommandHandler {
                     if paused { "command.hotkeys.paused" } else { "command.hotkeys.resumed" },
                 )))
             }
-            "command.keymap.show" | "command.keymap.edit" => {
-                a.settings.open(&a, Some("keymap"));
+            "command.keymap.show" => {
+                a.views.toggle_cheatsheet(&a);
                 Ok(Done::ok())
+            }
+            "command.keymap.edit" => {
+                match inv.str_arg("command") {
+                    Some(c) => a.settings.open(&a, Some(&format!("keymap/{c}"))),
+                    None => a.settings.open(&a, Some("keymap")),
+                }
+                Ok(Done::ok())
+            }
+            "command.radial.show" => {
+                let shown = a.views.open_radial(&a, inv.str_arg("menu"));
+                shown.map(|()| Done::ok()).map_err(|reason| CommandError::Failed { reason })
+            }
+            "command.script.reload" => {
+                let (n, issues) = a.reload_scripts();
+                a.apply_user_commands();
+                a.apply_keymap();
+                let text = LocalizedText::new("command.script.reloaded").arg("count", n).arg("skipped", issues.len());
+                Ok(Done::ok().feedback(Feedback::info("icon.command", text)).result(
+                    serde_json::json!({ "count": n, "skipped": issues.iter().map(|i| &i.file).collect::<Vec<_>>() }),
+                ))
+            }
+            "command.run.cancel" => {
+                let run = inv.i64_arg("run").unwrap_or(0);
+                if a.dispatcher.cancel(run as u64) {
+                    Ok(Done::ok())
+                } else {
+                    Err(CommandError::failed("command.run.finished"))
+                }
             }
             "command.history.show" => {
                 use x_store::ActivityLog;

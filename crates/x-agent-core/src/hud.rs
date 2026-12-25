@@ -3,6 +3,7 @@
 use std::sync::{Arc, Weak};
 
 use x_command::{Dispatcher, FeedbackSink};
+use x_core::ProgressUpdate;
 use x_core::{CommandError, Feedback, FeedbackKind, Invocation, Localizer, Origin, Risk};
 use x_i18n::LocalizedText;
 use x_viewmodel::{ActionVm, HudKind, HudVm, ShellSink};
@@ -66,7 +67,43 @@ impl HudRouter {
     }
 }
 
+impl HudRouter {
+    /// 확인하고 실행하는 HUD로 바꾼다. 안전한 커맨드이고 출처를 알면 "항상 허용"도 준다 (§4.5 표).
+    fn ask(&self, vm: &mut HudVm, inv: &Invocation, text: &str, kind: &str, source: &str) {
+        vm.text =
+            self.localizer.render(&LocalizedText::new(text).arg("source", source).arg("command", self.title(inv)));
+        vm.duration_ms = 10_000;
+        let safe =
+            self.dispatcher.upgrade().is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
+        if safe && source != UNKNOWN_SOURCE {
+            let trust = format!("{kind}:{source}");
+            vm.secondary = Some(self.again(inv, "command.trust.always", &[("__trust", trust.into())]));
+        }
+    }
+}
+
 impl FeedbackSink for HudRouter {
+    fn progress(&self, run: u64, inv: &Invocation, u: &ProgressUpdate) {
+        if !shows_hud(&inv.origin) && inv.origin != Origin::Settings {
+            return;
+        }
+        let text = u.text.as_ref().map(|t| self.localizer.render(t)).unwrap_or_else(|| self.title(inv));
+        self.shell.hud(HudVm {
+            kind: HudKind::Progress,
+            icon: "icon.command".into(),
+            text,
+            action: Some(ActionVm {
+                label: self.localizer.text("command.run.cancel"),
+                command: "command.run.cancel".into(),
+                args_json: serde_json::json!({ "run": run }).to_string(),
+            }),
+            secondary: None,
+            // 다음 보고가 없으면 스스로 사라진다.
+            duration_ms: 4000,
+            progress: u.fraction,
+        });
+    }
+
     fn done(&self, inv: &Invocation, feedback: Option<&Feedback>, undoable: bool) {
         if !shows_hud(&inv.origin) {
             return;
@@ -86,7 +123,8 @@ impl FeedbackSink for HudRouter {
 
     fn failed(&self, inv: &Invocation, error: &CommandError) {
         // 명령줄 호출은 조용히 거부하지 않고, 사용자가 화면에서 허용할 수 있게 한다.
-        let cli_denied = inv.origin == Origin::Cli && matches!(error, CommandError::Denied { .. });
+        let cli_denied =
+            inv.origin == Origin::Cli && matches!(error, CommandError::Denied { .. } | CommandError::NeedsConfirmation);
         if !shows_hud(&inv.origin) && inv.origin != Origin::Settings && !cli_denied {
             return;
         }
@@ -108,25 +146,14 @@ impl FeedbackSink for HudRouter {
                 vm.icon = "icon.warning".into();
                 vm.action = Some(self.again(inv, "command.confirm.action", &[("__confirmed", true.into())]));
                 vm.duration_ms = 6000;
-                if let Origin::Url(source) = &inv.origin {
-                    vm.text = self.localizer.render(
-                        &LocalizedText::new("command.confirm.url")
-                            .arg("source", source)
-                            .arg("command", self.title(inv)),
-                    );
-                    vm.duration_ms = 10_000;
-                    // "항상 허용"은 안전한 커맨드에만 있다 (§4.5 표).
-                    let safe = self
-                        .dispatcher
-                        .upgrade()
-                        .is_some_and(|d| d.targets(&inv.command).iter().all(|(_, r)| *r == Risk::Safe));
-                    if safe && source != UNKNOWN_SOURCE {
-                        let trust = format!("url:{source}");
-                        vm.secondary = Some(self.again(inv, "command.trust.always", &[("__trust", trust.into())]));
-                    }
+                match (&inv.origin, &inv.context.client) {
+                    (Origin::Url(source), _) => self.ask(&mut vm, inv, "command.confirm.url", "url", source),
+                    (Origin::Cli, Some(c)) => self.ask(&mut vm, inv, "command.confirm.client", "client", c),
+                    _ => {}
                 }
             }
-            CommandError::Denied { .. } if cli_denied => {
+            // 허용 단추가 도움이 되는 것은 "먼저 허용해야 한다"는 거부뿐이다.
+            CommandError::Denied { reason } if cli_denied && reason.key == "error.command.cli_not_allowed" => {
                 vm.kind = HudKind::Warning;
                 vm.icon = "icon.warning".into();
                 vm.text =

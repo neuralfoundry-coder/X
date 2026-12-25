@@ -252,5 +252,6 @@ pub fn platform(os: OsKind) -> Platform {
         peripherals: u.clone(),
         selection: u.clone(),
         file_ops: u.clone(),
+        host: u.clone(),
     }
 }

@@ -177,6 +177,11 @@ impl Dispatcher {
         parsed.issues
     }
 
+    /// 스크립트 커맨드를 바꾼다. 실행은 `user`로 등록한 코어 처리기가 맡는다.
+    pub fn set_scripts(&self, specs: Vec<CommandSpec>) {
+        self.registry.write().set_scripts(specs);
+    }
+
     /// 실제로 실행될 커맨드들과 그 위험도. 신뢰 기록은 언제나 이 단위로 남긴다.
     /// 프리셋 이름에 남기면 나중에 내용만 바꿔 확인을 건너뛸 수 있다.
     pub fn targets(&self, id: &CommandId) -> Vec<(CommandId, Risk)> {

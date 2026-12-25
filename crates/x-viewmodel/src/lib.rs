@@ -8,6 +8,9 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod core_views;
+pub use core_views::*;
+
 // ───────────────────────────── HUD ─────────────────────────────
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -258,6 +261,27 @@ pub struct PanelVm {
     pub visible: bool,
     pub tiles: Vec<TileVm>,
     pub recent: Vec<String>,
+    /// 가장 최근의 자동화 활동 한 줄 (FR-CMD-065). 누르면 활동 기록을 연다.
+    #[serde(default)]
+    pub automation: String,
+    /// 검색란 (FR-CMD-063). 비어 있지 않으면 타일 대신 `results`를 보인다.
+    #[serde(default)]
+    pub query: String,
+    #[serde(default)]
+    pub placeholder: String,
+    #[serde(default)]
+    pub results: Vec<RowVm>,
+    #[serde(default)]
+    pub empty: Option<String>,
+    /// 편집할 때 더할 수 있는 타일: (ID, 이름).
+    #[serde(default)]
+    pub available: Vec<(String, String)>,
+    /// 붙일 아이콘이 없으니 작은 창으로 연다 (FR-CMD-066).
+    #[serde(default)]
+    pub as_window: bool,
+    /// 상세를 펼친 채로 열 타일.
+    #[serde(default)]
+    pub focus_tile: Option<String>,
 }
 
 // ───────────────────────────── 설정 창 ─────────────────────────────

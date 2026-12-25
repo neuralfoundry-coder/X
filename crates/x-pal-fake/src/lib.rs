@@ -12,6 +12,7 @@
 mod capture;
 mod charge;
 mod file_ops;
+pub mod host;
 mod menubar;
 mod network;
 mod notifications;
@@ -109,6 +110,7 @@ pub struct World {
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
+    pub host: host::HostWorld,
 }
 
 /// 가짜 PAL. `Arc<Fake>`를 그대로 각 트레이트 객체로 쓴다.
@@ -206,6 +208,7 @@ impl Fake {
             peripherals: a.clone(),
             selection: a.clone(),
             file_ops: a.clone(),
+            host: a.clone(),
         }
     }
 

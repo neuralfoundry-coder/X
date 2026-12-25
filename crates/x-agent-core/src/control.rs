@@ -4,7 +4,7 @@ use std::sync::{Arc, Weak};
 
 use serde_json::{Value, json};
 use tokio::sync::broadcast;
-use x_control::{ControlHandler, ControlServer, RpcError};
+use x_control::{ControlHandler, ControlServer, PROGRESS_METHOD, Peer, RpcError};
 use x_core::bus::CoreEvent;
 use x_core::{CommandError, CommandId, Origin, OutcomeStatus};
 
@@ -15,6 +15,16 @@ struct Handler(Weak<Agent>);
 fn cmd_error(e: &CommandError, a: &Agent) -> RpcError {
     RpcError::new(RpcError::COMMAND_FAILED, a.localizer.render(&e.message()))
         .with_data(json!({ "exit_code": e.exit_code(), "error": serde_json::to_value(e).unwrap_or_else(|_| json!(format!("{e:?}"))) }))
+}
+
+/// `xctl`이 아닌 클라이언트의 실행 파일. 확인하지 못한 상대도 `xctl`로 보지 않는다 (FR-CMD-045).
+fn client_of(a: &Agent, peer: &Peer) -> Option<String> {
+    let host = &a.manager.env().platform.host;
+    match peer.pid.map(|pid| host.identify(pid)) {
+        Some(Ok(i)) if i.own_cli => None,
+        Some(Ok(i)) => Some(i.path),
+        _ => Some(crate::hud::UNKNOWN_SOURCE.into()),
+    }
 }
 
 pub fn app_status(a: &Agent) -> Value {
@@ -39,13 +49,18 @@ pub fn app_status(a: &Agent) -> Value {
 
 #[async_trait::async_trait]
 impl ControlHandler for Handler {
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    async fn call(&self, peer: &Peer, method: &str, params: Value) -> Result<Value, RpcError> {
         let a = self.0.upgrade().ok_or_else(|| RpcError::internal("shutting down"))?;
         match method {
             "command.run" => {
                 let id = params["id"].as_str().ok_or_else(|| RpcError::invalid_params("id"))?;
                 let args = params.get("args").cloned().unwrap_or(json!({}));
-                match a.invoke_async(id, args, Origin::Cli, false).await {
+                let (p, loc) = (peer.clone(), a.localizer.clone());
+                let watch: x_command::RunProgressFn = Arc::new(move |run, u| {
+                    let text = u.text.as_ref().map(|t| loc.render(t));
+                    p.notify(PROGRESS_METHOD, json!({ "run": run, "fraction": u.fraction, "text": text }));
+                });
+                match a.invoke_from(id, args, Origin::Cli, false, client_of(&a, peer), Some(watch)).await {
                     Ok(o) => Ok(json!({
                         "status": match o.status { OutcomeStatus::Done => "done", OutcomeStatus::Failed => "failed", OutcomeStatus::Cancelled => "cancelled" },
                         "result": o.result,
@@ -54,6 +69,10 @@ impl ControlHandler for Handler {
                     })),
                     Err(e) => Err(cmd_error(&e, &a)),
                 }
+            }
+            "command.cancel" => {
+                let run = params["run"].as_u64().ok_or_else(|| RpcError::invalid_params("run"))?;
+                Ok(json!({ "cancelled": a.dispatcher.cancel(run) }))
             }
             "command.list" => {
                 let module = params.get("module").and_then(Value::as_str);
@@ -94,6 +113,8 @@ impl ControlHandler for Handler {
                     "description": a.localizer.render(&e.spec.description),
                     "args": e.spec.args,
                     "risk": e.spec.risk,
+                    "risk_rules": e.spec.risk_rules,
+                    "uses_os_grants": e.spec.uses_os_grants,
                     "tier": e.spec.tier,
                     "undo": e.spec.undo,
                     "available": avail.is_ok(),
