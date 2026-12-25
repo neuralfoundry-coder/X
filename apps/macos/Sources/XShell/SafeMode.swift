@@ -23,7 +23,7 @@ struct SafeModeView: View {
                         Text(m.title)
                         if m.suspect { Text(vm.suspectLabel ?? "").font(.caption).foregroundStyle(.orange) }
                         Spacer()
-                        Toggle("", isOn: Binding(get: { m.enabled }, set: { bridge.settings(["intent": "set_module_enabled", "module": m.id, "enabled": $0]) })).labelsHidden()
+                        Toggle("", isOn: Binding(get: { m.enabled }, set: { bridge.settings(["intent": "set_module_enabled", "module": m.id, "enabled": $0]) })).labelsHidden().accessibilityLabel(m.title)
                     }
                 }
                 DialogButtons(buttons: vm.buttons ?? []) { b in

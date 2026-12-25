@@ -237,6 +237,7 @@ async fn fr_cmd_062_063_064_066_panel() {
     settle().await;
     let vm = r.rec.panel_vm();
     assert!(vm.visible && !vm.as_window && ids(&vm).contains(&"power.awake".to_string()));
+    assert_eq!(vm.recent.len(), 1, "패널을 연 것은 최근 실행에 넣지 않는다: {:?}", vm.recent);
     let n = r.rec.panels.lock().len();
     r.run("power.awake.toggle", json!({}), Origin::Hotkey).await.unwrap();
     settle().await;

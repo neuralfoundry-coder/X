@@ -261,6 +261,16 @@ final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         popover.animates = false
         popover.delegate = self
         popover.contentViewController = content
+        NotificationCenter.default.addObserver(self, selector: #selector(resized(_:)), name: NSWindow.didResizeNotification, object: nil)
+    }
+
+    /// 떠 있는 동안 내용이 커지거나 줄면 다시 아이콘 바로 아래에 붙인다.
+    @objc private func resized(_ n: Notification) {
+        guard popover.isShown, n.object as? NSWindow === content.view.window else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.popover.isShown else { return }
+            self.popover.positioningRect = self.popover.positioningRect
+        }
     }
 
     var isShown: Bool { popover.isShown || window?.isVisible == true }
@@ -303,6 +313,10 @@ final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
                 showWindow()
             } else if let a = anchor {
                 if popover.contentViewController == nil { popover.contentViewController = content }
+                // 이전 크기로 뜬 뒤 내용이 커지면 팝오버가 위로 자라 화면 밖으로 나간다. 크기를 먼저 정한다.
+                content.sizingOptions = [.preferredContentSize]
+                content.view.layoutSubtreeIfNeeded()
+                popover.contentSize = content.sizeThatFits(in: NSSize(width: 10_000, height: 10_000))
                 popover.show(relativeTo: a.bounds, of: a, preferredEdge: .minY)
             }
             NSApp.activate(ignoringOtherApps: true)

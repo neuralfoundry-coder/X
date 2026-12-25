@@ -277,6 +277,10 @@ impl CoreHandler for SettingsHandler {
                         // 이미 허용했어도 살펴보거나 끌 수 있게 그 화면을 연다 (FR-SET-033).
                         p.open_settings(only);
                     }
+                    // 물을 것이 없으면 상태를 보여 준다.
+                    if missing.is_empty() && perm.is_empty() {
+                        a.settings.open(&a, Some("permissions"));
+                    }
                     // OS의 요청 창은 한 번에 하나만 띄운다 (FR-SET-031).
                     if let Some(first) = missing.first() {
                         p.request(*first);

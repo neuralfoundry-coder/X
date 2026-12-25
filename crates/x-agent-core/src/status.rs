@@ -275,9 +275,14 @@ impl StatusComposer {
         }
         let (tiles, rest) = self.arrange(a, self.all_tiles(a));
         use x_store::ActivityLog;
+        // 패널과 팔레트를 여닫은 것은 사용자가 한 일이 아니다. 같은 커맨드는 한 번만 보인다.
+        let mut seen =
+            std::collections::BTreeSet::from(["command.panel.toggle", "launcher.palette.toggle"].map(String::from));
         let recent: Vec<String> =
-            a.db.recent(3)
+            a.db.recent(50)
                 .into_iter()
+                .filter(|r| seen.insert(r.command.clone()))
+                .take(3)
                 .map(|r| {
                     a.dispatcher
                         .registry()
