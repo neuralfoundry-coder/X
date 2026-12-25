@@ -60,6 +60,8 @@ pub struct Dispatcher {
     registry: RwLock<Registry>,
     manager: Arc<ModuleManager>,
     core: RwLock<HashMap<String, Arc<dyn CoreHandler>>>,
+    /// 담당 모듈이 꺼져 있어도 동작해야 하는 커맨드 (비상 해제 풀기).
+    fallback: RwLock<HashMap<CommandId, Arc<dyn CoreHandler>>>,
     undo: UndoStack,
     policy: RwLock<Policy>,
     state: Mutex<RunState>,
@@ -81,6 +83,7 @@ impl Dispatcher {
             registry: RwLock::new(registry),
             manager,
             core: RwLock::default(),
+            fallback: RwLock::default(),
             undo: UndoStack::default(),
             policy: RwLock::default(),
             state: Mutex::default(),
@@ -92,6 +95,10 @@ impl Dispatcher {
 
     pub fn register_core(&self, module: &str, h: Arc<dyn CoreHandler>) {
         self.core.write().insert(module.to_string(), h);
+    }
+
+    pub fn register_fallback(&self, command: &str, h: Arc<dyn CoreHandler>) {
+        self.fallback.write().insert(CommandId::new(command), h);
     }
 
     pub fn set_feedback(&self, f: Arc<dyn FeedbackSink>) {
@@ -128,7 +135,10 @@ impl Dispatcher {
                 capability: Capability::unsupported("pal.common.unsupported"),
             });
         }
-        if !self.core.read().contains_key(e.module) && !self.manager.is_enabled(e.module) {
+        if !self.core.read().contains_key(e.module)
+            && !self.manager.is_available(e.module)
+            && !self.fallback.read().contains_key(id)
+        {
             return Err(CommandError::ModuleDisabled { module: e.module.to_string() });
         }
         Ok(())
@@ -196,6 +206,8 @@ impl Dispatcher {
                 let last = self.last.lock().clone();
                 let Some(mut l) = last else { return Err(CommandError::NothingToUndo) };
                 l.origin = inv.origin.clone();
+                // 이전 실행의 확인을 물려받지 않는다 (FR-CMD-041).
+                l.context.confirmed = inv.context.confirmed;
                 return Box::pin(self.run_inner(&mut l)).await;
             }
             _ => {}
@@ -212,7 +224,9 @@ impl Dispatcher {
         }
         self.check_risk(&spec, inv)?;
 
-        let core = self.core.read().get(module).cloned();
+        let core = self.core.read().get(module).cloned().or_else(|| {
+            (!self.manager.is_available(module)).then(|| self.fallback.read().get(&spec.id).cloned()).flatten()
+        });
         let manager = self.manager.clone();
         let exec = {
             let inv = inv.clone();
@@ -292,7 +306,14 @@ impl Dispatcher {
     async fn undo_last(&self) -> CmdResult {
         let Some(entry) = self.undo.pop() else { return Err(CommandError::NothingToUndo) };
         let label = entry.undo.label.clone();
-        (entry.undo.run)().await?;
+        if let Err(e) = (entry.undo.run)().await {
+            // 권한처럼 나중에 풀릴 수 있는 실패면 남겨 둔다. 창이 닫힌 경우처럼 영영 실패할 항목은
+            // 남기면 그 아래 항목을 막으므로 버린다.
+            if matches!(e, CommandError::Unavailable { .. }) {
+                self.undo.restore(entry);
+            }
+            return Err(e);
+        }
         Ok(Done::ok().feedback(Feedback::success(
             "icon.command.undo",
             LocalizedText::new("command.history.undone").arg("what", label.key),

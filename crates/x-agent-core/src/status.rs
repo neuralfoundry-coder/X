@@ -21,12 +21,16 @@ impl StatusComposer {
     pub fn publish(&self, a: &Agent) {
         let bus = &a.manager.env().bus;
         let mut items: Vec<StatusItemVm> = Vec::new();
-        for (_, v) in bus.list("ui.status.") {
+        for (k, v) in bus.list("ui.status.") {
+            if !a.manager.is_available(k.trim_start_matches("ui.status.")) {
+                continue;
+            }
             if let Ok(mut list) = serde_json::from_value::<Vec<StatusItemVm>>(v) {
                 items.append(&mut list);
             }
         }
-        let awake = bus.get("power.awake.active").and_then(|v| v.as_bool()).unwrap_or(false);
+        let awake =
+            a.manager.is_available("power") && bus.get("power.awake.active").and_then(|v| v.as_bool()).unwrap_or(false);
         let bypassed = a.input.bypassed();
         let (main_icon, badge) = if bypassed {
             ("icon.warning".to_string(), a.localizer.text("input.bypass.badge"))
@@ -63,7 +67,10 @@ impl StatusComposer {
     fn publish_panel(&self, a: &Agent, force: bool) {
         let bus = &a.manager.env().bus;
         let mut tiles: Vec<TileVm> = Vec::new();
-        for (_, v) in bus.list("ui.tiles.") {
+        for (k, v) in bus.list("ui.tiles.") {
+            if !a.manager.is_available(k.trim_start_matches("ui.tiles.")) {
+                continue;
+            }
             if let Ok(mut list) = serde_json::from_value::<Vec<TileVm>>(v) {
                 tiles.append(&mut list);
             }
@@ -77,6 +84,7 @@ impl StatusComposer {
             icon: "icon.input".into(),
             state: if bypassed { TileState::Attention } else { TileState::On },
             command: if bypassed { "input.transform.resume".into() } else { "settings.window.open".into() },
+            args_json: String::new(),
             cols: 1,
             rows: 1,
         });
@@ -87,6 +95,7 @@ impl StatusComposer {
             icon: "icon.settings".into(),
             state: TileState::Off,
             command: "settings.window.open".into(),
+            args_json: String::new(),
             cols: 1,
             rows: 1,
         });

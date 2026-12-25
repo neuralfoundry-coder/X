@@ -1,7 +1,6 @@
 //! 설정 창 뷰 모델 (specs/11 §7). 스키마(기본값 + 범위)에서 자동으로 만든다 (FR-SET-054).
 
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 
 use parking_lot::Mutex;
 use x_config::{Source, Target};
@@ -563,10 +562,10 @@ fn remove_binding(a: &Agent, cmd: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub fn show_safe_mode(a: &Arc<Agent>, reverted: Vec<String>) {
-    let (reason, suspect) = {
+pub fn show_safe_mode(a: &Arc<Agent>) {
+    let (reason, suspect, reverted) = {
         let l = a.launch.lock();
-        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone())
+        (l.reason.clone().unwrap_or_else(|| "safe_mode.reason.crashes".into()), l.suspect.clone(), l.reverted.clone())
     };
     let modules = a
         .manager
@@ -577,7 +576,7 @@ pub fn show_safe_mode(a: &Arc<Agent>, reverted: Vec<String>) {
             id: m.id.into(),
             title: a.localizer.render(&m.title),
             suspect: suspect.as_deref() == Some(m.id),
-            enabled: a.manager.is_enabled(m.id) && !a.safe_mode.load(Ordering::SeqCst),
+            enabled: a.manager.is_available(m.id),
         })
         .collect();
     a.shell.safe_mode(SafeModeVm {

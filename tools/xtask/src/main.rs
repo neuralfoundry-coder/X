@@ -2,6 +2,7 @@
 //!
 //! - `tokens`       디자인 토큰 → Swift / CSS / XAML
 //! - `check-deps`   의존 규칙 검사 (07 §4.2, 13 §1.2)
+//! - `trace`        요구사항 추적표 집계. `--check`면 명세·테스트와 대조 (15 §11)
 //! - `bindings`     x-ffi 빌드 + UniFFI Swift 바인딩 생성
 //! - `build-macos`  tokens + bindings + Swift 셸 빌드 (+ xctl)
 //! - `bundle`       dist/X.app 조립
@@ -13,6 +14,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+mod trace;
 
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
@@ -53,6 +56,7 @@ fn main() -> Result<()> {
     match cmd {
         "tokens" => tokens(),
         "check-deps" => check_deps(),
+        "trace" => trace::run(&root(), args.iter().any(|a| a == "--check")),
         "bindings" => bindings(),
         "build-macos" => build_macos(),
         "bundle" => bundle(),
@@ -66,7 +70,9 @@ fn main() -> Result<()> {
             notarize()
         }
         _ => {
-            eprintln!("사용법: cargo xtask <tokens|check-deps|bindings|build-macos|bundle|sign|notarize|install|dist>");
+            eprintln!(
+                "사용법: cargo xtask <tokens|check-deps|trace|bindings|build-macos|bundle|sign|notarize|install|dist>"
+            );
             Ok(())
         }
     }

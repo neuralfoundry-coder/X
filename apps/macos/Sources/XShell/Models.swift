@@ -70,6 +70,7 @@ struct StatusItemVm: Codable, Hashable {
     var level: String
     var tooltip: String
     var command: String
+    var argsJson: String
 }
 
 struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String }
@@ -81,6 +82,7 @@ struct TileVm: Codable, Hashable, Identifiable {
     var icon: String
     var state: String
     var command: String
+    var argsJson: String
     var cols: UInt8
     var rows: UInt8
 }

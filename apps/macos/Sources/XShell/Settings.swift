@@ -6,11 +6,21 @@ final class SettingsModel: ObservableObject {
     @Published var vm: SettingsVm?
 }
 
+/// 입력 중인 글자. SDK 27의 `@State`는 매크로인데 그 플러그인이 Command Line Tools에 없어
+/// Xcode 없이 빌드할 수 없다. 그래서 `@StateObject`로 둔다.
+final class TextDraft: ObservableObject {
+    @Published var text = ""
+}
+
 struct SettingRow: View {
     let row: SettingRowVm
     let set: (String, String) -> Void
     let reset: (String) -> Void
-    @State private var text = ""
+    @StateObject private var draft = TextDraft()
+    private var text: String {
+        get { draft.text }
+        nonmutating set { draft.text = newValue }
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -73,7 +83,7 @@ struct SettingRow: View {
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
     let bridge: CoreBridge
-    @State private var search = ""
+    @StateObject private var search = TextDraft()
 
     var body: some View {
         if let vm = model.vm {
@@ -134,8 +144,8 @@ struct SettingsView: View {
                 .formStyle(.grouped)
                 .navigationTitle(vm.page.title)
             }
-            .searchable(text: $search, placement: .sidebar)
-            .onChange(of: search) { _, v in bridge.settings(["intent": "search", "text": v]) }
+            .searchable(text: $search.text, placement: .sidebar)
+            .onChange(of: search.text) { _, v in bridge.settings(["intent": "search", "text": v]) }
             .frame(minWidth: Tokens.settingsWidth, minHeight: Tokens.settingsHeight)
         } else {
             ProgressView().frame(width: 300, height: 200)

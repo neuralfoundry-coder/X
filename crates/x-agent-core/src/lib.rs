@@ -74,6 +74,9 @@ pub struct Agent {
     pub(crate) system_lang: String,
     pub(crate) watchers: Mutex<Vec<Box<dyn std::any::Any + Send>>>,
     pub(crate) hud: Arc<hud::HudRouter>,
+    /// 팔레트·설정 의도. 순서를 지키려고 각각 한 태스크가 차례로 처리한다.
+    palette_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
+    settings_tx: tokio::sync::mpsc::UnboundedSender<serde_json::Value>,
 }
 
 impl std::fmt::Debug for Agent {
@@ -114,6 +117,7 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("power.charge.limit", (80.0, 100.0)),
         ("input.safety.trip_count", (2.0, 10.0)),
         ("input.safety.trip_window_s", (10.0, 600.0)),
+        ("input.default.pointer.speed", (0.0, 1.0)),
         ("input.default.scroll.speed", (0.1, 10.0)),
         ("input.default.scroll.step", (10.0, 200.0)),
         ("input.default.scroll.gain", (1.0, 10.0)),
@@ -240,9 +244,11 @@ impl Agent {
                 message: e.error,
             });
         }));
-        let launcher_enabled = manager.is_enabled("launcher");
+        let launcher_enabled = manager.is_available("launcher");
         let keymap = Keymap::build(&config.keymap(), os, launcher_enabled);
 
+        let (palette_tx, mut palette_rx) = tokio::sync::mpsc::unbounded_channel();
+        let (settings_tx, mut settings_rx) = tokio::sync::mpsc::unbounded_channel();
         let agent = Arc::new(Agent {
             runtime,
             handle,
@@ -265,11 +271,31 @@ impl Agent {
             system_lang: opts.system_lang,
             watchers: Mutex::new(Vec::new()),
             hud,
+            palette_tx,
+            settings_tx,
         });
         catalog.bind(&agent);
+        let me = Arc::downgrade(&agent);
+        agent.handle.spawn(async move {
+            while let Some(json) = palette_rx.recv().await {
+                let Some(a) = me.upgrade() else { break };
+                a.on_palette_intent(json).await;
+            }
+        });
+        let me = Arc::downgrade(&agent);
+        agent.handle.spawn(async move {
+            while let Some(json) = settings_rx.recv().await {
+                let Some(a) = me.upgrade() else { break };
+                a.settings.intent(&a, json).await;
+            }
+        });
+        let data = agent.dirs.data.clone();
+        agent.manager.set_load_hook(Arc::new(move |id, start| launch::set_loading(&data, id, start)));
         let a = agent.clone();
         let d = agent.dispatcher.clone();
-        d.register_core("command", Arc::new(core_cmds::CommandHandler(Arc::downgrade(&a))));
+        let commands = Arc::new(core_cmds::CommandHandler::new(Arc::downgrade(&a)));
+        d.register_core("command", commands.clone());
+        d.register_fallback("input.transform.resume", commands);
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         if opts.control_api {
@@ -326,7 +352,8 @@ impl Agent {
         });
         self.status.publish(&self);
         if safe {
-            settings_ui::show_safe_mode(&self, reverted);
+            self.launch.lock().reverted = reverted;
+            settings_ui::show_safe_mode(&self);
         } else if crashed && !reverted.is_empty() {
             self.hud.show(&Feedback::warning("icon.warning", LocalizedText::new("safe_mode.recovered")));
         }
@@ -366,7 +393,7 @@ impl Agent {
 
     /// 단축키 표를 훅에 반영한다.
     pub(crate) fn apply_keymap(&self) {
-        let launcher = self.manager.is_enabled("launcher");
+        let launcher = self.manager.is_available("launcher");
         let km = Keymap::build(&self.config.keymap(), self.manager.env().platform.os, launcher);
         let (mut map, slots) = km.hook_map();
         // 꺼진 모듈이나 등록되지 않은 커맨드의 단축키는 가로채지 않는다.
@@ -402,8 +429,15 @@ impl Agent {
                     CoreEvent::ModuleState { .. } => {
                         a.status.publish(&a);
                         a.settings.refresh(&a);
+                        if a.safe_mode.load(Ordering::SeqCst) {
+                            settings_ui::show_safe_mode(&a);
+                        }
                     }
-                    CoreEvent::InputResumed => a.status.publish(&a),
+                    CoreEvent::InputResumed => {
+                        // 어느 경로로 풀었든 표식을 지운다. 남기면 재시작 뒤 다시 걸린다.
+                        x_core::store::StateStore::remove(a.db.as_ref(), "input", "bypassed");
+                        a.status.publish(&a)
+                    }
                     _ => {}
                 }
             }
@@ -423,6 +457,7 @@ impl Agent {
     }
 
     pub(crate) async fn on_config_change(self: &Arc<Self>, change: x_config::ConfigChange) {
+        let mut toggled = false;
         for s in &change.sections {
             match s.as_str() {
                 x_config::KEYMAP_SECTION => self.apply_keymap(),
@@ -446,10 +481,13 @@ impl Agent {
                             _ => x_pal::input::EmergencyCombo::BothShiftEsc,
                         },
                     );
-                    self.manager.config_changed(s).await;
+                    toggled |= self.manager.config_changed(s).await;
                 }
-                other => self.manager.config_changed(other).await,
+                other => toggled |= self.manager.config_changed(other).await,
             }
+        }
+        if toggled {
+            self.apply_keymap();
         }
         let errors: Vec<_> = change.errors.iter().filter(|e| e.is_error()).collect();
         if let Some(e) = errors.first() {
@@ -482,7 +520,8 @@ impl Agent {
         if let serde_json::Value::Object(m) = args {
             for (k, v) in m {
                 if k == "__confirmed" {
-                    confirmed |= v.as_bool().unwrap_or(false);
+                    // HUD의 "확인" 버튼만 확인을 실어 보낼 수 있다. URL·CLI가 넣은 값은 무시한다.
+                    confirmed |= inv.origin == Origin::Hud && v.as_bool().unwrap_or(false);
                     continue;
                 }
                 let val = specs
@@ -501,25 +540,31 @@ impl Agent {
 
     /// 팔레트 의도. 런처가 켜져 있으면 런처로, 아니면 최소 팔레트로.
     pub fn palette_intent(self: &Arc<Self>, json: serde_json::Value) {
-        let me = self.clone();
-        self.handle.spawn(async move {
-            if me.manager.is_enabled("launcher")
-                && !me.safe_mode.load(Ordering::SeqCst)
-                && me.manager.intent("launcher", "palette", json.clone()).await.is_ok()
-            {
-                return;
-            }
-            me.palette.intent(&me, json).await;
-        });
+        let _ = self.palette_tx.send(json);
+    }
+
+    async fn on_palette_intent(self: &Arc<Self>, json: serde_json::Value) {
+        if self.manager.is_available("launcher")
+            && self.manager.intent("launcher", "palette", json.clone()).await.is_ok()
+        {
+            return;
+        }
+        self.palette.intent(self, json).await;
     }
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {
-        let me = self.clone();
-        self.handle.spawn(async move { me.settings.intent(&me, json).await });
+        let _ = self.settings_tx.send(json);
     }
 
     pub fn panel(self: &Arc<Self>, visible: bool) {
         self.status.set_panel(self, visible);
+        // 위젯을 모두 꺼 두면 모니터가 로드되지 않는다. 대시보드 타일을 그리려면 올려야 한다 (FR-MON-041).
+        if visible && self.manager.is_available("monitor") {
+            let m = self.manager.clone();
+            self.handle.spawn(async move {
+                let _ = m.ensure_loaded("monitor").await;
+            });
+        }
     }
 
     pub fn status_json(&self) -> serde_json::Value {

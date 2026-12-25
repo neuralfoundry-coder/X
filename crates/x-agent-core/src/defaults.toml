@@ -36,7 +36,25 @@ show_preview = true
 frecency_half_life_days = 14  # 1–90
 layout_correction = true
 choseong = true
-transliteration_aliases = false
+transliteration_aliases = true
+
+[launcher.sources.apps]
+enabled = true
+in_root = true
+
+[launcher.sources.files]
+enabled = true
+in_root = true
+max_in_root = 5
+
+[launcher.sources.clipboard]
+enabled = true
+in_root = false
+
+[launcher.sources.windows]
+enabled = true
+in_root = true
+max_in_root = 5
 
 [launcher.clipboard]
 enabled = true
@@ -46,6 +64,7 @@ max_image_mb = 20
 max_total_mb = 1024           # 100–20480
 default_action = "paste"      # "paste" | "copy"
 exclude_apps = []
+hide_when_sharing = false
 
 [launcher.calculator]
 currency = false
@@ -53,7 +72,7 @@ decimal_places = 6            # 0–12
 
 [launcher.files]
 include = ["~"]
-exclude = []
+exclude = ["~/Library", "**/node_modules", "**/.git"]
 hidden = false
 
 [window]
@@ -116,8 +135,13 @@ battery_factor = 2            # 1–5
 top_processes = 5             # 1–20
 group_by_app = true
 
+[monitor.units]
+temperature = "celsius"       # "celsius" | "fahrenheit"
+network = "bytes"             # "bytes" | "bits"
+memory = "percent"            # "percent" | "size"
+
 [monitor.widgets]
-layout = "separate"           # "separate" | "combined"
+layout = "combined"           # "combined" | "separate"
 order = ["cpu", "memory", "network"]
 
 [monitor.widgets.cpu]
@@ -127,13 +151,13 @@ warn = 70
 critical = 90
 
 [monitor.widgets.memory]
-enabled = false
+enabled = true
 style = "bar"
 warn = 80
-critical = 95
+critical = 90
 
 [monitor.widgets.network]
-enabled = false
+enabled = true
 style = "text"
 warn = 0
 critical = 0

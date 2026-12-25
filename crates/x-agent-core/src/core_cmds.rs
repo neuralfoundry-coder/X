@@ -16,13 +16,28 @@ fn agent(w: &Weak<Agent>) -> Result<Arc<Agent>, CommandError> {
     w.upgrade().ok_or_else(|| CommandError::failed("error.command.not_ready"))
 }
 
-pub struct CommandHandler(pub Weak<Agent>);
+pub struct CommandHandler {
+    agent: Weak<Agent>,
+    /// 단축키 일시 정지를 자동으로 푸는 타이머.
+    pause_timer: parking_lot::Mutex<Option<x_core::scheduler::TimerId>>,
+}
+
+impl CommandHandler {
+    pub fn new(agent: Weak<Agent>) -> Self {
+        Self { agent, pause_timer: parking_lot::Mutex::new(None) }
+    }
+}
 
 #[async_trait]
 impl CoreHandler for CommandHandler {
     async fn handle(&self, inv: Invocation) -> CmdResult {
-        let a = agent(&self.0)?;
+        let a = agent(&self.agent)?;
         match inv.command.as_str() {
+            // 입력 모듈이 꺼져 있거나 안전 모드여도 비상 해제는 풀 수 있어야 한다.
+            "input.transform.resume" => {
+                a.resume_input();
+                Ok(Done::ok().feedback(Feedback::success("icon.input.resume", "input.feedback.resumed")))
+            }
             "command.palette.toggle" => {
                 a.palette.toggle(&a);
                 Ok(Done::ok())
@@ -35,15 +50,19 @@ impl CoreHandler for CommandHandler {
             "command.hotkeys.pause" => {
                 let paused = !a.input.hotkeys_paused();
                 a.input.set_hotkeys_paused(paused).map_err(CommandError::from)?;
+                if let Some(t) = self.pause_timer.lock().take() {
+                    a.manager.env().scheduler.cancel(t);
+                }
                 if paused && let Some(secs) = inv.i64_arg("duration").filter(|s| *s > 0) {
                     let input = a.input.clone();
-                    a.manager.env().scheduler.after(
+                    let t = a.manager.env().scheduler.after(
                         Duration::from_secs(secs as u64),
                         None,
                         Arc::new(move || {
                             let _ = input.set_hotkeys_paused(false);
                         }),
                     );
+                    *self.pause_timer.lock() = Some(t);
                 }
                 Ok(Done::ok().feedback(Feedback::info(
                     "icon.command",

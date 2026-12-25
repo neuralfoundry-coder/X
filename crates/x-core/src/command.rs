@@ -445,7 +445,8 @@ impl Feedback {
 }
 
 /// 되돌리기 동작. 핸들러가 이전 상태를 붙잡아 만든다.
-pub type UndoFn = Box<dyn FnOnce() -> BoxFuture<'static, Result<(), CommandError>> + Send>;
+/// 권한이 없어 실패하면 다시 시도할 수 있도록 여러 번 부를 수 있다.
+pub type UndoFn = Box<dyn Fn() -> BoxFuture<'static, Result<(), CommandError>> + Send>;
 
 /// 되돌리기 정보 (FR-CMD-032, 039).
 pub struct Undo {
@@ -462,10 +463,10 @@ impl fmt::Debug for Undo {
 impl Undo {
     pub fn new<F, Fut>(label: impl Into<LocalizedText>, f: F) -> Self
     where
-        F: FnOnce() -> Fut + Send + 'static,
+        F: FnOnce() -> Fut + Clone + Send + 'static,
         Fut: std::future::Future<Output = Result<(), CommandError>> + Send + 'static,
     {
-        Self { label: label.into(), run: Box::new(move || Box::pin(f())) }
+        Self { label: label.into(), run: Box::new(move || Box::pin((f.clone())())) }
     }
 }
 

@@ -59,6 +59,10 @@ struct Slot {
     retry_at: Option<Instant>,
     last_error: Option<String>,
     load_lock: Arc<tokio::sync::Mutex<()>>,
+    /// 마지막으로 반영한 `<모듈>.enabled`. 오류로 꺼진 모듈을 무관한 설정 변경이 되살리지 않게 한다.
+    configured: bool,
+    /// 안전 모드에서 사용자가 다시 켠 모듈 (FR-SET-103).
+    safe_allowed: bool,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -74,12 +78,16 @@ pub struct ModuleStatus {
 /// 설정 공급자: 모듈 ID → 유효 설정 구획.
 pub type ConfigProvider = Arc<dyn Fn(&str) -> toml::Value + Send + Sync>;
 
+/// 모듈 로드의 시작(`true`)과 끝(`false`)을 동기로 알린다. 로드 중 크래시한 모듈을 찾는 데 쓴다.
+pub type LoadHook = Arc<dyn Fn(&str, bool) + Send + Sync>;
+
 pub struct ModuleManager {
     env: ModuleEnv,
     config: ConfigProvider,
     slots: Mutex<BTreeMap<&'static str, Slot>>,
     safe_mode: AtomicBool,
     self_ref: Mutex<Option<std::sync::Weak<ModuleManager>>>,
+    load_hook: Mutex<Option<LoadHook>>,
 }
 
 impl std::fmt::Debug for ModuleManager {
@@ -108,6 +116,8 @@ impl ModuleManager {
                     retry_at: None,
                     last_error: None,
                     load_lock: Arc::default(),
+                    configured: enabled,
+                    safe_allowed: false,
                 },
             );
         }
@@ -117,6 +127,7 @@ impl ModuleManager {
             slots: Mutex::new(slots),
             safe_mode: AtomicBool::new(false),
             self_ref: Mutex::new(None),
+            load_hook: Mutex::new(None),
         });
         *m.self_ref.lock() = Some(Arc::downgrade(&m));
         m
@@ -140,6 +151,19 @@ impl ModuleManager {
 
     pub fn is_enabled(&self, id: &str) -> bool {
         !matches!(self.state(id), Some(ModuleState::Disabled) | None)
+    }
+
+    /// 지금 커맨드를 받을 수 있는가. 켜져 있어도 안전 모드가 막고 있으면 아니다.
+    pub fn is_available(&self, id: &str) -> bool {
+        self.slots.lock().get(id).is_some_and(|s| s.state != ModuleState::Disabled && !self.safe_blocked(s))
+    }
+
+    fn safe_blocked(&self, s: &Slot) -> bool {
+        self.safe_mode() && !s.manifest.system && !s.safe_allowed
+    }
+
+    pub fn set_load_hook(&self, hook: LoadHook) {
+        *self.load_hook.lock() = Some(hook);
     }
 
     pub fn statuses(&self) -> Vec<ModuleStatus> {
@@ -173,7 +197,7 @@ impl ModuleManager {
             slots
                 .values()
                 .filter(|s| s.state == ModuleState::Enabled)
-                .filter(|s| !self.safe_mode() || s.manifest.system)
+                .filter(|s| !self.safe_blocked(s))
                 .filter(|s| match s.manifest.load {
                     LoadPolicy::Eager => true,
                     LoadPolicy::OnDemand => false,
@@ -239,7 +263,7 @@ impl ModuleManager {
                 }
                 _ => {}
             }
-            if self.safe_mode() && !s.manifest.system {
+            if self.safe_blocked(s) {
                 return Err(CommandError::ModuleDisabled { module: id.into() });
             }
             s.load_lock.clone()
@@ -269,7 +293,14 @@ impl ModuleManager {
         let tasks = TaskSet::new(mid, on_panic, account.clone(), self.env.runtime.clone());
         let ctx =
             ModuleContext { id: mid, env: self.env.clone(), config: (self.config)(mid), tasks: tasks.clone(), account };
+        let hook = self.load_hook.lock().clone();
+        if let Some(h) = &hook {
+            h(id, true);
+        }
         let started = AssertUnwindSafe(factory.start(ctx)).catch_unwind().await;
+        if let Some(h) = &hook {
+            h(id, false);
+        }
         let result = match started {
             Ok(Ok(i)) => Ok(i),
             Ok(Err(e)) => Err(e.to_string()),
@@ -378,6 +409,8 @@ impl ModuleManager {
             if s.manifest.system && !enabled {
                 return Err(CommandError::Denied { reason: "error.module.system".into() });
             }
+            s.configured = enabled;
+            s.safe_allowed = enabled;
             if enabled {
                 if s.state == ModuleState::Disabled || s.state == ModuleState::Faulted {
                     s.state = ModuleState::Enabled;
@@ -414,8 +447,22 @@ impl ModuleManager {
     }
 
     /// 설정 변경을 로드된 모듈에 알린다. 즉시 로드 조건이 새로 충족되면 로드한다.
-    pub async fn config_changed(&self, id: &str) {
+    /// `<모듈>.enabled`가 바뀌었으면 켜거나 끄고 `true`를 돌려준다 (FR-SET-065).
+    pub async fn config_changed(&self, id: &str) -> bool {
         let cfg = (self.config)(id);
+        let toggled = {
+            let slots = self.slots.lock();
+            slots.get(id).filter(|s| !s.manifest.system).and_then(|s| {
+                let want = cfg.get("enabled").and_then(|v| v.as_bool()).unwrap_or(s.manifest.enabled_by_default);
+                (want != s.configured).then_some(want)
+            })
+        };
+        if let Some(want) = toggled {
+            if let Err(e) = self.set_enabled(id, want).await {
+                tracing::warn!(module = id, error = %e, "모듈 켜기·끄기 실패");
+            }
+            return true;
+        }
         if let Some(i) = self.loaded(id) {
             if let Err(e) = i.on_config_changed(&cfg).await {
                 tracing::warn!(module = id, error = %e, "설정 반영 실패");
@@ -423,10 +470,11 @@ impl ModuleManager {
         } else if let Some(m) = self.manifest(id)
             && let LoadPolicy::EagerIf(f) = m.load
             && f(&cfg)
-            && self.is_enabled(id)
+            && self.is_available(id)
         {
             let _ = self.ensure_loaded(id).await;
         }
+        false
     }
 
     pub async fn power_hint(&self, hint: PowerHint) {

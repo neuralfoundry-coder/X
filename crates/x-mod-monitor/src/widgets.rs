@@ -152,6 +152,7 @@ pub fn status_items(cfg: &MonitorConfig, s: &Sampler, rings: &Rings, loc: &Local
                 level: level(pct, &w),
                 tooltip: t.tooltip(m, s),
                 command: "monitor.detail.show".into(),
+                args_json: serde_json::json!({ "metric": m.id() }).to_string(),
             }
         })
         .collect()
@@ -190,6 +191,7 @@ fn combined(t: &Text, metrics: &[Metric], s: &Sampler) -> StatusItemVm {
         level: worst,
         tooltip: tips.join("\n"),
         command: "monitor.panel.toggle".into(),
+        args_json: String::new(),
     }
 }
 
@@ -220,6 +222,7 @@ pub fn tiles(
             icon: format!("icon.monitor.{}", m.id()),
             state: if lvl == Level::Normal { TileState::On } else { TileState::Attention },
             command: "monitor.detail.show".into(),
+            args_json: serde_json::json!({ "metric": m.id() }).to_string(),
             cols: 1,
             rows: 1,
         });
@@ -232,6 +235,7 @@ pub fn tiles(
             icon: format!("icon.monitor.{}", m.id()),
             state: TileState::Unavailable,
             command: "monitor.detail.show".into(),
+            args_json: serde_json::json!({ "metric": m.id() }).to_string(),
             cols: 1,
             rows: 1,
         });

@@ -16,6 +16,8 @@ use x_viewmodel::*;
 struct Recorder {
     huds: Mutex<Vec<HudVm>>,
     palettes: Mutex<Vec<PaletteVm>>,
+    panels: Mutex<Vec<PanelVm>>,
+    safe_modes: Mutex<Vec<SafeModeVm>>,
 }
 
 impl ShellSink for Recorder {
@@ -26,9 +28,13 @@ impl ShellSink for Recorder {
         self.huds.lock().push(vm)
     }
     fn status_items(&self, _: StatusItemsVm) {}
-    fn panel(&self, _: PanelVm) {}
+    fn panel(&self, vm: PanelVm) {
+        self.panels.lock().push(vm)
+    }
     fn settings(&self, _: SettingsVm) {}
-    fn safe_mode(&self, _: SafeModeVm) {}
+    fn safe_mode(&self, vm: SafeModeVm) {
+        self.safe_modes.lock().push(vm)
+    }
     fn request(&self, _: ShellRequest) {}
 }
 
@@ -39,13 +45,17 @@ fn tmp_dirs(name: &str) -> Dirs {
 }
 
 async fn start(fake: &Fake, name: &str) -> (Arc<Agent>, Arc<Recorder>) {
+    start_with(fake, tmp_dirs(name)).await
+}
+
+async fn start_with(fake: &Fake, dirs: Dirs) -> (Arc<Agent>, Arc<Recorder>) {
     let rec = Arc::new(Recorder::default());
     let a = Agent::start_in(AgentOptions {
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),
         system_lang: "ko".into(),
-        dirs: Some(tmp_dirs(name)),
+        dirs: Some(dirs),
         control_api: false,
         watchdog: false,
     })
@@ -171,5 +181,239 @@ async fn all_commands_have_strings() {
         .map(|e| e.spec.id.to_string())
         .collect();
     assert!(missing.is_empty(), "제목 문자열이 없는 커맨드: {missing:?}");
+    a.shutdown();
+}
+
+const NONE: fn() -> serde_json::Value = || serde_json::json!({});
+
+fn bypass(fake: &Fake) {
+    let t = x_pal::input::monotonic_us;
+    fake.inject(RawEvent::Modifier { key: Key::LeftShift, down: true, mods: Mods::SHIFT }, t());
+    fake.inject(RawEvent::Modifier { key: Key::RightShift, down: true, mods: Mods::SHIFT }, t());
+    fake.inject(RawEvent::KeyDown { key: Key::Escape, mods: Mods::SHIFT, repeat: false }, t());
+    fake.inject(RawEvent::Modifier { key: Key::LeftShift, down: false, mods: Mods::NONE }, t());
+    fake.inject(RawEvent::Modifier { key: Key::RightShift, down: false, mods: Mods::NONE }, t());
+}
+
+/// FR-CMD-041: 팔레트에서 확인이 필요한 커맨드를 고르면 확인 버튼이 있는 HUD가 마지막으로 남고,
+/// 그 버튼을 누르면 실행된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_041_palette_confirmation_keeps_button() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "confirm").await;
+    a.invoke_async("launcher.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "command.keymap", "composing": false}));
+    let id = {
+        let reg = a.dispatcher().registry();
+        reg.all()
+            .find(|e| {
+                e.spec.risk == x_core::Risk::Confirm
+                    && e.spec.args.iter().all(|x| !x.required)
+                    && e.spec.id.as_str().starts_with("launcher.")
+            })
+            .map(|e| (e.spec.id.to_string(), a.localizer().render(&e.spec.title)))
+            .expect("확인이 필요한 런처 커맨드")
+    };
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": id.1, "composing": false}));
+    settle().await;
+    let row = rec.palettes.lock().last().unwrap().rows().find(|r| r.id.contains(&id.0)).map(|r| r.id.clone());
+    a.palette_intent(serde_json::json!({"intent": "activate_row", "id": row.expect("커맨드 행")}));
+    settle().await;
+    let hud = rec.huds.lock().last().cloned().expect("확인 HUD");
+    let action = hud.action.expect("확인 버튼");
+    assert_eq!(action.command, id.0);
+    let args = serde_json::from_str(&action.args_json).unwrap();
+    let r = a.invoke_async(&action.command, args, Origin::Hud, false).await;
+    assert!(!matches!(r, Err(x_core::CommandError::NeedsConfirmation)), "{r:?}");
+    a.shutdown();
+}
+
+/// FR-CMD-041: 확인 표식은 HUD 버튼에서만 통한다. URL이 인자로 흉내 내도 확인을 건너뛰지 못한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_041_url_cannot_forge_confirmation() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "forge").await;
+    let forged = serde_json::json!({ "__confirmed": true });
+    let r = a.invoke_async("window.snap.left-half", forged, Origin::Url("x".into()), false).await;
+    assert!(matches!(r, Err(x_core::CommandError::NeedsConfirmation)), "{r:?}");
+    a.shutdown();
+}
+
+/// FR-CMD-041: 반복 실행은 이전 확인을 물려받지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_cmd_041_repeat_asks_again() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "repeat").await;
+    a.invoke_async("launcher.clipboard.clear", NONE(), Origin::Palette, true).await.unwrap();
+    let r = a.invoke_async("command.history.repeat", NONE(), Origin::Palette, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::NeedsConfirmation)), "{r:?}");
+    a.shutdown();
+}
+
+/// FR-INP-063: 해제를 풀면 재시작 뒤에도 풀린 상태이고, 입력 모듈이 꺼져 있어도 풀 수 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_063_resume_survives_restart_and_disabled_module() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("resume");
+    let (a, _) = start_with(&fake, dirs.clone()).await;
+    bypass(&fake);
+    settle().await;
+    assert_eq!(a.status_json()["input"]["bypassed"], true);
+    a.invoke_async("input.transform.resume", NONE(), Origin::Panel, false).await.unwrap();
+    settle().await;
+    a.shutdown();
+    settle().await;
+
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start_with(&fake, dirs).await;
+    assert_eq!(a.status_json()["input"]["bypassed"], false);
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "input"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    bypass(&fake);
+    settle().await;
+    assert_eq!(a.status_json()["input"]["bypassed"], true);
+    a.invoke_async("input.transform.resume", NONE(), Origin::Hud, false).await.unwrap();
+    assert_eq!(a.status_json()["input"]["bypassed"], false);
+    a.shutdown();
+}
+
+/// FR-SET-065: 설정 파일에서 모듈을 끄고 켜면 실행 중에 반영된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_065_enabled_key_applies_live() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "enabled").await;
+    for (value, on) in [("false", false), ("true", true)] {
+        a.config().set("window.enabled", value, x_config::Target::Config).unwrap();
+        a.invoke_async("settings.config.reload", NONE(), Origin::Settings, false).await.unwrap();
+        let r = a.invoke_async("window.snap.left-half", NONE(), Origin::Hotkey, false).await;
+        assert_eq!(r.is_ok(), on, "window.enabled = {value}: {r:?}");
+    }
+    a.shutdown();
+}
+
+/// FR-SET-103: 안전 모드에서도 단축키로 팔레트가 뜨고, 모듈을 하나씩 다시 켤 수 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_103_safe_mode_palette_and_module_switch() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("safe");
+    dirs.ensure().unwrap();
+    std::fs::write(dirs.safe_mode_marker(), "1").unwrap();
+    let (a, rec) = start_with(&fake, dirs).await;
+    let off =
+        |r: &Recorder, id: &str| r.safe_modes.lock().last().unwrap().modules.iter().any(|m| m.id == id && !m.enabled);
+    assert!(off(&rec, "window"));
+    let t = x_pal::input::monotonic_us();
+    let d = fake.inject(RawEvent::KeyDown { key: Key::Space, mods: Mods::ALT, repeat: false }, t);
+    assert_eq!(d, Decision::Block);
+    settle().await;
+    assert!(rec.palettes.lock().last().is_some_and(|p| p.visible), "최소 팔레트");
+
+    let r = a.invoke_async("window.snap.left-half", NONE(), Origin::Hotkey, false).await;
+    assert!(matches!(r, Err(x_core::CommandError::ModuleDisabled { .. })), "{r:?}");
+    a.settings_intent(serde_json::json!({"intent": "set_module_enabled", "module": "window", "enabled": true}));
+    settle().await;
+    assert!(!off(&rec, "window"));
+    a.invoke_async("window.snap.left-half", NONE(), Origin::Hotkey, false).await.unwrap();
+    assert!(off(&rec, "power"), "나머지는 그대로 꺼져 있다");
+    a.shutdown();
+}
+
+/// FR-LAU-012, 060: 런처와 최소 팔레트가 번갈아 떠도 세대가 뒤로 가지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_012_generation_never_goes_back() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "generation").await;
+    for i in 0..5 {
+        a.invoke_async("launcher.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+        a.palette_intent(serde_json::json!({"intent": "query_changed", "text": format!("q{i}"), "composing": false}));
+        settle().await;
+        a.palette_intent(serde_json::json!({"intent": "close"}));
+    }
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "launcher"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    a.invoke_async("command.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    settle().await;
+    let gens: Vec<u64> = rec.palettes.lock().iter().map(|p| p.generation).collect();
+    assert!(gens.windows(2).all(|w| w[0] <= w[1]), "{gens:?}");
+    assert!(rec.palettes.lock().last().unwrap().visible);
+    a.shutdown();
+}
+
+/// FR-LAU-031: 빠르게 이어진 의도가 순서대로 처리된다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_031_intents_keep_order() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "order").await;
+    a.invoke_async("launcher.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    let mut text = String::new();
+    for i in 0..60 {
+        text.push(char::from(b'a' + (i % 26) as u8));
+        a.palette_intent(serde_json::json!({"intent": "query_changed", "text": text, "composing": false}));
+    }
+    tokio::time::sleep(Duration::from_millis(800)).await;
+    assert_eq!(rec.palettes.lock().last().unwrap().query, text);
+    a.shutdown();
+}
+
+/// FR-LAU-060: 액션 패널의 선택과 필터가 뷰 모델에 나오고, 행을 눌러 실행할 수 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_060_action_panel_select_filter_click() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "actions").await;
+    a.invoke_async("launcher.palette.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "왼쪽", "composing": false}));
+    a.palette_intent(serde_json::json!({"intent": "toggle_actions"}));
+    a.palette_intent(serde_json::json!({"intent": "move", "delta": 1}));
+    settle().await;
+    let vm = rec.palettes.lock().last().cloned().unwrap();
+    let actions = vm.actions.expect("액션 패널");
+    assert_eq!(vm.selected, 1);
+    assert_eq!(vm.query, "", "입력란은 액션 필터가 된다");
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "ID", "composing": false}));
+    settle().await;
+    let vm = rec.palettes.lock().last().cloned().unwrap();
+    assert_eq!(vm.query, "ID", "친 글자가 원래 질의로 되돌아가지 않는다");
+    a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "", "composing": false}));
+    a.palette_intent(serde_json::json!({"intent": "activate_row", "id": actions[1].id}));
+    settle().await;
+    assert!(!rec.palettes.lock().last().unwrap().visible || rec.palettes.lock().last().unwrap().actions.is_none());
+    a.shutdown();
+}
+
+/// FR-MON-034, 041: 타일이 주는 커맨드와 인자를 그대로 부르면 성공하고, 모듈을 끄면 타일이 사라진다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_041_panel_tiles_follow_module() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, rec) = start(&fake, "tiles").await;
+    a.invoke_async("monitor.panel.toggle", NONE(), Origin::Hotkey, false).await.unwrap();
+    settle().await;
+    let panel = rec.panels.lock().last().cloned().expect("X 패널");
+    assert!(panel.visible, "monitor.panel.toggle이 X 패널을 연다");
+    let tile = panel.tiles.iter().find(|t| t.id == "monitor.cpu").expect("CPU 타일");
+    let args = serde_json::from_str(&tile.args_json).unwrap();
+    a.invoke_async(&tile.command, args, Origin::Panel, false).await.unwrap();
+    a.invoke_async("settings.module.disable", serde_json::json!({"module": "monitor"}), Origin::Settings, true)
+        .await
+        .unwrap();
+    settle().await;
+    assert!(rec.panels.lock().last().unwrap().tiles.iter().all(|t| !t.id.starts_with("monitor.")));
+    a.shutdown();
+}
+
+/// FR-INP-040: 포인터 속도는 `"system"`이나 0.0–1.0 숫자다. 설정 창이 글자로 보낸 숫자도 받는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_040_pointer_speed_from_config() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "speed").await;
+    let key = "input.default.pointer.speed";
+    for v in ["0.7", "\"0.7\""] {
+        a.config().set(key, v, x_config::Target::Config).unwrap();
+        assert_eq!(a.config().get(key).and_then(|v| v.as_float()), Some(0.7), "{v}");
+    }
+    assert!(a.config().set(key, "1.5", x_config::Target::Config).is_err(), "범위 밖");
+    a.config().set(key, "\"system\"", x_config::Target::Config).unwrap();
+    assert!(a.config().issues().iter().all(|i| !i.is_error()));
     a.shutdown();
 }

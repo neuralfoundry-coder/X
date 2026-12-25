@@ -94,7 +94,7 @@ pub fn restore_pointer(p: &Platform, ledger: &dyn Ledger) -> PalResult<()> {
     let Some(orig) = ledger_original(ledger) else {
         return Ok(());
     };
-    p.pointer.set(orig)?;
+    p.pointer.restore(orig)?;
     ledger.clear(MODULE_ID, LEDGER_POINTER);
     Ok(())
 }
@@ -372,7 +372,14 @@ impl Inner {
             let (eff, ex) = s.effective();
             (eff, ex, s.enabled, s.safety)
         };
-        let os_natural = eff.os_natural(self.ctx.platform().os);
+        // 설정으로 못 박지 않았으면 OS의 실제 값을 읽는다 (FR-INP-023).
+        let os_natural = match eff.os_natural {
+            Some(v) => v,
+            None => match self.ctx.blocking(|p| p.pointer.natural_scroll()).await {
+                Ok(Some(v)) => v,
+                _ => eff.os_natural(self.ctx.platform().os),
+            },
+        };
         let compiled = compile(&eff, &exceptions, os_natural);
         *self.lookup.lock() = compiled.smooth.clone();
         let scroll_on = enabled && safety != SafetyState::Tripped && compiled.any_transform;
@@ -427,8 +434,13 @@ impl Inner {
             f(&mut ov, &eff)?;
             std::mem::replace(&mut s.overlay, ov)
         };
+        if let Err(e) = self.rebuild().await {
+            // 적용하지 못한 값은 남기지 않는다.
+            self.state.lock().overlay = prev;
+            let _ = self.rebuild().await;
+            return Err(e.into());
+        }
         self.persist_overlay();
-        self.rebuild().await?;
         let me = self.clone();
         Ok(Done::ok().feedback(feedback).undo(Undo::new("input.undo.settings", move || async move {
             me.state.lock().overlay = prev;

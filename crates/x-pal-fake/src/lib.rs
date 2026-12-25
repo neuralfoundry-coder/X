@@ -85,6 +85,7 @@ pub struct World {
     pub network: Vec<NetCounters>,
     pub processes: Vec<ProcessSample>,
     pub pointer: PointerValues,
+    pub natural_scroll: Option<bool>,
     pub devices: Vec<InputDevice>,
     pub apps: Vec<AppEntry>,
     pub files: Vec<FileHit>,
@@ -140,6 +141,7 @@ impl Fake {
                 ..Default::default()
             },
             pointer: PointerValues { speed: Some(0.5), acceleration: Some(true) },
+            natural_scroll: None,
             on_ac: Some(false),
             lid_closed: Some(false),
             next_assertion: 1,
@@ -505,6 +507,15 @@ impl PointerSettings for Fake {
             w.pointer.acceleration = values.acceleration;
         }
         Ok(())
+    }
+    fn restore(&self, original: PointerValues) -> PalResult<()> {
+        self.check("pointer")?;
+        self.log(Call::PointerSet(original));
+        self.world.lock().pointer = original;
+        Ok(())
+    }
+    fn natural_scroll(&self) -> PalResult<Option<bool>> {
+        Ok(self.world.lock().natural_scroll)
     }
 }
 

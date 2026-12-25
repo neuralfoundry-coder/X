@@ -223,6 +223,7 @@ choose = "선택"
 
 [launcher.hint]
 actions = "동작"
+actions_placeholder = "동작 검색"
 close = "닫기"
 back = "뒤로"
 

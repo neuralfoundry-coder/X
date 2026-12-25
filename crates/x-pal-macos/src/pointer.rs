@@ -42,6 +42,38 @@ fn read_scaling() -> Option<f64> {
     cf::as_f64(&v).or_else(|| cf::as_string(&v).and_then(|s| s.parse().ok()))
 }
 
+/// 전역 도메인의 불리언 설정. 값이 없으면 `None`.
+fn read_global_bool(name: &str) -> Option<bool> {
+    let key = CFString::new(name);
+    // SAFETY: 전역 도메인 조회. 결과는 Copy 규칙.
+    let v = cf::owned(unsafe {
+        CFPreferencesCopyValue(
+            key.as_concrete_TypeRef(),
+            kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost,
+        )
+    })?;
+    cf::as_bool(&v).or_else(|| cf::as_f64(&v).map(|n| n != 0.0))
+}
+
+/// 설정 키를 지운다. 실행 중인 HID 시스템의 값은 다음 로그인이나 장치 재연결 때 OS 기본값이 된다.
+fn remove_scaling() -> PalResult<()> {
+    let key = CFString::new(MOUSE_SCALING);
+    // SAFETY: 값에 NULL을 주면 키를 지운다.
+    let ok = unsafe {
+        CFPreferencesSetValue(
+            key.as_concrete_TypeRef(),
+            std::ptr::null(),
+            kCFPreferencesAnyApplication,
+            kCFPreferencesCurrentUser,
+            kCFPreferencesAnyHost,
+        );
+        CFPreferencesSynchronize(kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+    };
+    if ok == 0 { Err(PalError::Os("CFPreferencesSynchronize".into())) } else { Ok(()) }
+}
+
 fn write_scaling(value: f64) -> PalResult<()> {
     let key = CFString::new(MOUSE_SCALING);
     let num = CFNumber::from(value);
@@ -100,6 +132,19 @@ impl PointerSettings for MacPointer {
             write_scaling(s.clamp(0.0, 1.0) * SCALING_MAX)?;
         }
         Ok(())
+    }
+
+    fn restore(&self, original: PointerValues) -> PalResult<()> {
+        match (original.speed, original.acceleration) {
+            // 원래 값이 없었다. 우리가 만든 키를 지운다.
+            (None, None) => remove_scaling(),
+            _ => self.set(original),
+        }
+    }
+
+    fn natural_scroll(&self) -> PalResult<Option<bool>> {
+        // 키가 없으면 OS 기본값인 켜짐이다.
+        Ok(Some(read_global_bool("com.apple.swipescrolldirection").unwrap_or(true)))
     }
 }
 

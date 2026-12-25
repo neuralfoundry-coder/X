@@ -98,6 +98,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
     private var widths: [ObjectIdentifier: NSLayoutConstraint] = [:]
     private var vm: PaletteVm?
     private var generation: UInt64 = 0
+    private var screen: NSScreen?
     private var previousApp: NSRunningApplication?
     private var heightConstraint: NSLayoutConstraint!
 
@@ -244,6 +245,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
 
     private func show() {
         previousApp = NSWorkspace.shared.frontmostApplication
+        // X가 활성화되기 전의 NSScreen.main은 활성 창이 있는 디스플레이다. 열려 있는 동안 바꾸지 않는다.
+        screen = NSScreen.main
         heightConstraint.constant = max(heightConstraint.constant, 120)
         reposition(keepTop: false)
         panel.makeKeyAndOrderFront(nil)
@@ -253,7 +256,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
 
     /// 활성 창이 있는 디스플레이 가운데, 위에서 1/4 (FR-LAU-002).
     private func reposition(keepTop: Bool) {
-        let screen = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? NSScreen.main ?? NSScreen.screens[0]
+        guard let screen = screen ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let size = panel.contentView!.fittingSize
         let vf = screen.visibleFrame
         let w = Tokens.paletteWidth
@@ -267,7 +270,8 @@ final class PaletteController: NSObject, NSTextFieldDelegate {
         panel.orderOut(nil)
         heightConstraint.constant = 120
         // 이전 창으로 포커스를 돌려준다 (FR-LAU-003).
-        if let p = previousApp, p != NSRunningApplication.current { p.activate() }
+        // 사용자가 다른 앱을 눌러 닫혔으면 X는 이미 비활성이다. 그때 포커스를 뺏지 않는다.
+        if NSApp.isActive, let p = previousApp, p != NSRunningApplication.current { p.activate() }
         previousApp = nil
     }
 

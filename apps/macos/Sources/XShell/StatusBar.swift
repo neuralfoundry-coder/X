@@ -64,7 +64,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private let bridge: CoreBridge
     private let main = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private var widgets: [String: (NSStatusItem, WidgetView)] = [:]
-    private var commands: [String: String] = [:]
+    private var commands: [String: (id: String, args: String)] = [:]
     var mainButton: NSStatusBarButton? { main.button }
 
     init(bridge: CoreBridge) {
@@ -136,12 +136,12 @@ final class StatusBarController: NSObject, NSMenuDelegate {
                 item.button?.toolTip = w.tooltip
                 item.button?.setAccessibilityLabel(w.tooltip.isEmpty ? w.text : w.tooltip)
             }
-            commands[w.id] = w.command
+            commands[w.id] = (w.command, w.argsJson)
         }
     }
 
     @objc private func widgetClicked(_ sender: NSStatusBarButton) {
-        guard let id = sender.identifier?.rawValue, let cmd = commands[id], !cmd.isEmpty else { return }
-        bridge.invoke(cmd, origin: "panel")
+        guard let id = sender.identifier?.rawValue, let cmd = commands[id], !cmd.id.isEmpty else { return }
+        bridge.invoke(cmd.id, argsJson: cmd.args, origin: "panel")
     }
 }

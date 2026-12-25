@@ -35,6 +35,7 @@ impl MinimalPalette {
             s.selected = 0;
         }
         if visible {
+            self.generation.store(x_viewmodel::next_palette_epoch(), Ordering::SeqCst);
             self.search(a);
         }
         self.push(a);

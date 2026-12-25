@@ -703,11 +703,19 @@ impl Shared {
         PaletteVm {
             generation: st.generation,
             visible: true,
-            query: st.query.clone(),
-            placeholder,
+            // 액션 패널이 열려 있으면 입력란은 액션 필터다 (FR-LAU-060).
+            query: st.actions.as_ref().map_or_else(|| st.query.clone(), |a| a.filter.clone()),
+            placeholder: if st.actions.is_some() {
+                self.text("launcher.hint.actions_placeholder")
+            } else {
+                placeholder
+            },
             mode,
             sections,
-            selected: st.selected.saturating_sub(st.window_start) as u32,
+            selected: match &st.actions {
+                Some(a) => a.selected as u32,
+                None => st.selected.saturating_sub(st.window_start) as u32,
+            },
             total: st.hits.len() as u32,
             preview,
             footer,
@@ -794,7 +802,7 @@ impl Shared {
         }
         st.visible = true;
         st.actions = None;
-        st.generation += 1;
+        st.generation = x_viewmodel::next_palette_epoch();
         st.user_moved = false;
         st.query_at = Instant::now();
         self.recompute(&mut st);
@@ -869,6 +877,18 @@ impl Shared {
                 }
                 PaletteIntent::Activate { secondary } => {
                     effects = self.activate(&mut st, secondary);
+                }
+                PaletteIntent::ActivateRow { id } if id.starts_with("act:") => {
+                    let pos = match (st.selected_hit(), &st.actions) {
+                        (Some(h), Some(a)) => {
+                            self.filtered_actions(h, &a.filter).iter().position(|(_, x)| id[4..] == *x.id())
+                        }
+                        _ => None,
+                    };
+                    if let (Some(i), Some(a)) = (pos, st.actions.as_mut()) {
+                        a.selected = i;
+                        effects = self.activate(&mut st, false);
+                    }
                 }
                 PaletteIntent::ActivateRow { id } => {
                     if let Some(i) = st.hits.iter().position(|h| h.data.id == id) {
@@ -1144,9 +1164,8 @@ impl Shared {
                 Effect::Hud(kind, text) => self.hud(kind, &text),
                 Effect::OpenUrl(url) => self.ctx.env.shell.request(ShellRequest::OpenUrl { url }),
                 Effect::Invoke(inv) => self.ctx.tasks.spawn(async move {
-                    if let Err(err) = s.ctx.env.invoker.invoke(inv).await {
-                        s.hud(HudKind::Error, &err.message());
-                    }
+                    // 실패 안내는 디스패처가 띄운다. 여기서 또 띄우면 확인·권한 버튼이 있는 HUD를 덮는다.
+                    let _ = s.ctx.env.invoker.invoke(inv).await;
                 }),
                 Effect::Launch(app) => self.ctx.tasks.spawn(async move {
                     if s.ctx.blocking(move |p| p.apps.launch(&app)).await.is_err() {

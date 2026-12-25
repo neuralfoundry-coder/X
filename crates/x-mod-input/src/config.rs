@@ -23,9 +23,8 @@ pub struct InputConfig {
     pub builtin_exceptions: bool,
     /// 스크롤 변환 전체를 끄는 앱 (FR-INP-033). `input.exception.toggle`이 다룬다.
     pub exceptions: Vec<String>,
-    /// OS의 "자연스러운 스크롤" 설정. 숨김 값.
-    /// TODO(FR-INP-023): PAL에 OS 스크롤 방향 조회·변경 알림이 생기면 그 값으로 바꾼다.
-    /// 지금은 macOS에서 `true`(OS 기본값), 그 밖의 OS에서 `false`로 가정한다.
+    /// OS의 "자연스러운 스크롤" 설정을 덮어쓰는 숨김 값. 보통은 비워 두고 PAL이 읽은 값을 쓴다.
+    /// PAL도 모르면 macOS는 `true`(OS 기본값), 그 밖의 OS는 `false`로 본다.
     pub os_natural: Option<bool>,
     pub safety: SafetyConfig,
     pub default: DefaultScheme,

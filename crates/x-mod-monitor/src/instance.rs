@@ -6,11 +6,13 @@ use std::time::Duration;
 use async_trait::async_trait;
 use parking_lot::Mutex;
 use serde_json::{Value, json};
-use tokio::sync::mpsc;
+use tokio::sync::{broadcast, mpsc};
 use tokio::time::Instant;
+use x_core::bus::CoreEvent;
 use x_core::scheduler::TimerId;
 use x_core::{
-    CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance, PowerHint, Undo,
+    CmdResult, CommandError, Done, Feedback, Invocation, ModuleContext, ModuleError, ModuleInstance, Origin, PowerHint,
+    Undo,
 };
 use x_i18n::LocalizedText;
 use x_pal::{Capability, Platform, SensorGroup, SystemEvent};
@@ -32,6 +34,7 @@ const FRESH: Duration = Duration::from_secs(10);
 
 pub const BUS_STATUS: &str = "ui.status.monitor";
 pub const BUS_TILES: &str = "ui.tiles.monitor";
+const SIGNAL_PANEL: &str = "ui.panel.visible";
 pub const BUS_DETAIL: &str = "ui.monitor.detail";
 
 fn group_of(m: Metric) -> &'static [Group] {
@@ -62,7 +65,8 @@ struct State {
     pause_timer: Option<TimerId>,
     on_battery: bool,
     low_power: bool,
-    display_off: bool,
+    displays_asleep: bool,
+    locked: bool,
     timer: Option<(TimerId, Duration)>,
     sampler: Sampler,
     rings: Rings,
@@ -83,7 +87,7 @@ impl State {
         }
         let cfg = self.cfg();
         // 화면이 꺼지거나 잠기면 표시용 구독을 멈춘다 (FR-MON-024).
-        if !self.display_off {
+        if !self.displays_asleep && !self.locked {
             for m in cfg.enabled_widgets() {
                 groups.extend(group_of(m));
             }
@@ -121,6 +125,8 @@ impl State {
 
 enum Event {
     System(SystemEvent),
+    /// X 패널이 열리거나 닫혔다 (`ui.panel.visible`).
+    Panel(bool),
 }
 
 struct Inner {
@@ -183,7 +189,8 @@ impl MonitorInstance {
                 pause_timer: None,
                 on_battery,
                 low_power: false,
-                display_off: false,
+                displays_asleep: false,
+                locked: false,
                 timer: None,
                 sampler: Sampler::default(),
                 rings: Rings::default(),
@@ -194,6 +201,24 @@ impl MonitorInstance {
 
         // 전원·화면 상태. 알림만 받고 폴링하지 않는다.
         let (tx, mut rx) = mpsc::unbounded_channel::<Event>();
+        let panel_tx = tx.clone();
+        let mut bus = inner.ctx.env.bus.subscribe();
+        if inner.ctx.env.bus.get(SIGNAL_PANEL) == Some(json!(true)) {
+            let _ = panel_tx.send(Event::Panel(true));
+        }
+        inner.ctx.tasks.spawn(async move {
+            loop {
+                match bus.recv().await {
+                    Ok(CoreEvent::Signal { id, value }) if id == SIGNAL_PANEL => {
+                        if panel_tx.send(Event::Panel(value == json!(true))).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => {}
+                    Err(broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
         inner.ctx.platform().system_state.watch(Box::new(move |ev| {
             let _ = tx.send(Event::System(ev));
         }));
@@ -216,13 +241,31 @@ impl Inner {
         self.me.upgrade().expect("인스턴스가 살아 있다")
     }
 
+    /// 패널용 구독을 켜거나 끈다 (FR-MON-022, 044).
+    async fn set_panel(&self, open: bool) {
+        if std::mem::replace(&mut self.s.lock().panel_open, open) == open {
+            return;
+        }
+        // 패널이 닫히면 곧바로 패널용 구독을 해지한다.
+        let sampled = self.reschedule().await;
+        if open && !sampled {
+            // 패널은 곧바로 그린다. 타이머가 이미 있었으면 주기만 바뀌었다.
+            self.sample().await;
+        }
+        self.publish();
+    }
+
     async fn on_event(&self, ev: Event) {
-        let Event::System(ev) = ev;
+        let ev = match ev {
+            Event::System(ev) => ev,
+            Event::Panel(open) => return self.set_panel(open).await,
+        };
         {
             let mut s = self.s.lock();
             match ev {
                 SystemEvent::PowerSourceChanged { on_ac } => s.on_battery = !on_ac,
-                SystemEvent::DisplaysAsleep(v) | SystemEvent::ScreenLocked(v) => s.display_off = v,
+                SystemEvent::DisplaysAsleep(v) => s.displays_asleep = v,
+                SystemEvent::ScreenLocked(v) => s.locked = v,
                 SystemEvent::DidWake => s.sampler.reset_rates(),
                 SystemEvent::WillSleep | SystemEvent::LidChanged { .. } => return,
             }
@@ -511,18 +554,10 @@ impl Inner {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         match inv.command.as_str() {
             "monitor.panel.toggle" => {
-                let open = {
-                    let mut s = self.s.lock();
-                    s.panel_open = !s.panel_open;
-                    s.panel_open
-                };
-                // 패널이 닫히면 곧바로 패널용 구독을 해지한다 (FR-MON-044).
-                let sampled = self.reschedule().await;
-                if open && !sampled {
-                    // 패널은 곧바로 그린다. 타이머가 이미 있었으면 주기만 바뀌었다.
-                    self.sample().await;
-                }
-                self.publish();
+                let open = !self.s.lock().panel_open;
+                self.set_panel(open).await;
+                // 대시보드는 X 패널에 있다. 창을 열고 닫는 일은 코어 커맨드가 한다.
+                let _ = self.ctx.env.invoker.invoke(Invocation::new("command.panel.toggle", Origin::Internal)).await;
                 Ok(Done::ok().result(json!({ "open": open })))
             }
             "monitor.detail.show" => {
@@ -740,9 +775,9 @@ impl ModuleInstance for MonitorInstance {
                 PowerHint::LowPower => s.low_power = true,
                 PowerHint::Normal => {
                     s.low_power = false;
-                    s.display_off = false;
+                    s.displays_asleep = false;
                 }
-                PowerHint::DisplaysAsleep => s.display_off = true,
+                PowerHint::DisplaysAsleep => s.displays_asleep = true,
             }
         }
         self.inner.reschedule().await;
@@ -758,6 +793,7 @@ impl ModuleInstance for MonitorInstance {
         }
         drop(s);
         self.inner.ctx.env.bus.set(BUS_STATUS, json!([]));
+        self.inner.ctx.env.bus.set(BUS_TILES, json!([]));
     }
 
     fn status(&self) -> Value {

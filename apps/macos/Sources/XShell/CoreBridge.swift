@@ -32,6 +32,11 @@ final class CoreBridge {
         core?.invoke(command: action.command, argsJson: action.argsJson.isEmpty ? "{}" : action.argsJson, originName: origin, confirmed: false)
     }
 
+    /// 타일·위젯처럼 뷰 모델이 준 커맨드와 인자를 그대로 부른다.
+    func invoke(_ id: String, argsJson: String, origin: String) {
+        core?.invoke(command: id, argsJson: argsJson.isEmpty ? "{}" : argsJson, originName: origin, confirmed: false)
+    }
+
     func palette(_ intent: [String: Any]) { core?.paletteIntent(json: VM.json(intent)) }
     func settings(_ intent: [String: Any]) { core?.settingsIntent(json: VM.json(intent)) }
     func panel(visible: Bool) { core?.panel(visible: visible) }

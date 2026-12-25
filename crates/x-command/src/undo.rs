@@ -27,6 +27,11 @@ impl UndoStack {
         }
     }
 
+    /// 꺼낸 항목을 제자리에 돌려놓는다.
+    pub fn restore(&self, entry: UndoEntry) {
+        self.entries.lock().push_back(entry);
+    }
+
     pub fn pop(&self) -> Option<UndoEntry> {
         self.entries.lock().pop_back()
     }

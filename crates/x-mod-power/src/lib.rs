@@ -369,6 +369,7 @@ impl Inner {
             icon: if active { "icon.power.awake".into() } else { "icon.power.awake-off".into() },
             state: if active { TileState::On } else { TileState::Off },
             command: "power.awake.toggle".into(),
+            args_json: String::new(),
             cols: 2,
             rows: 1,
         }];
@@ -381,6 +382,7 @@ impl Inner {
                 icon: "icon.power.battery".into(),
                 state: TileState::On,
                 command: "power.battery.show".into(),
+                args_json: String::new(),
                 cols: 1,
                 rows: 1,
             });
@@ -404,6 +406,7 @@ impl Inner {
                 level: Level::Normal,
                 tooltip: self.render(&LocalizedText::new("power.status.tooltip").arg("detail", self.render(&subtitle))),
                 command: "power.awake.toggle".into(),
+                args_json: String::new(),
             });
         }
         bus.set("ui.status.power", serde_json::to_value(&items).unwrap_or_default());
@@ -799,6 +802,11 @@ impl Inner {
         }
         // 세션 기록은 남긴다: 재시작하면 복구한다 (FR-PWR-018).
         st.requests.clear();
+        // 모듈이 내려간 뒤 메뉴바와 규칙이 "깨어 있음"으로 남지 않게 한다.
+        let bus = &self.ctx.env.bus;
+        bus.set("power.awake.active", json!(false));
+        bus.set("ui.status.power", json!([]));
+        bus.set("ui.tiles.power", json!([]));
     }
 }
 

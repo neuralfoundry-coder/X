@@ -83,13 +83,20 @@ pub enum MemUnit {
     Size,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TempUnit {
+    #[default]
+    Celsius,
+    Fahrenheit,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct Units {
     pub network: NetUnit,
     pub memory: MemUnit,
-    /// 온도 위젯은 M1 범위 밖이라 읽기만 한다.
-    pub temperature: Option<String>,
+    pub temperature: TempUnit,
 }
 
 /// `[monitor.widgets.<metric>]`. 빈 항목은 지표별 기본값.
@@ -150,7 +157,9 @@ pub struct NetworkConfig {
 
 impl Default for NetworkConfig {
     fn default() -> Self {
-        Self { exclude_interfaces: vec!["utun*".into(), "lo*".into()] }
+        Self {
+            exclude_interfaces: ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"].map(String::from).to_vec(),
+        }
     }
 }
 
@@ -312,6 +321,13 @@ impl Overlay {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 내장 기본값 파일과 코드의 기본값이 갈라지지 않는다.
+    #[test]
+    fn defaults_match_builtin_file() {
+        let all: toml::Table = toml::from_str(include_str!("../../x-agent-core/src/defaults.toml")).unwrap();
+        assert_eq!(MonitorConfig::parse(&all["monitor"]).unwrap(), MonitorConfig::default());
+    }
 
     #[test]
     fn defaults_follow_spec() {

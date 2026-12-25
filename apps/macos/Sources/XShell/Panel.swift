@@ -57,7 +57,7 @@ final class PanelController: NSObject, NSPopoverDelegate {
         popover.animates = false
         popover.delegate = self
         popover.contentViewController = NSHostingController(rootView: PanelView(model: model, run: { [weak bridge] t in
-            bridge?.invoke(t.command, origin: "panel")
+            bridge?.invoke(t.command, argsJson: t.argsJson, origin: "panel")
         }, settings: { [weak bridge] in bridge?.invoke("settings.window.open", origin: "panel") }))
     }
 

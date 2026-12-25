@@ -313,3 +313,29 @@ async fn device_list_and_mouse_signal() {
     let r = run(&m, Invocation::new("input.device.list", Origin::Cli)).await.result.unwrap();
     assert_eq!(r["devices"][0]["class"], json!("mouse"));
 }
+
+/// FR-INP-023: OS의 스크롤 방향을 실제로 읽는다. 자연스러운 스크롤을 끈 macOS에서도 방향이 맞다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_023_reads_os_direction() {
+    let h = Harness::new();
+    h.fake.with(|w| w.natural_scroll = Some(false));
+    let _m = start(&h, "[default.scroll]\ndirection = \"natural\"").await;
+    assert_eq!(h.fake.inject(wheel(1.0), 10), Decision::ReplaceScroll { dx: 0.0, dy: -1.0 });
+
+    let h = Harness::new();
+    h.fake.with(|w| w.natural_scroll = Some(false));
+    let _m = start(&h, "[default.scroll]\ndirection = \"standard\"").await;
+    assert!(!h.env.input.installed(), "OS와 같은 방향이면 변환이 없다");
+}
+
+/// FR-INP-045: 원래 값이 없던 포인터 설정은 없던 상태로 되돌린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_inp_045_restores_absent_pointer_value() {
+    let h = Harness::new();
+    let absent = x_pal::PointerValues { speed: None, acceleration: None };
+    h.fake.with(|w| w.pointer = absent);
+    let m = start(&h, "[default.pointer]\nspeed = 0.8").await;
+    assert_eq!(h.fake.with(|w| w.pointer.speed), Some(0.8));
+    run(&m, Invocation::new("input.transform.toggle", Origin::Palette)).await;
+    assert_eq!(h.fake.with(|w| w.pointer), absent);
+}

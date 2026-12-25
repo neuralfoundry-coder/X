@@ -223,6 +223,7 @@ choose = "Choose"
 
 [launcher.hint]
 actions = "Actions"
+actions_placeholder = "Search actions"
 close = "Close"
 back = "Back"
 

@@ -218,6 +218,14 @@ pub trait PointerSettings: Send + Sync {
     fn get(&self) -> PalResult<PointerValues>;
     /// 바꾸기 전에 호출 쪽이 원래 값을 복구 장부에 적는다 (18 §4 규칙 5).
     fn set(&self, values: PointerValues) -> PalResult<()>;
+    /// 처음 읽어 둔 값으로 되돌린다. `set`과 달리 `None`은 "값이 없던 상태"를 뜻한다.
+    fn restore(&self, original: PointerValues) -> PalResult<()> {
+        self.set(original)
+    }
+    /// OS의 "자연스러운 스크롤" 설정 (FR-INP-023). 그런 설정이 없는 OS는 `None`.
+    fn natural_scroll(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
 }
 
 // ───────────────────────────── 런처 관련 ─────────────────────────────

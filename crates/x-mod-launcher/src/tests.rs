@@ -563,9 +563,10 @@ async fn action_panel_and_secondary_fr_lau_060() {
     h.intent(PaletteIntent::QueryChanged { text: "위치".into(), composing: true }).await;
     let vm = h.sink.last();
     assert_eq!(vm.actions.as_ref().unwrap().len(), 1);
-    assert_eq!(vm.query, "chrome", "액션 검색은 본 질의를 바꾸지 않는다");
+    assert_eq!(vm.query, "위치", "입력란은 액션 필터를 보인다");
     h.intent(PaletteIntent::Back).await;
     assert!(h.sink.last().actions.is_none());
+    assert_eq!(h.sink.last().query, "chrome", "액션 검색은 본 질의를 바꾸지 않는다");
     // ⌘Enter = 두 번째 액션 (위치 보기)
     h.intent(PaletteIntent::Activate { secondary: true }).await;
     tokio::time::sleep(Duration::from_millis(100)).await;

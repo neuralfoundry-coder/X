@@ -26,6 +26,8 @@ pub struct LaunchInfo {
     pub safe_mode: bool,
     pub reason: Option<String>,
     pub suspect: Option<String>,
+    /// 안전 모드로 들어오며 되돌린 모듈.
+    pub reverted: Vec<String>,
 }
 
 fn running_marker(data: &Path) -> PathBuf {
@@ -61,7 +63,23 @@ pub fn on_start(data: &Path, safe_mode_marker: &Path) -> LaunchInfo {
     let suspect = st.loading.take();
     let _ = fs::write(state_file(data), serde_json::to_vec(&st).unwrap_or_default());
     let _ = fs::write(running_marker(data), now.to_string());
-    LaunchInfo { crashed, safe_mode: safe, reason, suspect }
+    LaunchInfo { crashed, safe_mode: safe, reason, suspect, reverted: Vec::new() }
+}
+
+/// 로드 중인 모듈을 적어 둔다. 로드하다 크래시하면 다음 시작에서 의심 모듈로 표시한다 (FR-SET-103).
+pub fn set_loading(data: &Path, module: &str, start: bool) {
+    static LOCK: parking_lot::Mutex<()> = parking_lot::Mutex::new(());
+    let _g = LOCK.lock();
+    let mut st: LaunchState =
+        fs::read(state_file(data)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    if start {
+        st.loading = Some(module.to_string());
+    } else if st.loading.as_deref() == Some(module) {
+        st.loading = None;
+    } else {
+        return;
+    }
+    let _ = fs::write(state_file(data), serde_json::to_vec(&st).unwrap_or_default());
 }
 
 /// 정상 종료 시.

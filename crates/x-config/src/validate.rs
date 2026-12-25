@@ -34,7 +34,15 @@ impl Schema {
     }
 
     fn check_known(&self, path: &str, dv: &Value, v: &Value) -> Result<Value, (IssueKind, LocalizedText)> {
+        // 기본값이 "system" 같은 낱말이고 범위가 등록된 키는 숫자도 받는다 (`input.default.pointer.speed`).
+        // 설정 창은 글자로 보내므로 숫자로 읽히는 글자도 숫자로 바꾼다.
+        let word_or_number = matches!(dv, Value::String(_)) && self.ranges.contains_key(path);
         let v = match (dv, v) {
+            (Value::String(_), Value::Integer(i)) if word_or_number => Value::Float(*i as f64),
+            (Value::String(_), Value::Float(_)) if word_or_number => v.clone(),
+            (Value::String(_), Value::String(s)) if word_or_number && s.trim().parse::<f64>().is_ok() => {
+                Value::Float(s.trim().parse().expect("방금 확인했다"))
+            }
             (Value::Float(_), Value::Integer(i)) => Value::Float(*i as f64),
             (Value::Table(_), Value::Table(_)) => return Ok(v.clone()),
             _ if type_name(dv) == type_name(v) => v.clone(),

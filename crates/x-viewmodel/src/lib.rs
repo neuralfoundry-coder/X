@@ -202,6 +202,9 @@ pub struct StatusItemVm {
     pub tooltip: String,
     /// 클릭 시 실행할 커맨드.
     pub command: String,
+    /// 커맨드 인자(JSON 객체). 비어 있으면 인자 없음.
+    #[serde(default)]
+    pub args_json: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -230,6 +233,9 @@ pub struct TileVm {
     pub icon: String,
     pub state: TileState,
     pub command: String,
+    /// 커맨드 인자(JSON 객체). 비어 있으면 인자 없음.
+    #[serde(default)]
+    pub args_json: String,
     /// 1×1, 2×1, 2×2
     pub cols: u8,
     pub rows: u8,
@@ -425,4 +431,11 @@ impl ShellSink for NullSink {
     fn settings(&self, _: SettingsVm) {}
     fn safe_mode(&self, _: SafeModeVm) {}
     fn request(&self, _: ShellRequest) {}
+}
+
+/// 팔레트를 새로 열 때의 시작 세대. 셸은 낮은 세대를 버리므로, 런처와 최소 팔레트가 번갈아 열리거나
+/// 런처가 다시 시작돼도 항상 앞선 값에서 시작해야 한다.
+pub fn next_palette_epoch() -> u64 {
+    static EPOCH: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    EPOCH.fetch_add(1, std::sync::atomic::Ordering::SeqCst) << 32
 }
