@@ -54,7 +54,7 @@ struct H;
 
 #[async_trait::async_trait]
 impl ControlHandler for H {
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    async fn call(&self, _: &x_control::Peer, method: &str, params: Value) -> Result<Value, RpcError> {
         match (method, params["id"].as_str()) {
             ("command.run", Some("power.awake.start")) => {
                 assert_eq!(params["args"]["duration"], "2h");
