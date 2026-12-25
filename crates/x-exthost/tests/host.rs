@@ -10,6 +10,7 @@ use std::os::fd::{AsFd, OwnedFd};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use x_ipc::ext::*;
 use x_ipc::{PROTOCOL_VERSION, Receiver, Sender};
 
@@ -43,9 +44,13 @@ impl Host {
     }
 
     fn open(&mut self, ext: u32, bytes: &[u8], limits: Limits) -> Result<Vec<Item>, Fault> {
+        self.open_as(ext, bytes, limits, Sha256::digest(bytes).into())
+    }
+
+    fn open_as(&mut self, ext: u32, bytes: &[u8], limits: Limits, sha256: [u8; 32]) -> Result<Vec<Item>, Fault> {
         let id = self.next;
         self.next += 1;
-        self.tx.send_with(&ToHost::Open { id, ext, limits }, &[file(bytes).as_fd()]).unwrap();
+        self.tx.send_with(&ToHost::Open { id, ext, limits, sha256 }, &[file(bytes).as_fd()]).unwrap();
         self.wait(id, |_| panic!("여는 동안 부탁하지 않는다")).0
     }
 
@@ -169,4 +174,82 @@ fn fr_cmd_044_other_files_and_unknown_imports_are_refused() {
     assert_eq!(h.open(1, b"not wasm", l), Err(Fault::BadComponent));
     assert_eq!(h.open(2, b"(component)", l), Err(Fault::BadComponent), "텍스트 형식은 받지 않는다");
     assert_eq!(h.open(3, &example::wants_more(), l), Err(Fault::MissingImport));
+}
+
+/// 동의한 바이트가 아니면 실행하지 않는다.
+#[test]
+fn fr_cmd_044_only_the_agreed_bytes_run() {
+    let mut h = Host::start();
+    let bytes = example::component();
+    let other = Sha256::digest(example::calling("power.awake.stop")).into();
+    assert_eq!(h.open_as(1, &bytes, Limits::default(), other), Err(Fault::Changed));
+    assert_eq!(h.call(1, run("browse"), never).0, Err(Fault::Crashed), "인스턴스가 없다");
+    h.open(2, &bytes, Limits::default()).unwrap();
+}
+
+/// 메모리 여럿으로 나눠도 합계로 견주고, 개수에도 한도가 있다.
+#[test]
+fn fr_cmd_044_memory_limit_covers_every_memory() {
+    let mut h = Host::start();
+    let limits = Limits { memory: 8 << 20, time_ms: 1000 };
+    h.open(1, &example::component(), limits).unwrap();
+    assert_eq!(h.call(1, run("many"), never), (Ok(vec![]), hud("done")), "하나는 한도 안이다");
+    h.open(2, &example::memories(1), limits).unwrap();
+    assert_eq!(h.call(2, run("many"), never).0, Err(Fault::OutOfMemory));
+    assert!(h.open(3, &example::memories(20), limits).is_err());
+    h.open(4, &example::memories(3), limits).unwrap();
+}
+
+/// 한 프레임에 들어가지 않는 부탁은 확장에게 오류로 돌아간다. 답을 기다리며 멈추지 않는다.
+#[test]
+fn fr_cmd_044_a_request_too_large_to_send_fails_at_once() {
+    let mut h = Host::start();
+    h.open(1, &example::component(), Limits::default()).unwrap();
+    assert_eq!(h.call(1, run("huge"), never), (Ok(vec![]), hud("too-large")));
+    assert_eq!(h.call(1, run("many"), never).0, Ok(vec![]), "인스턴스는 그대로다");
+}
+
+/// 부탁의 수에 한도가 있고, 넘은 뒤에는 기다린 시간을 빼 주지 않으므로 시한에 걸린다.
+#[test]
+fn fr_cmd_044_endless_requests_are_cut_off() {
+    let mut h = Host::start();
+    h.open(1, &example::component(), Limits { memory: 8 << 20, time_ms: 300 }).unwrap();
+    let mut asked = 0;
+    let (r, _) = h.call(1, run("flood"), |_| {
+        asked += 1;
+        Ok(Answer::None)
+    });
+    assert_eq!((r, asked), (Err(Fault::TimedOut), MAX_ASKS));
+}
+
+/// 닫으면 답을 기다리던 것도, 계산 중이던 것도 끝난다. 끝난 인스턴스는 자리를 차지하지 않는다.
+#[test]
+fn fr_cmd_044_closed_and_failed_instances_free_their_slots() {
+    let mut h = Host::start();
+    let limits = Limits { memory: 8 << 20, time_ms: 60_000 };
+    h.open(1, &example::component(), limits).unwrap();
+    for command in ["open", "spin"] {
+        let ext = if command == "open" { 1 } else { 2 };
+        if ext == 2 {
+            h.open(2, &example::component(), limits).unwrap();
+        }
+        let id = h.next;
+        h.next += 1;
+        h.tx.send(&ToHost::Call { id, ext, call: run(command) }).unwrap();
+        if command == "open" {
+            assert!(matches!(h.rx.recv().unwrap(), FromHost::Ask { .. }));
+        } else {
+            std::thread::sleep(Duration::from_millis(100));
+        }
+        let t = Instant::now();
+        h.tx.send(&ToHost::Close { ext }).unwrap();
+        let r = h.wait(id, never).0;
+        assert!(command == "open" || r == Err(Fault::TimedOut), "{r:?}");
+        assert!(t.elapsed() < Duration::from_secs(5), "{command}");
+    }
+    // 한도(64)보다 많이 실패해도 새 확장을 연다.
+    for ext in 10..90 {
+        assert_eq!(h.open(ext, b"not wasm", limits), Err(Fault::BadComponent));
+    }
+    h.open(100, &example::component(), limits).unwrap();
 }

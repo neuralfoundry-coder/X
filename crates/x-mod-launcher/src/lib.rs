@@ -99,10 +99,13 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(query_arg())
             .keywords(&["windows", "switch", "창", "전환"]),
         c("launcher.selection.actions", "icon.launcher.actions").permission(Permission::Accessibility),
+        // 질의가 주소에 실려 나간다.
         c("launcher.quicklink.open", "icon.launcher.link")
+            .guarded()
             .arg(arg("name", ArgKind::String).required())
             .arg(query_arg()),
         c("launcher.quicklink.create", "icon.launcher.link")
+            .guarded()
             .arg(arg("url", ArgKind::String))
             .arg(arg("name", ArgKind::String))
             .arg(arg("keyword", ArgKind::String)),

@@ -10,6 +10,7 @@ use std::os::fd::AsFd;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use sha2::{Digest, Sha256};
 use x_ipc::ext::*;
 use x_ipc::{PROTOCOL_VERSION, Receiver, Sender, WorkerProcess};
 
@@ -22,19 +23,20 @@ fn start() -> (WorkerProcess, Sender, Receiver) {
     let (p, tx, mut rx) = WorkerProcess::spawn(Path::new(EXE), false, false).unwrap();
     tx.send(&ToHost::Hello { version: PROTOCOL_VERSION }).unwrap();
     let FromHost::Hello { version: PROTOCOL_VERSION, sandbox } = rx.recv().unwrap() else { panic!() };
-    // macOS에서는 격리되지 않은 채로 확장을 받지 않는다.
-    assert_eq!(sandbox.is_some(), cfg!(target_os = "macos"));
+    // 격리 수단이 있는 OS에서는 격리되지 않은 채로 확장을 받지 않는다. 실제로 막히는지는 `sandbox.rs`가 본다.
+    assert_eq!(sandbox.is_some(), cfg!(any(target_os = "macos", target_os = "linux", windows)));
     (p, tx, rx)
 }
 
 fn open(tx: &Sender, rx: &mut Receiver, n: u32) {
     let path = std::env::temp_dir().join(format!("x-exthost-proc-{}-{n}.wasm", std::process::id()));
     let mut f = std::fs::File::options().read(true).write(true).create_new(true).open(&path).unwrap();
-    f.write_all(&example::component()).unwrap();
+    let bytes = example::component();
+    f.write_all(&bytes).unwrap();
     f.rewind().unwrap();
     std::fs::remove_file(&path).unwrap();
     let limits = Limits { memory: 8 << 20, time_ms: 500 };
-    tx.send_with(&ToHost::Open { id: n, ext: n, limits }, &[f.as_fd()]).unwrap();
+    tx.send_with(&ToHost::Open { id: n, ext: n, limits, sha256: Sha256::digest(&bytes).into() }, &[f.as_fd()]).unwrap();
     assert_eq!(rx.recv::<FromHost>().unwrap(), FromHost::Done { id: n, result: Ok(vec![]) });
 }
 

@@ -23,6 +23,7 @@
   (data (i32.const 96) "power.awake.toggle") ;; 96..114
   (data (i32.const 128) "power.awake.active") ;; 128..146
   (data (i32.const 160) "denied")        ;; 160..166
+  (data (i32.const 176) "done")          ;; 176..180
   ;; item 두 개: (id, title, subtitle)
   (data (i32.const 256) "\20\00\00\00\05\00\00\00\28\00\00\00\05\00\00\00\00\00\00\00\00\00\00\00")
   (data (i32.const 280) "\30\00\00\00\04\00\00\00\38\00\00\00\04\00\00\00\00\00\00\00\00\00\00\00")
@@ -61,6 +62,28 @@
       (call $set (i32.const 64) (i32.const 5) (i32.const 72) (i32.const 5) (i32.const 512))))
     ;; open: X 커맨드를 부른다
     (if (i32.eq (local.get $c) (i32.const 111)) (then (call $open)))
+    ;; double: X 커맨드를 두 번 부른다
+    (if (i32.eq (local.get $c) (i32.const 100)) (then (call $open) (call $open)))
+    ;; huge: 한 프레임에 들어가지 않는 17 MB를 저장하려 한다
+    (if (i32.eq (local.get $c) (i32.const 104)) (then
+      (drop (memory.grow (i32.const 280)))
+      (call $set (i32.const 64) (i32.const 5) (i32.const 0) (i32.const 17825792) (i32.const 512))
+      (call $say (i32.load8_u (i32.const 512)) (i32.const 80) (i32.const 5))))
+    ;; flood: 부탁을 끝없이 되풀이한다
+    (if (i32.eq (local.get $c) (i32.const 102)) (then
+      (loop $l (call $signal (i32.const 128) (i32.const 18) (i32.const 512)) (br $l))))
+    ;; write: 300번 저장한다
+    (if (i32.eq (local.get $c) (i32.const 119)) (then
+      (loop $l
+        (i32.store (i32.const 200) (i32.add (i32.load (i32.const 200)) (i32.const 1)))
+        (call $set (i32.const 64) (i32.const 5) (i32.const 200) (i32.const 4) (i32.const 512))
+        (br_if $l (i32.lt_u (i32.load (i32.const 200)) (i32.const 300))))
+      (call $hud (i32.const 176) (i32.const 4))))
+    ;; many: 메모리를 5 MB 늘린다. 둘째 메모리가 있으면 그것도 늘린다
+    (if (i32.eq (local.get $c) (i32.const 109)) (then
+      (drop (memory.grow (i32.const 80)))
+      (;MORE;)
+      (call $hud (i32.const 176) (i32.const 4))))
     ;; peek: 신호를 읽는다
     (if (i32.eq (local.get $c) (i32.const 112)) (then
       (call $signal (i32.const 128) (i32.const 18) (i32.const 512))

@@ -293,6 +293,58 @@ async fn fr_cmd_044_extensions_declare_then_ask() {
     assert!(denied(r.d.run(set("t.risky.run", 50, ext())).await), "헬퍼 작업은 허용해도 부를 수 없다");
 }
 
+/// 확장에 준 허용은 안전한 호출에만 통한다. 위험한 커맨드, 표시된 커맨드, 밖에서 준 경로와 주소는 매번 묻는다.
+#[tokio::test]
+async fn fr_cmd_044_extension_trust_never_covers_paths_urls_or_risk() {
+    let r = rig();
+    let text = |n: &str| ArgSpec::new(n, ArgKind::String);
+    let mut man = ModuleManifest::new("t", "i");
+    man.commands = vec![
+        CommandSpec::new("t.risky.delete", "i").risk(Risk::Confirm),
+        CommandSpec::new("t.other.send", "i").guarded(),
+        CommandSpec::new("t.other.open", "i")
+            .arg(ArgSpec::new("path", ArgKind::List { item: Box::new(ArgKind::Path) }))
+            .arg(text("url"))
+            .arg(text("query")),
+    ];
+    let d = Dispatcher::new(x_pal::OsKind::Macos, Registry::from_manifests(&[man]), r.d.manager().clone());
+    d.register_core("t", r.m.clone());
+    d.set_trust(Arc::new(|kind, _, _| kind == "ext"));
+    d.set_ext_declared(Arc::new(|_, _| true));
+    let call = |id: &str, args: &[(&str, &str)]| {
+        let mut i = inv(id, Origin::Extension("dev.a".into()));
+        i.args = args.iter().map(|(k, v)| (k.to_string(), ArgValue::Str(v.to_string()))).collect();
+        i
+    };
+    let asks = |i: Invocation| {
+        let d = d.clone();
+        async move {
+            let first = matches!(d.run(i.clone()).await, Err(CommandError::NeedsConfirmation));
+            let mut yes = i;
+            yes.context.confirmed = true;
+            d.run(yes).await.unwrap();
+            first
+        }
+    };
+    assert!(asks(call("t.risky.delete", &[])).await);
+    assert!(asks(call("t.other.send", &[])).await);
+    for (k, v) in [
+        ("path", "notes.txt"),
+        ("url", "example.com"),
+        ("query", "/etc/passwd"),
+        ("query", "~/Documents"),
+        ("query", "https://a.b/?q=1"),
+        ("query", "mailto:a@b.c"),
+        ("query", "C:\\Users"),
+        ("query", "see https://a.b"),
+    ] {
+        assert!(asks(call("t.other.open", &[(k, v)])).await, "{k}={v}");
+    }
+    for q in ["사과 파이", "note: milk", "07:30"] {
+        assert!(!asks(call("t.other.open", &[("query", q)])).await, "{q}");
+    }
+}
+
 #[tokio::test]
 async fn fr_cmd_046_tier_depends_on_surface() {
     let r = rig();

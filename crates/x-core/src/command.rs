@@ -338,6 +338,10 @@ pub struct CommandSpec {
     /// (파일은 `Path`·`List`, 글과 URL은 `String`).
     #[serde(default)]
     pub accepts: Vec<SelectionKind>,
+    /// 확장이 부르면 위험도나 허용 기록과 상관없이 매번 묻는다 (FR-CMD-044). 이미 있는 파일을 다루거나 지우는 것,
+    /// 화면이나 자료를 밖으로 보낼 수 있는 것, 나중에 다른 일을 하게 만드는 것에 단다.
+    #[serde(default)]
+    pub guarded: bool,
 }
 
 impl CommandSpec {
@@ -364,6 +368,7 @@ impl CommandSpec {
             risk_rules: Vec::new(),
             planned: false,
             accepts: Vec::new(),
+            guarded: false,
         }
     }
     /// `arg`가 `when`에 맞으면 위험도가 적어도 `risk`가 된다.
@@ -422,6 +427,10 @@ impl CommandSpec {
     }
     pub fn accepts(mut self, k: &[SelectionKind]) -> Self {
         self.accepts.extend_from_slice(k);
+        self
+    }
+    pub fn guarded(mut self) -> Self {
+        self.guarded = true;
         self
     }
     pub fn hidden(mut self) -> Self {

@@ -52,6 +52,7 @@ pub fn specs() -> Vec<CommandSpec> {
     let extract = |id: &str| {
         cmd(id, "icon.archive.extract")
             .undoable()
+            .guarded()
             .signals(&["archive.job.active", "archive.job.count"])
             .keywords(&["압축 풀기", "해제", "unzip", "extract", "unarchive", "decompress"])
             .arg(paths())
@@ -67,6 +68,7 @@ pub fn specs() -> Vec<CommandSpec> {
     let create = |id: &str| {
         cmd(id, "icon.archive.create")
             .undoable()
+            .guarded()
             .signals(&["archive.job.active", "archive.job.count"])
             .keywords(&["압축", "압축하기", "zip", "compress", "archive"])
             .arg(paths())
@@ -80,15 +82,25 @@ pub fn specs() -> Vec<CommandSpec> {
         extract("archive.extract.open"),
         cmd("archive.extract.entries", "icon.archive.extract")
             .undoable()
+            .guarded()
             .arg(path().required())
             .arg(arg("entries", list(ArgKind::Path)).required())
             .arg(arg("dest", ArgKind::Path).required())
             .arg(password())
             .arg(encoding())
             .arg(conflict()),
-        cmd("archive.browse.open", "icon.archive").arg(path()).keywords(&["압축 내용", "보기", "browse", "peek"]),
+        cmd("archive.browse.open", "icon.archive").guarded().arg(path()).keywords(&[
+            "압축 내용",
+            "보기",
+            "browse",
+            "peek",
+        ]),
         cmd("archive.browse.list", "icon.archive").arg(path().required()).arg(password()).arg(encoding()).hidden(),
-        cmd("archive.verify.run", "icon.archive").arg(path()).arg(password()).keywords(&["검사", "test", "verify"]),
+        cmd("archive.verify.run", "icon.archive")
+            .guarded()
+            .arg(path())
+            .arg(password())
+            .keywords(&["검사", "test", "verify"]),
         create("archive.create.quick"),
         create("archive.create.custom")
             .arg(arg("dest", ArgKind::Path))
@@ -101,17 +113,16 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd("archive.job.reveal", "icon.archive").arg(arg("id", ArgKind::String)).hidden(),
         cmd("archive.password.manage", "icon.archive.lock").tier(Tier::Pro).keywords(&["저장된 암호", "password"]),
         cmd("archive.repair.run", "icon.archive")
+            .guarded()
             .tier(Tier::Pro)
             .undoable()
             .arg(path())
             .arg(arg("dest", ArgKind::Path))
             .keywords(&["복구", "repair"]),
-        cmd("archive.association.set", "icon.archive").arg(arg("ext", list(one_of(&ASSOCIATIONS)))).keywords(&[
-            "기본 앱",
-            "연결",
-            "default app",
-            "file association",
-        ]),
+        cmd("archive.association.set", "icon.archive")
+            .guarded()
+            .arg(arg("ext", list(one_of(&ASSOCIATIONS))))
+            .keywords(&["기본 앱", "연결", "default app", "file association"]),
     ]
 }
 

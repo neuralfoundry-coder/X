@@ -97,6 +97,7 @@ pub fn commands() -> Vec<CommandSpec> {
             .arg(arg("metric", metric_kind()))
             .arg(arg("range", enum_kind(&["5m", "1h", "24h", "30d"]))),
         CommandSpec::new("monitor.history.export", "icon.monitor.history")
+            .guarded()
             .arg(arg("format", enum_kind(&["csv", "json"])).required())
             .arg(arg("range", enum_kind(&["1h", "24h", "30d"])).required())
             .arg(arg("metrics", ArgKind::List { item: Box::new(metric_kind()) }))

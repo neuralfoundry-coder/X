@@ -34,6 +34,8 @@ use x_i18n::LocalizedText;
 use x_ipc::launch::{ProcessLauncher, SharedLauncher};
 use x_pal::Permission;
 
+pub use instance::forget_external;
+
 pub const MODULE_ID: &str = "capture";
 /// 상태 저장소 키. 에이전트는 이 둘이 있으면 시작할 때 모듈을 로드한다 (고정 창 복원, 죽은 녹화 살리기).
 pub const PINS_KEY: &str = "pins";
@@ -70,9 +72,12 @@ fn commands() -> Vec<CommandSpec> {
             .arg(labeled("capture-delay", ArgSpec::new("delay", ArgKind::Duration)))
             .arg(labeled("capture-after", ArgSpec::new("after", ArgKind::List { item: Box::new(ArgKind::String) })))
             .signals(&["capture.selection.active"])
+            // `after`로 업로드까지 이어질 수 있다.
+            .guarded()
     };
     let pick = |id: &str, icon: &str, words: &[&str]| {
-        cmd(id, icon, words).concurrency(Concurrency::CancelPrevious).signals(&["capture.selection.active"])
+        // 화면의 내용이 부른 쪽에 돌아갈 수 있다.
+        cmd(id, icon, words).concurrency(Concurrency::CancelPrevious).signals(&["capture.selection.active"]).guarded()
     };
     let last = |id: &str, icon: &str, words: &[&str]| cmd(id, icon, words);
     vec![
@@ -124,9 +129,11 @@ fn commands() -> Vec<CommandSpec> {
         last("capture.last.save", "icon.capture.save", &["마지막 캡처 저장", "save last"]),
         last("capture.last.reveal", "icon.capture.reveal", &["파일 위치 열기", "reveal last", "finder"]),
         last("capture.last.upload", "icon.capture.upload", &["마지막 캡처 업로드", "upload last", "share link"])
+            .guarded()
             .tier(Tier::Pro)
             .arg(labeled("upload-target", ArgSpec::new("target", ArgKind::String))),
         cmd("capture.editor.open", "icon.capture.edit", &["주석", "이미지 편집", "annotate", "markup"])
+            .guarded()
             .arg(labeled("capture-path", ArgSpec::new("path", ArgKind::Path))),
         cmd("capture.history.show", "icon.capture.history", &["캡처 기록", "screenshot history"])
             .arg(labeled("history-query", ArgSpec::new("query", ArgKind::String))),
@@ -134,6 +141,7 @@ fn commands() -> Vec<CommandSpec> {
             .risk(Risk::Confirm)
             .arg(labeled("history-age", ArgSpec::new("older_than", ArgKind::Duration))),
         cmd("capture.upload.file", "icon.capture.upload", &["파일 업로드", "upload file"])
+            .guarded()
             .tier(Tier::Pro)
             .arg(labeled("capture-path", ArgSpec::new("path", ArgKind::Path)).required())
             .arg(labeled("upload-target", ArgSpec::new("target", ArgKind::String))),

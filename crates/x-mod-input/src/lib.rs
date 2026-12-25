@@ -81,7 +81,9 @@ pub fn commands() -> Vec<CommandSpec> {
             .undoable(),
         CommandSpec::new("input.scheme.show", "icon.input.scheme"),
         CommandSpec::new("input.exception.toggle", "icon.input.exception").arg(arg("app", ArgKind::String)).undoable(),
+        // 버튼에 다른 커맨드를 맡길 수 있다. 그러면 나중에 사용자가 누른 것으로 실행된다.
         CommandSpec::new("input.button.set", "icon.input")
+            .guarded()
             .arg(arg("button", ArgKind::String).required())
             .arg(arg("action", ArgKind::String).required())
             .arg(scheme())

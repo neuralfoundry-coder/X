@@ -48,11 +48,11 @@ fn collect_tests(dir: &Path, out: &mut BTreeSet<String>) -> Result<()> {
     Ok(())
 }
 
-/// `#[test]`나 `#[tokio::test]`가 붙은 함수 이름.
+/// `#[test]`나 `#[tokio::test]`가 붙은 함수 이름. 시험 틀 없이 도는 시험은 주석 `// #[test]`로 표시한다.
 fn tests_in(src: &str, out: &mut BTreeSet<String>) {
     let mut marked = false;
     for l in src.lines().map(str::trim) {
-        if l.starts_with("#[test") || l.starts_with("#[tokio::test") {
+        if l.starts_with("#[test") || l.starts_with("// #[test]") || l.starts_with("#[tokio::test") {
             marked = true;
         } else if let Some(rest) = l.strip_prefix("async fn ").or_else(|| l.strip_prefix("fn ")) {
             if marked {

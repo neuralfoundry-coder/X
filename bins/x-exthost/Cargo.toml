@@ -10,12 +10,18 @@ publish.workspace = true
 name = "x-exthost"
 path = "src/main.rs"
 
+# 시험 틀이 만드는 스레드가 있으면 Linux에서는 스스로 가두지 않는다. 그래서 직접 만든 main으로 돈다.
+[[test]]
+name = "sandbox"
+harness = false
+
 [dependencies]
 x-ipc.workspace = true
 x-exthost.workspace = true
 x-pal-sandbox.workspace = true
 
 [dev-dependencies]
+sha2 = "0.10"
 wat = "1"
 wit-parser = "0.264"
 wit-component = "0.264"

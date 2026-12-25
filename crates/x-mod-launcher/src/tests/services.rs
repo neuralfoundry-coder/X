@@ -1172,6 +1172,38 @@ async fn typed_candidates_and_wanted_signal_fr_pwr_015_fr_mon_074() {
     assert_eq!(wanted(), serde_json::Value::Null, "닫으면 거둔다");
 }
 
+/// 하위 화면은 모두 같은 팔레트 창 안에서 커맨드로 바로 열린다. 확장 화면은 확장의 커맨드가 신호로 연다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_lau_008_every_sub_view_opens_by_command() {
+    use x_core::bus::CoreEvent;
+    use x_core::ext_view::{ExtView, SIGNAL_EXT_VIEW};
+    let h = Harness::new("").await;
+    let mut seen = std::collections::BTreeSet::new();
+    let mut check = |what: &str, vm: PaletteVm| {
+        assert!(vm.visible, "{what}");
+        let PaletteMode::Sub { title } = vm.mode else { panic!("{what}: 하위 화면이 아니다") };
+        assert!(seen.insert(title.clone()), "{what}: 다른 화면과 제목이 같다 ({title})");
+    };
+    for id in ["launcher.clipboard.show", "launcher.snippets.show", "launcher.files.search", "launcher.window.switch"] {
+        h.run(id).await.unwrap();
+        ms(80).await;
+        check(id, h.sink.last());
+        h.intent(PaletteIntent::Close).await;
+        ms(80).await;
+        assert!(!h.sink.last().visible, "{id}");
+    }
+    let view = ExtView { ext: "dev.a".into(), name: "과일".into(), title: "가".repeat(500), ..Default::default() };
+    h.shared().ctx.env.bus.emit(CoreEvent::Signal { id: SIGNAL_EXT_VIEW.into(), value: serde_json::json!(view) });
+    ms(80).await;
+    let vm = h.sink.last();
+    let PaletteMode::Sub { title } = &vm.mode else { panic!() };
+    assert!(
+        title.starts_with("과일 · ") && title.chars().count() < 80,
+        "긴 제목이 확장 이름을 밀어내지 못한다: {title}"
+    );
+    check("ext", vm);
+}
+
 /// 확장 화면: `live`면 검색어를 확장에 넘기고 스스로 거르지 않는다. 떠나면 알린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_lau_048_live_extension_view_forwards_queries() {

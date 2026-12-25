@@ -1,16 +1,21 @@
 //! 확장 매니페스트 `extension.toml` (docs/10 §3.1). 선언만 읽는다. 확장 코드는 여기서 열지 않는다.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::{self, Read};
 use std::path::Path;
 
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use x_i18n::LocalizedText;
+use x_ipc::ext::{MAX_COMPONENT, clean_name};
 
 pub const FILE: &str = "extension.toml";
 pub const COMPONENT: &str = "component.wasm";
 const MAX_MANIFEST: u64 = 64 * 1024;
 const MAX_COMMANDS: usize = 100;
 const MAX_TEXT: usize = 200;
+/// 화면마다 붙는 이름이라 짧아야 한다.
+const MAX_NAME: usize = 40;
 const API: &str = "1";
 const DEFAULT_STORAGE: u64 = 1 << 20;
 const MAX_STORAGE: u64 = 10 << 20;
@@ -93,7 +98,14 @@ fn size(s: &str) -> Option<u64> {
 }
 
 fn text(s: String) -> String {
-    s.chars().filter(|c| !c.is_control()).take(MAX_TEXT).collect()
+    clean_name(&s).chars().take(MAX_TEXT).collect()
+}
+
+/// 보이는 글자가 있는 이름.
+fn name(s: &str, max: usize, field: &str) -> Result<String, LocalizedText> {
+    let s = clean_name(s);
+    let s: String = s.chars().take(max).collect();
+    if s.is_empty() { Err(err("field", field)) } else { Ok(s) }
 }
 
 fn strings(name: &str, v: &toml::Value) -> Result<BTreeSet<String>, LocalizedText> {
@@ -135,11 +147,11 @@ pub fn parse(s: &str) -> Result<Manifest, LocalizedText> {
             Some(m) => return Err(err("mode", m)),
         };
         let keywords = c.keywords.into_iter().take(20).map(text).collect();
-        commands.push(Command { id: c.id, title: text(c.title), view, keywords });
+        commands.push(Command { id: c.id, title: name(&c.title, MAX_TEXT, "title")?, view, keywords });
     }
     let mut m = Manifest {
         id: raw.id,
-        name: text(raw.name),
+        name: name(&raw.name, MAX_NAME, "name")?,
         version: text(raw.version),
         description: text(raw.description),
         commands,
@@ -166,17 +178,45 @@ pub fn parse(s: &str) -> Result<Manifest, LocalizedText> {
     Ok(m)
 }
 
-pub fn load(dir: &Path) -> Result<Manifest, LocalizedText> {
-    let p = dir.join(FILE);
-    let meta = std::fs::metadata(&p).map_err(|_| err("missing", FILE))?;
-    if !meta.is_file() || meta.len() > MAX_MANIFEST {
+/// 읽어 둔 확장 하나. 동의는 `digest`에, 실행은 `component`에 묶인다.
+#[derive(Clone, Debug)]
+pub struct Loaded {
+    pub m: Manifest,
+    /// 매니페스트와 컴포넌트 내용의 해시.
+    pub digest: String,
+    /// 컴포넌트의 SHA-256. 호스트가 실행 직전에 읽은 바이트와 견준다.
+    pub component: [u8; 32],
+}
+
+/// 매니페스트는 해시한 그 바이트를 해석한다. 컴포넌트는 해석하지 않고 해시만 한다.
+pub fn load(dir: &Path) -> Result<Loaded, LocalizedText> {
+    // 파이프 같은 것을 열다 멈추지 않게 종류를 먼저 본다.
+    let open = |name: &str| -> Result<(std::fs::File, u64), LocalizedText> {
+        let p = dir.join(name);
+        let meta = std::fs::metadata(&p).ok().filter(|m| m.is_file()).ok_or_else(|| err("missing", name))?;
+        Ok((std::fs::File::open(&p).map_err(|_| err("missing", name))?, meta.len()))
+    };
+    let (f, _) = open(FILE)?;
+    let mut body = Vec::new();
+    f.take(MAX_MANIFEST + 1).read_to_end(&mut body).map_err(|_| err("syntax", FILE))?;
+    if body.len() as u64 > MAX_MANIFEST {
         return Err(err("syntax", FILE));
     }
-    let m = parse(&std::fs::read_to_string(&p).map_err(|_| err("syntax", FILE))?)?;
-    match std::fs::metadata(dir.join(COMPONENT)) {
-        Ok(c) if c.is_file() && c.len() <= x_ipc::ext::MAX_COMPONENT => Ok(m),
-        _ => Err(err("missing", COMPONENT)),
+    let m = parse(std::str::from_utf8(&body).map_err(|_| err("syntax", FILE))?)?;
+    let (f, len) = open(COMPONENT)?;
+    let mut h = Sha256::new();
+    // 읽는 사이 늘어나는 파일도 한도에서 멈춘다.
+    let read = if len > MAX_COMPONENT {
+        u64::MAX
+    } else {
+        io::copy(&mut f.take(MAX_COMPONENT + 1), &mut h).unwrap_or(u64::MAX)
+    };
+    if read > MAX_COMPONENT {
+        return Err(err("missing", COMPONENT));
     }
+    let component: [u8; 32] = h.finalize().into();
+    let both = Sha256::new().chain_update(Sha256::digest(&body)).chain_update(component).finalize();
+    Ok(Loaded { m, digest: both.iter().map(|b| format!("{b:02x}")).collect(), component })
 }
 
 #[cfg(test)]
@@ -220,6 +260,17 @@ signals = ["power.awake.active"]
         assert_eq!(bad("2MB", "900MB"), "ext.error.field");
         assert_eq!(bad("\"view\"", "\"web\""), "ext.error.mode");
         assert_eq!(bad("name =", "name"), "ext.error.syntax");
+        assert_eq!(bad("\"GitHub\"", "\"\u{202e}\u{3164} \""), "ext.error.field", "보이지 않는 이름");
+    }
+
+    #[test]
+    fn fr_cmd_044_names_cannot_hide_or_flip_text() {
+        let m = parse(&GOOD.replace("\"GitHub\"", "\"X\u{202e} \u{200b}설정\"")).unwrap();
+        assert_eq!(m.name, "X 설정");
+        let m = parse(&GOOD.replace("\"GitHub\"", &format!("\"{}\"", "가".repeat(500)))).unwrap();
+        assert_eq!(m.name.chars().count(), MAX_NAME);
+        let m = parse(&GOOD.replace("저장소 검색", "저장소\u{2066} 검색")).unwrap();
+        assert_eq!(m.commands[0].title, "저장소 검색");
     }
 
     proptest::proptest! {

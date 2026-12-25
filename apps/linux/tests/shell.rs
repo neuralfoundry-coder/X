@@ -192,6 +192,17 @@ impl Session {
         until(&format!("{title}이 뜬다"), || self.window(title))
     }
 
+    fn pixels(&self) -> Vec<u8> {
+        self.conn.get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, 1600, 900, !0).unwrap().reply().unwrap().data
+    }
+
+    /// 화면이 `before`에서 바뀌고, 그리기가 끝날 때까지 기다린다.
+    #[track_caller]
+    fn redrawn(&self, before: &[u8]) {
+        until("화면이 바뀐다", || (self.pixels() != before).then_some(()));
+        std::thread::sleep(Duration::from_millis(400));
+    }
+
     #[track_caller]
     fn gone(&self, title: &str) {
         until(&format!("{title}이 닫힌다"), || self.window(title).is_none().then_some(()));
@@ -809,8 +820,11 @@ fn fr_ctx_057_070_072_automation_window_edits_simulates_and_adds_rules() {
     s.click(x + 773, y + 547);
     until("저장한 규칙", || rules().contains("env.battery.percent < 35 and").then_some(()));
     assert!(rules().contains("power.awake.start"));
+    std::thread::sleep(Duration::from_millis(800));
+    let list = s.pixels();
     s.run("context.rule.edit", json!({"id": "r"}));
-    std::thread::sleep(Duration::from_millis(400));
+    // 편집 화면이 뜨기 전에 누른 Esc는 창을 닫는다.
+    s.redrawn(&list);
     // Esc는 편집만 그만두고, 한 번 더 누르면 창을 닫는다.
     s.key(ESC);
     std::thread::sleep(Duration::from_millis(400));

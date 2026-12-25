@@ -751,7 +751,14 @@ impl Dispatcher {
                 let declared = self.ext_declared.read().as_ref().is_some_and(|f| f(ext, &spec.id));
                 if !declared || r == Risk::Privileged {
                     Err(CommandError::Denied { reason: "error.command.extension".into() })
-                } else if inv.context.confirmed || self.trusted("ext", ext, &spec.id) {
+                } else if inv.context.confirmed {
+                    Ok(())
+                } else if r == Risk::Safe
+                    && !spec.guarded
+                    && !gives_target(spec, &inv.args)
+                    && self.trusted("ext", ext, &spec.id)
+                {
+                    // 허용은 커맨드에 묶인다. 위험한 커맨드와 밖에서 준 경로·주소는 매번 보여 주고 묻는다.
                     Ok(())
                 } else {
                     Err(CommandError::NeedsConfirmation)
@@ -834,6 +841,29 @@ pub fn given_paths(spec: &CommandSpec, args: &ArgValues) -> Vec<String> {
         }
     }
     out
+}
+
+/// 파일 경로나 주소를 넘기는 호출인가. 경로로 선언하지 않은 글 인자(퀵링크 주소, 질의)의 값도 본다.
+pub fn gives_target(spec: &CommandSpec, args: &ArgValues) -> bool {
+    fn any(v: &ArgValue) -> bool {
+        match v {
+            ArgValue::Str(s) => target_like(s),
+            ArgValue::List(l) => l.iter().any(any),
+            _ => false,
+        }
+    }
+    !given_paths(spec, args).is_empty() || args.contains_key("url") || args.values().any(any)
+}
+
+/// 경로나 주소로 읽힐 수 있는 글. 애매하면 그렇다고 본다: 한 번 더 물을 뿐이다.
+fn target_like(s: &str) -> bool {
+    let s = s.trim();
+    let scheme = s.split_once(':').is_some_and(|(k, rest)| {
+        k.starts_with(|c: char| c.is_ascii_alphabetic())
+            && k.chars().all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+            && rest.starts_with(|c: char| !c.is_whitespace())
+    });
+    scheme || s.contains("://") || s.starts_with(['/', '~', '\\']) || s.starts_with("./") || s.starts_with("../")
 }
 
 /// 실행 중 표시 (중복 실행 "무시" 정책).

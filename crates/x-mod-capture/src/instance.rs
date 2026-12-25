@@ -37,6 +37,27 @@ use crate::{MODULE_ID, PINS_KEY, RECORDING_KEY};
 
 const LAST_AREA: &str = "last_area";
 const ALLOWED: &str = "external_allowed";
+
+/// 허용 기록에 적는 외부 표면의 이름. 사용자의 표면이면 `None`.
+fn external(origin: &Origin) -> Option<String> {
+    match origin {
+        Origin::Cli => Some("cli".into()),
+        Origin::Extension(id) => Some(format!("extension:{id}")),
+        Origin::Url(from) => Some(format!("url:{from}")),
+        _ => None,
+    }
+}
+
+/// 이 출처에 준 허용을 거둔다. 같은 ID의 확장이 다른 코드로 바뀌었을 때 물려받지 않게 한다.
+pub fn forget_external(state: &dyn x_core::store::StateStore, origin: &Origin) {
+    let allowed: Vec<String> =
+        state.get(MODULE_ID, ALLOWED).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();
+    let who = external(origin);
+    let left: Vec<&String> = allowed.iter().filter(|a| Some(*a) != who.as_ref()).collect();
+    if left.len() < allowed.len() {
+        state.set(MODULE_ID, ALLOWED, json!(left));
+    }
+}
 const EXPLAINED: &str = "permission_explained";
 const HINTS: &str = "hint_count";
 const SEQ: &str = "sequence";
@@ -415,12 +436,7 @@ impl Inner {
 
     /// 외부 표면에서 온 첫 호출은 허용을 받는다 (FR-CAP-095).
     async fn admit(&self, origin: &Origin) -> Result<(), CommandError> {
-        let who = match origin {
-            Origin::Cli => "cli".to_string(),
-            Origin::Extension(id) => format!("extension:{id}"),
-            Origin::Url(from) => format!("url:{from}"),
-            _ => return Ok(()),
-        };
+        let Some(who) = external(origin) else { return Ok(()) };
         let state = &self.ctx.env.state;
         let mut allowed: Vec<String> =
             state.get(MODULE_ID, ALLOWED).and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default();

@@ -11,6 +11,10 @@ use crate::index::{Hit, RowData, Section, Source, Target};
 use crate::instance::Shared;
 use crate::palette::{Mode, PaletteState, SubKind};
 
+/// 화면 제목에 보일 확장 이름과 확장이 정한 제목의 글자 수.
+const MAX_NAME: usize = 40;
+const MAX_TITLE: usize = 60;
+
 impl Shared {
     /// 확장의 새 화면을 띄우거나 바꾼다. `null`이면 닫는다.
     pub(crate) fn show_extension(self: &Arc<Self>, value: serde_json::Value) {
@@ -75,7 +79,13 @@ impl Shared {
             return (PaletteMode::Sub { title: self.text(SubKind::Extension.title_key()) }, String::new());
         };
         // 다른 앱이나 X의 화면인 척하지 못하게 확장 이름을 늘 붙인다.
-        let title = if v.title.is_empty() { v.name.clone() } else { format!("{} · {}", v.title, v.name) };
+        // 좁은 자리에서는 뒤가 잘리므로 이름이 앞이고, 제목은 짧게 자른다.
+        let cut = |s: &str, max: usize| match s.char_indices().nth(max) {
+            Some((at, _)) => format!("{}…", &s[..at]),
+            None => s.to_string(),
+        };
+        let name = cut(&v.name, MAX_NAME);
+        let title = if v.title.is_empty() { name } else { format!("{name} · {}", cut(&v.title, MAX_TITLE)) };
         let hint = match v.placeholder.as_str() {
             "" => self.text(SubKind::Extension.placeholder_key()),
             p => p.to_string(),
