@@ -496,3 +496,21 @@ async fn fr_cmd_042_outside_paths_always_ask() {
     r.d.run(ok).await.unwrap();
     r.d.run(write(Origin::Cli)).await.expect("xctl");
 }
+
+/// 등록부를 쥔 채 가용 상태를 물어도, 그 사이 등록부를 고치려는 쪽이 있어도 서로 멈추지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn registry_can_be_read_again_while_a_writer_waits() {
+    let r = rig();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let d = r.d.clone();
+    std::thread::spawn(move || {
+        let reg = d.registry();
+        let w = d.clone();
+        std::thread::spawn(move || w.set_absent("t", vec![]));
+        std::thread::sleep(Duration::from_millis(100));
+        let ok = d.availability(&"t.level.set".into()).is_ok();
+        drop(reg);
+        let _ = tx.send(ok);
+    });
+    assert_eq!(rx.recv_timeout(Duration::from_secs(5)), Ok(true));
+}

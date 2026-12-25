@@ -192,7 +192,7 @@ impl Dispatcher {
 
     /// `commands.toml`의 프리셋·매크로를 다시 읽는다.
     pub fn set_user_commands(&self, file: &toml::Table) -> Vec<UserIssue> {
-        let parsed = UserCommands::parse(file, &self.registry.read());
+        let parsed = UserCommands::parse(file, &self.registry.read_recursive());
         let mut reg = self.registry.write();
         reg.set_user(parsed.items.iter().map(|(s, _)| s.clone()).collect());
         *self.user.write() = parsed.items.into_iter().map(|(s, u)| (s.id, u)).collect();
@@ -215,7 +215,7 @@ impl Dispatcher {
                 None => out.push(c),
             }
         }
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         out.into_iter().filter_map(|c| reg.get(&c).map(|e| (c, e.spec.risk))).collect()
     }
 
@@ -239,7 +239,7 @@ impl Dispatcher {
                     todo.extend(steps.iter().rev().map(|s| (s.command.clone(), s.args.clone())));
                 }
                 None => {
-                    let reg = self.registry.read();
+                    let reg = self.registry.read_recursive();
                     if let Some(e) = reg.get(&c) {
                         // 적은 모양(`"80%"`과 80)이 달라도 같은 값이면 같은 승인이다.
                         let mut a = args;
@@ -253,8 +253,9 @@ impl Dispatcher {
         out
     }
 
+    /// 쥔 채로 [`Self::availability`]처럼 등록부를 다시 읽는 것을 불러도 된다. 그래서 안에서도 모두 재귀 읽기를 쓴다.
     pub fn registry(&self) -> parking_lot::RwLockReadGuard<'_, Registry> {
-        self.registry.read()
+        self.registry.read_recursive()
     }
 
     pub fn set_absent(&self, module: &str, ids: Vec<CommandId>) {
@@ -282,7 +283,7 @@ impl Dispatcher {
             }
             None => {}
         }
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         let e = reg.get(id).ok_or_else(|| CommandError::UnknownCommand(id.to_string()))?;
         if e.spec.availability.grade(self.os) == Grade::X {
             return Err(CommandError::Unavailable {
@@ -456,7 +457,7 @@ impl Dispatcher {
 
     fn target_specs(&self, id: &CommandId) -> Vec<CommandSpec> {
         let targets = self.targets(id);
-        let reg = self.registry.read();
+        let reg = self.registry.read_recursive();
         targets.iter().filter_map(|(c, _)| reg.get(c).map(|e| e.spec.clone())).collect()
     }
 
@@ -503,7 +504,7 @@ impl Dispatcher {
             return Err(CommandError::NothingToUndo);
         }
         for (id, args, _) in self.targets_with_args(&l.command, &l.args) {
-            let target = self.registry.read().get(&id).map(|e| e.spec.clone());
+            let target = self.registry.read_recursive().get(&id).map(|e| e.spec.clone());
             if let Some(mut t) = target {
                 t.uses_os_grants = true;
                 self.check_risk(&t, &Invocation { args, ..l.clone() })?;
@@ -540,7 +541,7 @@ impl Dispatcher {
             _ => {}
         }
         let (spec, module) = {
-            let reg = self.registry.read();
+            let reg = self.registry.read_recursive();
             let e = reg.get(&inv.command).ok_or_else(|| CommandError::UnknownCommand(inv.command.to_string()))?;
             (e.spec.clone(), e.module)
         };
@@ -634,7 +635,7 @@ impl Dispatcher {
         // 반쯤 실행한 뒤 확인을 요구하지 않도록 허용 여부를 먼저 모두 본다.
         for s in &steps {
             for (id, args, _) in self.targets_with_args(&s.command, &s.args) {
-                let target = self.registry.read().get(&id).map(|e| e.spec.clone());
+                let target = self.registry.read_recursive().get(&id).map(|e| e.spec.clone());
                 if let Some(t) = target {
                     let mut step = inv.clone();
                     step.args = args;
@@ -654,7 +655,7 @@ impl Dispatcher {
                 failures += 1;
                 break;
             }
-            let title = self.registry.read().get(&s.command).map(|e| e.spec.title.clone());
+            let title = self.registry.read_recursive().get(&s.command).map(|e| e.spec.title.clone());
             inv.context.progress.report(Some(i as f32 / total as f32), title);
             let mut step = inv.clone();
             step.command = s.command;
