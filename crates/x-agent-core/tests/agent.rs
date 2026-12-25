@@ -45,7 +45,10 @@ impl ShellSink for Recorder {
 }
 
 fn tmp_dirs(name: &str) -> Dirs {
-    let p = std::env::temp_dir().join(format!("x-agent-test-{name}-{}", std::process::id()));
+    // 테스트는 동시에 돈다. 이름이 같아도 서로의 폴더를 지우지 않게 번호를 붙인다.
+    static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let p = std::env::temp_dir().join(format!("x-agent-test-{name}-{}-{n}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     Dirs::with_root(p)
 }
@@ -720,5 +723,105 @@ async fn launcher_reads_user_files_and_toggles_fr_lau_090_001() {
     assert!(!rec.palettes.lock().last().unwrap().visible);
     a.invoke_async("launcher.snippets.show", serde_json::json!({}), Origin::Hotkey, false).await.unwrap();
     assert_eq!(titles(rec.palettes.lock().last().unwrap()), ["주소"]);
+    a.shutdown();
+}
+
+/// FR-WIN-060, 061: 편집기가 저장한 구역 세트가 디스패처를 거쳐 설정 파일에 남고 다시 읽힌다. Pro가 필요하다.
+/// 설정 쓰기 커맨드는 바깥에서 부를 수 없다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_060_zone_set_is_saved_to_config() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("zones");
+    let (a, _) = start_with(&fake, dirs.clone()).await;
+    let set = serde_json::json!({ "key": "window.gap", "value": "9" });
+    for o in [Origin::Cli, Origin::Url("x".into()), Origin::Palette] {
+        let r = a.invoke_async("settings.config.set", set.clone(), o, true).await;
+        assert!(matches!(r, Err(x_core::CommandError::Denied { .. })), "{r:?}");
+    }
+    let def = r#"{"name":"집","columns":4,"rows":1,"gap":4,"zones":[[0,0,1,1],[1,0,3,1]]}"#;
+    let save = || a.invoke_async("window.zone.save", serde_json::json!({ "definition": def }), Origin::Hud, false);
+    let r = save().await;
+    assert!(matches!(r, Err(x_core::CommandError::ProRequired)), "{r:?}");
+    a.dispatcher().set_policy(x_command::Policy { pro: true });
+    save().await.unwrap();
+    let file = std::fs::read_to_string(dirs.config.join("config.toml")).unwrap();
+    assert!(file.contains("집"), "{file}");
+    assert_eq!(a.config().get("window.gap").and_then(|v| v.as_integer()), Some(4));
+    a.invoke_async("window.zone.snap", serde_json::json!({ "index": 2 }), Origin::Palette, false).await.unwrap();
+    let f = fake.frame(WindowId(1));
+    assert!(f.x > MAIN_WORK.w / 5 && f.right() == MAIN_WORK.w, "{f:?}");
+    a.shutdown();
+
+    // 다시 띄워도 세트와 켠 상태가 남는다.
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start_with(&fake, dirs).await;
+    a.dispatcher().set_policy(x_command::Policy { pro: true });
+    a.invoke_async("window.zone.snap", serde_json::json!({ "index": 2 }), Origin::Palette, false).await.unwrap();
+    assert_eq!(fake.frame(WindowId(1)), f);
+    a.shutdown();
+}
+
+/// FR-WIN-070: 배치는 설정 디렉터리의 `layouts.toml`에 두고, 적용은 `command.history.undo`로 되돌린다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_070_layout_lives_next_to_config() {
+    let fake = Fake::new(Profile::Macos);
+    let dirs = tmp_dirs("layouts");
+    let (a, _) = start_with(&fake, dirs.clone()).await;
+    let run = |id: &'static str, args| a.invoke_async(id, args, Origin::Palette, false);
+    let name = serde_json::json!({ "name": "업무" });
+    run("window.snap.left-half", NONE()).await.unwrap();
+    run("window.layout.save", name.clone()).await.unwrap();
+    assert!(dirs.config.join("layouts.toml").is_file());
+    run("window.snap.maximize", NONE()).await.unwrap();
+    run("window.layout.apply", name).await.unwrap();
+    assert_eq!(fake.frame(WindowId(1)), left_half());
+    run("command.history.undo", NONE()).await.unwrap();
+    assert_eq!(fake.frame(WindowId(1)), MAIN_WORK);
+    a.shutdown();
+}
+
+/// FR-WIN-083: 창을 다룰 수 없는 환경이면 배치 커맨드만 이유와 함께 비활성이다. 모듈은 켜져 있다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_083_unsupported_environment_disables_placement() {
+    let fake = Fake::new(Profile::LinuxWayland);
+    let (a, _) = start(&fake, "wayland").await;
+    let check = |id: &str| a.dispatcher().availability(&x_core::CommandId::new(id));
+    for id in ["window.snap.left-half", "window.display.next", "window.layout.apply", "window.radial.show"] {
+        match check(id) {
+            Err(x_core::CommandError::Unavailable { reason, .. }) => {
+                assert_eq!(reason.key, "pal.windows.wayland_unsupported", "{id}")
+            }
+            r => panic!("{id}: {r:?}"),
+        }
+    }
+    assert!(check("window.layout.list").is_ok());
+    // 권한만 없는 경우는 실행해 보고 안내해야 하므로 비활성이 아니다.
+    fake.set_capability(
+        "windows",
+        x_pal::Capability::blocked(
+            "pal.windows.accessibility",
+            x_pal::Remedy::GrantPermission(x_pal::Permission::Accessibility),
+        ),
+    );
+    assert!(check("window.snap.left-half").is_ok());
+    a.shutdown();
+}
+
+/// 방사형 메뉴의 기본 단축키가 실제로 메뉴를 연다 (FR-WIN-045).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_win_045_radial_hotkey_opens_menu() {
+    let fake = Fake::new(Profile::Macos);
+    let (a, _) = start(&fake, "radial").await;
+    let d = fake.inject(
+        RawEvent::KeyDown { key: Key::Space, mods: Mods::CTRL | Mods::ALT, repeat: false },
+        x_pal::input::monotonic_us(),
+    );
+    assert_eq!(d, Decision::Block);
+    settle().await;
+    let choose = serde_json::json!({ "generation": 1, "item": 4 });
+    a.invoke_async("window.radial.choose", choose, Origin::Hud, false).await.unwrap();
+    assert_eq!(fake.frame(WindowId(1)), left_half());
+    a.invoke_async("command.history.undo", NONE(), Origin::Palette, false).await.unwrap();
+    assert_ne!(fake.frame(WindowId(1)), left_half());
     a.shutdown();
 }

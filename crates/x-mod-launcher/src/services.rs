@@ -274,7 +274,7 @@ impl Shared {
                 }
                 let moved = || job.seq.is_some_and(|q| s.key_seq.load(Ordering::SeqCst) != q);
                 let os = |_| InjectError::Os;
-                let snap = p.clipboard.snapshot().ok();
+                let snap = p.clipboard.take_snapshot().ok();
                 if moved() {
                     return Err(InjectError::Moved);
                 }
@@ -788,7 +788,7 @@ impl Shared {
 
 /// 복사 단축키를 합성해 선택을 읽고 클립보드를 되돌린다. 되돌릴 수 없으면 시작하지 않는다.
 fn copy_selection(p: &Platform) -> Option<ClipContent> {
-    let snap = p.clipboard.snapshot().ok()?;
+    let snap = p.clipboard.take_snapshot().ok()?;
     let before = p.clipboard.change_count().ok()?;
     p.text.copy().ok()?;
     let until = Instant::now() + COPY_WAIT;

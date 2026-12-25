@@ -1100,3 +1100,32 @@ async fn removed_app_leaves_the_index_fr_lau_041() {
     h.run("launcher.palette.open").await.unwrap();
     assert!(h.query("safari").await.rows().all(|r| r.title != "Safari"));
 }
+
+/// 모듈이 신호로 내놓은 후보에서 인자를 고른다. 후보가 없으면 자유 입력이다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn argument_candidates_come_from_signal_fr_lau_007() {
+    let mut cmds = test_commands();
+    cmds.push(entry(titled("menubar.item.show", "Qwoshow").arg(ArgSpec::new("item", ArgKind::String).required())));
+    let h = Harness::with("", test_apps(), cmds).await;
+    let list = serde_json::json!([
+        { "value": "com.vpn#0", "label": "연결됨", "detail": "회사 VPN" },
+        { "value": "com.mic#0", "label": "마이크", "detail": "소리" },
+    ]);
+    h.shared().ctx.env.bus.set("ui.args.menubar.item", list);
+    let enter = || async {
+        h.run("launcher.palette.open").await.unwrap();
+        h.query("qwoshow").await;
+        h.intent(PaletteIntent::Activate { secondary: false }).await;
+    };
+    enter().await;
+    assert_eq!(h.sink.last().total, 2);
+    assert_eq!(first_title(&h.query("ㅁㅇㅋ").await), "마이크");
+    assert_eq!(h.query("없는것").await.message.as_deref(), Some("맞는 항목이 없습니다"));
+    assert_eq!(first_title(&h.query("vpn").await), "연결됨", "설명으로도 찾는다");
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    ms(80).await;
+    assert_eq!(h.invoker.calls.lock().pop().unwrap().str_arg("item"), Some("com.vpn#0"));
+    h.shared().ctx.env.bus.set("ui.args.menubar.item", serde_json::json!([]));
+    enter().await;
+    assert_eq!(first_title(&h.query("com.x#1").await), "com.x#1");
+}

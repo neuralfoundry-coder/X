@@ -11,8 +11,10 @@
 mod control;
 mod core_cmds;
 mod hud;
+mod input_page;
 pub mod launch;
 pub mod manifests;
+mod menubar_host;
 mod palette;
 mod settings_ui;
 mod status;
@@ -100,6 +102,7 @@ pub fn module_factories() -> Vec<Arc<dyn ModuleFactory>> {
         Arc::new(x_mod_power::PowerModule),
         Arc::new(x_mod_input::InputModule),
         Arc::new(x_mod_monitor::MonitorModule),
+        Arc::new(x_mod_menubar::MenubarModule),
     ]
 }
 
@@ -120,6 +123,11 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("launcher.calculator.decimal_places", (0.0, 12.0)),
         ("window.gap", (0.0, 64.0)),
         ("window.gap_outer", (0.0, 64.0)),
+        ("window.drag.edge", (2.0, 40.0)),
+        ("window.drag.corner", (32.0, 256.0)),
+        ("window.animation.duration_ms", (60.0, 300.0)),
+        ("window.radial.dead_zone", (12.0, 64.0)),
+        ("window.layout.launch_timeout_s", (3.0, 60.0)),
         ("power.awake.end_below_battery", (0.0, 100.0)),
         ("power.charge.limit", (80.0, 100.0)),
         ("input.safety.trip_count", (2.0, 10.0)),
@@ -131,6 +139,9 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("input.default.scroll.duration_ms", (80.0, 1000.0)),
         ("monitor.battery_factor", (1.0, 5.0)),
         ("monitor.top_processes", (1.0, 20.0)),
+        ("menubar.reveal.hover_delay_ms", (0.0, 2000.0)),
+        ("menubar.appearance.opacity", (0.0, 1.0)),
+        ("menubar.appearance.border.width", (0.0, 3.0)),
     ]
     .into_iter()
     .map(|(k, v)| (k.to_string(), v))
@@ -184,10 +195,19 @@ impl Agent {
                 .with_ranges(config_ranges())
                 .with_open_prefixes(&[
                     "input.scheme",
+                    "input.scheme_enabled",
+                    "input.exceptions",
+                    "input.default.buttons",
+                    "input.default.gesture",
+                    "input.default.scroll.modifier",
+                    "input.default.pointer.curve",
                     "window.quirk",
                     "window.zone_set",
                     "window.rule",
                     "monitor.alerts",
+                    "menubar.items",
+                    "menubar.appearance.tint",
+                    "menubar.appearance.item_spacing",
                 ]),
         );
         config.reload();
@@ -208,6 +228,8 @@ impl Agent {
         );
 
         let bus = SignalBus::new();
+        // 설정 옆에 자기 파일을 두는 모듈이 읽는다 (`layouts.toml`).
+        bus.set("config.dir", serde_json::json!(dirs.config));
         let scheduler = Scheduler::start(&handle);
         let late = Arc::new(LateInvoker::default());
         let catalog = Arc::new(status::LateCatalog::default());
@@ -301,7 +323,7 @@ impl Agent {
         agent.handle.spawn(async move {
             while let Some(json) = settings_rx.recv().await {
                 let Some(a) = me.upgrade() else { break };
-                a.settings.intent(&a, json).await;
+                a.on_shell_intent(json).await;
             }
         });
         let data = agent.dirs.data.clone();
@@ -311,6 +333,9 @@ impl Agent {
         let commands = Arc::new(core_cmds::CommandHandler::new(Arc::downgrade(&a)));
         d.register_core("command", commands.clone());
         d.register_fallback("input.transform.resume", commands);
+        for c in menubar_host::FALLBACKS {
+            d.register_fallback(c, Arc::new(menubar_host::Fallback(Arc::downgrade(&a))));
+        }
         d.register_core("settings", Arc::new(core_cmds::SettingsHandler(Arc::downgrade(&a))));
 
         if opts.control_api {
@@ -341,7 +366,13 @@ impl Agent {
         // 훅 메시지 → 단축키 실행, 비상 해제
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<HookMsg>();
         self.input.subscribe(Arc::new(move |m| {
-            if matches!(m, HookMsg::Hotkey { .. } | HookMsg::SequenceStart { .. } | HookMsg::Bypassed) {
+            if matches!(
+                m,
+                HookMsg::Hotkey { .. }
+                    | HookMsg::HotkeyReleased { .. }
+                    | HookMsg::SequenceStart { .. }
+                    | HookMsg::Bypassed
+            ) {
                 let _ = tx.send(m);
             }
         }));
@@ -351,6 +382,7 @@ impl Agent {
                 let Some(a) = me.upgrade() else { break };
                 match m {
                     HookMsg::Hotkey { slot, repeat } => a.on_hotkey(slot, repeat),
+                    HookMsg::HotkeyReleased { slot } => a.on_hotkey_released(slot),
                     HookMsg::SequenceStart { prefix } => a.on_sequence(prefix),
                     HookMsg::Bypassed => a.on_bypassed(),
                     _ => {}
@@ -414,6 +446,13 @@ impl Agent {
         });
     }
 
+    /// 누르고 있는 동안 동작하는 커맨드에 끝을 알린다 (FR-CMD-019).
+    fn on_hotkey_released(&self, slot: u32) {
+        if let Some(cmd) = self.hotkey_slots.read().get(slot as usize) {
+            self.manager.env().bus.emit(bus::CoreEvent::CommandReleased { command: cmd.to_string() });
+        }
+    }
+
     fn sequence_timeout_ms(&self) -> u64 {
         self.config.get("command.chord_timeout_ms").and_then(|v| v.as_integer()).unwrap_or(1500) as u64
     }
@@ -465,7 +504,9 @@ impl Agent {
         let reg = self.dispatcher.registry();
         map.retain(|_, slot| {
             let id = &slots[*slot as usize];
-            reg.get(id).is_some() && self.dispatcher.availability(id).is_ok()
+            reg.get(id).is_some()
+                && self.dispatcher.availability(id).is_ok()
+                && menubar_host::hotkey_usable(self, id.as_str())
         });
         // 순차 단축키: 실행할 수 있는 다음 키가 하나도 없으면 첫 조합도 가로채지 않는다.
         let mut seq =
@@ -584,6 +625,10 @@ impl Agent {
                 };
                 let Some(a) = me.upgrade() else { break };
                 match ev {
+                    CoreEvent::Signal { id, .. } if id == x_mod_menubar::STATE_SIGNAL => {
+                        a.apply_keymap();
+                        a.settings.refresh(&a);
+                    }
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
                         a.status.publish(&a)
                     }
@@ -653,6 +698,11 @@ impl Agent {
                         },
                     );
                     toggled |= self.manager.config_changed(s).await;
+                }
+                "menubar" => {
+                    toggled |= self.manager.config_changed(s).await;
+                    // `[menubar.own]`은 상태 항목 호스트의 것이라 모듈이 꺼져 있어도 반영한다.
+                    self.status.publish(self);
                 }
                 other => toggled |= self.manager.config_changed(other).await,
             }
@@ -739,6 +789,21 @@ impl Agent {
             return;
         }
         self.palette.intent(self, json).await;
+    }
+
+    /// 설정 창 의도와, 모듈 화면(`{"intent":"module","module","surface","payload"}`)의 의도.
+    async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+        let text = |k: &str| json[k].as_str().unwrap_or_default();
+        match text("intent") {
+            "module" => {
+                let r = self.manager.intent(text("module"), text("surface"), json["payload"].clone()).await;
+                if let Err(e) = r {
+                    self.hud.show(&Feedback::warning("icon.warning", e.message()));
+                }
+            }
+            "status_icon" => menubar_host::on_icon_visibility(self, json["visible"].as_bool().unwrap_or(true)),
+            _ => self.settings.intent(self, json).await,
+        }
     }
 
     pub fn settings_intent(self: &Arc<Self>, json: serde_json::Value) {

@@ -108,6 +108,51 @@ ignore = []
 cycle = ["1/2", "2/3", "1/3"]
 almost_maximize = "90%"
 cross_display = false
+restore_on_drag = true
+
+[window.drag]
+enabled = true
+native = "ask"                # "ask" | "x" | "os"
+edge = 6                      # 2–40
+corner = 96                   # 32–256
+zone_modifier = "shift"
+
+[window.drag.edges]
+top = "maximize"
+left = "left-half"
+right = "right-half"
+bottom = "thirds"
+corners = "quarters"
+
+[window.preview]
+motion = "system"             # "system" | "full" | "reduced"
+
+[window.animation]
+enabled = false
+duration_ms = 120             # 60–300
+
+[window.radial]
+dead_zone = 24                # 12–64
+
+[window.radial.items]
+left = "window.snap.left-half"
+right = "window.snap.right-half"
+up = "window.snap.maximize"
+down = "window.snap.center"
+up_left = "window.snap.top-left"
+up_right = "window.snap.top-right"
+down_left = "window.snap.bottom-left"
+down_right = "window.snap.bottom-right"
+
+[window.modifier_drag]
+enabled = false
+modifier = "Mod"
+ignore = []
+
+[window.layout]
+launch = true
+launch_timeout_s = 10         # 3–60
+remember_per_display = true
 
 [power]
 enabled = true
@@ -144,11 +189,17 @@ smooth = false
 step = 40                     # 10–200
 gain = 2.5                    # 1.0–10
 duration_ms = 300             # 80–1000
-easing = "expo-out"
+easing = "expo-out"            # "expo-out" | "cubic-out" | "quad-out" | "linear"
+
+[input.default.scroll.modifier] # "none" | "horizontal" | "zoom" | { fast = 3.0 }
+shift = "none"
+ctrl = "none"
+alt = "none"
+cmd = "none"
 
 [input.default.pointer]
 speed = "system"              # "system" | 0.0–1.0
-acceleration = "system"       # "system" | "on" | "off"
+acceleration = "system"       # "system" | "on" | "off" | "curve"
 
 [monitor]
 enabled = true
@@ -187,3 +238,38 @@ critical = 0
 
 [monitor.network]
 exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]
+
+[menubar]
+enabled = true
+manage_others = false         # 다른 앱 항목 관리. 켜면 먼저 설명을 보여주고 묻는다
+mode = "simple"               # "simple"(구분선 하나) | "sections"(항상 숨김 포함)
+new_item_section = "shown"    # "shown" | "hidden"
+allow_unverified_os = false   # 호환 표 범위 밖에서 강제 사용
+pin_order = false             # 저장한 순서를 고정한다 (FR-MNB-057)
+
+[menubar.own]                 # 모듈이 꺼져 있어도 적용된다
+collapsed = false
+icon = "default"              # "default" | "none"
+order = ["monitor.cpu", "monitor.network", "power.battery"]
+
+[menubar.reveal]
+on_click = true
+on_hover = false
+hover_delay_ms = 200          # 0–2000
+on_scroll = false
+rehide_after = "10s"          # "0s"는 자동으로 숨기지 않음. 최대 "10m"
+rehide_on_app_switch = true
+always_hidden_modifier = "alt" # "alt" | "shift" | "none"
+
+[menubar.bar]
+use = "notch"                 # "always" | "notch" | "never"
+show_images = false
+
+[menubar.appearance]
+enabled = false
+tint = "#1E1E2E"              # 단색. 그라디언트는 ["#색", "#색"]
+opacity = 0.6                 # 0.0–1.0
+shape = "full"                # "full" | "split" | "rounded"
+border = { color = "#FFFFFF", width = 0 }   # width 0–3
+shadow = false
+item_spacing = "system"       # "system" | 0–24

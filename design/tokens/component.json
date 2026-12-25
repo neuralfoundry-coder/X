@@ -8,5 +8,12 @@
   "hud": { "radius": 12, "height": 40, "min_width": 180, "bottom_offset": 120, "duration_ms": 1500 },
   "panel": { "width": 340, "tile.size": 76, "tile.gap": 8 },
   "settings": { "width": 820, "height": 580, "sidebar.width": 200 },
+  "overlay": {
+    "radius": 10, "border": 1, "fill_alpha": 0.25, "outline_alpha": 0.1,
+    "enter_ms": 120, "move_ms": 100, "exit_ms": 80
+  },
+  "radial": { "radius": 132, "item.size": 56, "icon.size": 22 },
+  "grid_editor": { "handle": 8, "field.width": 140 },
+  "prompt": { "width": 420 },
   "widget": { "sparkline.width": 32, "bar.width": 8 }
 }

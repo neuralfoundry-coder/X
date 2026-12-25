@@ -224,6 +224,7 @@ files = "파일"
 color = "색상"
 
 [launcher.args]
+no_match = "맞는 항목이 없습니다"
 invalid = "이 값은 쓸 수 없습니다"
 on = "켜기"
 off = "끄기"
@@ -231,6 +232,7 @@ prompt = "{arg}을(를) 입력하세요"
 skip = "건너뛰기"
 
 [launcher.action]
+right_click = "오른쪽 클릭"
 run = "실행"
 copy_id = "커맨드 ID 복사"
 hide = "검색에서 숨기기"

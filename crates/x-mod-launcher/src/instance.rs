@@ -1094,6 +1094,9 @@ impl Shared {
             });
             Hit::plain(data, 1.0, Section::Args)
         };
+        if let Some(found) = self.arg_candidates(a, missing, skippable, q) {
+            return found;
+        }
         match &missing.kind {
             ArgKind::Enum { values } => {
                 let nq = x_hangul::normalize(q);
@@ -1114,18 +1117,8 @@ impl Shared {
             ),
             kind => {
                 if q.is_empty() {
-                    let skip = skippable.then(|| {
-                        let row = self.mk(
-                            "arg:skip".into(),
-                            Source::Arg,
-                            self.text("launcher.args.skip"),
-                            a.icon.clone(),
-                            Target::SkipArg,
-                        );
-                        Hit::plain(Arc::new(row), 1.0, Section::Args)
-                    });
                     return (
-                        skip.into_iter().collect(),
+                        skippable.then(|| self.skip_row(a)).into_iter().collect(),
                         Some(LocalizedText::new("launcher.args.prompt").arg("arg", self.render(&missing.label))),
                     );
                 }
@@ -1135,6 +1128,62 @@ impl Shared {
                 }
             }
         }
+    }
+
+    fn skip_row(&self, a: &ArgsState) -> Hit {
+        let title = self.text("launcher.args.skip");
+        let row = self.mk("arg:skip".into(), Source::Arg, title, a.icon.clone(), Target::SkipArg);
+        Hit::plain(Arc::new(row), 1.0, Section::Args)
+    }
+
+    /// 모듈이 버스 신호 `ui.args.<모듈>.<인자>`로 내놓은 후보 `[{value, label, detail}]` (FR-LAU-007).
+    /// 이름과 설명으로 찾는다. 후보가 없으면 `None`이고 자유 입력으로 받는다.
+    fn arg_candidates(
+        &self,
+        a: &ArgsState,
+        arg: &x_core::ArgSpec,
+        skippable: bool,
+        q: &str,
+    ) -> Option<(Vec<Hit>, Option<LocalizedText>)> {
+        let module = a.spec.id.as_str().split('.').next()?;
+        let signal = self.ctx.env.bus.get(&format!("ui.args.{module}.{}", arg.name))?;
+        let list = signal.as_array().filter(|l| !l.is_empty())?;
+        let engine = self.engine.read();
+        let m = engine.matcher();
+        let pq = m.prepare_query(q, true, true);
+        let text = |c: &serde_json::Value, k: &str| c[k].as_str().unwrap_or_default().to_string();
+        let mut hits: Vec<Hit> = list
+            .iter()
+            .filter_map(|c| {
+                let (value, label, detail) = (text(c, "value"), text(c, "label"), text(c, "detail"));
+                let parsed = parse_value(&arg.kind, &value)?;
+                let (score, ranges) = if pq.is_empty() {
+                    (0.0, Vec::new())
+                } else {
+                    let by_label = m.score(&pq, &m.prepare(&label));
+                    let by_detail = m.score(&pq, &m.prepare(&detail)).map(|r| r.score * 0.9);
+                    match (by_label, by_detail) {
+                        (Some(l), d) if d.is_none_or(|d| l.score >= d) => (l.score, l.ranges),
+                        (_, Some(d)) => (d, Vec::new()),
+                        _ => return None,
+                    }
+                };
+                let title = if label.is_empty() { value.clone() } else { label };
+                let target = Target::ArgValue { value: parsed };
+                let mut row = self.mk(format!("arg:{value}"), Source::Arg, title, a.icon.clone(), target);
+                row.subtitle = detail;
+                let mut h = Hit::plain(Arc::new(row), score, Section::Args);
+                h.ranges = ranges;
+                Some(h)
+            })
+            .collect();
+        if !pq.is_empty() {
+            sort_hits(&mut hits);
+        } else if skippable {
+            hits.insert(0, self.skip_row(a));
+        }
+        let msg = hits.is_empty().then(|| LocalizedText::new("launcher.args.no_match"));
+        Some((hits, msg))
     }
 
     // ───────────────────────────── 뷰 모델 ─────────────────────────────

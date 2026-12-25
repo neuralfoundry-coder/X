@@ -11,6 +11,7 @@ x-core.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
 x-viewmodel.workspace = true
+x-hangul.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true

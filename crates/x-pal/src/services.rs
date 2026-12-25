@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::capability::{Capability, PalError, PalResult, Permission};
-use crate::geom::{Display, Rect, WindowId, WindowInfo};
+use crate::geom::{Display, Point, Rect, WindowId, WindowInfo};
 
 /// 변화 통지 콜백.
 pub type Listener<E> = Box<dyn Fn(E) + Send + Sync>;
@@ -16,6 +16,29 @@ pub trait Displays: Send + Sync {
     fn displays(&self) -> PalResult<Vec<Display>>;
     /// 구성 변경 알림 (FR-WIN-024). 폴링하지 않는다.
     fn watch(&self, listener: Listener<()>);
+    /// 가장 빠른 디스플레이의 주사율. 창 이동 요청을 프레임에 맞춰 합치는 데 쓴다 (FR-WIN-057).
+    fn refresh_hz(&self) -> f32 {
+        60.0
+    }
+}
+
+/// 위치와 크기를 쓰는 순서 (specs/02 §8.5 `position-last`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum FrameOrder {
+    /// 백엔드의 기본 순서. 위치를 바꾼 뒤 크기를 한 번 더 맞춘다.
+    #[default]
+    PositionFirst,
+    /// 크기 → 위치.
+    PositionLast,
+}
+
+/// OS 자체의 가장자리 드래그 타일링 (FR-WIN-038).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EdgeTiling {
+    /// `None`이면 읽을 수 없다.
+    pub enabled: Option<bool>,
+    /// 끄는 설정 화면의 URL.
+    pub settings_url: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -38,6 +61,24 @@ pub trait Windows: Send + Sync {
     fn set_frame(&self, id: WindowId, frame: Rect) -> PalResult<()>;
     fn focus(&self, id: WindowId) -> PalResult<()>;
     fn watch(&self, listener: Listener<WindowEvent>);
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, _order: FrameOrder) -> PalResult<()> {
+        self.set_frame(id, frame)
+    }
+    /// 이 점에 보이는 가장 위의 창.
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        Ok(self.list()?.into_iter().find(|w| w.frame.contains_point(p)))
+    }
+    /// 지금 화면에 보이는 창인가 (최소화되지 않았고 현재 가상 데스크톱에 있다).
+    fn is_visible(&self, _id: WindowId) -> PalResult<bool> {
+        Ok(true)
+    }
+    /// 이 앱의 창이 다른 가상 데스크톱에 있는가.
+    fn has_windows_elsewhere(&self, _app_id: &str) -> PalResult<bool> {
+        Ok(false)
+    }
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        Ok(EdgeTiling::default())
+    }
 }
 
 // ───────────────────────────── 전원 ─────────────────────────────
@@ -198,6 +239,18 @@ pub struct InputDevice {
     pub product_id: Option<u16>,
     pub name: String,
     pub builtin: bool,
+    pub serial: Option<String>,
+}
+
+impl InputDevice {
+    /// 스킴 조건과 별칭에 쓰는 식별자 `제조사:제품[:일련번호]` (FR-INP-003). 꽂는 자리가 바뀌어도 같다.
+    pub fn key(&self) -> String {
+        let base = format!("{:04x}:{:04x}", self.vendor_id.unwrap_or(0), self.product_id.unwrap_or(0));
+        match self.serial.as_deref().filter(|s| !s.is_empty()) {
+            Some(s) => format!("{base}:{s}"),
+            None => base,
+        }
+    }
 }
 
 pub trait Devices: Send + Sync {
@@ -225,6 +278,32 @@ pub trait PointerSettings: Send + Sync {
     /// OS의 "자연스러운 스크롤" 설정 (FR-INP-023). 그런 설정이 없는 OS는 `None`.
     fn natural_scroll(&self) -> PalResult<Option<bool>> {
         Ok(None)
+    }
+    /// 위 설정이 바뀌면 알린다. 놓칠 수 있으므로 받는 쪽은 값을 다시 읽는다.
+    fn watch_natural_scroll(&self, _listener: Listener<()>) {}
+
+    /// 장치 하나의 포인터 설정을 바꿀 수 있는가 (FR-INP-042). `id`는 [`InputDevice::id`]다.
+    fn device_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.per_device")
+    }
+    fn get_device(&self, _id: &str) -> PalResult<PointerValues> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    fn set_device(&self, _id: &str, _values: PointerValues) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.per_device"))
+    }
+    /// `None`인 항목은 "장치에 값이 없던 상태"다. 장치가 없으면 `NotFound`.
+    fn restore_device(&self, id: &str, original: PointerValues) -> PalResult<()> {
+        self.set_device(id, original)
+    }
+
+    /// 속도 → 배율의 사용자 곡선 (FR-INP-044).
+    fn curve_capabilities(&self) -> Capability {
+        Capability::unsupported("pal.pointer.curve")
+    }
+    /// `None`이면 곡선을 거두고 OS의 가속으로 돌아간다.
+    fn set_curve(&self, _points: Option<&[(f64, f64)]>) -> PalResult<()> {
+        Err(PalError::unsupported("pal.pointer.curve"))
     }
 }
 
@@ -367,7 +446,7 @@ pub trait Clipboard: Send + Sync {
         Err(PalError::unsupported("pal.common.unsupported"))
     }
     /// 모든 형식을 그대로 떠 둔다. [`Clipboard::restore`]와 짝이다.
-    fn snapshot(&self) -> PalResult<ClipSnapshot> {
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
         Err(PalError::unsupported("pal.common.unsupported"))
     }
     fn restore(&self, _snapshot: &ClipSnapshot) -> PalResult<()> {

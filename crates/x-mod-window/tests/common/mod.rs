@@ -42,6 +42,8 @@ impl CommandCatalog for NoCatalog {
 #[derive(Default)]
 pub struct RecSink {
     pub huds: Mutex<Vec<HudVm>>,
+    pub views: Mutex<Vec<(String, serde_json::Value)>>,
+    pub requests: Mutex<Vec<ShellRequest>>,
 }
 
 impl ShellSink for RecSink {
@@ -53,7 +55,12 @@ impl ShellSink for RecSink {
     fn panel(&self, _: PanelVm) {}
     fn settings(&self, _: SettingsVm) {}
     fn safe_mode(&self, _: SafeModeVm) {}
-    fn request(&self, _: ShellRequest) {}
+    fn request(&self, r: ShellRequest) {
+        self.requests.lock().push(r);
+    }
+    fn view(&self, kind: &str, vm: serde_json::Value) {
+        self.views.lock().push((kind.into(), vm));
+    }
 }
 
 pub struct TestEnv {

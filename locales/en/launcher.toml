@@ -224,6 +224,7 @@ files = "Files"
 color = "Color"
 
 [launcher.args]
+no_match = "No matching items"
 invalid = "This value can't be used"
 on = "On"
 off = "Off"
@@ -231,6 +232,7 @@ prompt = "Enter {arg}"
 skip = "Skip"
 
 [launcher.action]
+right_click = "Right-Click"
 run = "Run"
 copy_id = "Copy Command ID"
 hide = "Hide from Search"

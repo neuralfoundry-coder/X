@@ -133,7 +133,7 @@ impl Clipboard for MacClipboard {
         }))
     }
 
-    fn snapshot(&self) -> PalResult<ClipSnapshot> {
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
         autoreleasepool(|_| {
             let pb = NSPasteboard::generalPasteboard();
             let mut out = Vec::new();
@@ -375,7 +375,7 @@ mod tests {
         let _ = MacClipboard.read().unwrap();
         let _ = MacClipboard.formats().unwrap();
         // 사본은 뜨기만 하고 되돌리지 않는다. 디버그 출력에 내용이 없어야 한다.
-        if let Ok(s) = MacClipboard.snapshot() {
+        if let Ok(s) = MacClipboard.take_snapshot() {
             assert!(format!("{s:?}").starts_with("ClipSnapshot("));
         }
     }
