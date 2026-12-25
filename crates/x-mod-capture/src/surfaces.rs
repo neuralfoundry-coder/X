@@ -16,7 +16,7 @@ use x_viewmodel::{HudKind, ShellRequest};
 
 use crate::editor::{Editor, Effect, ToolMemory};
 use crate::image;
-use crate::instance::{COLORS, HistoryView, Inner, Pin, Shot, TOOLS_KEY, Thumb, failed};
+use crate::instance::{COLORS, DragFile, HistoryView, Inner, Pin, Shot, TOOLS_KEY, Thumb, failed};
 use crate::redact::Detector;
 use crate::{MODULE_ID, PINS_KEY};
 
@@ -24,6 +24,8 @@ const MAX_THUMBS: usize = 5;
 const MAX_PINS: usize = 20;
 const PAGE: usize = 60;
 const MIN_PIN: f64 = 24.0;
+/// 끌어낸 파일을 받은 앱이 다 읽을 때까지 두는 시간. 다 읽었는지 알 방법이 없다.
+const DRAG_GRACE: Duration = Duration::from_secs(60);
 
 /// 저장하는 고정 창 (FR-CAP-042).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -115,12 +117,15 @@ impl Inner {
                 Ok(Done::ok())
             }
             "pin" => {
-                let (img, shot, _) = self.flat(id).await?;
+                let (img, shot, redacted) = self.flat(id).await?;
                 self.pin(img, Some(id), shot.area).await?;
+                if redacted {
+                    self.discard_original(id).await;
+                }
                 Ok(Done::ok())
             }
             "ocr" => {
-                let (img, ..) = self.load(id).await?;
+                let img = self.readable(id).await?;
                 Ok(Done::ok().result(self.recognize((*img).clone()).await?))
             }
             "upload" => self.upload_capture(id, None).await,
@@ -148,6 +153,8 @@ impl Inner {
                     }
                 }
                 self.with_history(move |h| h.delete(&[id])).await;
+                self.st.lock().unsaved.remove(&id);
+                self.purge_drags(|c| c == id).await;
                 self.drop_unused();
                 self.refresh_history().await;
                 Ok(Done::ok())
@@ -164,6 +171,11 @@ impl Inner {
 
     /// 화면에서 온 동작. 실패를 HUD로 알린다.
     async fn act_ui(self: &Arc<Self>, id: i64, action: &str) {
+        self.act_then(id, action, false).await;
+    }
+
+    /// `close`면 끝난 뒤에 썸네일을 닫는다. 먼저 닫으면 기록을 끈 캡처가 읽기 전에 버려진다.
+    async fn act_then(self: &Arc<Self>, id: i64, action: &str, close: bool) {
         let me = self.clone();
         let action = action.to_string();
         // 업로드·글자 인식은 오래 걸리므로 다음 의도를 막지 않는다.
@@ -177,6 +189,9 @@ impl Inner {
                 // 업로드 실패는 이유와 다시 시도 버튼을 이미 보였다.
                 Err(CommandError::Failed { reason }) if reason.key == "capture.error.upload" => {}
                 Err(e) => me.report(&e),
+            }
+            if close {
+                me.close_thumb(id);
             }
         });
     }
@@ -193,8 +208,32 @@ impl Inner {
                 return self.warn("capture.error.history");
             }
         }
+        // 먼저 고정해 둔 창에도 원본이 있다.
+        let stale: Vec<i64> =
+            self.st.lock().pins.iter().filter(|p| p.capture == Some(id)).map(|p| p.id).collect();
+        if !stale.is_empty() {
+            let (f, n) = (flat.clone(), stale.len());
+            let files = self
+                .with_history(move |h| (0..n).map(|_| h.save_pin(&f).ok()).collect::<Vec<_>>())
+                .await
+                .unwrap_or_else(|| vec![None; n]);
+            {
+                let mut st = self.st.lock();
+                for (pin, file) in stale.iter().zip(files) {
+                    let Some(p) = st.pins.iter_mut().find(|p| p.id == *pin) else { continue };
+                    p.frame_handle = frames::publish(flat.w, flat.h, flat.rgba.clone());
+                    p.frame.h = p.frame.w * f64::from(flat.h) / f64::from(flat.w.max(1));
+                    p.image = flat.clone();
+                    p.file = file;
+                }
+            }
+            self.publish_pins(true);
+            self.sweep_pins().await;
+        }
         let vm = {
             let mut st = self.st.lock();
+            st.unsaved.remove(&id);
+            st.history.images.remove(&id);
             if let Some(m) = st.mem.get_mut(&id) {
                 m.image = flat.clone();
                 m.doc = Default::default();
@@ -212,6 +251,7 @@ impl Inner {
         if let Some(vm) = vm {
             self.view("capture.editor", vm);
         }
+        self.refresh_history().await;
     }
 
     // ───────────────────────────── 썸네일 (FR-CAP-021, 022) ─────────────────────────────
@@ -223,7 +263,8 @@ impl Inner {
             image: frames::publish(small.w, small.h, small.rgba),
             label: self.render(&LocalizedText::new("capture.thumb.label").arg("w", img.w).arg("h", img.h)),
             file,
-            temp: false,
+            rev: 0,
+            dragging: false,
             video,
             timer: None,
         };
@@ -242,7 +283,7 @@ impl Inner {
     fn arm_thumb(self: &Arc<Self>, id: i64) {
         let secs = self.cfg.read().thumb_timeout_s;
         self.disarm_thumb(id);
-        if secs == 0 {
+        if secs == 0 || self.st.lock().thumbs.iter().any(|t| t.id == id && t.dragging) {
             return;
         }
         let timer = self.timer(Duration::from_secs(secs), false, move |i| Box::pin(async move { i.close_thumb(id) }));
@@ -258,9 +299,10 @@ impl Inner {
         }
     }
 
-    pub fn close_thumb(&self, id: i64) {
+    pub fn close_thumb(self: &Arc<Self>, id: i64) {
         self.disarm_thumb(id);
         self.st.lock().thumbs.retain(|t| t.id != id);
+        self.retire_drags(id);
         self.publish_thumbs();
         self.drop_unused();
     }
@@ -291,17 +333,19 @@ impl Inner {
         self.ctx.env.cache_dir.join("capture").join("drag")
     }
 
-    /// 끌어내기용 임시 파일은 다음 시작 때 지운다. 받는 앱이 언제 다 읽는지 알 수 없기 때문이다.
+    /// 앞 실행이 지우지 못한 끌어내기용 파일을 지운다.
     pub async fn clean_drag_dir(&self) {
         let d = self.drag_dir();
         self.ctx.blocking(move |_| std::fs::remove_dir_all(d).ok()).await;
     }
 
     /// 끌어낼 파일을 준비한다: 포인터가 올라왔을 때 만들어 두면 끌기 시작에 늦지 않는다.
-    async fn prepare_drag(&self, id: i64) {
-        if self.st.lock().thumbs.iter().find(|t| t.id == id).is_none_or(|t| t.file.is_some()) {
-            return;
-        }
+    async fn prepare_drag(self: &Arc<Self>, id: i64) {
+        // 주석을 읽기 전에 번호를 본다. 만드는 사이에 고치면 번호가 달라진다.
+        let rev = match self.st.lock().thumbs.iter().find(|t| t.id == id) {
+            Some(t) if t.file.is_none() => t.rev,
+            _ => return,
+        };
         let Ok((img, shot, _)) = self.flat(id).await else { return };
         let (_, stem) = self.file_name(&shot, img.w, img.h);
         let dir = self.drag_dir().join(format!("{:08x}", rand::random::<u32>()));
@@ -317,11 +361,121 @@ impl Inner {
                 crate::instance::write_new(&dir, &stem, format.ext(), &b).ok()
             })
             .await;
-        if let Some(t) = self.st.lock().thumbs.iter_mut().find(|t| t.id == id && t.file.is_none()) {
-            t.temp = f.is_some();
-            t.file = f;
+        let Some(path) = f else { return };
+        let stale = {
+            let mut st = self.st.lock();
+            match st.thumbs.iter_mut().find(|t| t.id == id && t.rev == rev && t.file.is_none()) {
+                Some(t) => {
+                    t.file = Some(path.clone());
+                    st.drags.push(DragFile { capture: id, path, dragging: false, timer: None });
+                    None
+                }
+                None => Some(path),
+            }
+        };
+        match stale {
+            Some(p) => self.ctx.blocking(move |_| remove_drag(&p)).await,
+            None => self.publish_thumbs(),
+        }
+    }
+
+    /// 이 캡처의 끌어내기용 사본을 유예 뒤에 지운다.
+    fn retire_drags(self: &Arc<Self>, id: i64) {
+        let paths: Vec<PathBuf> = {
+            let st = self.st.lock();
+            st.drags
+                .iter()
+                .filter(|d| d.capture == id && !d.dragging && d.timer.is_none())
+                .map(|d| d.path.clone())
+                .collect()
+        };
+        for p in paths {
+            let q = p.clone();
+            let timer = self.timer(DRAG_GRACE, false, move |i| {
+                let q = q.clone();
+                Box::pin(async move {
+                    i.st.lock().drags.retain(|d| d.path != q);
+                    i.ctx.blocking(move |_| remove_drag(&q)).await;
+                })
+            });
+            match self.st.lock().drags.iter_mut().find(|d| d.path == p) {
+                Some(d) => d.timer = Some(timer),
+                None => self.ctx.env.scheduler.cancel(timer),
+            }
+        }
+    }
+
+    /// 끌고 있지 않은 사본을 바로 지운다.
+    pub async fn purge_drags(&self, which: impl Fn(i64) -> bool) {
+        let gone: Vec<DragFile> = {
+            let mut st = self.st.lock();
+            let (gone, keep) =
+                std::mem::take(&mut st.drags).into_iter().partition(|d| which(d.capture) && !d.dragging);
+            st.drags = keep;
+            gone
+        };
+        if gone.is_empty() {
+            return;
+        }
+        gone.iter().filter_map(|d| d.timer).for_each(|t| self.ctx.env.scheduler.cancel(t));
+        self.ctx.blocking(move |_| gone.iter().for_each(|d| remove_drag(&d.path))).await;
+    }
+
+    /// 내용이 바뀌었다. 바뀌기 전 내용으로 만든 파일은 끌어낼 수 없다 (FR-CAP-036).
+    async fn invalidate_drag(&self, id: i64) {
+        let had = {
+            let mut st = self.st.lock();
+            st.thumbs.iter_mut().find(|t| t.id == id).is_some_and(|t| t.file.take().is_some())
+        };
+        if had {
+            self.publish_thumbs();
+        }
+        self.purge_drags(|c| c == id).await;
+    }
+
+    /// 썸네일 그림을 지금 내용으로 바꾼다.
+    async fn refresh_thumb(&self, id: i64) {
+        if !self.st.lock().thumbs.iter().any(|t| t.id == id && t.rev > 0) {
+            return;
+        }
+        let Ok((img, ..)) = self.flat(id).await else { return };
+        let small = self.ctx.blocking(move |_| image::fit(&img, 480)).await;
+        if let Some(t) = self.st.lock().thumbs.iter_mut().find(|t| t.id == id) {
+            t.image = frames::publish(small.w, small.h, small.rgba);
         }
         self.publish_thumbs();
+    }
+
+    /// 기록에서 사라진 캡처의 썸네일과 끌어내기용 사본을 치운다.
+    pub async fn forget_missing(self: &Arc<Self>) {
+        let ids: Vec<i64> = {
+            let st = self.st.lock();
+            st.thumbs.iter().map(|t| t.id).chain(st.drags.iter().map(|d| d.capture)).filter(|i| *i > 0).collect()
+        };
+        if ids.is_empty() {
+            return;
+        }
+        let gone = self
+            .with_history(move |h| ids.into_iter().filter(|i| h.get(*i).is_none()).collect::<Vec<_>>())
+            .await
+            .unwrap_or_default();
+        for id in &gone {
+            self.st.lock().unsaved.remove(id);
+            self.close_thumb(*id);
+        }
+        self.purge_drags(|c| gone.contains(&c)).await;
+    }
+
+    /// 끌기가 시작되거나 끝났다.
+    fn set_dragging(&self, id: i64, on: bool) {
+        let mut st = self.st.lock();
+        let file = st.thumbs.iter_mut().find(|t| t.id == id).and_then(|t| {
+            t.dragging = on;
+            t.file.clone()
+        });
+        for d in st.drags.iter_mut().filter(|d| d.capture == id) {
+            d.dragging = on && file.as_ref() == Some(&d.path);
+        }
     }
 
     pub async fn on_thumb(self: &Arc<Self>, v: Value) {
@@ -337,19 +491,34 @@ impl Inner {
                 let ids: Vec<i64> = self.st.lock().thumbs.iter().map(|t| t.id).collect();
                 ids.iter().for_each(|i| self.arm_thumb(*i));
             }
-            "close" | "dragged" => self.close_thumb(id),
+            "dragging" => {
+                self.disarm_thumb(id);
+                self.set_dragging(id, true);
+            }
+            // 놓지 않고 그만두었다.
+            "drag-end" => {
+                self.set_dragging(id, false);
+                let current = {
+                    let st = self.st.lock();
+                    st.thumbs.iter().find(|t| t.id == id).and_then(|t| t.file.clone())
+                };
+                if current.is_none() {
+                    self.purge_drags(|c| c == id).await;
+                }
+                self.arm_thumb(id);
+            }
+            "dragged" => {
+                self.set_dragging(id, false);
+                self.close_thumb(id);
+                // 끌어낸 것도 내보낸 것이다. 가림이 없으면 아무 일도 하지 않는다.
+                self.discard_original(id).await;
+            }
+            "close" => self.close_thumb(id),
             "open" => {
                 let video = self.st.lock().thumbs.iter().any(|t| t.id == id && t.video);
-                self.act_ui(id, if video { "reveal" } else { "annotate" }).await;
-                self.close_thumb(id);
+                self.act_then(id, if video { "reveal" } else { "annotate" }, true).await;
             }
-            a => {
-                let a = a.to_string();
-                self.act_ui(id, &a).await;
-                if matches!(a.as_str(), "annotate" | "pin") {
-                    self.close_thumb(id);
-                }
-            }
+            a => self.act_then(id, a, matches!(a, "annotate" | "pin")).await,
         }
     }
 
@@ -714,28 +883,42 @@ impl Inner {
             }
             r
         };
-        if id > 0 && !matches!(self.with_history(move |h| h.set_doc(id, &doc)).await, Some(Ok(()))) {
-            self.warn("capture.error.history");
+        if id > 0 {
+            let d = doc.clone();
+            if matches!(self.with_history(move |h| h.set_doc(id, &d)).await, Some(Ok(()))) {
+                self.st.lock().unsaved.remove(&id);
+            } else {
+                self.st.lock().unsaved.insert(id, doc);
+                self.warn("capture.error.history");
+            }
         }
     }
 
     pub async fn close_editor(&self) {
-        if self.st.lock().editor.is_none() {
-            return;
-        }
+        let Some(id) = self.st.lock().editor.as_ref().map(|e| e.capture) else { return };
         self.persist_doc().await;
         self.st.lock().editor = None;
         self.view("capture.editor", EditorVm::default());
+        self.refresh_thumb(id).await;
         self.drop_unused();
     }
 
     pub async fn on_editor(self: &Arc<Self>, v: Value) {
         let Ok(intent) = serde_json::from_value::<EditorIntent>(v) else { return };
-        let (effect, id) = {
+        let (effect, id, edited) = {
             let mut st = self.st.lock();
             let Some(e) = &mut st.editor else { return };
-            (e.handle(intent), e.capture)
+            let before = e.doc.clone();
+            let effect = e.handle(intent);
+            let (id, edited) = (e.capture, e.doc != before);
+            if edited && let Some(t) = st.thumbs.iter_mut().find(|t| t.id == id) {
+                t.rev += 1;
+            }
+            (effect, id, edited)
         };
+        if edited {
+            self.invalidate_drag(id).await;
+        }
         match effect {
             Effect::None => return,
             Effect::Close => return self.close_editor().await,
@@ -947,6 +1130,14 @@ impl Inner {
         self.view("capture.history", HistoryVm::default());
         self.view("capture.code", CodeVm::default());
         self.view("capture.permission", PermissionVm::default());
+    }
+}
+
+/// 파일과 그 파일만 담으려고 만든 폴더를 지운다.
+fn remove_drag(p: &std::path::Path) {
+    let _ = std::fs::remove_file(p);
+    if let Some(d) = p.parent() {
+        let _ = std::fs::remove_dir(d);
     }
 }
 

@@ -18,6 +18,8 @@ pub struct CaptureWorld {
     pub elements: Vec<Rect>,
     pub pointer: Point,
     pub ocr: Vec<OcrLine>,
+    /// 글자 인식에 넘어온 이미지.
+    pub ocr_images: Vec<PixelImage>,
     pub codes: Vec<CodeHit>,
     /// `decode_image`가 돌려줄 이미지.
     pub decoded: Option<PixelImage>,
@@ -56,6 +58,7 @@ impl Default for CaptureWorld {
             elements: Vec::new(),
             pointer: Point { x: 300, y: 300 },
             ocr: Vec::new(),
+            ocr_images: Vec::new(),
             codes: Vec::new(),
             decoded: None,
             stills: Vec::new(),
@@ -178,9 +181,12 @@ impl ScreenCapture for Fake {
     fn ocr_languages(&self) -> PalResult<Vec<String>> {
         Ok(vec!["ko".into(), "en".into(), "ja".into()])
     }
-    fn ocr(&self, _image: &PixelImage, _languages: &[String]) -> PalResult<Vec<OcrLine>> {
+    fn ocr(&self, image: &PixelImage, _languages: &[String]) -> PalResult<Vec<OcrLine>> {
         self.check("ocr")?;
-        Ok(self.with(|w| w.capture.ocr.clone()))
+        Ok(self.with(|w| {
+            w.capture.ocr_images.push(image.clone());
+            w.capture.ocr.clone()
+        }))
     }
     fn codes(&self, _image: &PixelImage) -> PalResult<Vec<CodeHit>> {
         self.check("ocr")?;

@@ -687,6 +687,280 @@ async fn fr_cap_085_discard_original_after_export() {
     assert_eq!(t.blobs(), 2);
 }
 
+// ───────────────────────────── 가린 캡처가 밖으로 나가는 길 (FR-CAP-036, 085) ─────────────────────────────
+
+/// (10, 10)–(60, 60)을 단색으로 가린다.
+async fn redact(t: &T) {
+    t.intent("editor", json!({"intent":"tool","id":"redact"})).await;
+    t.intent("editor", json!({"intent":"down","x":10.0,"y":10.0,"zoom":1.0,"clicks":1})).await;
+    t.intent("editor", json!({"intent":"drag","x":60.0,"y":60.0})).await;
+    t.intent("editor", json!({"intent":"up"})).await;
+}
+
+const BLACK: [u8; 4] = [0, 0, 0, 255];
+
+impl T {
+    fn drags(&self) -> Vec<PathBuf> {
+        let mut out = Vec::new();
+        for d in std::fs::read_dir(self.dir.join("cache/capture/drag")).into_iter().flatten().flatten() {
+            out.extend(std::fs::read_dir(d.path()).into_iter().flatten().flatten().map(|f| f.path()));
+        }
+        out
+    }
+    async fn drag_file(&self, id: &Value) -> PathBuf {
+        self.intent("thumb", json!({ "id": id, "action": "enter" })).await;
+        let v = self.view("capture.thumbs", |v| v["items"][0]["file"].is_string()).await;
+        v["items"][0]["file"].as_str().unwrap().into()
+    }
+    async fn no_drags(&self) {
+        for _ in 0..1000 {
+            if self.drags().is_empty() {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        panic!("끌어내기 파일이 남았다: {:?}", self.drags());
+    }
+}
+
+fn pixel(p: &Path) -> [u8; 4] {
+    image::decode_png(&std::fs::read(p).unwrap()).unwrap().get(30, 30)
+}
+
+#[tokio::test]
+async fn fr_cap_022_036_edit_invalidates_the_drag_file() {
+    let cfg = "after_capture = [\"thumbnail\", \"save\"]\n[redact]\nsuggest = false\n";
+    let t = start("drag-edit", cfg).await;
+    t.fake.set_displays(second_display());
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let th = t.thumb().await;
+    let saved = PathBuf::from(th["file"].as_str().unwrap());
+    assert!(saved.starts_with(t.dir.join("saved")), "고치기 전에는 저장한 파일을 끌어낸다");
+    t.cmd("capture.last.annotate").await.unwrap();
+    redact(&t).await;
+    assert!(t.last("capture.thumbs").unwrap()["items"][0]["file"].is_null(), "가린 순간 원본 파일은 끌어낼 수 없다");
+    let f = t.drag_file(&th["id"]).await;
+    assert_ne!(f, saved);
+    assert_eq!(pixel(&f), BLACK);
+    assert!(saved.exists(), "사용자가 저장한 파일은 건드리지 않는다");
+    // 만들어 둔 임시 파일도 다시 고치면 버린다.
+    t.intent("editor", json!({"intent":"action","id":"undo"})).await;
+    assert!(t.last("capture.thumbs").unwrap()["items"][0]["file"].is_null());
+    assert!(!f.exists(), "옛 내용의 평문 사본을 남기지 않는다");
+    let f = t.drag_file(&th["id"]).await;
+    assert_eq!(pixel(&f), screen_pattern(30, 30));
+    t.intent("editor", json!({"intent":"action","id":"redo"})).await;
+    assert!(!f.exists());
+    t.intent("editor", json!({"intent":"close"})).await;
+    // 썸네일 그림도 가린 모습으로 바뀐다.
+    let v = t.view("capture.thumbs", |v| v["items"][0]["image"] != th["image"]).await;
+    let id = v["items"][0]["image"]["id"].as_u64().unwrap();
+    assert!(frames::get(id).unwrap().pixel(20, 20).is_some_and(|p| p[0] < 40 && p[1] < 40 && p[2] < 40));
+}
+
+#[tokio::test]
+async fn fr_cap_036_edit_while_the_drag_file_is_being_made() {
+    let t = Arc::new(start("drag-race", "after_capture = [\"thumbnail\"]\n[redact]\nsuggest = false\n").await);
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.cmd("capture.last.annotate").await.unwrap();
+    for _ in 0..5 {
+        // 4K 이미지를 압축하는 동안 가린다.
+        let (t2, id2) = (t.clone(), id.clone());
+        let j = tokio::spawn(async move { t2.intent("thumb", json!({ "id": id2, "action": "enter" })).await });
+        tokio::time::sleep(Duration::from_millis(3)).await;
+        redact(&t).await;
+        j.await.unwrap();
+        for f in t.drags() {
+            assert_eq!(pixel(&f), BLACK, "가리기 전 이미지로 만든 파일이 남았다");
+        }
+        t.intent("editor", json!({"intent":"action","id":"undo"})).await;
+    }
+}
+
+#[tokio::test]
+async fn fr_cap_036_every_way_out_uses_the_redacted_image() {
+    let t = start_pro("exits", "after_capture = [\"thumbnail\"]\n[redact]\nsuggest = false\n", true).await;
+    t.fake.set_displays(second_display());
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.cmd("capture.last.annotate").await.unwrap();
+    redact(&t).await;
+    t.intent("editor", json!({"intent":"close"})).await;
+    t.cmd("capture.last.copy").await.unwrap();
+    assert_eq!(t.clip().get(30, 30), BLACK);
+    t.cmd("capture.last.save").await.unwrap();
+    assert_eq!(pixel(&t.dir.join("saved").join(&t.saved()[0])), BLACK);
+    t.cmd("capture.last.pin").await.unwrap();
+    let pin = t.last("capture.pins").unwrap()["items"][0].clone();
+    assert_eq!(frames::get(pin["image"]["id"].as_u64().unwrap()).unwrap().pixel(30, 30), Some(BLACK));
+    t.intent("pin", json!({"id": pin["id"], "action": "copy"})).await;
+    assert_eq!(t.clip().get(30, 30), BLACK);
+    // 가린 글자를 읽어 내보내지 않는다.
+    t.fake.with(|w| w.capture.ocr = vec![OcrLine { text: "글".into(), ..Default::default() }]);
+    t.run(arg("capture.text.recognize", "source", "last")).await.unwrap();
+    assert_eq!(t.fake.with(|w| w.capture.ocr_images.last().unwrap().get(30, 30)), BLACK);
+    t.intent("history", json!({"id": id, "action": "ocr"})).await;
+    t.hud("글 · 1자").await;
+    assert!(t.fake.with(|w| w.capture.ocr_images.iter().all(|i| i.get(30, 30) == BLACK)));
+}
+
+#[tokio::test]
+async fn fr_cap_036_retry_uploads_what_is_redacted_now() {
+    let (port, h) = server("HTTP/1.1 500 Oops\r\nContent-Length: 4\r\n\r\nbusy");
+    let t = start_pro("retry-redact", &upload_cfg(port), true).await;
+    let approve = |port: u16| {
+        let c = x_mod_capture::config::CaptureConfig::from_toml(&toml::from_str(&upload_cfg(port)).unwrap());
+        t.te.store.set("capture", "upload_approved", json!([x_mod_capture::upload::fingerprint(&c.targets[0])]));
+    };
+    approve(port);
+    t.fake.set_displays(second_display());
+    t.fake.with(|w| w.secrets.insert("cap-token".into(), b"x".to_vec()));
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    assert_eq!(failure(t.cmd("capture.last.upload").await), "capture.error.upload");
+    let first = h.join().unwrap();
+    t.cmd("capture.last.annotate").await.unwrap();
+    redact(&t).await;
+    t.intent("editor", json!({"intent":"close"})).await;
+    let (port, h) = server("HTTP/1.1 200 OK\r\nContent-Length: 21\r\n\r\nhttps://img.example/2");
+    t.m.on_config_changed(&toml::from_str(&upload_cfg(port)).unwrap()).await.unwrap();
+    approve(port);
+    t.cmd("capture.upload.retry").await.unwrap();
+    let size = |s: &str| {
+        let s = s.to_ascii_lowercase();
+        s.split("content-length: ").nth(1).unwrap().split("\r\n").next().unwrap().to_string()
+    };
+    assert_ne!(size(&first), size(&h.join().unwrap()), "가리기 전에 만든 바이트를 다시 보내지 않는다");
+}
+
+#[tokio::test]
+async fn fr_cap_036_unreadable_annotations_block_the_export() {
+    let t = start("bad-doc", "after_capture = [\"thumbnail\"]\n[redact]\nsuggest = false\n").await;
+    t.fake.set_displays(second_display());
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    t.thumb().await;
+    t.cmd("capture.last.annotate").await.unwrap();
+    redact(&t).await;
+    t.intent("editor", json!({"intent":"close"})).await;
+    let id = t.thumb().await["id"].as_i64().unwrap();
+    let db = x_store::captures::CaptureStore::open(&t.dir.join("data/state.db")).unwrap();
+    db.set_column(id, x_store::captures::CaptureColumn::Doc, Some(b"garbage")).unwrap();
+    assert!(t.cmd("capture.last.copy").await.is_err(), "가림을 읽지 못하면 원본을 내보내지 않는다");
+    assert!(t.fake.with(|w| w.clipboard.image_png.is_none()));
+}
+
+#[tokio::test]
+async fn fr_cap_085_discard_original_covers_drag_and_pins() {
+    let cfg = "after_capture = [\"thumbnail\", \"pin\"]\n[redact]\nsuggest = false\ndiscard_original = true\n";
+    for way in ["dragged", "pin"] {
+        let t = start_pro(&format!("discard-{way}"), cfg, true).await;
+        t.fake.set_displays(second_display());
+        t.cmd("capture.screenshot.screen").await.unwrap();
+        let id = t.thumb().await["id"].clone();
+        t.cmd("capture.last.annotate").await.unwrap();
+        redact(&t).await;
+        t.intent("editor", json!({"intent":"close"})).await;
+        if way == "dragged" {
+            t.drag_file(&id).await;
+            t.intent("thumb", json!({ "id": id, "action": "dragging" })).await;
+        }
+        t.intent("thumb", json!({ "id": id, "action": way })).await;
+        // 먼저 고정해 둔 원본도 가린 것으로 바뀐다.
+        t.view("capture.pins", |v| {
+            v["items"].as_array().unwrap().iter().all(|p| {
+                frames::get(p["image"]["id"].as_u64().unwrap()).is_some_and(|f| f.pixel(30, 30) == Some(BLACK))
+            })
+        })
+        .await;
+        t.cmd("capture.last.annotate").await.unwrap();
+        let v = t.last("capture.editor").unwrap();
+        assert_eq!(v["prims"], json!([]), "{way}: 가림이 이미지에 합쳐졌다");
+        assert_eq!(frames::get(v["image"]["id"].as_u64().unwrap()).unwrap().pixel(30, 30), Some(BLACK), "{way}");
+        assert_eq!(t.blobs(), 2);
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_079_drag_copies_do_not_outlive_the_capture() {
+    let cfg = "after_capture = [\"thumbnail\"]\n[thumbnail]\ntimeout = \"0s\"\n";
+    let t = start("drag-clean", cfg).await;
+    t.fake.set_displays(second_display());
+    // 기록에서 지우면 바로 지운다.
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.drag_file(&id).await;
+    t.intent("history", json!({"id": id, "action": "delete"})).await;
+    t.no_drags().await;
+    // 모두 지우기도 같다. 사라진 기록의 썸네일도 닫힌다.
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.drag_file(&id).await;
+    t.cmd("capture.history.clear").await.unwrap();
+    assert_eq!(t.last("capture.thumbs").unwrap()["items"], json!([]));
+    t.no_drags().await;
+    // 끌고 있는 파일은 남겼다가, 받은 앱이 읽을 시간을 준 뒤에 지운다.
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    let f = t.drag_file(&id).await;
+    let act = |a: &str| json!({ "id": id, "action": a });
+    t.intent("thumb", act("dragging")).await;
+    t.cmd("capture.history.clear").await.unwrap();
+    assert!(f.exists(), "끌기 중에는 지우지 않는다");
+    t.intent("thumb", act("dragged")).await;
+    tokio::time::sleep(Duration::from_secs(30)).await;
+    assert!(f.exists());
+    tokio::time::sleep(Duration::from_secs(60)).await;
+    t.no_drags().await;
+    // 썸네일이 닫혀도 유예 뒤에 지운다.
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.drag_file(&id).await;
+    t.intent("thumb", json!({ "id": id, "action": "close" })).await;
+    tokio::time::sleep(Duration::from_secs(90)).await;
+    t.no_drags().await;
+    // 모듈이 멈추면 남기지 않는다.
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.drag_file(&id).await;
+    t.m.stop().await;
+    assert_eq!(t.drags(), Vec::<PathBuf>::new());
+}
+
+#[tokio::test(start_paused = true)]
+async fn fr_cap_022_thumbnail_stays_while_dragging() {
+    let t = start("drag-stay", "after_capture = [\"thumbnail\"]\n").await;
+    t.fake.set_displays(second_display());
+    t.cmd("capture.screenshot.screen").await.unwrap();
+    let id = t.thumb().await["id"].clone();
+    t.drag_file(&id).await;
+    let act = |a: &str| json!({ "id": id, "action": a });
+    t.intent("thumb", act("dragging")).await;
+    t.intent("thumb", act("leave")).await;
+    tokio::time::sleep(Duration::from_secs(600)).await;
+    assert_eq!(t.last("capture.thumbs").unwrap()["items"].as_array().unwrap().len(), 1);
+    // 놓지 않고 그만두면 다시 시간을 센다.
+    t.intent("thumb", act("drag-end")).await;
+    tokio::time::sleep(Duration::from_secs(600)).await;
+    assert_eq!(t.last("capture.thumbs").unwrap()["items"], json!([]));
+}
+
+#[tokio::test]
+async fn fr_cap_022_actions_work_with_history_off() {
+    let t = start("thumb-mem", "after_capture = [\"thumbnail\"]\n[history]\nenabled = false\n").await;
+    t.fake.set_displays(second_display());
+    for a in ["pin", "open"] {
+        t.cmd("capture.screenshot.screen").await.unwrap();
+        let id = t.thumb().await["id"].clone();
+        // 더 새 캡처가 있어 마지막 캡처가 아니다.
+        t.cmd("capture.screenshot.screen").await.unwrap();
+        t.intent("thumb", json!({ "id": id, "action": a })).await;
+        match a {
+            "pin" => t.view("capture.pins", |v| v["items"].as_array().unwrap().len() == 1).await,
+            _ => t.view("capture.editor", |v| v["visible"] == json!(true)).await,
+        };
+    }
+}
+
 // ───────────────────────────── 글자·코드·색 ─────────────────────────────
 
 #[tokio::test]

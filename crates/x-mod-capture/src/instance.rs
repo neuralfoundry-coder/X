@@ -112,9 +112,20 @@ pub(crate) struct Thumb {
     pub image: FrameHandle,
     pub label: String,
     pub file: Option<PathBuf>,
-    /// 끌어내기용으로 X가 만든 임시 파일인가.
-    pub temp: bool,
+    /// 내용이 바뀔 때마다 는다. 끌어낼 파일을 만드는 사이에 고쳤는지 본다.
+    pub rev: u64,
+    pub dragging: bool,
     pub video: bool,
+    pub timer: Option<TimerId>,
+}
+
+/// 끌어내기용으로 X가 만든 평문 사본.
+pub(crate) struct DragFile {
+    pub capture: i64,
+    pub path: PathBuf,
+    /// 끌고 있는 동안에는 지우지 않는다.
+    pub dragging: bool,
+    /// 받은 앱이 다 읽었을 만큼 지나면 지운다.
     pub timer: Option<TimerId>,
 }
 
@@ -160,6 +171,9 @@ pub(crate) struct State {
     /// 마지막으로 저장한 파일. 기록이 꺼져 있어도 "파일 위치 열기"가 된다.
     pub files: HashMap<i64, PathBuf>,
     pub thumbs: VecDeque<Thumb>,
+    pub drags: Vec<DragFile>,
+    /// 기록에 적지 못한 주석. 잃으면 가리지 않은 원본이 나간다.
+    pub unsaved: HashMap<i64, Doc>,
     pub pins: Vec<Pin>,
     pub editor: Option<Editor>,
     pub history: HistoryView,
@@ -1197,6 +1211,7 @@ impl Inner {
             if let Some(Err(e)) = r {
                 tracing::warn!(error = %e, "캡처 기록 정리 실패");
             }
+            self.forget_missing().await;
         }
     }
 
@@ -1305,6 +1320,12 @@ impl Inner {
 
     /// 원본, 주석, 출처.
     pub async fn load(&self, id: i64) -> Result<(Arc<PixelImage>, Doc, Shot), CommandError> {
+        let (img, doc, shot) = self.load_saved(id).await?;
+        let doc = self.st.lock().unsaved.get(&id).cloned().unwrap_or(doc);
+        Ok((img, doc, shot))
+    }
+
+    async fn load_saved(&self, id: i64) -> Result<(Arc<PixelImage>, Doc, Shot), CommandError> {
         if let Some(m) = self.st.lock().mem.get(&id) {
             return Ok((m.image.clone(), m.doc.clone(), m.shot.clone()));
         }
@@ -1315,7 +1336,10 @@ impl Inner {
                 .find(|m| *m == e.mode)
                 .unwrap_or("area");
             let shot = Shot { mode, app_name: e.app_name, title: e.title, video: e.video, ..Default::default() };
-            Ok::<_, String>((Arc::new(h.image(id)?), h.doc(id), shot))
+            // 주석이 먼저다: 그 사이 원본을 가린 이미지로 바꾸면 가림이 두 번 그려질 뿐 빠지지 않는다.
+            // 주석을 읽지 못하면 가림이 있었는지 알 수 없으므로 원본을 내주지 않는다.
+            let doc = h.doc(id)?;
+            Ok::<_, String>((Arc::new(h.image(id)?), doc, shot))
         })
         .await
         .and_then(Result::ok)
@@ -1335,6 +1359,14 @@ impl Inner {
         let r = self.renderer.clone();
         let out = self.ctx.blocking(move |_| draw::render(&img, &doc, &*r)).await;
         Ok((Arc::new(out), shot, redacted))
+    }
+
+    /// 글자를 읽을 이미지. 가림이 있으면 가린 것을 읽는다: 가린 글자가 클립보드로 나가면 안 된다.
+    pub async fn readable(&self, id: i64) -> Result<Arc<PixelImage>, CommandError> {
+        match self.flat(id).await? {
+            (img, _, true) => Ok(img),
+            _ => Ok(self.load(id).await?.0),
+        }
     }
 
     pub async fn last_id(&self) -> Result<i64, CommandError> {
@@ -1532,7 +1564,7 @@ impl ModuleInstance for Capture {
             "capture.ruler.show" => i.select(&inv, Mode::Ruler, Purpose::Ruler).await,
             "capture.text.recognize" => match inv.str_arg("source") {
                 Some("last") => {
-                    let (img, ..) = i.load(i.last_id().await?).await?;
+                    let img = i.readable(i.last_id().await?).await?;
                     Ok(Done::ok().result(i.recognize((*img).clone()).await?))
                 }
                 Some("clipboard") => Ok(Done::ok().result(i.recognize(i.clipboard_image().await?).await?)),
@@ -1615,6 +1647,7 @@ impl ModuleInstance for Capture {
                     .and_then(Result::ok)
                     .ok_or_else(|| failed("capture.error.history"))?;
                 i.st.lock().last = None;
+                i.forget_missing().await;
                 i.refresh_history().await;
                 Ok(Done::ok()
                     .feedback(Feedback::success(
@@ -1672,6 +1705,7 @@ impl ModuleInstance for Capture {
             t
         };
         timers.into_iter().for_each(|t| i.ctx.env.scheduler.cancel(t));
+        i.purge_drags(|_| true).await;
         i.publish_thumbs();
         i.hide_all();
         let bus = &i.ctx.env.bus;
@@ -1685,6 +1719,7 @@ impl ModuleInstance for Capture {
         let busy = st.session.is_some()
             || !st.thumbs.is_empty()
             || !st.pins.is_empty()
+            || !st.drags.is_empty()
             || st.editor.is_some()
             || st.history.open
             || st.rec.busy()
