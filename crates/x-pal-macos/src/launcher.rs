@@ -5,8 +5,10 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::{Once, mpsc};
 use std::time::Duration;
 
+use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::string::CFString;
+use core_foundation::url::CFURL;
 use core_foundation_sys::base::CFRelease;
 use x_pal::{Capability, InputLayout, InputState, PalError, PalResult, Permission, Remedy, Selected, Selection};
 
@@ -146,6 +148,42 @@ fn ax_attr(el: AXUIElementRef, name: &str) -> Option<CFType> {
     if err == kAXErrorSuccess { cf::owned(out) } else { None }
 }
 
+/// 고른 항목의 상한. 항목마다 상대 앱에 묻는다.
+const MAX_FILES: usize = 1000;
+/// 목록 보기는 행 안쪽의 칸에 URL이 있다.
+const URL_DEPTH: usize = 3;
+
+fn elements(el: &CFType, name: &str) -> Vec<CFType> {
+    ax_attr(el.as_CFTypeRef(), name)
+        .and_then(|v| v.downcast::<CFArray>())
+        .map(|a| a.iter().take(MAX_FILES).filter_map(|p| cf::borrowed(*p)).collect())
+        .unwrap_or_default()
+}
+
+fn file_of(el: &CFType, depth: usize) -> Option<String> {
+    let url = ax_attr(el.as_CFTypeRef(), "AXURL").and_then(|v| v.downcast::<CFURL>());
+    if let Some(u) = url {
+        // 웹 링크를 고른 것은 파일이 아니다.
+        return u
+            .get_string()
+            .to_string()
+            .starts_with("file:")
+            .then(|| u.to_path())
+            .flatten()?
+            .to_str()
+            .map(Into::into);
+    }
+    if depth == 0 {
+        return None;
+    }
+    elements(el, "AXChildren").iter().take(8).find_map(|c| file_of(c, depth - 1))
+}
+
+fn selected_files(el: &CFType) -> Vec<String> {
+    let items = ["AXSelectedChildren", "AXSelectedRows"].iter().map(|n| elements(el, n)).find(|v| !v.is_empty());
+    items.unwrap_or_default().iter().filter_map(|i| file_of(i, URL_DEPTH)).collect()
+}
+
 impl Selection for MacSelection {
     fn capabilities(&self) -> Capability {
         // SAFETY: 인자 없는 조회.
@@ -156,8 +194,8 @@ impl Selection for MacSelection {
         }
     }
 
-    /// 초점 있는 요소의 `AXSelectedText`. Finder처럼 파일을 고르는 앱은 비어 있고,
-    /// 호출 쪽이 복사 합성으로 파일 목록을 얻는다.
+    /// 초점 있는 요소의 `AXSelectedText`. 글이 없으면 고른 항목의 파일 URL을 찾는다(Finder).
+    /// 둘 다 없으면 호출 쪽이 복사 합성으로 넘어간다.
     fn read(&self) -> PalResult<Selected> {
         self.capabilities().require()?;
         let Some(app) = ws::frontmost() else { return Ok(Selected::default()) };
@@ -169,17 +207,15 @@ impl Selection for MacSelection {
             }
             cf::owned(raw)
         };
-        let text = el
-            .and_then(|e| ax_attr(e.as_CFTypeRef(), "AXFocusedUIElement"))
-            .filter(|f| {
-                // 비밀번호 입력란의 선택은 읽지 않는다.
-                ax_attr(f.as_CFTypeRef(), "AXSubrole").as_ref().and_then(cf::as_string).as_deref()
-                    != Some("AXSecureTextField")
-            })
-            .and_then(|f| ax_attr(f.as_CFTypeRef(), "AXSelectedText"))
-            .as_ref()
-            .and_then(cf::as_string);
-        Ok(Selected { text, files: Vec::new() })
+        let focused = el.and_then(|e| ax_attr(e.as_CFTypeRef(), "AXFocusedUIElement")).filter(|f| {
+            // 비밀번호 입력란의 선택은 읽지 않는다.
+            ax_attr(f.as_CFTypeRef(), "AXSubrole").as_ref().and_then(cf::as_string).as_deref()
+                != Some("AXSecureTextField")
+        });
+        let Some(f) = focused else { return Ok(Selected::default()) };
+        let text = ax_attr(f.as_CFTypeRef(), "AXSelectedText").as_ref().and_then(cf::as_string);
+        let files = if text.as_deref().is_none_or(str::is_empty) { selected_files(&f) } else { Vec::new() };
+        Ok(Selected { text, files })
     }
 }
 
@@ -194,6 +230,15 @@ mod tests {
         assert_eq!(classify("com.apple.inputmethod.Korean.2SetKorean"), DUBEOLSIK);
         assert_eq!(classify("com.apple.inputmethod.Korean.3SetKorean"), OTHER);
         assert_eq!(classify("com.apple.inputmethod.Kotoeri.RomajiTyping.Japanese"), OTHER);
+    }
+
+    /// 고른 항목에서 파일 경로를 찾는다. 권한이 없으면 이유와 함께 실패한다. 읽기만 한다.
+    #[test]
+    fn fr_arc_085_selection_read_is_harmless() {
+        match MacSelection.read() {
+            Ok(s) => assert!(s.files.iter().all(|f| f.starts_with('/'))),
+            Err(e) => assert!(matches!(MacSelection.capabilities(), Capability::Blocked { .. }), "{e}"),
+        }
     }
 
     /// 메인 루프가 없는 시험 프로세스에서도 막히지 않고 돌아온다. 읽기만 한다.

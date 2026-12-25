@@ -79,10 +79,6 @@ impl ScreenCapture for MacCapture {
         Ok(image::fonts())
     }
 
-    fn decode_image(&self, bytes: &[u8]) -> PalResult<PixelImage> {
-        image::decode(bytes)
-    }
-
     fn media_capabilities(&self, kind: MediaKind) -> Capability {
         // SAFETY: 상태 조회와 장치 조회. 권한 창을 띄우지 않는다.
         unsafe {

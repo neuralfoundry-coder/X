@@ -223,9 +223,6 @@ impl ScreenCapture for Fake {
     fn fonts(&self) -> PalResult<Vec<String>> {
         Ok(vec!["Apple SD Gothic Neo".into(), "Helvetica".into()])
     }
-    fn decode_image(&self, _bytes: &[u8]) -> PalResult<PixelImage> {
-        self.with(|w| w.capture.decoded.clone().ok_or(PalError::NotFound))
-    }
     fn media_capabilities(&self, kind: MediaKind) -> Capability {
         self.cap(match kind {
             MediaKind::Microphone => "microphone",
