@@ -145,6 +145,14 @@ impl FeedbackSink for HudRouter {
             CommandError::NeedsConfirmation => {
                 vm.kind = HudKind::Warning;
                 vm.icon = "icon.warning".into();
+                // 커맨드가 자기 문구를 두었으면 무엇을 하려는지 인자와 함께 보인다.
+                let key = format!("cmd.{}.confirm", inv.command);
+                let show = |v: &x_core::ArgValue| v.as_str().map_or_else(|| v.to_json().to_string(), String::from);
+                let own = inv.args.iter().fold(LocalizedText::new(&key), |t, (k, v)| t.arg(k, show(v)));
+                let text = self.localizer.render(&own);
+                if text != key {
+                    vm.text = text;
+                }
                 vm.action = Some(self.again(inv, "command.confirm.action", &[("__confirmed", true.into())]));
                 vm.duration_ms = 6000;
                 match (&inv.origin, &inv.context.client) {

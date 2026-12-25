@@ -190,12 +190,12 @@ struct SafeModeVm: Codable {
     var revertedLabel: String?
     var suspectLabel: String?
     var note: String?
-    var buttons: [SheetButtonVm]?
+    var buttons: [DialogButtonVm]?
 }
 
-struct SheetButtonVm: Codable, Hashable, Identifiable { var id: String; var label: String; var style: String; var enabled: Bool }
+struct DialogButtonVm: Codable, Hashable, Identifiable { var id: String; var label: String; var style: String; var enabled: Bool }
 
-struct SheetVm: Codable {
+struct DialogVm: Codable {
     var id: String
     var visible: Bool
     var title: String
@@ -203,7 +203,7 @@ struct SheetVm: Codable {
     var step: [Int]?
     var code: String?
     var sections: [SettingSectionVm]
-    var buttons: [SheetButtonVm]
+    var buttons: [DialogButtonVm]
     var error: String?
     var acceptsDrop: Bool
 }

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::SettingSectionVm;
 
 /// `ShellSink::view`의 `kind`.
-pub const VIEW_SHEET: &str = "sheet";
+pub const VIEW_SHEET: &str = "dialog";
 pub const VIEW_CHEATSHEET: &str = "cheatsheet";
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

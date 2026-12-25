@@ -7,25 +7,13 @@ use std::collections::{BTreeSet, HashMap};
 
 use serde::Serialize;
 use tokio::time::Instant;
+use x_core::sampler::{Batch, Group};
 use x_pal::{
-    BatteryState, CpuSample, CpuTicks, DiskIoCounters, MemoryPressure, MemorySample, NetCounters, PalResult,
-    ProcessSample, VolumeSample,
+    BatteryState, CoreKind, CpuSample, CpuTicks, GpuSample, MemoryPressure, MemorySample, NetCounters, ProcessOwner,
+    ProcessSample, SensorKind, SensorReading,
 };
 
-/// 샘플러 구독 단위 (specs/05 §8.2).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Group {
-    Cpu,
-    Memory,
-    Network,
-    DiskIo,
-    DiskSpace,
-    Battery,
-    Processes,
-}
-
-pub type Groups = BTreeSet<Group>;
+use crate::sensors::{SensorClass, classify};
 
 /// `*`와 `?`만 아는 글롭.
 pub fn glob_match(pattern: &str, s: &str) -> bool {
@@ -91,6 +79,27 @@ pub struct CpuReading {
     pub total: CpuUsage,
     /// 논리 코어별 사용률 (FR-MON-002).
     pub cores: Vec<Option<f64>>,
+    /// 묶음별 사용률. 코어 종류가 하나뿐이면 없다 (FR-MON-003).
+    pub performance: Option<f64>,
+    pub efficiency: Option<f64>,
+}
+
+/// 한 종류 코어의 묶음 사용률.
+fn cluster(prev: &CpuSample, cur: &CpuSample, kind: CoreKind) -> Option<f64> {
+    if cur.core_kinds.len() != cur.per_core.len() || prev.per_core.len() != cur.per_core.len() {
+        return None;
+    }
+    let sum = |s: &CpuSample| {
+        s.per_core.iter().zip(&cur.core_kinds).filter(|(_, k)| **k == kind).fold(CpuTicks::default(), |a, (t, _)| {
+            CpuTicks {
+                user: a.user + t.user,
+                system: a.system + t.system,
+                idle: a.idle + t.idle,
+                nice: a.nice + t.nice,
+            }
+        })
+    };
+    cpu_usage(&sum(prev), &sum(cur)).map(|u| u.percent)
 }
 
 pub fn cpu_reading(prev: &CpuSample, cur: &CpuSample) -> Option<CpuReading> {
@@ -100,7 +109,12 @@ pub fn cpu_reading(prev: &CpuSample, cur: &CpuSample) -> Option<CpuReading> {
     } else {
         Vec::new()
     };
-    Some(CpuReading { total, cores })
+    Some(CpuReading {
+        total,
+        cores,
+        performance: cluster(prev, cur, CoreKind::Performance),
+        efficiency: cluster(prev, cur, CoreKind::Efficiency),
+    })
 }
 
 /// 누적 카운터 → 초당 속도.
@@ -167,6 +181,7 @@ pub struct InterfaceReading {
     pub rx_bytes: u64,
     pub tx_bytes: u64,
     pub excluded: bool,
+    pub addresses: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -193,6 +208,19 @@ pub struct DiskReading {
     pub write: Option<f64>,
 }
 
+/// GPU (FR-MON-011). 여럿이면 가장 바쁜 것의 사용률과 메모리 합.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GpuReading {
+    pub percent: Option<f64>,
+    pub memory_used_bytes: Option<u64>,
+}
+
+fn gpu_reading(list: &[GpuSample]) -> GpuReading {
+    let max = list.iter().filter_map(|g| g.percent).fold(None, |a: Option<f32>, b| Some(a.map_or(b, |a| a.max(b))));
+    let mems: Vec<u64> = list.iter().filter_map(|g| g.memory_used_bytes).collect();
+    GpuReading { percent: max.map(f64::from), memory_used_bytes: (!mems.is_empty()).then(|| mems.iter().sum()) }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct ProcInfo {
     pub pid: i32,
@@ -203,6 +231,22 @@ pub struct ProcInfo {
     pub resident_bytes: u64,
     /// 앱 단위로 묶었을 때 포함한 PID.
     pub pids: Vec<i32>,
+    pub started_us: u64,
+    /// 시작한 뒤 쓴 CPU 시간. OS가 보고하는 값이다.
+    pub cpu_time_ns: u64,
+    /// 끝낼 수 있는가: 내 프로세스이고 OS 필수가 아니며 X 자신이 아니다 (FR-MON-073).
+    pub killable: bool,
+}
+
+/// X의 실행 파일들.
+pub const OWN_PROCESSES: [&str; 5] = ["X", "x-agent", "x-helper", "x-worker", "x-exthost"];
+
+pub fn killable(p: &ProcessSample) -> bool {
+    p.owner == ProcessOwner::Me
+        && !p.essential
+        && p.pid > 1
+        && p.pid != std::process::id() as i32
+        && !OWN_PROCESSES.contains(&p.name.as_str())
 }
 
 /// 프로세스 CPU 사용률: 누적 CPU 시간 차이 ÷ 실제 경과 시간.
@@ -229,6 +273,9 @@ impl ProcTracker {
                     cpu_percent: cpu,
                     resident_bytes: p.resident_bytes,
                     pids: vec![p.pid],
+                    started_us: p.started_us,
+                    cpu_time_ns: p.cpu_time_ns,
+                    killable: killable(p),
                 }
             })
             .collect();
@@ -264,6 +311,14 @@ pub fn top_processes(list: &[ProcInfo], sort: ProcSort, n: usize, group_by_app: 
                     };
                     g.resident_bytes += p.resident_bytes;
                     g.pids.push(p.pid);
+                    g.cpu_time_ns += p.cpu_time_ns;
+                    // 먼저 뜬 프로세스(보통 앱 본체)가 묶음을 대표한다. 종료 요청도 그것에 보낸다.
+                    if p.pid < g.pid {
+                        g.pid = p.pid;
+                        g.name.clone_from(&p.name);
+                        g.started_us = p.started_us;
+                        g.killable = p.killable;
+                    }
                 }
                 None => by.push(p.clone()),
             }
@@ -282,21 +337,9 @@ pub fn top_processes(list: &[ProcInfo], sort: ProcSort, n: usize, group_by_app: 
     rows
 }
 
-/// 한 번에 읽은 원본. `None`은 읽지 않음, `Some(Err)`는 읽기 실패.
-#[derive(Debug, Default)]
-pub struct Raw {
-    pub cpu: Option<PalResult<CpuSample>>,
-    pub memory: Option<PalResult<MemorySample>>,
-    pub network: Option<PalResult<Vec<NetCounters>>>,
-    pub disk_io: Option<PalResult<DiskIoCounters>>,
-    pub volumes: Option<PalResult<Vec<VolumeSample>>>,
-    pub battery: Option<PalResult<BatteryState>>,
-    pub processes: Option<PalResult<Vec<ProcessSample>>>,
-}
-
 /// 지표 허브: 표본 상태와 마지막 계산 값.
 #[derive(Debug, Default)]
-pub struct Sampler {
+pub struct Hub {
     cpu_prev: Option<CpuSample>,
     pub cpu: Option<CpuReading>,
     pub memory: Option<MemoryReading>,
@@ -307,12 +350,14 @@ pub struct Sampler {
     pub disk: Option<DiskReading>,
     pub volumes: Option<Vec<VolumeReading>>,
     pub battery: Option<BatteryState>,
+    pub gpu: Option<GpuReading>,
+    pub sensors: Option<Vec<SensorReading>>,
     procs: ProcTracker,
     pub processes: Option<Vec<ProcInfo>>,
     pub at: HashMap<Group, Instant>,
 }
 
-impl Sampler {
+impl Hub {
     /// 잠자기 복귀 직후: 다음 표본을 속도 계산에서 뺀다 (FR-MON-026).
     pub fn reset_rates(&mut self) {
         self.cpu_prev = None;
@@ -326,14 +371,16 @@ impl Sampler {
     }
 
     /// 계산 값만 복사한다 (카운터 상태는 비운다).
-    pub fn values(&self) -> Sampler {
-        Sampler {
+    pub fn values(&self) -> Hub {
+        Hub {
             cpu: self.cpu.clone(),
             memory: self.memory.clone(),
             network: self.network.clone(),
             disk: self.disk.clone(),
             volumes: self.volumes.clone(),
             battery: self.battery.clone(),
+            gpu: self.gpu.clone(),
+            sensors: self.sensors.clone(),
             processes: self.processes.clone(),
             at: self.at.clone(),
             ..Default::default()
@@ -344,13 +391,14 @@ impl Sampler {
         self.at.get(&g).copied()
     }
 
-    pub fn ingest(&mut self, raw: Raw, now: Instant, exclude: &[String]) {
-        if let Some(r) = raw.cpu {
+    pub fn ingest(&mut self, raw: &Batch, exclude: &[String]) {
+        let now = raw.at;
+        if let Some(r) = &raw.cpu {
             self.at.insert(Group::Cpu, now);
             match r {
                 Ok(cur) => {
-                    self.cpu = self.cpu_prev.as_ref().and_then(|p| cpu_reading(p, &cur));
-                    self.cpu_prev = Some(cur);
+                    self.cpu = self.cpu_prev.as_ref().and_then(|p| cpu_reading(p, cur));
+                    self.cpu_prev = Some(cur.clone());
                 }
                 Err(_) => {
                     self.cpu = None;
@@ -358,21 +406,21 @@ impl Sampler {
                 }
             }
         }
-        if let Some(r) = raw.memory {
+        if let Some(r) = &raw.memory {
             self.at.insert(Group::Memory, now);
-            self.memory = r.ok().map(|m| memory_reading(&m));
+            self.memory = r.as_ref().ok().map(memory_reading);
         }
-        if let Some(r) = raw.network {
+        if let Some(r) = &raw.network {
             self.at.insert(Group::Network, now);
             match r {
-                Ok(list) => self.network = Some(self.net_reading(&list, now, exclude)),
+                Ok(list) => self.network = Some(self.net_reading(list, now, exclude)),
                 Err(_) => {
                     self.network = None;
                     self.net.clear();
                 }
             }
         }
-        if let Some(r) = raw.disk_io {
+        if let Some(r) = &raw.disk_io {
             self.at.insert(Group::DiskIo, now);
             match r {
                 Ok(c) => {
@@ -387,14 +435,14 @@ impl Sampler {
                 }
             }
         }
-        if let Some(r) = raw.volumes {
+        if let Some(r) = &raw.volumes {
             self.at.insert(Group::DiskSpace, now);
-            self.volumes = r.ok().map(|v| {
-                v.into_iter()
+            self.volumes = r.as_ref().ok().map(|v| {
+                v.iter()
                     .map(|v| VolumeReading {
                         free_percent: (v.total_bytes > 0).then(|| v.free_bytes as f64 / v.total_bytes as f64 * 100.0),
-                        id: v.id,
-                        name: v.name,
+                        id: v.id.clone(),
+                        name: v.name.clone(),
                         total_bytes: v.total_bytes,
                         free_bytes: v.free_bytes,
                         removable: v.removable,
@@ -402,14 +450,23 @@ impl Sampler {
                     .collect()
             });
         }
-        if let Some(r) = raw.battery {
+        if let Some(r) = &raw.battery {
             self.at.insert(Group::Battery, now);
-            self.battery = r.ok().filter(|b| b.present);
+            self.battery = r.as_ref().ok().filter(|b| b.present).cloned();
         }
-        if let Some(r) = raw.processes {
+        if let Some(r) = &raw.gpu {
+            self.at.insert(Group::Gpu, now);
+            self.gpu = r.as_ref().ok().map(|v| gpu_reading(v));
+        }
+        if let Some(r) = &raw.thermal {
+            self.at.insert(Group::Thermal, now);
+            // 범위를 벗어난 값은 값 없음이다 (specs/05 §11).
+            self.sensors = r.as_ref().ok().map(|v| v.iter().filter(|s| plausible(s)).cloned().collect());
+        }
+        if let Some(r) = &raw.processes {
             self.at.insert(Group::Processes, now);
             match r {
-                Ok(list) => self.processes = Some(self.procs.update(&list, now)),
+                Ok(list) => self.processes = Some(self.procs.update(list, now)),
                 Err(_) => {
                     self.processes = None;
                     self.procs.reset();
@@ -441,6 +498,7 @@ impl Sampler {
                 rx_bytes: c.rx_bytes,
                 tx_bytes: c.tx_bytes,
                 excluded: ex,
+                addresses: c.addresses.clone(),
             });
         }
         // 사라진 인터페이스는 계열을 끝낸다.
@@ -448,10 +506,129 @@ impl Sampler {
         NetReading { down, up, interfaces }
     }
 
+    pub fn readings(&self, kind: SensorKind) -> impl Iterator<Item = &SensorReading> {
+        self.sensors.iter().flatten().filter(move |s| s.kind == kind)
+    }
+
+    /// 한 부류에서 가장 뜨거운 값.
+    pub fn temperature(&self, class: SensorClass) -> Option<f64> {
+        let v = self
+            .readings(SensorKind::Temperature)
+            .filter(|s| classify(&s.id) == class)
+            .map(|s| f64::from(s.value))
+            .max_by(f64::total_cmp);
+        // 배터리 온도는 배터리 표본에도 있다.
+        if class == SensorClass::Battery {
+            return v.or_else(|| self.battery.as_ref()?.temperature_c.map(f64::from));
+        }
+        v
+    }
+
+    /// 가장 빠른 팬.
+    pub fn fan(&self) -> Option<f64> {
+        self.readings(SensorKind::Fan).map(|s| f64::from(s.value)).max_by(f64::total_cmp)
+    }
+
+    /// 전력 값들과 이름 (FR-MON-015): 시스템 전체, 배터리 방전, 어댑터 입력.
+    pub fn power(&self) -> Vec<(&str, f64)> {
+        let mut v: Vec<(&str, f64)> =
+            self.readings(SensorKind::Power).map(|s| (s.id.as_str(), f64::from(s.value))).collect();
+        if let Some(b) = &self.battery
+            && b.on_ac == Some(false)
+            && let Some(w) = b.power_watts
+        {
+            v.push(("battery", f64::from(w)));
+        }
+        v.sort_by_key(|(id, _)| match *id {
+            "system" => 0,
+            "battery" => 1,
+            _ => 2,
+        });
+        v
+    }
+
+    /// 방금 읽은 그룹의 기록 계열 (specs/05 §8.5). 프로세스별 값은 넣지 않는다 (FR-MON-058).
+    pub fn series(&self, raw: &Batch) -> Vec<(String, f64)> {
+        let mut out = Vec::new();
+        let mut put = |name: String, v: Option<f64>| {
+            if let Some(v) = v {
+                out.push((name, v));
+            }
+        };
+        if raw.cpu.is_some()
+            && let Some(c) = &self.cpu
+        {
+            put("cpu.total".into(), Some(c.total.percent));
+            put("cpu.system".into(), Some(c.total.system));
+            put("cpu.performance".into(), c.performance);
+            put("cpu.efficiency".into(), c.efficiency);
+            // 코어가 많으면 코어별 기록은 하지 않는다 (specs/05 §11).
+            if c.cores.len() < 32 {
+                for (i, v) in c.cores.iter().enumerate() {
+                    put(format!("cpu.core.{i}"), *v);
+                }
+            }
+        }
+        if raw.memory.is_some()
+            && let Some(m) = &self.memory
+        {
+            put("memory.used".into(), m.used_percent);
+            put("memory.swap".into(), m.swap_used_bytes.map(|b| b as f64));
+        }
+        if raw.network.is_some()
+            && let Some(n) = &self.network
+        {
+            put("network.total.down".into(), n.down);
+            put("network.total.up".into(), n.up);
+            for i in n.interfaces.iter().filter(|i| !i.excluded && i.rx_bytes + i.tx_bytes > 0) {
+                put(format!("network.{}.down", i.name), i.down);
+                put(format!("network.{}.up", i.name), i.up);
+            }
+        }
+        if raw.disk_io.is_some()
+            && let Some(d) = &self.disk
+        {
+            put("disk.read".into(), d.read);
+            put("disk.write".into(), d.write);
+        }
+        if raw.volumes.is_some() {
+            for v in self.volumes.iter().flatten() {
+                put(format!("disk.used.{}", v.name), v.free_percent.map(|f| 100.0 - f));
+            }
+        }
+        if raw.battery.is_some() {
+            put("battery.percent".into(), self.battery.as_ref().and_then(|b| b.percent).map(f64::from));
+        }
+        if raw.gpu.is_some() {
+            put("gpu.total".into(), self.gpu.as_ref().and_then(|g| g.percent));
+        }
+        if raw.thermal.is_some() {
+            for c in SensorClass::NAMED {
+                put(format!("temperature.{}", c.id()), self.temperature(c));
+            }
+            for s in self.readings(SensorKind::Fan) {
+                put(s.id.clone(), Some(f64::from(s.value)));
+            }
+            for (id, w) in self.power() {
+                put(format!("power.{id}"), Some(w));
+            }
+        }
+        out
+    }
+
     /// 시스템 볼륨(처음 나오는 고정 볼륨).
     pub fn system_volume(&self) -> Option<&VolumeReading> {
         self.volumes.as_ref()?.iter().find(|v| !v.removable)
     }
+}
+
+fn plausible(s: &SensorReading) -> bool {
+    s.value.is_finite()
+        && match s.kind {
+            SensorKind::Temperature => s.value > -20.0 && s.value < 130.0,
+            SensorKind::Fan => (0.0..20_000.0).contains(&s.value),
+            SensorKind::Power => (0.0..2_000.0).contains(&s.value),
+        }
 }
 
 /// 유효 숫자 두 자리 (네트워크 신호 양자화, specs/05 §9).
@@ -537,6 +714,7 @@ mod tests {
             app_id: Some(app.into()),
             cpu_time_ns: ns,
             resident_bytes: 10,
+            ..Default::default()
         };
         let first = tr.update(&[p(1, "a", 0), p(2, "a", 0), p(3, "b", 0)], t0);
         assert!(first.iter().all(|x| x.cpu_percent.is_none()));
@@ -550,6 +728,30 @@ mod tests {
         assert!((top[1].cpu_percent.unwrap() - 30.0).abs() < 1e-6);
         assert_eq!(top[1].pids, vec![1, 2]);
         assert_eq!(top_processes(&second, ProcSort::Cpu, 1, false).len(), 1);
+    }
+
+    /// FR-MON-003: 코어 종류가 둘이면 묶음 사용률을 따로 낸다. 종류를 모르면 값이 없다.
+    #[test]
+    fn fr_mon_003_core_clusters() {
+        let t = |busy, idle| CpuTicks { user: busy, idle, ..Default::default() };
+        let kinds = vec![CoreKind::Efficiency, CoreKind::Performance, CoreKind::Performance];
+        let a = CpuSample { total: t(0, 0), per_core: vec![t(0, 0); 3], core_kinds: kinds.clone() };
+        let b = CpuSample { total: t(150, 150), per_core: vec![t(90, 10), t(20, 80), t(40, 60)], core_kinds: kinds };
+        let r = cpu_reading(&a, &b).unwrap();
+        assert_eq!((r.efficiency, r.performance), (Some(90.0), Some(30.0)));
+        let plain = CpuSample { core_kinds: Vec::new(), ..b.clone() };
+        let r = cpu_reading(&CpuSample { core_kinds: Vec::new(), ..a }, &plain).unwrap();
+        assert_eq!((r.efficiency, r.performance), (None, None));
+    }
+
+    #[test]
+    fn fr_mon_073_what_can_be_ended() {
+        let p = ProcessSample { pid: 500, name: "editor".into(), ..Default::default() };
+        assert!(killable(&p));
+        assert!(!killable(&ProcessSample { owner: ProcessOwner::Other, ..p.clone() }));
+        assert!(!killable(&ProcessSample { essential: true, ..p.clone() }));
+        assert!(!killable(&ProcessSample { name: "x-helper".into(), ..p.clone() }));
+        assert!(!killable(&ProcessSample { pid: std::process::id() as i32, ..p }));
     }
 
     #[test]

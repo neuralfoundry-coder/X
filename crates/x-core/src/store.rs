@@ -29,6 +29,12 @@ pub trait StateStore: Send + Sync {
     fn get(&self, module: &str, key: &str) -> Option<Value>;
     fn set(&self, module: &str, key: &str, value: Value);
     fn remove(&self, module: &str, key: &str);
+    /// 커맨드가 아닌 일을 활동 기록에 남긴다 (알림 발동 등). `what`은 커맨드 ID 꼴이다.
+    fn log_activity(&self, _what: &str, _origin: &str, _status: &str, _message: Option<&str>) {}
+    /// 지표 기록 저장소. 없으면 메모리에만 남는다.
+    fn metrics(&self) -> Option<&dyn crate::metrics::MetricStore> {
+        None
+    }
     /// 입력 장치 표 (specs/07 §8.8). 없는 저장소는 `None`.
     fn input_devices(&self) -> Option<&dyn crate::input_store::InputDeviceStore> {
         None

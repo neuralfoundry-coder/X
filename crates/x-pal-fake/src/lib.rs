@@ -19,6 +19,11 @@ mod network;
 mod notifications;
 mod peripherals;
 mod selection;
+mod sensors;
+
+pub use charge::FakeCharge;
+pub use notifications::FakeNotifications;
+pub use sensors::FakeSensors;
 mod window;
 
 pub use menubar::BarWorld;
@@ -119,6 +124,13 @@ pub struct World {
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
     pub host: host::HostWorld,
+    /// GPU·온도·팬·전력. `None`이면 지원하지 않는 기기다.
+    pub sensors: FakeSensors,
+    pub notes: FakeNotifications,
+    pub charge: FakeCharge,
+    pub reduce_motion: bool,
+    pub nudges: u32,
+    pub low_power: bool,
     pub window_extra: WindowExtra,
     pub menubar: BarWorld,
 }
@@ -489,12 +501,7 @@ impl Battery for Fake {
 
 impl Sensors for Fake {
     fn capabilities(&self, group: SensorGroup) -> Capability {
-        match group {
-            SensorGroup::Temperature | SensorGroup::Fan | SensorGroup::Gpu => {
-                Capability::unsupported("pal.sensors.unsupported")
-            }
-            _ => self.cap("sensors"),
-        }
+        self.world.lock().sensors.capability(group).unwrap_or_else(|| self.cap("sensors"))
     }
     fn cpu(&self) -> PalResult<CpuSample> {
         self.check("sensors")?;
@@ -516,8 +523,13 @@ impl Sensors for Fake {
         self.check("sensors")?;
         Ok(self.world.lock().network.clone())
     }
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>> {
-        Err(PalError::unsupported("pal.sensors.unsupported"))
+    fn gpu(&self) -> PalResult<Vec<GpuSample>> {
+        Sensors::capabilities(self, SensorGroup::Gpu).require()?;
+        Ok(self.world.lock().sensors.gpu.clone().unwrap_or_default())
+    }
+    fn thermal(&self) -> PalResult<Vec<SensorReading>> {
+        let w = self.world.lock();
+        w.sensors.thermal.clone().ok_or_else(|| PalError::unsupported("pal.sensors.unsupported"))
     }
 }
 
@@ -530,6 +542,7 @@ impl Processes for Fake {
         Ok(self.world.lock().processes.clone())
     }
     fn terminate(&self, pid: i32, force: bool) -> PalResult<()> {
+        self.check("terminate")?;
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
@@ -636,6 +649,17 @@ impl SystemState for Fake {
     }
     fn on_ac_power(&self) -> PalResult<Option<bool>> {
         Ok(self.world.lock().on_ac)
+    }
+    fn nudge_pointer(&self) -> PalResult<()> {
+        self.check("nudge")?;
+        self.world.lock().nudges += 1;
+        Ok(())
+    }
+    fn low_power_mode(&self) -> PalResult<Option<bool>> {
+        Ok(Some(self.world.lock().low_power))
+    }
+    fn reduce_motion(&self) -> PalResult<Option<bool>> {
+        Ok(Some(self.world.lock().reduce_motion))
     }
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.world.lock().system_listeners.push(listener);

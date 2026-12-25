@@ -26,7 +26,7 @@ struct SafeModeView: View {
                         Toggle("", isOn: Binding(get: { m.enabled }, set: { bridge.settings(["intent": "set_module_enabled", "module": m.id, "enabled": $0]) })).labelsHidden()
                     }
                 }
-                SheetButtons(buttons: vm.buttons ?? []) { b in
+                DialogButtons(buttons: vm.buttons ?? []) { b in
                     bridge.settings(["view": "sheet_button", "id": "safe-mode", "button": b])
                 }
             }

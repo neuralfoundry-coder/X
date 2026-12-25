@@ -349,6 +349,9 @@ async fn fr_set_045_conflicts_with_running_apps() {
             app_id: Some("com.raycast.macos".into()),
             cpu_time_ns: 0,
             resident_bytes: 0,
+            started_us: 0,
+            owner: Default::default(),
+            essential: false,
         }]
     });
     let r = rig_with("conflicts", fake, Some("[input]\nenabled = false\n")).await;
@@ -615,6 +618,18 @@ async fn fr_set_120_every_page_is_translated() {
             .collect();
         assert!(raw.is_empty(), "{lang}: {raw:?}");
         r.a.shutdown();
+    }
+}
+
+/// 모든 모듈의 설정과 선택지에 두 언어의 이름이 있다.
+#[test]
+fn fr_set_120_every_setting_has_a_name() {
+    let cat = x_i18n::Catalog::builtin();
+    let keys = x_agent_core::setting_label_keys();
+    assert!(keys.len() > 200, "{}", keys.len());
+    for lang in x_i18n::Lang::ALL {
+        let missing: Vec<_> = keys.iter().filter(|k| !cat.has(lang, k)).collect();
+        assert!(missing.is_empty(), "{lang:?}: {missing:?}");
     }
 }
 

@@ -92,6 +92,9 @@ pub struct AwakeKind {
     pub system: bool,
     /// 디스플레이 잠자기 방지.
     pub display: bool,
+    /// 화면 보호기 시작 방지 (FR-PWR-010).
+    #[serde(default)]
+    pub screensaver: bool,
 }
 
 pub trait PowerAssertions: Send + Sync {
@@ -113,7 +116,21 @@ pub struct BatteryState {
     /// 설계 용량 대비 현재 최대 용량.
     pub health_percent: Option<f32>,
     pub temperature_c: Option<f32>,
+    /// 충·방전 전력의 크기.
     pub power_watts: Option<f32>,
+    /// 어댑터 정격 (FR-PWR-032).
+    #[serde(default)]
+    pub adapter_watts: Option<f32>,
+    /// OS가 보고하는 배터리 상태 (FR-PWR-031).
+    #[serde(default)]
+    pub condition: Option<BatteryCondition>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BatteryCondition {
+    Normal,
+    ServiceRecommended,
 }
 
 pub trait Battery: Send + Sync {
@@ -136,6 +153,15 @@ pub struct CpuTicks {
 pub struct CpuSample {
     pub total: CpuTicks,
     pub per_core: Vec<CpuTicks>,
+    /// `per_core`와 같은 순서의 코어 종류. 구분이 없는 하드웨어에서는 비어 있다 (FR-MON-003).
+    pub core_kinds: Vec<CoreKind>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CoreKind {
+    Performance,
+    Efficiency,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,11 +197,40 @@ pub struct DiskIoCounters {
     pub write_bytes: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct NetCounters {
     pub interface: String,
     pub rx_bytes: u64,
     pub tx_bytes: u64,
+    /// 로컬 주소 (FR-MON-010). 기록하지 않는다.
+    #[serde(default)]
+    pub addresses: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct GpuSample {
+    pub percent: Option<f32>,
+    pub memory_used_bytes: Option<u64>,
+}
+
+/// 온도·팬·전력 센서 하나 (FR-MON-013–015).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SensorKind {
+    /// °C
+    Temperature,
+    /// 분당 회전수
+    Fan,
+    /// W
+    Power,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct SensorReading {
+    /// 원시 이름. 읽기 쉬운 이름은 모듈이 붙인다 (FR-MON-017).
+    pub id: String,
+    pub kind: SensorKind,
+    pub value: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -188,6 +243,7 @@ pub enum SensorGroup {
     Gpu,
     Temperature,
     Fan,
+    Power,
 }
 
 pub trait Sensors: Send + Sync {
@@ -197,11 +253,26 @@ pub trait Sensors: Send + Sync {
     fn volumes(&self) -> PalResult<Vec<VolumeSample>>;
     fn disk_io(&self) -> PalResult<DiskIoCounters>;
     fn network(&self) -> PalResult<Vec<NetCounters>>;
-    /// (센서 이름, 섭씨)
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>>;
+    /// GPU마다 하나.
+    fn gpu(&self) -> PalResult<Vec<GpuSample>> {
+        Err(PalError::unsupported("pal.sensors.unsupported"))
+    }
+    /// 온도·팬·전력을 한 번에 읽는다. 기기가 가진 것만 돌려준다.
+    fn thermal(&self) -> PalResult<Vec<SensorReading>> {
+        Err(PalError::unsupported("pal.sensors.unsupported"))
+    }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// 프로세스의 주인 (FR-MON-073).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ProcessOwner {
+    #[default]
+    Me,
+    Other,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct ProcessSample {
     pub pid: i32,
     pub name: String,
@@ -210,6 +281,14 @@ pub struct ProcessSample {
     /// 누적 CPU 시간 (나노초).
     pub cpu_time_ns: u64,
     pub resident_bytes: u64,
+    /// 시작 시각 (유닉스 µs). PID 재사용을 가려낸다 (FR-MON-072).
+    #[serde(default)]
+    pub started_us: u64,
+    #[serde(default)]
+    pub owner: ProcessOwner,
+    /// OS가 돌아가는 데 필요한 프로세스.
+    #[serde(default)]
+    pub essential: bool,
 }
 
 pub trait Processes: Send + Sync {
@@ -391,12 +470,18 @@ pub trait SystemActions: Send + Sync {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum SystemEvent {
-    PowerSourceChanged { on_ac: bool },
-    LidChanged { closed: bool },
+    PowerSourceChanged {
+        on_ac: bool,
+    },
+    LidChanged {
+        closed: bool,
+    },
     WillSleep,
     DidWake,
     ScreenLocked(bool),
     DisplaysAsleep(bool),
+    /// OS 저전력 모드.
+    LowPowerMode(bool),
 }
 
 pub trait SystemState: Send + Sync {
@@ -404,6 +489,18 @@ pub trait SystemState: Send + Sync {
     fn idle_seconds(&self) -> PalResult<f64>;
     fn lid_closed(&self) -> PalResult<Option<bool>>;
     fn on_ac_power(&self) -> PalResult<Option<bool>>;
+    /// OS 저전력 모드가 켜져 있는가. 개념이 없는 OS는 `None`.
+    fn low_power_mode(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
+    /// 포인터를 1픽셀 움직였다가 되돌린다 (FR-PWR-019).
+    fn nudge_pointer(&self) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// OS의 "동작 줄이기" (FR-MON-084).
+    fn reduce_motion(&self) -> PalResult<Option<bool>> {
+        Ok(None)
+    }
     fn watch(&self, listener: Listener<SystemEvent>);
 }
 

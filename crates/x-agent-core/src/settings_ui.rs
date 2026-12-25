@@ -116,8 +116,10 @@ fn options(key: &str) -> Option<&'static [&'static str]> {
         "input.default.pointer.acceleration" => &["system", "on", "off", "curve"],
         k if k.starts_with("input.default.scroll.modifier.") => &["none", "horizontal", "zoom"],
         "monitor.interval" => &["1s", "2s", "5s", "10s"],
-        "monitor.panel_interval" => &["1s", "2s"],
         "monitor.widgets.layout" => &["separate", "combined"],
+        "monitor.panel_interval" => &["1s", "2s"],
+        "monitor.runner.character" => &["default", "tumble", "hopper", "orbit"],
+        "monitor.runner.source" => &["cpu", "gpu", "memory"],
         "menubar.mode" => &["simple", "sections"],
         "menubar.new_item_section" => &["shown", "hidden"],
         "menubar.own.icon" => &["default", "none"],
@@ -287,6 +289,19 @@ impl SettingsUi {
             }
         }
         self.push(a);
+    }
+
+    /// 설정 화면에 이름이 필요한 문구 키: 기본값이 있는 모든 설정과 그 선택지 (FR-SET-051, 120).
+    #[doc(hidden)]
+    pub fn label_keys() -> Vec<String> {
+        let defaults: toml::Value = toml::from_str(include_str!("defaults.toml")).expect("기본값");
+        let mut flat = Vec::new();
+        flatten("", &defaults, &mut flat);
+        // 모듈 스위치는 모듈 이름을 쓴다.
+        flat.retain(|(k, _)| k != "schema" && !(k.ends_with(".enabled") && k.matches('.').count() == 1));
+        let mut out: Vec<_> = flat.iter().map(|(k, _)| format!("settings.key.{k}")).collect();
+        out.extend(flat.iter().filter_map(|(k, _)| options(k)).flatten().map(|o| format!("settings.option.{o}")));
+        out
     }
 
     fn label(a: &Agent, key: &str) -> String {

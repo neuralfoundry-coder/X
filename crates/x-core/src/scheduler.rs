@@ -36,6 +36,8 @@ pub struct Scheduler {
     inner: Arc<Mutex<Inner>>,
     notify: Arc<Notify>,
     next: Arc<AtomicU64>,
+    /// 공유 샘플러. 스케줄러와 수명이 같고 처음 쓸 때 만든다.
+    sampler: Arc<std::sync::OnceLock<crate::sampler::SharedSampler>>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -56,10 +58,22 @@ impl Scheduler {
             inner: Arc::new(Mutex::new(Inner { timers: BTreeMap::new(), low_power_factor: 1 })),
             notify: Arc::new(Notify::new()),
             next: Arc::new(AtomicU64::new(1)),
+            sampler: Arc::default(),
         };
         let me = s.clone();
         runtime.spawn(async move { me.run().await });
         s
+    }
+
+    /// 이 스케줄러 위에서 도는 공유 샘플러. 몇 번을 불러도 같은 것이다.
+    pub fn sampler(
+        &self,
+        platform: &x_pal::Platform,
+        runtime: &tokio::runtime::Handle,
+    ) -> crate::sampler::SharedSampler {
+        self.sampler
+            .get_or_init(|| crate::sampler::SharedSampler::new(platform.clone(), self.clone(), runtime.clone()))
+            .clone()
     }
 
     /// 주기 작업. 첫 실행은 한 주기 뒤.

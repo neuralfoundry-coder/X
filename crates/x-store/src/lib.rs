@@ -6,6 +6,7 @@
 #![forbid(unsafe_code)]
 
 mod input;
+mod monitor;
 
 use std::path::{Path, PathBuf};
 
@@ -337,6 +338,21 @@ impl Ledger for StateDb {
 }
 
 impl StateStore for StateDb {
+    fn log_activity(&self, what: &str, origin: &str, status: &str, message: Option<&str>) {
+        let _ = ActivityLog::record(
+            self,
+            ActivityRecord {
+                ts: now(),
+                command: what.into(),
+                origin: origin.into(),
+                status: status.into(),
+                message: message.map(String::from),
+            },
+        );
+    }
+    fn metrics(&self) -> Option<&dyn x_core::metrics::MetricStore> {
+        Some(self)
+    }
     fn input_devices(&self) -> Option<&dyn x_core::input_store::InputDeviceStore> {
         Some(self)
     }

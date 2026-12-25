@@ -8,3 +8,26 @@ menubar_image = "This version shows app icons instead of item images"
 menubar_pointer = "Nothing is hidden in this version, so there is nothing to reveal with the pointer"
 menubar_locked = "macOS locks this item, so it can't be clicked for you"
 menubar_offscreen_click = "Only a regular click works on items that are out of view"
+
+[pal.sensors]
+no_hardware = "This device does not have that hardware"
+unverified_os = "Not yet verified on this OS version"
+
+[pal.processes]
+not_permitted = "You do not have permission to end this process"
+
+[pal.power]
+nudge_accessibility = "Moving the pointer requires Accessibility permission"
+
+[pal.notifications]
+not_bundled = "System notifications work only when running as an app"
+denied = "Notifications for X are turned off in System Settings"
+
+[pal.charge]
+no_battery = "This device has no battery"
+intel = "The charge limit cannot be changed on Intel Macs"
+os_too_old = "The charge limit requires a newer macOS"
+shortcuts_missing = "The shortcuts that set the charge limit are missing"
+shortcuts_howto = "In the Shortcuts app, create shortcuts named X Charge 80, 85, 90, 95, and 100 with the Set Charge Limit action"
+value_not_supported = "This device does not support that limit"
+lid_helper = "Staying awake with the lid closed requires a privileged helper"
