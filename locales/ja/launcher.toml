@@ -1,0 +1,460 @@
+[module.launcher]
+title = "ランチャー"
+
+[cmd."launcher.palette.toggle"]
+title = "パレットを開く/閉じる"
+desc = "どこからでもアプリ、ファイル、コマンドを検索して実行します"
+
+[cmd."launcher.palette.open"]
+title = "検索語を入れてパレットを開く"
+desc = "検索語を入力した状態でパレットを開きます"
+
+[cmd."launcher.clipboard.show"]
+title = "クリップボード履歴"
+desc = "コピーしたものを探してペーストします"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "標準テキストとしてペースト"
+desc = "現在のクリップボードを標準テキストとしてペーストします"
+
+[cmd."launcher.clipboard.pause"]
+title = "クリップボード履歴を一時停止/再開"
+desc = "しばらくクリップボードの記録を止めます"
+
+[cmd."launcher.clipboard.clear"]
+title = "クリップボード履歴を消去"
+desc = "直近1時間、今日、またはすべてを消去します"
+
+[cmd."launcher.snippets.show"]
+title = "スニペットを検索"
+desc = "保存したスニペットを探してペーストします"
+
+[cmd."launcher.snippets.create"]
+title = "スニペットを作成"
+desc = "新しいスニペットを作成します"
+
+[cmd."launcher.snippets.pause"]
+title = "スニペット展開を一時停止/再開"
+desc = "スニペットの自動展開を一時停止します"
+
+[cmd."launcher.files.search"]
+title = "ファイルを検索"
+desc = "名前でファイルやフォルダを探します"
+
+[cmd."launcher.window.switch"]
+title = "ウインドウを切り替え"
+desc = "開いているウインドウをタイトルやアプリで探して手前に表示します"
+
+[cmd."launcher.selection.actions"]
+title = "選択項目へのアクション"
+desc = "使用中のアプリで選択したテキストやファイルへのアクションを表示します"
+
+[cmd."launcher.quicklink.open"]
+title = "クイックリンクを開く"
+desc = "保存したクイックリンクを開きます"
+
+[cmd."launcher.quicklink.create"]
+title = "クイックリンクを作成"
+desc = "新しいクイックリンクを作成します"
+
+[cmd."launcher.calculator.update-rates"]
+title = "為替レートを今すぐ更新"
+desc = "為替レート表をもう一度ダウンロードします"
+
+[cmd."launcher.index.rebuild"]
+title = "索引を再構築"
+desc = "アプリとコマンドの索引を作り直します"
+
+[cmd."launcher.history.clear"]
+title = "検索の学習をリセット"
+desc = "よく使う項目と学習した選択を消去します"
+
+[cmd."launcher.history.hidden"]
+title = "非表示の結果を元に戻す"
+desc = "検索で非表示にした結果を確認して元に戻します"
+
+[cmd."launcher.system.lock"]
+title = "画面をロック"
+desc = "画面をロックします"
+
+[cmd."launcher.system.sleep"]
+title = "スリープ"
+desc = "コンピュータをスリープさせます"
+
+[cmd."launcher.system.mute"]
+title = "消音/消音解除"
+desc = "音を消す、または元に戻します"
+
+[cmd."launcher.system.restart"]
+title = "再起動"
+desc = "コンピュータを再起動します"
+
+[cmd."launcher.system.shutdown"]
+title = "システム終了"
+desc = "コンピュータの電源を切ります"
+
+[cmd."launcher.system.logout"]
+title = "ログアウト"
+desc = "現在のユーザをログアウトします"
+
+[cmd."launcher.system.empty-trash"]
+title = "ゴミ箱を空にする"
+desc = "ゴミ箱の項目を完全に削除します"
+
+[launcher.arg]
+query = "検索語"
+duration = "時間"
+range = "範囲"
+text = "テキスト"
+name = "名前"
+url = "URL"
+target = "対象"
+keyword = "キーワード"
+expand = "展開"
+
+[launcher.source]
+calc = "計算機"
+command = "コマンド"
+app = "アプリ"
+window = "ウインドウ"
+file = "ファイル"
+clipboard = "クリップボード"
+fallback = "Web検索"
+arg = "引数"
+snippet = "スニペット"
+quicklink = "クイックリンク"
+provider = "機能"
+
+[launcher.section]
+calc = "計算機"
+recent = "最近使った項目"
+commands = "コマンド"
+apps = "アプリ"
+windows = "ウインドウ"
+files = "ファイル"
+pinned = "固定"
+clipboard = "履歴"
+fallback = "次で検索"
+args = "値を選択"
+suggested = "おすすめ"
+snippets = "スニペット"
+links = "リンク"
+provider = "その他の機能"
+actions = "アクション"
+hidden = "非表示の結果"
+
+[launcher.sub]
+clipboard = "クリップボード"
+files = "ファイル"
+windows = "ウインドウ"
+snippets = "スニペット"
+selection = "選択項目"
+open_with = "このアプリで開く"
+confirm_link = "リンクを確認"
+hidden = "非表示の結果"
+
+[launcher.palette]
+placeholder = "何でも検索…"
+empty_hint = "アプリ、コマンド、ファイルを検索、または計算式を入力"
+hidden = "この結果を検索で非表示にしました"
+forgot = "この結果の学習を消去しました"
+
+[launcher.windows]
+placeholder = "ウインドウを検索…"
+empty = "開いているウインドウはありません"
+
+[launcher.files]
+placeholder = "ファイル名を検索…"
+prompt = "検索するファイル名を入力してください"
+searching = "検索中…"
+empty = "一致するファイルはありません"
+
+[launcher.calc]
+date = "{y}-{m}-{d}（{wd}）"
+days_left = "あと{n}日"
+days_ago = "{n}日前"
+days_between = "{n}日の差"
+currency_off = "通貨換算はオフです"
+currency_off_hint = "設定 › ランチャー › 計算機でオンにすると、1日1回レートをダウンロードします"
+rates_as_of = "{time}時点"
+rates_as_of_stale = "{time}時点（古いデータ）"
+rates_failed = "為替レートを取得できませんでした"
+rates_failed_hint = "「為替レートを今すぐ更新」でもう一度お試しください"
+rates_updated = "為替レートを更新しました"
+rates_no_provider = "為替レートの取得先が設定されていません"
+rates_insecure = "為替レートの取得先はhttpsを使う必要があります"
+
+[launcher.calc.weekday]
+0 = "月"
+1 = "火"
+2 = "水"
+3 = "木"
+4 = "金"
+5 = "土"
+6 = "日"
+
+[launcher.fallback]
+web = "{site}で「{query}」を検索"
+files = "名前が「{query}」のファイルを探す"
+
+[launcher.clipboard]
+placeholder = "検索…"
+locked = "暗号鍵を読めないため、クリップボード履歴はロックされています。やり直すには、クリップボード履歴の消去で「すべて」を選んでください"
+started_over = "新しいクリップボード履歴を開始しました。ロックされた履歴はファイルとして残しています"
+disabled = "クリップボード履歴はオフです"
+oversize = "大きすぎるため保存しませんでした"
+image = "画像"
+empty = "まだ記録がありません"
+copied = "コピーしました"
+paste_manually = "コピーしました。自分でペーストしてください"
+no_text = "クリップボードにテキストがありません"
+paused = "クリップボード履歴を一時停止中"
+resumed = "クリップボード履歴を再開しました"
+cleared = "クリップボード履歴を消去しました"
+concealed = "画面共有中は非表示"
+concealed_hint = "共有や録画が終わると内容を再び表示します"
+grace = "90日より古い{n}件を非表示にしました。{date}以降に削除されます"
+
+[launcher.clipboard.kind]
+text = "テキスト"
+image = "画像"
+files = "ファイル"
+color = "色"
+
+[launcher.args]
+no_match = "一致する項目はありません"
+invalid = "この値は使えません"
+on = "オン"
+off = "オフ"
+prompt = "{arg}を入力"
+skip = "スキップ"
+
+[launcher.action]
+right_click = "右クリック"
+run = "実行"
+copy_id = "コマンドIDをコピー"
+hide = "検索で非表示にする"
+forget = "学習を消去"
+open = "開く"
+reveal = "フォルダに表示"
+copy_path = "パスをコピー"
+quit = "終了"
+force_quit = "強制終了"
+focus = "手前に表示"
+paste = "ペースト"
+paste_plain = "標準テキストとしてペースト"
+copy = "コピー"
+pin = "固定"
+unpin = "固定を解除"
+delete = "削除"
+copy_with_expr = "式も一緒にコピー"
+copy_url = "URLをコピー"
+choose = "選択"
+open_with = "このアプリで開く…"
+universal = "その他のアクション…"
+save_snippet = "スニペットとして保存"
+edit = "ファイルで編集"
+unhide = "再び表示"
+copy_hex = "HEXでコピー"
+copy_rgb = "RGBでコピー"
+copy_hsl = "HSLでコピー"
+assign_shortcut = "ショートカットを割り当て"
+cancel = "キャンセル"
+
+[launcher.hint]
+actions = "アクション"
+actions_placeholder = "アクションを検索"
+close = "閉じる"
+back = "戻る"
+
+[launcher.preview]
+kind = "種類"
+time = "時刻"
+source = "コピー元"
+chars = "文字数"
+tags = "タグ"
+size = "サイズ"
+modified = "変更日"
+path = "位置情報"
+folder = "フォルダ"
+
+[launcher.error]
+launch = "アプリを起動できませんでした"
+open = "ファイルを開けませんでした"
+focus = "ウインドウを手前に表示できませんでした"
+clipboard = "クリップボードに書き込めませんでした"
+
+[launcher.index]
+rebuilt = "索引を再構築しました"
+
+[launcher.history]
+cleared = "検索の学習を消去しました"
+
+[launcher.system]
+muted = "消音を切り替えました"
+trash_emptied = "ゴミ箱を空にしました"
+
+[launcher.badge]
+off = "オフ"
+pro = "Pro"
+permission = "権限が必要"
+unavailable = "利用不可"
+
+[launcher.url]
+open = "{url}を開く"
+
+[launcher.provider]
+no_response = "{name}が応答していません"
+
+[launcher.hidden]
+placeholder = "非表示の結果を検索…"
+empty = "非表示の結果はありません"
+
+[launcher.selection]
+unavailable = "このアプリからは選択項目を取得できません"
+no_action = "使えるアクションはありません"
+no_app = "一致するアプリはありません"
+app_placeholder = "アプリを検索…"
+link = "{site}で検索"
+save_link = "クイックリンクとして保存"
+calculate = "結果をコピー:"
+
+[launcher.snippets]
+placeholder = "名前、キーワード、テキストを検索…"
+empty = "スニペットはまだありません。「スニペットを作成」で追加してください"
+no_match = "一致するスニペットはありません"
+no_input = "自動展開には入力監視の権限が必要です。ここからのペーストは使えます"
+broken = "snippets.tomlの{n}項目を読み取れませんでした。{name}: {reason}"
+saved = "スニペットを保存しました"
+paused_hud = "スニペット展開を一時停止しました"
+resumed = "スニペット展開を再開しました"
+
+[launcher.snippets.expand]
+immediate = "すぐに"
+delimiter = "スペースか句読点の後"
+
+[launcher.snippets.error]
+name = "スニペット名を入力してください"
+body = "スニペットの本文を入力してください"
+duplicate_name = "同じ名前のスニペットがすでにあります"
+duplicate_keyword = "キーワード{keyword}はすでに使われています"
+keyword = "キーワード{keyword}は使えません。スペースなしで韓国語か英字のどちらか一方だけを使ってください"
+hangul = "キーワード{keyword}は韓国語で終わるため、スペースか句読点の後にだけ展開できます"
+placeholder = "不明なプレースホルダです: {name}。文字として使うには括弧の前に\\を付けてください"
+unclosed = "プレースホルダの閉じ括弧がありません"
+file = "snippets.tomlを読み書きできませんでした"
+
+[launcher.snippets.warn]
+prefix = "保存しました。{keyword}と重なるため、片方が先に展開されることがあります"
+common = "保存しました。{keyword}は一般的な単語なので、意図せず展開されることがあります。;のような記号で始めると安全です"
+
+[launcher.quicklinks]
+saved = "クイックリンクを保存しました"
+confirm = "{name}はWebアドレス以外を開きます。一度だけ確認してください"
+no_file = "作成したクイックリンクはまだありません。内蔵の検索を変えるには、同じ名前で作成してください"
+
+[launcher.quicklinks.error]
+name = "クイックリンク名を入力してください"
+duplicate_name = "同じ名前のクイックリンクがすでにあります"
+duplicate_keyword = "このキーワードはすでに使われています"
+keyword = "キーワードにスペースは使えません"
+url = "このアドレスは開けません。Webアドレス、アプリのリンク、ファイルパスを使ってください"
+placeholder = "使えるプレースホルダはquery、clipboard、selectionです"
+file = "quicklinks.tomlを読み書きできませんでした"
+missing = "クイックリンク{name}が見つかりません"
+unconfirmed = "Webアドレスではないため、先にパレットから一度開いてください"
+query = "検索語が必要です"
+
+[settings.key.launcher.palette]
+display = "パレットを表示する画面"
+close_on_blur = "ほかの場所をクリックしたら閉じる"
+restore_within = "入力内容を復元する時間"
+show_preview = "プレビューを表示"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "順位の半減期（日）"
+layout_correction = "キーボード配列の打ち間違いを補正"
+choseong = "ハングルの初声で検索"
+transliteration_aliases = "韓国語の発音で検索"
+fallbacks = "代わりに表示する項目"
+app_aliases = "アプリのエイリアス"
+
+[settings.key.launcher.files]
+include = "検索するフォルダ"
+exclude = "除外するフォルダ"
+hidden = "不可視ファイルを含める"
+
+[settings.key.launcher.clipboard]
+enabled = "クリップボード履歴"
+retention_days = "保存日数"
+max_text_kb = "テキストの最大サイズ（KB）"
+max_image_mb = "画像の最大サイズ（MB）"
+max_total_mb = "合計サイズの上限（MB）"
+default_action = "項目を選んだとき"
+exclude_apps = "無視するアプリ"
+hide_when_sharing = "画面共有中は隠す"
+
+[settings.key.launcher.snippets]
+auto_expand = "スニペットを自動で展開"
+match_across_layouts = "どのキーボード配列でも展開"
+exclude_apps = "スニペットを展開しないアプリ"
+
+[settings.key.launcher.calculator]
+currency = "通貨換算"
+rates_url = "為替レートの取得先"
+decimal_places = "小数点以下の桁数"
+
+[settings.key.launcher.sources.apps]
+enabled = "アプリを検索"
+in_root = "メインの結果にアプリを含める"
+max_in_root = "メインの検索に出すアプリの最大数"
+
+[settings.key.launcher.sources.files]
+enabled = "ファイルを検索"
+in_root = "メインの結果にファイルを含める"
+max_in_root = "メインの結果に出すファイル数"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "クリップボードを検索"
+in_root = "メインの結果にクリップボードを含める"
+max_in_root = "メインの検索に出すクリップボードの最大数"
+
+[settings.key.launcher.sources.windows]
+enabled = "ウインドウを検索"
+in_root = "メインの結果にウインドウを含める"
+max_in_root = "メインの結果に出すウインドウ数"
+
+[settings.key.launcher.sources.snippets]
+enabled = "スニペットを検索"
+in_root = "メインの検索にスニペットを含める"
+max_in_root = "メインの検索に出すスニペットの最大数"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "クイックリンクを検索"
+in_root = "メインの検索にクイックリンクを含める"
+max_in_root = "メインの検索に出すクイックリンクの最大数"
+
+[settings.key.launcher.sources.providers]
+enabled = "その他の機能を検索"
+in_root = "メインの検索にその他の機能を含める"
+max_in_root = "メインの検索に出すその他の機能の最大数"
+
+[settings.section.launcher]
+palette = "パレット"
+search = "検索"
+files = "ファイル"
+clipboard = "クリップボード"
+snippets = "スニペット"
+calculator = "計算機"
+
+[settings.section.launcher.sources]
+apps = "検索対象 · アプリ"
+files = "検索対象 · ファイル"
+clipboard = "検索対象 · クリップボード"
+windows = "検索対象 · ウインドウ"
+snippets = "検索対象 · スニペット"
+quicklinks = "検索対象 · クイックリンク"
+providers = "検索対象 · その他の機能"
+
+[settings.desc.launcher.calculator]
+currency = "1日1回、レート表全体をダウンロードします。入力した金額や通貨は送信しません"

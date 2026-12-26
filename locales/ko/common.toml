@@ -25,15 +25,21 @@ type = "인자 형식이 맞지 않습니다"
 range = "인자가 허용 범위를 벗어났습니다"
 
 [pal.windows]
+app_not_allowed = "이 앱의 제어가 허용되지 않았습니다. 권한 설정에서 이 앱을 허용하세요"
 wayland_unsupported = "이 컴포지터에서는 다른 앱의 창을 옮길 수 없습니다"
 not_movable = "이 창은 옮길 수 없습니다"
 accessibility = "창을 옮기려면 접근성 권한이 필요합니다"
 
 [pal.input]
+swipe_unsupported = "트랙패드 제스처를 단축키로 쓸 수 없는 환경입니다"
 permission = "단축키와 입력 변환에는 입력 모니터링·접근성 권한이 필요합니다"
 
 [pal.sensors]
 unsupported = "이 기기에서는 이 센서를 읽을 수 없습니다"
+
+[pal.pointer]
+per_device = "이 운영체제에는 장치별 포인터 설정이 없습니다"
+curve = "이 운영체제에는 사용자 가속 곡선을 넣을 공개 경로가 없습니다"
 
 [pal.common]
 unsupported = "이 운영체제에서는 지원하지 않습니다"

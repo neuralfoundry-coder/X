@@ -101,11 +101,13 @@ crates/
   x-context/         신호 저장소, 규칙 평가기, 프로필
   x-config/          설정 스키마, 로딩·검증·핫 리로드, 마이그레이션
   x-store/           SQLite 저장소, 비밀 저장(OS 키체인 연동)
+  x-exthost/         확장 실행 엔진 (wasmtime). x-exthost 프로세스만 링크한다
   x-ipc/             프로세스 간 통신: 전송, 프레이밍, 버전 협상, 피어 검증
   x-control/         외부 제어 API(JSON-RPC) 서버
   x-pal/             PAL 트레이트 정의 (OS 의존 코드 없음)
   x-pal-fake/        가짜 PAL: 테스트와 OS 없는 개발용 (15-qa-strategy §2.3)
   x-pal-macos/       macOS 구현
+  x-pal-image/       이미지 해독 (macOS ImageIO). x-worker만 링크한다
   x-pal-windows/     Windows 구현
   x-pal-linux/       Linux 구현 (X11, Wayland 컴포지터별 백엔드)
   x-mod-launcher/    기능 모듈 (각각 독립 크레이트)
@@ -119,6 +121,7 @@ crates/
   x-hangul/          한글 처리: 초성 추출, 한/영 자판 변환, 자모 정규화 (런처와 압축이 공유)
   x-viewmodel/       셸에 넘기는 뷰 모델 타입 (모든 셸 공통)
   x-ffi/             UniFFI 바인딩 정의 (Swift, C#)
+  x-ffi-preview/     Quick Look 확장이 링크하는 압축 목록 읽기 (C ABI)
   x-license/         Pro 라이선스 검증
   x-telemetry/       선택적 익명 통계, 크래시 리포트
 bins/
@@ -224,7 +227,7 @@ stateDiagram-v2
 |---|---|---|
 | 시작 시 즉시 | `input`, `menubar`, 정책이 활성인 `power`. 그리고 메뉴바 위젯·알림·규칙이 지표를 구독 중인 `monitor`, 드래그 스냅이나 앱별 배치가 켜진 `window`, 클립보드 히스토리나 스니펫이 켜진 `launcher`(감시 부분만) | 항상 동작해야 하는 기능이다. |
 | 첫 호출 시 | `launcher`의 검색 부분(단, 창은 미리 준비), 상시 구독이 없는 `window`와 `monitor`, `capture`, `archive` | 커맨드가 호출될 때 로드해도 늦지 않다. |
-| 유휴 시 언로드 | `capture`, `archive` | 가끔 쓰고 상태가 없다. |
+| 유휴 시 언로드 | `capture`, `archive` | 가끔 쓰고 상태가 없다. 5분 동안 부르지 않으면 내린다. |
 
 `launcher`는 팔레트 표시 지연을 줄이기 위해 창과 색인을 시작 직후 낮은 우선순위로 준비한다.
 
@@ -353,6 +356,7 @@ PAL 트레이트는 두 곳에서 구현할 수 있다.
 
 | 장애 | 감지 | 대응 |
 |---|---|---|
+| `x-exthost` 크래시, 확장의 트랩·시한·메모리 초과 | IPC 끊김, 엔진의 중단 | 그 확장만 끝내고 이유를 HUD로 알린다. 다음 호출은 새 인스턴스로 시작한다. |
 | 모듈 패닉 | 모듈 태스크 경계 | 해당 모듈만 Faulted. 지수 백오프로 재시도, 3회 실패 시 끄고 알림. |
 | `x-agent` 크래시 | OS 서비스 관리자 | 즉시 재시작. 크래시 직전에 로드 중이던 모듈을 표식 파일로 기록해 원인을 추정한다. |
 | 연속 크래시 (5분 안에 3회) | 시작 시 표식 파일 검사 | **안전 모드**: 시스템 모듈만 켜고, 의심 모듈을 표시하고, 사용자가 하나씩 다시 켜게 한다. |

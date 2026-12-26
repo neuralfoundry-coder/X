@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US" Codepage="1252">
+  <String Id="Language" Value="1033" />
+  <String Id="Downgrade" Value="A newer version of X is already installed." />
+  <String Id="TooOld" Value="X needs 64-bit Windows 10 22H2 (build 19045) or later." />
+  <String Id="ArchiveType" Value="Archive" />
+  <String Id="ArchiveApp" Value="Archives, launcher, window and system tools" />
+  <String Id="MenuExtract" Value="Extract with X" />
+  <String Id="MenuBrowse" Value="Browse with X" />
+</WixLocalization>

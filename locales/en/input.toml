@@ -37,7 +37,23 @@ desc = "Turn scroll transforms off or back on for the current app"
 title = "List Input Devices"
 desc = "Show connected mice and trackpads"
 
+[cmd."input.device.alias"]
+title = "Set Input Device Alias"
+desc = "Give a device a name you recognize. Leave empty to remove it"
+
+[cmd."input.device.forget"]
+title = "Forget Input Device"
+desc = "Remove the record and alias of a device seen before"
+
+[cmd."input.button.set"]
+title = "Assign Mouse Button"
+desc = "Assign back, forward, keys, a command, or another button, or turn the button off"
+
 [input.arg]
+button = "Button"
+action = "Action"
+device = "Device"
+alias = "Alias"
 on = "On"
 scheme = "Scheme"
 direction = "Direction"
@@ -58,6 +74,9 @@ scheme_on = "Scheme {name} on"
 scheme_off = "Scheme {name} off"
 exception_added = "Scroll transforms off in {app}"
 exception_removed = "Scroll transforms back on in {app}"
+button_set = "Button assignment changed"
+alias_set = "Device alias changed"
+device_forgotten = "Device record removed"
 
 [input.undo]
 transform = "Undo input transform state"
@@ -67,8 +86,41 @@ settings = "Undo input settings"
 bypassed = "Input transforms turned off"
 tripped = "The input hook kept disconnecting, so input transforms were stopped"
 resume = "Turn Back On"
+tripped_again = "The input hook disconnected again. Collect diagnostics to find the cause"
+invalid = "Skipped input setting \"{scheme}\": {field} — {reason}"
+other_tool = "{app} is also running, so scrolling may be changed twice. Turn one of them off"
 
 [input.error]
 unknown_scheme = "No scheme with that name"
 no_app = "Unknown target app. Specify an app"
 nothing_to_set = "Specify at least one value to change"
+unknown_device = "No such device"
+
+[input.invalid]
+primary_click = "The left button must stay the primary click"
+button = "Only the middle button and buttons 4–16 can be assigned"
+cycle = "Buttons point at each other"
+action = "Unknown action"
+keys = "Cannot read the key combination"
+command = "Not a command ID"
+range = "Value out of range"
+curve = "Use 2–16 points in order of speed"
+condition = "Cannot read the condition"
+name = "Name is empty or already used"
+value = "Cannot read the value"
+
+[input.page]
+devices = "Devices"
+applied = "Schemes Applied Now"
+connected = "Connected"
+disconnected = "Not connected"
+ambiguous = "Two or more of the same model without serial numbers cannot be set separately"
+origin = "{key}: {scheme}"
+imported = "Imported"
+emergency = "Emergency release"
+both-shift-esc = "Hold both Shift keys and press Esc"
+esc-x5 = "Press Esc five times within 2 seconds"
+
+[input.class]
+mouse = "Mouse"
+trackpad = "Trackpad"

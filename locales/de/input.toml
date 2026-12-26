@@ -1,0 +1,126 @@
+[module.input]
+title = "Eingabe"
+
+[cmd."input.transform.toggle"]
+title = "Eingabeumwandlung umschalten"
+desc = "Schaltet alle Scroll- und Zeigerumwandlungen ein oder aus. Die Konfigurationsdatei bleibt unverändert"
+
+[cmd."input.transform.resume"]
+title = "Eingabeumwandlung fortsetzen"
+desc = "Schaltet die Eingabeumwandlung nach Notfreigabe oder automatischem Stopp wieder ein"
+
+[cmd."input.smooth.toggle"]
+title = "Sanftes Scrollen umschalten"
+desc = "Glättet das Scrollen mit dem Mausrad"
+
+[cmd."input.direction.set"]
+title = "Scrollrichtung festlegen"
+desc = "Wählt System, natürlich oder Standard"
+
+[cmd."input.pointer.set"]
+title = "Zeigertempo und Beschleunigung festlegen"
+desc = "Ändert Zeigertempo und Beschleunigung. Die Originalwerte werden aufbewahrt und wiederhergestellt"
+
+[cmd."input.scheme.toggle"]
+title = "Eingabeschema umschalten"
+desc = "Schaltet ein Schema anhand des Namens ein oder aus"
+
+[cmd."input.scheme.show"]
+title = "Aktive Eingabeschemata anzeigen"
+desc = "Zeigt passende Schemata und woher jeder Wert stammt"
+
+[cmd."input.exception.toggle"]
+title = "Scrollausnahme umschalten"
+desc = "Schaltet Scrollumwandlungen für die aktuelle App aus oder wieder ein"
+
+[cmd."input.device.list"]
+title = "Eingabegeräte auflisten"
+desc = "Zeigt verbundene Mäuse und Trackpads"
+
+[cmd."input.device.alias"]
+title = "Alias für Eingabegerät festlegen"
+desc = "Gibt einem Gerät einen erkennbaren Namen. Leer lassen, um ihn zu entfernen"
+
+[cmd."input.device.forget"]
+title = "Eingabegerät vergessen"
+desc = "Entfernt Eintrag und Alias eines früheren Geräts"
+
+[cmd."input.button.set"]
+title = "Maustaste belegen"
+desc = "Belegt mit Zurück, Vorwärts, Tasten, einem Befehl oder einer anderen Taste oder schaltet sie ab"
+
+[input.arg]
+button = "Taste"
+action = "Aktion"
+device = "Gerät"
+alias = "Alias"
+on = "Ein"
+scheme = "Schema"
+direction = "Richtung"
+speed = "Tempo"
+acceleration = "Beschleunigung"
+name = "Name"
+app = "App"
+
+[input.feedback]
+transform_on = "Eingabeumwandlung ein"
+transform_off = "Eingabeumwandlung aus"
+resumed = "Eingabeumwandlung fortgesetzt"
+smooth_on = "Sanftes Scrollen ein"
+smooth_off = "Sanftes Scrollen aus"
+direction_set = "Scrollrichtung geändert"
+pointer_set = "Zeigereinstellungen geändert"
+scheme_on = "Schema {name} ein"
+scheme_off = "Schema {name} aus"
+exception_added = "Scrollumwandlung in {app} aus"
+exception_removed = "Scrollumwandlung in {app} wieder ein"
+button_set = "Tastenbelegung geändert"
+alias_set = "Gerätealias geändert"
+device_forgotten = "Geräteeintrag entfernt"
+
+[input.undo]
+transform = "Status der Eingabeumwandlung widerrufen"
+settings = "Eingabeeinstellungen widerrufen"
+
+[input.hud]
+bypassed = "Eingabeumwandlung ausgeschaltet"
+tripped = "Der Eingabe-Hook brach wiederholt ab, daher wurde die Eingabeumwandlung gestoppt"
+resume = "Wieder einschalten"
+tripped_again = "Der Eingabe-Hook brach erneut ab. Erstelle eine Diagnose, um die Ursache zu finden"
+invalid = "Eingabeeinstellung „{scheme}“ übersprungen: {field} – {reason}"
+other_tool = "{app} läuft ebenfalls, daher wird Scrollen evtl. doppelt verändert. Schalte eines davon aus"
+
+[input.error]
+unknown_scheme = "Kein Schema mit diesem Namen"
+no_app = "Unbekannte Ziel-App. Gib eine App an"
+nothing_to_set = "Gib mindestens einen zu ändernden Wert an"
+unknown_device = "Dieses Gerät gibt es nicht"
+
+[input.invalid]
+primary_click = "Die linke Taste muss der Primärklick bleiben"
+button = "Nur die mittlere Taste und die Tasten 4–16 sind belegbar"
+cycle = "Tasten verweisen aufeinander"
+action = "Unbekannte Aktion"
+keys = "Tastenkombination nicht lesbar"
+command = "Keine Befehls-ID"
+range = "Wert außerhalb des Bereichs"
+curve = "Verwende 2–16 Punkte nach Tempo sortiert"
+condition = "Bedingung nicht lesbar"
+name = "Name ist leer oder schon vergeben"
+value = "Wert nicht lesbar"
+
+[input.page]
+devices = "Geräte"
+applied = "Derzeit angewendete Schemata"
+connected = "Verbunden"
+disconnected = "Nicht verbunden"
+ambiguous = "Mehrere gleiche Modelle ohne Seriennummer lassen sich nicht getrennt einstellen"
+origin = "{key}: {scheme}"
+imported = "Importiert"
+emergency = "Notfreigabe"
+both-shift-esc = "Beide Umschalttasten halten und Esc drücken"
+esc-x5 = "Esc fünfmal innerhalb von 2 Sekunden drücken"
+
+[input.class]
+mouse = "Maus"
+trackpad = "Trackpad"

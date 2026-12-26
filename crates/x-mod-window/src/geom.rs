@@ -25,14 +25,7 @@ pub struct GridSpan {
 
 impl GridSpan {
     pub const fn new(cols: u8, rows: u8, col: u8, row: u8, col_span: u8, row_span: u8) -> Self {
-        Self {
-            cols,
-            rows,
-            col,
-            row,
-            col_span,
-            row_span,
-        }
+        Self { cols, rows, col, row, col_span, row_span }
     }
 
     /// 격자 안에 들어가는 올바른 칸 묶음인가.
@@ -79,10 +72,7 @@ pub fn anchor(pos: &Position) -> (Edge, Edge) {
                     (false, false) => Edge::Center,
                 }
             };
-            (
-                axis(g.col, g.col_span, g.cols),
-                axis(g.row, g.row_span, g.rows),
-            )
+            (axis(g.col, g.col_span, g.cols), axis(g.row, g.row_span, g.rows))
         }
         Position::Centered { .. } | Position::CenterKeepSize => (Edge::Center, Edge::Center),
     }
@@ -91,12 +81,7 @@ pub fn anchor(pos: &Position) -> (Edge, Edge) {
 /// 작업 영역에서 바깥 간격을 뺀 사각형.
 pub fn inner_area(work: Rect, gaps: Gaps) -> Rect {
     let o = gaps.outer.max(0);
-    Rect::new(
-        work.x + o,
-        work.y + o,
-        (work.w - 2 * o).max(1),
-        (work.h - 2 * o).max(1),
-    )
+    Rect::new(work.x + o, work.y + o, (work.w - 2 * o).max(1), (work.h - 2 * o).max(1))
 }
 
 /// 한 축을 `n` 칸으로 나눈다. (시작 좌표 오프셋, 길이) 목록.
@@ -130,11 +115,7 @@ pub fn snap_rect(work: Rect, gaps: Gaps, pos: Position, current: Rect) -> Rect {
     let gap = gaps.inner.max(0);
     match pos {
         Position::Grid(g) => {
-            let g = if g.is_valid() {
-                g
-            } else {
-                GridSpan::new(1, 1, 0, 0, 1, 1)
-            };
+            let g = if g.is_valid() { g } else { GridSpan::new(1, 1, 0, 0, 1, 1) };
             let xs = cells(area.w, g.cols, gap);
             let ys = cells(area.h, g.rows, gap);
             let (x, w) = span(&xs, g.col, g.col_span, gap);
@@ -142,11 +123,7 @@ pub fn snap_rect(work: Rect, gaps: Gaps, pos: Position, current: Rect) -> Rect {
             Rect::new(area.x + x, area.y + y, w.max(1), h.max(1))
         }
         Position::Centered { ratio } => {
-            let r = if ratio.is_finite() {
-                ratio.clamp(0.01, 1.0)
-            } else {
-                1.0
-            };
+            let r = if ratio.is_finite() { ratio.clamp(0.01, 1.0) } else { 1.0 };
             let w = ((area.w as f64 * r as f64).round() as i32).clamp(1, area.w);
             let h = ((area.h as f64 * r as f64).round() as i32).clamp(1, area.h);
             Rect::new(area.x + (area.w - w) / 2, area.y + (area.h - h) / 2, w, h)
@@ -201,18 +178,68 @@ pub fn transfer(frame: Rect, from_work: Rect, to_work: Rect) -> Rect {
     Rect::new(x, y, w, h)
 }
 
+/// 화면 위의 방향.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dir {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// `from`에서 `dir` 쪽으로 가장 가까운 사각형의 번호. 수직 축이 겹치는 것을 먼저 고른다.
+/// `overlap`이면 겹치지 않는 것은 후보가 아니다.
+pub fn nearest(from: Rect, rects: &[Rect], dir: Dir, overlap: bool) -> Option<usize> {
+    let c = from.center();
+    let score = |r: &Rect| -> Option<(bool, i64)> {
+        let o = r.center();
+        let (dx, dy) = ((o.x - c.x) as i64, (o.y - c.y) as i64);
+        let (ahead, side, crosses) = match dir {
+            Dir::Left => (-dx, dy.abs(), r.y < from.bottom() && from.y < r.bottom()),
+            Dir::Right => (dx, dy.abs(), r.y < from.bottom() && from.y < r.bottom()),
+            Dir::Up => (-dy, dx.abs(), r.x < from.right() && from.x < r.right()),
+            Dir::Down => (dy, dx.abs(), r.x < from.right() && from.x < r.right()),
+        };
+        (ahead > 0 && (crosses || !overlap)).then_some((!crosses, ahead + 2 * side))
+    };
+    rects.iter().enumerate().filter_map(|(i, r)| Some((score(r)?, i))).min().map(|(_, i)| i)
+}
+
+/// 스냅된 창을 끌어낼 때의 프레임 (FR-WIN-036). 크기는 `free`, 포인터의 가로 비율은 그대로.
+pub fn detach(frame: Rect, free: Rect, p: x_pal::Point) -> Rect {
+    let rel = (p.x - frame.x).clamp(0, frame.w.max(1)) as i64;
+    let x = p.x - (rel * free.w as i64 / frame.w.max(1) as i64) as i32;
+    // 새 높이로도 포인터가 창 안에 남아야 한다.
+    let y = if p.y < frame.y + free.h { frame.y } else { p.y - free.h / 2 };
+    Rect::new(x, y, free.w, free.h)
+}
+
+/// 포인터에서 가장 가까운 모서리 (오른쪽인가, 아래인가) (FR-WIN-056).
+pub fn nearest_corner(frame: Rect, p: x_pal::Point) -> (bool, bool) {
+    let c = frame.center();
+    (p.x >= c.x, p.y >= c.y)
+}
+
+/// 모서리를 끈 만큼 크기를 바꾼다. 반대쪽 모서리는 움직이지 않는다.
+pub fn resize_corner(f: Rect, (right, bottom): (bool, bool), dx: i32, dy: i32, min: i32) -> Rect {
+    let w = (if right { f.w + dx } else { f.w - dx }).max(min);
+    let h = (if bottom { f.h + dy } else { f.h - dy }).max(min);
+    Rect::new(if right { f.x } else { f.right() - w }, if bottom { f.y } else { f.bottom() - h }, w, h)
+}
+
+/// 두 프레임 사이. `t`는 0–1.
+pub fn lerp(a: Rect, b: Rect, t: f32) -> Rect {
+    // 끝에서 느려지는 곡선 (ease-out cubic).
+    let t = t.clamp(0.0, 1.0);
+    let e = 1.0 - (1.0 - t).powi(3);
+    let m = |x: i32, y: i32| x + ((y - x) as f32 * e).round() as i32;
+    Rect::new(m(a.x, b.x), m(a.y, b.y), m(a.w, b.w), m(a.h, b.h))
+}
+
 /// 사각형을 영역 안으로 민다 (크기는 영역보다 크면 그대로 두고 왼쪽 위를 맞춘다).
 pub fn push_inside(r: Rect, area: Rect) -> Rect {
-    let x = if r.w >= area.w {
-        area.x
-    } else {
-        r.x.clamp(area.x, area.right() - r.w)
-    };
-    let y = if r.h >= area.h {
-        area.y
-    } else {
-        r.y.clamp(area.y, area.bottom() - r.h)
-    };
+    let x = if r.w >= area.w { area.x } else { r.x.clamp(area.x, area.right() - r.w) };
+    let y = if r.h >= area.h { area.y } else { r.y.clamp(area.y, area.bottom() - r.h) };
     Rect::new(x, y, r.w, r.h)
 }
 
@@ -291,8 +318,7 @@ mod tests {
     }
 
     fn work_strategy() -> impl Strategy<Value = Rect> {
-        (-3000i32..3000, -2000i32..2000, 400i32..6000, 300i32..4000)
-            .prop_map(|(x, y, w, h)| Rect::new(x, y, w, h))
+        (-3000i32..3000, -2000i32..2000, 400i32..6000, 300i32..4000).prop_map(|(x, y, w, h)| Rect::new(x, y, w, h))
     }
 
     fn grid_strategy() -> impl Strategy<Value = (u8, u8)> {
@@ -305,7 +331,47 @@ mod tests {
             && work.h - 2 * g.outer - (rows as i32 - 1) * g.inner >= rows as i32
     }
 
+    /// FR-WIN-036, 056: 끌어내기와 모서리 크기 조절의 기하.
+    #[test]
+    fn detach_and_corner_resize() {
+        let p = x_pal::Point { x: 480, y: 30 };
+        let r = detach(Rect::new(0, 25, 1920, 1055), Rect::new(200, 200, 800, 600), p);
+        assert_eq!((r.w, r.h, r.y), (800, 600, 25));
+        assert_eq!(p.x - r.x, 200, "가로 1/4 지점을 잡은 채다");
+        let f = Rect::new(100, 100, 400, 300);
+        assert_eq!(nearest_corner(f, x_pal::Point { x: 110, y: 390 }), (false, true));
+        assert_eq!(resize_corner(f, (false, true), -50, 20, 80), Rect::new(50, 100, 450, 320));
+        assert_eq!(resize_corner(f, (false, false), 1000, 1000, 80), Rect::new(420, 320, 80, 80));
+    }
+
+    #[test]
+    fn nearest_prefers_overlap() {
+        let from = Rect::new(1000, 0, 500, 500);
+        let r = [Rect::new(700, 900, 200, 200), Rect::new(0, 0, 500, 500), Rect::new(1600, 0, 100, 100)];
+        assert_eq!(nearest(from, &r, Dir::Left, false), Some(1));
+        assert_eq!(nearest(from, &r, Dir::Right, true), Some(2));
+        assert_eq!(nearest(from, &r[..1], Dir::Left, true), None);
+        assert_eq!(nearest(from, &r[..2], Dir::Up, false), None);
+    }
+
     proptest! {
+        /// 끌어낸 창 안에 포인터가 남고, 크기 조절은 반대쪽 모서리를 지킨다.
+        #[test]
+        fn detach_keeps_pointer_inside(fx in -500i32..500, fy in -500i32..500, fw in 100i32..3000, fh in 100i32..2000,
+            w in 100i32..3000, h in 100i32..2000, rx in 0.0f32..1.0, ry in 0.0f32..1.0,
+            dx in -4000i32..4000, dy in -4000i32..4000, corner in any::<(bool, bool)>()) {
+            let f = Rect::new(fx, fy, fw, fh);
+            let p = x_pal::Point { x: fx + (rx * (fw - 1) as f32) as i32, y: fy + (ry * (fh - 1) as f32) as i32 };
+            let r = detach(f, Rect::new(0, 0, w, h), p);
+            prop_assert!(r.contains_point(p), "{:?} {:?}", r, p);
+            let s = resize_corner(f, corner, dx, dy, 80);
+            prop_assert!(s.w >= 80 && s.h >= 80);
+            prop_assert_eq!(if corner.0 { s.x } else { s.right() }, if corner.0 { f.x } else { f.right() });
+            prop_assert_eq!(if corner.1 { s.y } else { s.bottom() }, if corner.1 { f.y } else { f.bottom() });
+            prop_assert_eq!(lerp(f, s, 1.0), s);
+            prop_assert_eq!(lerp(f, s, 0.0), f);
+        }
+
         /// §8.3 성질 1: 결과는 작업 영역에서 gap_outer만큼 안쪽에 있다.
         /// §8.3 성질 4: 좌표는 정수이고 폭·높이는 1 이상.
         #[test]

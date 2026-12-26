@@ -10,9 +10,8 @@ use std::thread::JoinHandle;
 
 use core_foundation_sys::base::{CFIndex, CFRelease, kCFAllocatorDefault};
 use core_foundation_sys::runloop::{
-    CFRunLoopAddSource, CFRunLoopGetCurrent, CFRunLoopRef, CFRunLoopRun, CFRunLoopSourceContext,
-    CFRunLoopSourceCreate, CFRunLoopSourceRef, CFRunLoopSourceSignal, CFRunLoopStop, CFRunLoopWakeUp,
-    kCFRunLoopCommonModes,
+    CFRunLoopAddSource, CFRunLoopGetCurrent, CFRunLoopRef, CFRunLoopRun, CFRunLoopSourceContext, CFRunLoopSourceCreate,
+    CFRunLoopSourceRef, CFRunLoopSourceSignal, CFRunLoopStop, CFRunLoopWakeUp, kCFRunLoopCommonModes,
 };
 
 /// 런루프 스레드 손잡이. drop하면 멈추고 합류한다.

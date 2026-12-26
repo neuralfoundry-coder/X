@@ -107,10 +107,12 @@ FR-CMD-023의 `B`: 다른 앱의 등록 단축키를 조회하는 공식 API가 
 
 | 위험도 | 단축키 · 팔레트 · X 패널 | 규칙 | `xctl` · 스크립트 커맨드 | URL · 그 밖의 제어 API 클라이언트 | 확장 |
 |---|---|---|---|---|---|
-| `safe` | 바로 실행 | 바로 실행 | 바로 실행 | URL은 처음에 확인(출처별 "항상 허용" 가능). OS 권한을 쓰는 커맨드는 클라이언트별 승인(FR-CMD-045) | 매니페스트에 선언한 것만 |
-| `confirm` | 매번 확인 | 규칙별 사전 승인 | 커맨드별 사전 허용이 있어야 실행, 없으면 거부 | 매번 확인 | 처음 쓸 때 확인 |
+| `safe` | 바로 실행 | 바로 실행 | 바로 실행 | URL은 처음에 확인(출처별 "항상 허용" 가능). OS 권한을 쓰는 커맨드는 클라이언트별 승인(FR-CMD-045) | 매니페스트에 선언한 것만. 기존 파일을 다루거나 내용을 밖으로 보낼 수 있는 커맨드는 매번 확인 |
+| `confirm` | 매번 확인 | 규칙별 사전 승인 | 커맨드별 사전 허용이 있어야 실행, 없으면 거부 | 매번 확인 | 매번 확인 |
 | `privileged` | 헬퍼가 설치·승인돼 있으면 바로 실행. 없으면 설치 안내 | 규칙별 사전 승인 | 커맨드별 사전 허용이 있어야 실행 | 매번 확인. "항상 허용" 없음 | 호출 불가 |
 
+- 신뢰하지 않은 출처(URL, `xctl` 외의 클라이언트, 확장)가 파일 **경로** 인자를 주면(내보내기뿐 아니라 압축·해제처럼 읽는 것도) 위험도와 상관없이 매번 확인한다. 확인 문구에 그 경로와 덮어쓰기·원본 지우기 같은 선택을 보이고 "항상 허용"은 제공하지 않는다. 경로가 많으면 앞의 셋과 나머지 개수를 적고, 놓을 자리는 따로 적는다. 확장은 주소 인자와, 경로나 주소로 읽히는 글 인자도 매번 확인한다.
+- 되돌리기(`command.history.undo`)와 반복(`command.history.repeat`)도 같은 검사를 거친다. 반복은 이전 실행에서 커맨드와 인자만 가져오고, 호출자는 지금 부른 쪽이다.
 - `privileged`가 사용자 표면에서 바로 실행되는 이유: 값의 범위는 헬퍼가 스스로 검증하고, 사용자는 헬퍼 설치 때 이미 승인했다. X 패널의 충전 상한 조절이 매번 묻지 않는 근거다.
 - 규칙의 사전 승인과 CLI의 사전 허용은 기기별이다. 동기화나 가져오기로 넘어오지 않는다([../09-data-config.md](../09-data-config.md) §7.2).
 
@@ -188,6 +190,22 @@ X 패널은 커맨드 시스템이 소유하는 표면이다. 모듈은 타일�
 | `Mod+.` | `command.history.repeat` | command |
 | `Mod+/` | `command.keymap.show` | command |
 
+macOS는 AutoAlignPanels와 Magnet의 배열을 따라 다음을 덮어쓴다(코드의 `MAC_BINDINGS`).
+
+| 조합 | 커맨드 |
+|---|---|
+| `⌃⇧P` `H` `V` `F` | `window.align.grid` `columns` `rows` `stack` |
+| `⌃⇧L` `Z` `D` `S` | `window.align.last` `restore` `next-display` `by-app` |
+| `⌃⇧⌘P` `H` `V` | `window.align.all-grid` `all-columns` `all-rows` |
+| `⌃⇧` 방향키 | `window.focus.*` |
+| `⌃⌥1`–`4` | `window.focus.slot-1` … `slot-4` |
+| `⌃⇧R` `W` | `window.focus.read` `where` |
+| `⌃⌥R` | `window.snap.center-two-thirds` |
+| `⌃⌥⌘U I O J K L` | 6분할 |
+| `⌃⌥⌘1`–`4` | `window.snap.row-1` … `row-4` |
+| `⌃⌥⌘←` `→` | 이전·다음 디스플레이 (`Mod2+←` `→`도 된다) |
+| `⌃⇧1`–`5` | 영역·창·화면 캡처, 녹화, 글자 인식 (창 번호와 겹쳐 옮겼다) |
+
 **팔레트 단축키의 대상**: `⌥Space` / `Alt+Space`는 런처 모듈이 켜져 있으면 `launcher.palette.toggle`에, 꺼져 있으면 `command.palette.toggle`(FR-CMD-011의 최소 팔레트)에 연결된다. 사용자에게는 같은 단축키가 항상 팔레트를 연다.
 
 **예약 조합**: 양쪽 Shift를 누른 채 Esc는 비상 해제([../07-architecture.md](../07-architecture.md) §6.1 규칙 7)에 예약돼 있다. 커맨드에 배정할 수 없다. 사용자는 미리 정한 후보 조합 중에서만 바꿀 수 있고 끌 수 없다. 비상 해제가 걸리면 단축키 가로채기도 멈추며, 다시 켜기 전까지 X의 단축키는 동작하지 않는다.
@@ -213,6 +231,8 @@ X 패널은 커맨드 시스템이 소유하는 표면이다. 모듈은 타일�
 | 규칙 | 활동 기록에만 남김. 사용자가 규칙에 "알림 표시"를 켜면 HUD. | 활동 기록 + 알림 센터 알림(반복 시 묶음) |
 | `xctl` | 표준 출력에 JSON, 종료 코드 0 | 표준 오류에 메시지, 종료 코드 ≠ 0 |
 | URL | 단축키와 같음 | HUD |
+
+확인이나 권한 허용처럼 버튼이 필요한 실패는 팔레트에서 불렀어도 HUD로 보인다. 팔레트는 실행하면서 닫히고, 2초 안에 실패하면 입력하던 질의 그대로 다시 열려 이유를 보인다. 더 늦으면 하던 일을 막지 않게 HUD로 알린다.
 
 HUD는 되돌릴 수 있는 커맨드라면 되돌리기 버튼과 그 단축키를 함께 보여준다.
 
@@ -253,7 +273,7 @@ pub struct CommandSpec {
     pub risk: Risk,                    // Safe | Confirm | Privileged
     pub tier: Tier,                    // Free | Pro
     pub undo: UndoSupport,             // None | Supported | OwnerScoped (이 호출이 만든 변경만 되돌림. 상태 규칙의 이탈에 쓴다)
-    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious
+    pub concurrency: Concurrency,      // Ignore | Queue | CancelPrevious | Parallel(모듈이 스스로 줄을 세운다)
     pub availability: Availability,    // OS별 지원 등급과 조건
     pub permissions: Vec<Permission>,  // 실행에 필요한 OS 권한
     pub uses_os_grants: bool,          // X의 OS 권한을 쓰는가 (FR-CMD-045)
@@ -407,6 +427,11 @@ steps = [
 | `signal.list` | `prefix?` | 신호 목록 |
 | `events.subscribe` | 주제 목록(신호 ID, 커맨드 결과, 모듈 상태) | 알림 스트림 |
 | `app.status` | — | 버전, 모듈 상태, 안전 모드 여부 |
+
+**`xctl` 외의 클라이언트** (FR-CMD-045 결정): 같은 사용자의 프로세스라도 설정을 바꾸거나 화면·활동을 엿보는 통로가 되지 않게 한다.
+
+- `config.set`은 매번 확인한다. 확인 문구에 키를 보이고 "항상 허용"은 없다. `config.export`·`config.import`는 대응하는 커맨드와 같은 확인을 거친다.
+- 활성 앱, 창 제목, 네트워크 이름처럼 사용자의 행동이나 위치를 드러내는 신호의 조회·구독과 `rule.log`는 클라이언트별로 한 번 승인을 받는다. 승인 전의 `signal.list`에는 그 신호의 값이 없다.
 
 클립보드 히스토리, 캡처 내용, 활동 기록의 내용을 돌려주는 메서드는 두지 않는다([../11-security-privacy.md](../11-security-privacy.md) T-07).
 

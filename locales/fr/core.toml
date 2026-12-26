@@ -1,0 +1,339 @@
+[module.command]
+title = "Commandes"
+
+[module.settings]
+title = "Réglages"
+
+[module.keymap]
+title = "Raccourcis"
+
+[module.permissions]
+title = "Autorisations"
+
+[module.general]
+title = "Général"
+
+[module.menubar]
+title = "Barre des menus"
+
+[module.archive]
+title = "Archives"
+
+[module.capture]
+title = "Capture"
+
+[module.automation]
+title = "Automatisation"
+
+[module.extensions]
+title = "Extensions"
+
+[cmd."command.history.undo"]
+title = "Annuler la dernière action"
+desc = "Annule la dernière action annulable"
+
+[cmd."command.history.repeat"]
+title = "Répéter la dernière commande"
+desc = "Exécute à nouveau la dernière commande"
+
+[cmd."command.history.show"]
+title = "Afficher l’activité"
+desc = "Commandes récentes"
+
+[cmd."command.keymap.show"]
+title = "Aide-mémoire des raccourcis"
+desc = "Affiche tous les raccourcis actuels"
+
+[cmd."command.keymap.edit"]
+title = "Modifier les raccourcis"
+desc = "Change les raccourcis"
+
+[cmd."command.hotkeys.pause"]
+title = "Suspendre/reprendre les raccourcis"
+desc = "Arrête temporairement les raccourcis de X"
+
+[cmd."command.palette.toggle"]
+title = "Palette de commandes"
+desc = "Palette minimale limitée aux commandes"
+
+[cmd."command.panel.toggle"]
+title = "Afficher/masquer le panneau X"
+desc = "Fonctions fréquentes sous forme de vignettes"
+
+[cmd."command.radial.show"]
+title = "Afficher le menu radial"
+desc = "Choisissez une commande à la souris"
+
+[cmd."command.macro.run"]
+title = "Exécuter une macro"
+desc = "Exécute plusieurs commandes à la suite"
+
+[cmd."command.script.reload"]
+title = "Recharger les commandes de script"
+desc = "Relit le dossier des scripts"
+
+[cmd."settings.window.open"]
+title = "Ouvrir les réglages"
+desc = "Ouvre la fenêtre des réglages de X"
+
+[cmd."settings.onboarding.start"]
+title = "Premiers pas"
+desc = "Relance la configuration initiale"
+
+[cmd."settings.permissions.show"]
+title = "Vérifier les autorisations"
+desc = "Vérifie et accorde les autorisations macOS nécessaires à X"
+
+[cmd."settings.module.enable"]
+title = "Activer le module"
+desc = "Active un module"
+
+[cmd."settings.module.disable"]
+title = "Désactiver le module"
+desc = "Désactive un module et rétablit les réglages système modifiés"
+
+[cmd."settings.config.reveal"]
+title = "Afficher le fichier de configuration"
+desc = "Montre config.toml dans le Finder"
+
+[cmd."settings.config.edit"]
+title = "Modifier le fichier de configuration"
+desc = "Ouvre le fichier de configuration"
+
+[cmd."settings.config.reload"]
+title = "Recharger les réglages"
+desc = "Relit les fichiers de configuration"
+
+[cmd."settings.config.set"]
+title = "Enregistrer un réglage"
+desc = "Écrit une valeur dans le fichier de configuration"
+
+[cmd."settings.config.reset"]
+title = "Réinitialiser les réglages"
+desc = "Rétablit les réglages par défaut"
+
+[cmd."settings.notices.show"]
+title = "Mentions open source"
+desc = "Affiche les logiciels open source inclus dans X et leurs licences"
+[cmd."settings.diagnostics.export"]
+title = "Créer un fichier de diagnostic"
+desc = "Crée un fichier de diagnostic pour le dépannage (sans données personnelles)"
+
+[cmd."settings.safe-mode.enter"]
+title = "Redémarrer en mode sans échec"
+desc = "Redémarre avec les seuls modules système"
+
+[cmd."settings.safe-mode.exit"]
+title = "Démarrer normalement"
+desc = "Quitte le mode sans échec et redémarre"
+
+[cmd."settings.app.restart"]
+title = "Redémarrer X"
+desc = "Redémarrer X"
+
+[cmd."settings.app.quit"]
+title = "Quitter X"
+desc = "Quitter X"
+
+[cmd."settings.update.check"]
+title = "Rechercher des mises à jour"
+desc = "Vérifie si une nouvelle version est disponible"
+
+[cmd."settings.license.activate"]
+title = "Activer la licence"
+desc = "Saisissez une clé de licence Pro"
+
+[arg]
+value = "Valeur"
+command = "Commande"
+duration = "Durée"
+tile = "Vignette"
+menu = "Menu"
+path = "Chemin"
+step = "Étape"
+permission = "Autorisation"
+module = "Module"
+key = "Clé"
+section = "Section"
+
+[command]
+not_in_this_version = "Pas encore disponible dans cette version"
+
+[command.history]
+nothing_to_undo = "Rien à annuler"
+undone = "Annulé"
+undo_action = "Annuler l’action"
+
+[command.hotkeys]
+paused = "Raccourcis suspendus"
+resumed = "Raccourcis repris"
+
+[command.confirm]
+action = "Exécuter"
+url = "Un lien de {source} veut exécuter « {command} »"
+
+[command.trust]
+always = "Toujours autoriser"
+allow = "Autoriser"
+granted = "Autorisé. Relancez la commande"
+cli = "La ligne de commande veut exécuter « {command} »"
+section = "Autorisés à l’avance"
+
+[command.trust.kind]
+url = "Lien : {source}"
+cli = "Ligne de commande"
+rule = "Règle : {source}"
+script = "Script"
+
+[command.macro]
+unknown = "Aucune macro ne porte ce nom"
+done = "Macro terminée"
+partial = "{failed} étapes sur {total} ont échoué"
+step_failed = "Arrêt à l’étape {step} : {reason}"
+
+[command.user]
+nested = "{command} est inutilisable dans une macro ou un préréglage"
+unknown_target = "commands.toml : commande inconnue ({command})"
+bad_arg = "commands.toml : l’argument {arg} de {command} n’est pas valide"
+bad_name = "commands.toml : les noms ne contiennent que minuscules, chiffres et traits d’union ({name})"
+duplicate = "commands.toml : nom en double ({name})"
+no_steps = "commands.toml : la macro n’a aucune étape"
+macro_desc = "Macro de {count} étapes"
+
+[error.command]
+extension = "Les extensions ne peuvent pas exécuter cette commande"
+internal_only = "Cette commande est réservée à un usage interne"
+rule_not_allowed = "Autorisez d’abord cette commande pour la règle"
+cli_not_allowed = "Autorisez d’abord cette commande pour l’exécuter en ligne de commande"
+not_ready = "X n’est pas encore prêt"
+
+[input.bypass]
+hud = "Transformation des entrées et raccourcis désactivés"
+resume = "Réactiver"
+badge = "Transformation des entrées désactivée"
+
+[input.tile]
+title = "Transformation des entrées"
+
+[power.awake]
+badge = "En éveil"
+
+[palette]
+empty = "Aucune commande trouvée"
+
+[palette.placeholder]
+commands = "Rechercher une commande"
+
+[palette.source]
+command = "Commande"
+
+[palette.hint]
+run = "Exécuter"
+
+[safe_mode]
+reverted = "Modifications système annulées"
+suspect = "Suspect"
+blamed = "X s’est de nouveau arrêté après l’activation de « {module} » : ce module a été désactivé"
+enable_all = "Tout réactiver"
+start = "Démarrer normalement"
+title = "X fonctionne en mode sans échec"
+badge = "Mode sans échec"
+recovered = "Les réglages système modifiés avant le dernier arrêt inattendu ont été rétablis"
+
+[safe_mode.reason]
+crashes = "X s’est arrêté trois fois en cinq minutes et a démarré en mode sans échec. Seuls les modules système sont activés."
+requested = "Démarré en mode sans échec à votre demande. Seuls les modules système sont activés."
+
+[settings]
+usage = "{state} · CPU {cpu} ms · mémoire {memory} · {calls} exécutions · {wakeups} réveils/min"
+
+[settings.state]
+disabled = "Désactivé"
+enabled = "Activé (inactif)"
+loading = "Chargement"
+active = "En cours"
+throttled = "Économie d’énergie"
+faulted = "Arrêté par une erreur"
+
+[settings.source]
+default = "Par défaut"
+file = "config.toml"
+os = "config.toml (par système)"
+local = "local.toml"
+session = "Cette session uniquement"
+profile = "Profil"
+profile_named = "Profil « {profile} » · réglage de base : {value}"
+pinned = "Modifié pour l’instant (profil « {profile} ») · réglage de base : {value}"
+keymap = "keymap.toml"
+
+[settings.status]
+available = "Disponible"
+permission = "Autorisation requise"
+unsupported = "Non pris en charge sur ce système"
+later = "Bientôt disponible"
+later_reason = "Ce module arrivera dans une version ultérieure"
+
+[settings.badge]
+later = "Bientôt"
+
+[settings.permissions]
+open = "Ouvrir les réglages d’autorisation"
+
+[settings.permission]
+accessibility = "Accessibilité"
+input-monitoring = "Surveillance de l’entrée"
+location = "Localisation"
+granted = "Autorisé"
+denied = "Non autorisé. Activez X dans Réglages Système"
+not_determined = "Pas encore demandé"
+unknown = "Inconnu"
+
+[settings.module]
+enabled = "{module} : activé"
+disabled = "{module} : désactivé"
+enable_action = "Activer"
+
+[settings.config]
+reloaded = "Réglages rechargés ({errors} erreurs)"
+reset_done = "Réglages par défaut rétablis"
+
+[settings.diagnostics]
+failed = "Impossible de créer le fichier de diagnostic"
+
+[settings.keymap]
+conflict = "Déjà attribué à {command}"
+duplicate = "{chord} est attribué à plusieurs commandes, aucune ne s’exécute : {commands}"
+unparsable = "Raccourci « {value} » illisible pour {command}"
+reserved = "« {value} » pour {command} est réservé à la libération d’urgence"
+emergency = "Libération d’urgence : maintenez les deux touches Maj et appuyez sur Échap pour tout désactiver d’un coup (entrées et raccourcis)"
+
+[settings.option]
+expo-out = "Départ rapide (expo-out)"
+cubic-out = "Fluide (cubic-out)"
+quad-out = "Doux (quad-out)"
+linear = "Constant (linear)"
+none = "Aucun"
+horizontal = "Défilement horizontal"
+zoom = "Zoom"
+curve = "Courbe personnalisée"
+system = "Suivre le système"
+ko = "한국어"
+en = "English"
+light = "Clair"
+dark = "Sombre"
+natural = "Naturel"
+standard = "Standard"
+paste = "Coller"
+copy = "Copier"
+keep = "Conserver"
+off = "Désactivé"
+on = "Activé"
+text = "Nombre"
+bar = "Barre"
+sparkline = "Graphique"
+separate = "Séparés"
+combined = "Combinés"
+
+[settings.notices]
+open = "Ouvrir"
+missing = "Le fichier des mentions est introuvable. Réessayez dans une copie installée de X"

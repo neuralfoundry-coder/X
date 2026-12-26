@@ -8,6 +8,8 @@ publish.workspace = true
 
 [dependencies]
 x-core.workspace = true
+x-config.workspace = true
+x-viewmodel.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
 serde.workspace = true
@@ -19,10 +21,14 @@ parking_lot.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+criterion = { version = "0.8", default-features = false }
 x-pal-fake.workspace = true
-x-viewmodel.workspace = true
 proptest.workspace = true
 tokio = { workspace = true, features = ["test-util"] }
+
+[[bench]]
+name = "budget"
+harness = false
 
 [lints]
 workspace = true

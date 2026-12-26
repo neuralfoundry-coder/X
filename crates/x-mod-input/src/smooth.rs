@@ -57,12 +57,7 @@ pub struct SmoothParams {
 
 impl Default for SmoothParams {
     fn default() -> Self {
-        Self {
-            step: 40.0,
-            gain: 2.5,
-            duration_us: 300_000,
-            easing: Easing::ExpoOut,
-        }
+        Self { step: 40.0, gain: 2.5, duration_us: 300_000, easing: Easing::ExpoOut }
     }
 }
 
@@ -128,6 +123,8 @@ pub struct SmoothState {
     /// 직전 입력 시각 (훅 시계, µs). 증폭 판정용.
     pub last_input_at: Option<u64>,
     pub active: bool,
+    /// 이번 보간에서 아직 내보낸 프레임이 없다 (FR-INP-028).
+    first: bool,
 }
 
 impl SmoothState {
@@ -139,6 +136,7 @@ impl SmoothState {
             t0_us: 0,
             last_input_at: None,
             active: false,
+            first: false,
         }
     }
 
@@ -161,13 +159,7 @@ impl SmoothState {
 
 /// 휠 입력을 더한다. `dx_ticks`, `dy_ticks`는 방향·배율을 적용한 칸 수다.
 /// `input_at_us`는 훅 시각(증폭 판정), `now_us`는 합성 스레드 시각(보간 시작)이다.
-pub fn add_input(
-    mut s: SmoothState,
-    dx_ticks: f64,
-    dy_ticks: f64,
-    input_at_us: u64,
-    now_us: u64,
-) -> SmoothState {
+pub fn add_input(mut s: SmoothState, dx_ticks: f64, dy_ticks: f64, input_at_us: u64, now_us: u64) -> SmoothState {
     let (cx, cy) = s.current(now_us);
     let gap = s.last_input_at.map(|l| input_at_us.saturating_sub(l));
     let factor = gain_factor(gap, &s.params);
@@ -185,6 +177,7 @@ pub fn add_input(
         axis.target += amount;
         axis.requested += amount;
     }
+    s.first |= !s.active;
     s.t0_us = now_us;
     s.last_input_at = Some(input_at_us);
     s.active = s.x.target != s.x.pos || s.y.target != s.y.pos;
@@ -197,19 +190,25 @@ pub fn step(mut s: SmoothState, now_us: u64) -> ((f64, f64), SmoothState) {
         return ((0.0, 0.0), s);
     }
     let done = now_us.saturating_sub(s.t0_us) >= s.params.duration_us;
-    let (px, py) = if done {
-        (s.x.target, s.y.target)
-    } else {
-        s.current(now_us)
-    };
+    let (px, py) = if done { (s.x.target, s.y.target) } else { s.current(now_us) };
     let mut out = [0.0; 2];
     for (i, (axis, p)) in [(&mut s.x, px), (&mut s.y, py)].into_iter().enumerate() {
         axis.pos = p;
         // trunc는 단조 함수라 한 보간 안에서 부호가 바뀌지 않는다.
-        let want = p.trunc();
+        let mut want = p.trunc();
+        let dir = (axis.target - axis.start).signum();
+        // 첫 프레임이 1 px에 못 미치면 1 px을 앞당겨 낸다. 느린 설정에서도 첫 움직임이 한 프레임을 넘기지 않는다.
+        if s.first && want == axis.emitted && (axis.target - axis.emitted) * dir >= 1.0 {
+            want = axis.emitted + dir;
+        }
+        // 앞당겨 낸 만큼은 위치가 따라올 때까지 기다린다(되돌아가지 않는다).
+        if (want - axis.emitted) * dir < 0.0 {
+            want = axis.emitted;
+        }
         out[i] = want - axis.emitted;
         axis.emitted = want;
     }
+    s.first = false;
     if done {
         s.active = false;
         s.x.rebase();
@@ -242,11 +241,7 @@ mod tests {
 
     #[test]
     fn gain_factor_law() {
-        let p = SmoothParams {
-            gain: 3.0,
-            duration_us: 300_000,
-            ..Default::default()
-        };
+        let p = SmoothParams { gain: 3.0, duration_us: 300_000, ..Default::default() };
         assert_eq!(gain_factor(None, &p), 1.0);
         assert_eq!(gain_factor(Some(300_000), &p), 1.0);
         assert_eq!(gain_factor(Some(1_000_000), &p), 1.0);
@@ -258,12 +253,7 @@ mod tests {
 
     #[test]
     fn easing_endpoints() {
-        for e in [
-            Easing::ExpoOut,
-            Easing::CubicOut,
-            Easing::QuadOut,
-            Easing::Linear,
-        ] {
+        for e in [Easing::ExpoOut, Easing::CubicOut, Easing::QuadOut, Easing::Linear] {
             assert_eq!(e.apply(0.0), 0.0);
             assert_eq!(e.apply(1.0), 1.0);
             assert!(e.apply(0.5) >= 0.5);
@@ -296,6 +286,42 @@ mod tests {
         assert!((s.y.target - s.y.pos + 40.0).abs() < 1e-9);
     }
 
+    /// FR-INP-028: 가장 느린 설정에서도 첫 프레임에 움직인다. 합은 그대로다.
+    #[test]
+    fn fr_inp_028_first_frame_always_moves() {
+        let p = SmoothParams { step: 10.0, duration_us: 1_000_000, easing: Easing::Linear, ..Default::default() };
+        for frame in [4_166, 6_944, 8_333, 16_667] {
+            let (first, mut s) = step(add_input(SmoothState::new(p), 0.0, -1.0, 0, 0), frame);
+            assert_eq!(first.1, -1.0, "{frame}");
+            let (mut sum, mut t) = (first.1, frame);
+            while s.active {
+                t += frame;
+                let (d, ns) = step(s, t);
+                assert!(d.1 <= 0.0);
+                sum += d.1;
+                s = ns;
+            }
+            assert_eq!(sum, -10.0);
+        }
+    }
+
+    /// FR-INP-025, 026: 곡선마다 중간 위치가 다르고, 단계·지속이 거리와 끝나는 시각을 정한다.
+    #[test]
+    fn fr_inp_025_026_step_duration_and_easing() {
+        let half = |easing| {
+            let p = SmoothParams { step: 100.0, gain: 1.0, duration_us: 200_000, easing };
+            let s = add_input(SmoothState::new(p), 0.0, 1.0, 0, 0);
+            let (d, s) = step(s, 100_000);
+            assert!(s.active);
+            let (rest, s) = step(s, 200_000);
+            assert!(!s.active);
+            assert_eq!(d.1 + rest.1, 100.0);
+            d.1
+        };
+        let got = [Easing::ExpoOut, Easing::CubicOut, Easing::QuadOut, Easing::Linear].map(half);
+        assert_eq!(got, [96.0, 87.0, 75.0, 50.0]);
+    }
+
     #[test]
     fn cancel_stops() {
         let s = add_input(SmoothState::new(SmoothParams::default()), 0.0, 3.0, 0, 0);
@@ -307,12 +333,7 @@ mod tests {
     }
 
     fn easing() -> impl Strategy<Value = Easing> {
-        prop_oneof![
-            Just(Easing::ExpoOut),
-            Just(Easing::CubicOut),
-            Just(Easing::QuadOut),
-            Just(Easing::Linear)
-        ]
+        prop_oneof![Just(Easing::ExpoOut), Just(Easing::CubicOut), Just(Easing::QuadOut), Just(Easing::Linear)]
     }
 
     proptest! {

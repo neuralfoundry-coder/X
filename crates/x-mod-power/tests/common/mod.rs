@@ -13,14 +13,12 @@ use x_core::scheduler::Scheduler;
 use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
-    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext,
-    ModuleEnv, Outcome,
+    CommandCatalog, CommandEntry, CommandError, Invocation, Invoker, Localizer, ModuleContext, ModuleEnv, Outcome,
 };
 use x_i18n::{Catalog, Lang};
 use x_pal::Platform;
 use x_viewmodel::{
-    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink,
-    StatusItemsVm,
+    HudVm, NullSink, PaletteVm, PanelVm, SafeModeVm, SettingsVm, ShellRequest, ShellSink, StatusItemsVm,
 };
 
 pub struct NoInvoker;
@@ -44,6 +42,15 @@ impl CommandCatalog for NoCatalog {
 #[derive(Default)]
 pub struct RecSink {
     pub huds: Mutex<Vec<HudVm>>,
+    pub views: Mutex<Vec<(String, serde_json::Value)>>,
+    pub requests: Mutex<Vec<ShellRequest>>,
+}
+
+impl RecSink {
+    /// 마지막으로 보낸 이 종류의 화면.
+    pub fn last(&self, kind: &str) -> Option<serde_json::Value> {
+        self.views.lock().iter().rev().find(|(k, _)| k == kind).map(|(_, v)| v.clone())
+    }
 }
 
 impl ShellSink for RecSink {
@@ -55,7 +62,12 @@ impl ShellSink for RecSink {
     fn panel(&self, _: PanelVm) {}
     fn settings(&self, _: SettingsVm) {}
     fn safe_mode(&self, _: SafeModeVm) {}
-    fn request(&self, _: ShellRequest) {}
+    fn request(&self, r: ShellRequest) {
+        self.requests.lock().push(r);
+    }
+    fn view(&self, kind: &str, vm: serde_json::Value) {
+        self.views.lock().push((kind.to_string(), vm));
+    }
 }
 
 pub struct TestEnv {
@@ -94,12 +106,7 @@ pub fn ctx(id: &'static str, env: &ModuleEnv, config: toml::Value) -> ModuleCont
         id,
         env: env.clone(),
         config,
-        tasks: TaskSet::new(
-            id,
-            Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")),
-            account.clone(),
-            env.runtime.clone(),
-        ),
+        tasks: TaskSet::new(id, Arc::new(|m, p| panic!("{m} 모듈 패닉: {p}")), account.clone(), env.runtime.clone()),
         account,
     }
 }

@@ -1,0 +1,272 @@
+[module.power]
+title = "电源"
+
+[power]
+reason = "{product} 保持唤醒：{detail}"
+pro_only = "需要 Pro 版"
+
+[power.desc]
+until_limit = "直到充电上限"
+app = "{apps} 运行期间"
+until = "直到 {time}"
+charging = "充电期间"
+rule = "规则 {rule}"
+indefinite = "无限期"
+
+[power.left]
+hm = "剩余 {h} 小时 {m} 分钟"
+h = "剩余 {h} 小时"
+m = "剩余 {m} 分钟"
+
+[power.dur]
+hm = "{h} 小时 {m} 分钟"
+h = "{h} 小时"
+m = "{m} 分钟"
+
+[power.ended]
+limit_reached = "已达到充电上限，防止睡眠已结束"
+expired = "已到设定时间，保持唤醒结束"
+apps_quit = "应用已退出，保持唤醒结束"
+unplugged = "电源适配器已断开，保持唤醒结束"
+on_battery = "Mac 切换为电池供电，保持唤醒结束"
+battery_low = "电量降至 {percent}%，保持唤醒结束"
+lid_closed = "上盖已合上，保持唤醒结束"
+
+[power.awake]
+refused = "系统未接受保持唤醒请求"
+held = "已搁置：电量不足"
+off_state = "关"
+on = "保持唤醒已打开 · {detail}"
+on_note = "保持唤醒已打开 · {detail}（{note}）"
+off = "保持唤醒已关闭"
+extended = "保持唤醒 · {detail}"
+no_session = "没有保持唤醒会话"
+extend_indefinite = "无限期会话无法缩短"
+negative_duration = "时长必须大于零"
+app_not_running = "{apps} 未在运行，因此未开始保持唤醒"
+not_charging = "未连接电源适配器，因此未开始充电会话"
+closed_lid_unavailable = "合盖模式需要辅助程序，未应用"
+closed_lid_not_allowed = "合盖模式须先在设置中允许，未应用"
+on_state = "开"
+
+[power.tile]
+awake = "保持唤醒"
+battery = "电池"
+
+[power.status]
+tooltip = "保持唤醒 · {detail}"
+
+[power.undo]
+start = "撤销开始保持唤醒"
+extend = "撤销延长保持唤醒"
+limit = "撤销充电上限更改"
+top_up = "撤销充满"
+discharge = "撤销放电"
+energy = "撤销能耗模式"
+
+[power.battery]
+none = "此设备没有电池"
+
+[power.battery.summary]
+charging = "电池 {percent}% · 正在充电"
+full = "电池 {percent}% · 已充满"
+ac = "电池 {percent}% · 使用电源适配器"
+discharging = "电池 {percent}% · 使用电池"
+unknown = "电池 {percent}%"
+holding = "电池 {percent}% · 保持在 {limit}% 上限"
+lowering = "电池 {percent}% · 正在放电至 {limit}%"
+
+[power.cond]
+battery = "电量低于 {percent}% 时结束"
+
+[power.sheet]
+battery = "电池"
+
+[power.section]
+now = "现在"
+health = "健康"
+charge = "正在充电"
+sessions = "活跃"
+options = "此会话的选项"
+hungry = "耗电较多的 App"
+menubar = "菜单栏"
+
+[power.row]
+manage = "用 X 管理充电上限"
+manage_hint = "关闭后恢复原来的上限"
+hardware = "硬件电量"
+source = "电源"
+source_ac = "电源适配器"
+source_battery = "电池"
+time_left = "剩余时间"
+time_to_limit = "达到上限所需时间"
+power = "电池功率"
+adapter = "适配器额定功率"
+temperature = "温度"
+health = "最大容量"
+cycles = "循环计数"
+condition = "状况"
+limit_now = "当前上限"
+limit = "默认上限"
+schedule = "定时充满"
+heat = "过热保护"
+tools = "其他充电工具"
+below-80 = "低于 80% 的上限与放电"
+below-80_hint = "最低可设为 50%。这些数值 Apple 并未公开提供，充电电流和温度保护仍由 Mac 负责"
+energy = "能耗模式"
+menubar = "在菜单栏中显示电池"
+menubar_hint = "始终显示电量，点按可打开此界面"
+hide_os = "macOS 电池图标"
+
+[power.condition]
+normal = "正常"
+service = "建议维修"
+
+[power.health]
+pro = "健康历史及其图表需要 Pro 版"
+collecting = "健康状况每天记录一次，两天后显示图表"
+
+[power.source]
+base = "默认设置"
+heat = "过热保护"
+top_up = "立即充满"
+schedule = "定时充满"
+discharge = "放电至指定电量"
+
+[power.action]
+take_over = "退出 {tools} 并改用 X"
+more = "更多"
+start = "开始"
+resume = "应用上限"
+restore = "恢复系统默认"
+consent = "允许低于 80%"
+os_settings = "系统电池设置"
+approve = "在系统设置中允许"
+discharge = "放电至 {limit}%"
+hide_os = "隐藏…"
+
+[power.charge]
+tool_running = "{tools} 正在运行，X 不会更改充电设置。退出该应用后即可在此设置"
+tool_gone = "其他充电工具已退出，X 重新管理充电上限"
+taken = "现在由 X 管理充电上限。请确认该应用不会在登录时再次打开"
+take_failed = "该应用未退出，未做任何更改。请自行退出后重试"
+disabled = "充电管理已关闭，不会更改任何内容"
+enable_howto = "要设置上限，请在“电源”设置中打开充电管理"
+unavailable = "无法更改充电上限"
+upgrade = "需要系统 {min} 或更高版本"
+no_discharge = "此系统不支持自动校准"
+no_full = "此处无法使用 100% 上限，因此未开始充满"
+no_way_back = "日后无法恢复原来的 {limit}% 上限，因此未更改"
+no_ledger = "无法记录原始值，因此未更改"
+ignored = "操作系统未接受该值"
+not_applied = "充电上限未生效。当前系统设置：{actual}"
+failed_title = "充电上限未生效"
+restore_failed = "无法恢复原来的充电上限"
+restored = "充电上限已恢复为 {limit}%"
+untouched = "没有更改过的充电设置"
+released = "保持系统默认"
+set = "充电上限 {limit}%"
+set_above = "充电上限 {limit}% · 已超过上限，电量下降前不会充电"
+above = "超过上限，电量下降前不会充电"
+snapped = "充电上限 {limit}% · 此设备仅支持 {list}%"
+top_up_on = "正在充至 100%，之后恢复为 {limit}%"
+already_full = "已达 100%"
+not_plugged = "未连接电源适配器"
+back_at = "在 {time} 前恢复为 {limit}%"
+next = "{start} 开始 · {target} 前达 100%"
+heat_limit = "低于 80% 时无法停止充电"
+heat_no_sensor = "此设备不报告电池温度"
+overshoot = "正在超过上限充电"
+overshoot_title = "正在超过上限充电"
+overshoot_body = "电池 {percent}%，上限 {limit}%。可能由其他充电工具、系统定期充满或更改失败引起"
+adopted_title = "充电上限已在别处更改"
+adopted_body = "默认上限现为 {limit}%"
+conflict_title = "充电设置冲突"
+conflict_body = "其他程序不断更改上限，{product} 已停止应用。当前 {limit}%"
+conflict = "冲突：其他工具正在更改上限，已停止应用"
+tool_body = "{tools} 正在运行，两个工具同时更改上限会互相覆盖"
+tools_hint = "请只使用其中一个"
+consent_text = "低于 80% 的上限可能使用厂商或系统未正式支持的方法。系统更新后可能随时失效，届时上限会恢复到 80% 或更高。系统的定期充满仍会进行"
+helper_waiting = "需要允许 X 的充电助手。请在“系统设置 > 通用 > 登录项与扩展”中打开 X"
+helper_approve = "在系统设置中打开 X 后即可使用低于 80% 的上限"
+heat_hint = "电池达到 {temp}°C 时停止充电和放电，仅使用电源适配器"
+discharge_on = "接通电源时放电至 {limit}% 并保持。拔下适配器后恢复原上限"
+discharge_below = "电量已不高于 {limit}%"
+starving_title = "已解除充电上限"
+starving_body = "接通电源时电量仍远低于上限 {limit}%，为安全起见已恢复原充电设置。请检查适配器和线缆"
+
+[arg]
+"until-limit" = "直到充电上限"
+duration = "时长"
+until = "截止时间"
+while-app = "应用运行期间"
+while-charging = "充电期间"
+awake-display = "保持显示器开启"
+closed-lid = "合盖模式"
+min-battery = "最低电量"
+limit = "上限"
+discharge_to = "目标电量"
+energy_mode = "模式"
+
+[cmd."power.awake.toggle"]
+title = "开关保持唤醒"
+desc = "打开或关闭保持唤醒"
+
+[cmd."power.awake.start"]
+title = "开始保持唤醒"
+desc = "在一段时间内、到某个时间、应用运行期间或充电期间保持唤醒"
+
+[cmd."power.awake.stop"]
+title = "停止保持唤醒"
+desc = "结束所有保持唤醒请求"
+
+[cmd."power.awake.extend"]
+title = "延长保持唤醒"
+desc = "延长或缩短当前会话"
+
+[cmd."power.charge.set-limit"]
+title = "设置充电上限"
+desc = "设置电池充电上限"
+
+[cmd."power.charge.top-up"]
+title = "立即充满"
+desc = "临时将上限提高到 100%"
+
+[cmd."power.charge.resume-limit"]
+title = "恢复充电上限"
+desc = "取消充满并恢复上限"
+
+[cmd."power.charge.restore-default"]
+title = "恢复充电默认值"
+desc = "将充电设置恢复为系统默认"
+
+[cmd."power.charge.discharge"]
+title = "放电至"
+desc = "接通电源时使用电池直到指定电量"
+
+[cmd."power.charge.calibrate"]
+title = "校准电池"
+desc = "开始电池校准步骤"
+
+[cmd."power.view.intent"]
+title = "电源视图操作"
+desc = "接收来自电源视图的操作"
+
+[cmd."power.battery.show"]
+title = "显示电池信息"
+desc = "显示电量、充电状态和健康状况"
+
+[power.hungry]
+none = "目前没有"
+
+[power.energy]
+automatic = "自动"
+low = "低电量"
+high = "高性能"
+set = "能耗模式：{mode}"
+unavailable = "此设备不支持该能耗模式"
+helper_approve = "在系统设置的登录项中打开 X 后即可更改能耗模式"
+
+[cmd."power.energy.set"]
+title = "更改能耗模式"
+desc = "将当前电源切换为自动、低电量或高性能"

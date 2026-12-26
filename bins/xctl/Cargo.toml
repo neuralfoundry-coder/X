@@ -15,6 +15,9 @@ x-control.workspace = true
 clap.workspace = true
 serde_json.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+x-pal-windows.workspace = true
+
 [dev-dependencies]
 tempfile = "3"
 tokio.workspace = true

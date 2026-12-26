@@ -1,0 +1,363 @@
+[module.monitor]
+title = "Monitor"
+
+[monitor.arg]
+sheet = "Vista"
+id = "Elemento"
+value = "Valor"
+metric = "Métrica"
+style = "Estilo"
+interval = "Intervalo"
+duration = "Duración"
+metrics = "Métricas"
+sort = "Orden"
+process = "Proceso"
+range = "Intervalo"
+format = "Formato"
+path = "Ruta"
+
+[monitor.metric]
+cpu = "CPU"
+memory = "Memoria"
+disk = "Disco"
+network = "Red"
+gpu = "GPU"
+battery = "Batería"
+temperature = "Temperatura"
+fan = "Ventilador"
+power = "Potencia"
+
+[monitor.widget]
+missing = "—"
+fan_stopped = "Detenido"
+
+[monitor.widget.value]
+percent = "{value}%"
+down = "↓{value}"
+up = "↑{value}"
+
+[monitor.widget.short]
+gpu = "G {value}"
+temperature = "T {value}"
+fan = "F {value}"
+power = "P {value}"
+cpu = "C {value}"
+memory = "M {value}"
+disk = "D {value}"
+battery = "B {value}"
+
+[monitor.widget.tooltip]
+gpu = "GPU {value}"
+temperature = "Temperatura {value}"
+fan = "Ventilador {value} rpm"
+power = "Potencia {value}"
+cpu = "CPU {value}"
+memory = "Memoria {value}"
+disk = "Disco usado {value}"
+battery = "Batería {value}"
+network = "Bajada {down} · Subida {up}"
+
+[monitor.feedback]
+runner_on = "Animación de carga activada"
+runner_off = "Animación de carga desactivada"
+alerts_paused = "Alertas en pausa"
+alerts_resumed = "Alertas reanudadas"
+exported = "Historial exportado"
+cleared = "Historial borrado"
+widget_on = "Widget {metric} activado"
+widget_off = "Widget {metric} desactivado"
+style_set = "Estilo del widget cambiado"
+interval_set = "Intervalo de actualización cambiado"
+paused = "Medición del monitor en pausa"
+resumed = "Medición del monitor reanudada"
+quit = "Se pidió a {name} que se cierre"
+force_quit = "Se forzó la salida de {name}"
+
+[monitor.undo]
+settings = "Deshacer ajustes del monitor"
+
+[monitor.process]
+title = "Procesos"
+search = "Buscar por nombre, app o PID"
+count = "{n} elementos"
+grouped = "{n} procesos"
+loading = "Leyendo procesos"
+no_match = "No hay procesos que coincidan"
+choose = "Coinciden varios procesos. Elige uno de la lista"
+still_running = "{name} sigue en ejecución"
+not_found = "El proceso ya ha terminado"
+ambiguous = "Varios procesos tienen ese nombre. Elige por PID"
+protected = "No se puede cerrar este proceso"
+
+[monitor.sensor]
+cpu = "CPU (chip)"
+cpu_n = "CPU (chip) {n}"
+gpu = "GPU"
+gpu_n = "GPU {n}"
+battery = "Batería"
+battery_n = "Batería {n}"
+storage = "Almacenamiento"
+storage_n = "Almacenamiento {n}"
+other = "Otro"
+
+[monitor.series]
+cpu_total = "CPU"
+memory_used = "Memoria"
+disk_read = "Lectura"
+disk_write = "Escritura"
+network_total_down = "Bajada"
+network_total_up = "Subida"
+gpu_total = "GPU"
+battery_percent = "Carga"
+temperature_cpu = "CPU (chip)"
+temperature_gpu = "GPU"
+temperature_battery = "Batería"
+temperature_storage = "Almacenamiento"
+fan_n = "Ventilador {n}"
+power_system = "Todo el sistema"
+power_battery = "Descarga de la batería"
+power_adapter = "Entrada del adaptador"
+
+[monitor.chart]
+peak = "{name} pico {value}"
+empty = "Aún no hay historial"
+
+[monitor.range]
+5m = "5 min"
+1h = "1 hora"
+24h = "24 horas"
+30d = "30 días"
+ago_5m = "Hace 5 min"
+ago_1h = "Hace 1 hora"
+ago_24h = "Hace 24 horas"
+ago_30d = "Hace 30 días"
+now = "Ahora"
+
+[monitor.detail]
+top = "Procesos principales"
+breakdown = "Desglose"
+cores = "Núcleos"
+volumes = "Volúmenes"
+interfaces = "Interfaces"
+
+[monitor.cpu]
+user = "Usuario"
+system = "Sistema"
+idle = "Inactivo"
+performance = "Núcleos de rendimiento"
+efficiency = "Núcleos de eficiencia"
+core = "Núcleo {n}"
+
+[monitor.memory]
+app = "App"
+wired = "Fija"
+compressed = "Comprimida"
+cached = "En caché"
+swap = "Intercambio"
+pressure = "Presión de memoria"
+total = "Total"
+
+[monitor.pressure]
+normal = "Normal"
+warning = "Aviso"
+critical = "Crítico"
+
+[monitor.disk]
+free = "{size} libres"
+
+[monitor.network]
+total = "Total ↓{down} ↑{up}"
+excluded = "No incluido en el total"
+
+[monitor.gpu]
+memory = "Memoria de GPU"
+
+[monitor.battery]
+state = "Estado"
+charging = "Cargando"
+plugged = "Enchufado"
+discharging = "Con batería"
+unknown = "Desconocido"
+duration = "{h}:{m}"
+to_empty = "Tiempo restante"
+to_full = "Tiempo hasta la carga completa"
+cycles = "Ciclos de carga"
+health = "Capacidad máxima"
+condition = "Estado"
+condition_normal = "Normal"
+condition_service = "Se recomienda revisión"
+
+[monitor.confirm]
+quit = "¿Salir de {name}?"
+force = "¿Forzar la salida de {name}?"
+unsaved = "Podría perderse el trabajo sin guardar"
+clear = "¿Borrar todo el historial?"
+clear_detail = "Se eliminará el historial gráfico de todas las métricas. No se puede deshacer"
+disable = "¿Desactivar {name}?"
+disable_detail = "Puedes volver a activarlo en Ajustes"
+
+[monitor.action]
+quit = "Salir"
+force = "Forzar salida"
+cancel = "Cancelar"
+clear_history = "Borrar historial"
+export = "Exportar…"
+disable = "Desactivar"
+edit = "Editar"
+remove = "Eliminar"
+add_alert = "Añadir alerta"
+pause_alerts = "Pausar alertas"
+resume_alerts = "Reanudar alertas"
+
+[monitor.history]
+failed = "No se pudo guardar el historial, así que se detuvo el registro"
+clear_failed = "No se pudo borrar el historial"
+path = "Escribe una ruta completa"
+exists = "Ya existe un archivo con ese nombre"
+write_failed = "No se pudo escribir el archivo"
+
+[monitor.alert]
+title = "Alertas"
+hint = "Recibes un aviso cuando una condición se mantiene el tiempo fijado"
+is_paused = "Las alertas están en pausa"
+firing = "Activo"
+undecidable = "No hay ningún valor disponible"
+above = "{metric} en {value} o más"
+below = "{metric} en {value} o menos"
+
+[monitor.alert.name]
+cpu-high = "Uso de CPU alto"
+memory-critical = "Memoria críticamente baja"
+disk-low = "Poco espacio en disco"
+cpu-hot = "CPU muy caliente"
+
+[monitor.alert.when]
+above = "Mayor o igual"
+below = "Menor o igual"
+
+[monitor.alert.field]
+name = "Nombre"
+metric = "Métrica"
+when = "Comparación"
+threshold = "Umbral"
+clear = "Umbral de fin"
+for = "Tiempo sostenido"
+cooldown = "Repetir tras"
+
+[monitor.alert.metric]
+cpu = "CPU"
+memory = "Memoria"
+memory_pressure = "Presión de memoria"
+disk_free = "Disco libre"
+network_down = "Red, bajada"
+network_up = "Red, subida"
+gpu = "GPU"
+battery = "Nivel de batería"
+temperature_cpu = "Temperatura de la CPU"
+temperature_gpu = "Temperatura de la GPU"
+temperature_battery = "Temperatura de la batería"
+temperature_storage = "Temperatura del almacenamiento"
+fan = "Velocidad del ventilador"
+power = "Potencia"
+
+[monitor.duration]
+minutes = "{n} min"
+seconds = "{n} s"
+unit = "s"
+
+[monitor.receipt]
+title = "Recibo de recursos"
+no_power = "La energía no se mide directamente"
+session = "Esta sesión"
+hour = "Última hora"
+line = "Memoria {memory} · {wakeups} activaciones"
+over = "Por encima del presupuesto"
+within = "Dentro del presupuesto"
+modules = "Módulos"
+processes = "Procesos (según el sistema)"
+os = "{cpu} · {share} · {memory}"
+sum = "Total de módulos {cpu} · {memory}"
+note = "El tiempo de CPU y las activaciones dan una idea del consumo. La memoria de los módulos es aproximada. Se actualiza cada 5 segundos"
+
+[monitor.menu]
+hide = "Ocultar widget"
+hide_metric = "Ocultar {metric}"
+settings = "Ajustes del widget…"
+style_text = "Texto"
+style_bar = "Barra"
+style_sparkline = "Minigráfico"
+
+[cmd."monitor.panel.toggle"]
+title = "Alternar panel del monitor"
+desc = "Muestra mosaicos de métricas del sistema en el panel de X"
+
+[cmd."monitor.detail.show"]
+title = "Mostrar detalles de la métrica"
+desc = "Muestra el valor actual, el desglose y los procesos principales de una métrica"
+
+[cmd."monitor.widget.toggle"]
+title = "Alternar widget del monitor"
+desc = "Muestra u oculta un widget de métrica en la barra de menús"
+
+[cmd."monitor.widget.set-style"]
+title = "Definir estilo del widget del monitor"
+desc = "Elige texto, barra o minigráfico"
+
+[cmd."monitor.sampling.set-interval"]
+title = "Definir intervalo de actualización del monitor"
+desc = "Cambia la frecuencia con que se leen los valores"
+
+[cmd."monitor.sampling.pause"]
+title = "Pausar o reanudar la medición del monitor"
+desc = "Detiene o reinicia la lectura de métricas"
+
+[cmd."monitor.snapshot.get"]
+title = "Obtener métricas actuales"
+desc = "Lee las métricas una vez y devuelve JSON"
+
+[cmd."monitor.process.show"]
+title = "Mostrar procesos"
+desc = "Muestra los procesos principales por CPU o memoria"
+
+[cmd."monitor.process.quit"]
+confirm = "¿Salir de {process}? Podría perderse el trabajo sin guardar"
+title = "Salir del proceso"
+desc = "Pide a un proceso que se cierre. Podría perderse el trabajo sin guardar"
+
+[cmd."monitor.process.force-quit"]
+confirm = "¿Forzar la salida de {process}? Podría perderse el trabajo sin guardar"
+title = "Forzar salida del proceso"
+desc = "Termina un proceso de inmediato. Podría perderse el trabajo sin guardar"
+
+[cmd."monitor.history.show"]
+title = "Mostrar gráfico del historial"
+desc = "Muestra el historial de una métrica en un gráfico"
+
+[cmd."monitor.history.export"]
+title = "Exportar historial"
+desc = "Guarda el historial como CSV o JSON"
+
+[cmd."monitor.history.clear"]
+confirm = "¿Eliminar todas las métricas registradas? No se puede deshacer"
+title = "Borrar historial"
+desc = "Elimina todo el historial de métricas guardado"
+
+[cmd."monitor.alert.edit"]
+title = "Editar alertas"
+desc = "Crea y edita alertas de métricas"
+
+[cmd."monitor.alert.pause"]
+title = "Pausar o reanudar alertas"
+desc = "Pausa las alertas de métricas durante un rato"
+
+[cmd."monitor.runner.toggle"]
+title = "Alternar icono animado de carga"
+desc = "Anima el icono de X según la carga del sistema"
+
+[cmd."monitor.receipt.show"]
+title = "Mostrar recibo de recursos"
+desc = "Muestra tiempo de CPU, memoria y activaciones por módulo de X"
+
+[cmd."monitor.view.intent"]
+title = "Acción de la vista del monitor"
+desc = "Gestiona una acción de una vista del monitor"

@@ -25,15 +25,21 @@ type = "The argument has the wrong format"
 range = "The argument is out of range"
 
 [pal.windows]
+app_not_allowed = "X isn’t allowed to control this app. Allow it in Permissions"
 wayland_unsupported = "Windows of other apps can't be moved on this compositor"
 not_movable = "This window can't be moved"
 accessibility = "Moving windows needs Accessibility permission"
 
 [pal.input]
+swipe_unsupported = "Trackpad gestures can't be used as shortcuts here"
 permission = "Shortcuts and input transforms need Input Monitoring and Accessibility permission"
 
 [pal.sensors]
 unsupported = "This sensor can't be read on this device"
+
+[pal.pointer]
+per_device = "This system has no per-device pointer settings"
+curve = "This system has no public way to set a custom acceleration curve"
 
 [pal.common]
 unsupported = "Not supported on this operating system"

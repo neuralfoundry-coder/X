@@ -1,0 +1,31 @@
+[config.issue]
+syntax = "Error de sintaxis en {file}, línea {line}: {detail}"
+syntax_last_good = "Error de sintaxis en {file}, línea {line}; se usa la última copia válida: {detail}"
+type = "{key} tiene un tipo incorrecto; se usa el valor por defecto (se esperaba {expected}, se encontró {found})"
+range = "{key} está fuera de rango ({min}–{max}); se usa el valor por defecto"
+unknown = "Ajuste desconocido: {key}"
+unknown_suggest = "Ajuste desconocido: {key}. ¿Querías decir {suggestion}?"
+protected = "Se ignoró {key} en el perfil «{profile}»: un perfil no puede cambiar este ajuste"
+newer_schema = "{file} lo escribió una versión más reciente de {product}; se abre en solo lectura"
+
+[config.error]
+edit = "No se puede editar {file}"
+io = "No se pudo leer o escribir el archivo de ajustes"
+watch = "No se pudieron vigilar los cambios de los archivos de ajustes"
+
+[xctl]
+not_running = "{product} no se está ejecutando"
+starting = "Iniciando {product}…"
+start_failed = "No se pudo iniciar {product}"
+safe_mode_set = "El próximo inicio será en modo seguro"
+check_ok = "No se encontraron problemas en tus ajustes"
+stdin_failed = "No se pudo leer la entrada estándar"
+bad_arg = "Los argumentos tienen la forma nombre=valor: {arg}"
+io_error = "No se pudo comunicar con el socket de control: {detail}"
+rpc_error = "La solicitud falló: {message}"
+store_error = "No se pudo abrir la base de datos de estado: {detail}"
+
+[xctl.recover]
+none = "No hay nada que recuperar"
+listed = "El registro de recuperación tiene {count} entradas. Inicia {product} con --recover para restaurarlas"
+done = "Se restauraron los ajustes originales"

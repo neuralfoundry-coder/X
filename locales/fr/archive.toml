@@ -1,0 +1,346 @@
+[archive]
+default_name = "Archive"
+repaired_suffix = "réparé"
+interrupted = "Une tâche d’archive précédente ne s’est pas terminée. Sa sortie partielle a été supprimée"
+
+[archive.arg]
+path = "Fichiers"
+password = "Mot de passe"
+encoding = "Encodage des noms de fichiers"
+conflict = "En cas de nom identique"
+open = "Ouvrir le dossier à la fin"
+delete_source = "Mettre l’original à la corbeille en cas de succès"
+strict = "Échouer si un élément est refusé"
+dest = "Enregistrer dans"
+entries = "Éléments"
+format = "Format"
+preset = "Compression"
+split_mb = "Divisée"
+each = "Compresser chaque élément séparément"
+id = "Tâche"
+ext = "Extensions"
+
+[archive.button]
+cancel = "Annuler"
+ok = "OK"
+close = "Fermer"
+delete = "Supprimer"
+add = "Ajouter"
+pause = "Pause"
+resume = "Reprendre"
+
+[archive.pick]
+folder = "Choisir où extraire"
+folder_button = "Choisir"
+files = "Choisir des fichiers"
+files_button = "Choisir"
+recent = "Emplacements récents"
+
+[archive.password]
+title = "Mot de passe requis"
+message = "Saisissez le mot de passe de « {name} »"
+tried = "{n} mots de passe enregistrés essayés"
+wrong = "Ce mot de passe est incorrect. Réessayez"
+save = "Enregistrer dans le trousseau"
+manage = "Mots de passe enregistrés"
+manage_message = "Essayés sur les archives chiffrées, en commençant par les derniers valides. Le trousseau en garde {max} au plus."
+saved = "Mots de passe enregistrés"
+label = "Libellé"
+pick_one = "Choisissez un mot de passe à supprimer"
+full = "La liste est pleine. Supprimez un mot de passe inutilisé"
+empty = "Saisissez un mot de passe"
+save_failed = "Impossible d’enregistrer dans le trousseau"
+
+[archive.limit]
+title = "Cette archive atteint une taille inhabituelle"
+message = "L’archive fait {archive}, mais {written} ({ratio}×) et {entries} éléments ont déjà été extraits. Elle vise peut-être à saturer votre disque."
+continue = "Continuer"
+stop = "Arrêter"
+
+[archive.conflict]
+title = "Nom déjà utilisé"
+message = "« {name} » existe déjà"
+all = "Appliquer à tous les éléments restants"
+overwrite = "Remplacer"
+skip = "Ignorer"
+rename = "Garder les deux"
+
+[archive.encoding]
+title = "Vérifier l’encodage des noms"
+message = "Cette archive n’indique pas l’encodage des noms. Choisissez celui qui s’affiche correctement."
+other = "Autre encodage"
+remember = "Mémoriser pour cette archive"
+extract = "Extraire avec cet encodage"
+cp949 = "Coréen (CP949)"
+shift-jis = "Japonais (Shift-JIS)"
+gbk = "Chinois simplifié (GBK)"
+big5 = "Chinois traditionnel (Big5)"
+cp437 = "DOS occidental (CP437)"
+utf-8 = "Unicode (UTF-8)"
+
+[archive.create]
+title = "Options de compression"
+message = "Compresser « {name} »"
+message_many = "Compresser {n} éléments"
+start = "Compresser"
+choose_dest = "Changer d’emplacement…"
+again = "Confirmer le mot de passe"
+mismatch = "Les mots de passe ne correspondent pas"
+encrypt_names = "Chiffrer aussi les noms de fichiers"
+zip_names = "Dans un ZIP chiffré, les noms restent visibles. Choisissez 7z pour les masquer."
+no_split = "Ne pas diviser"
+split_custom = "Personnalisée"
+split_size = "Taille des parties (Mo)"
+bad_split = "Saisissez une taille de partie d’au moins 1"
+exclude = "Noms à exclure (séparés par des virgules)"
+follow = "Stocker la cible au lieu des liens symboliques"
+
+[archive.preset]
+store = "Aucun"
+fast = "Rapide"
+normal = "Normal"
+max = "Minimale"
+
+[archive.jobs]
+title = "Tâches d’archive"
+empty = "Aucune tâche en cours"
+
+[archive.job]
+entries = "{n}/{total} éléments"
+left = "{time} restantes"
+seconds = "{n} s"
+minutes = "{n} min"
+
+[archive.phase]
+queued = "En attente"
+paused = "En pause"
+asking = "En attente de votre réponse"
+publishing = "Finalisation"
+cancelled = "Annulé"
+
+[archive.tile]
+drop = "Clic droit sur un fichier pour compresser ou extraire"
+jobs = "{n} tâches"
+
+[archive.done]
+extract = "{n} éléments extraits dans « {name} »"
+many = "{ok} archives extraites ({failed} échecs, {n} éléments)"
+rejected = "{summary}. {n} refusés"
+verify = "« {name} » est intacte ({n} éléments)"
+damaged = "{bad} éléments endommagés dans « {name} »"
+create = "« {name} » créée"
+create_many = "{ok} archives créées ({failed} échecs)"
+skipped = "{summary}. {n} éléments ignorés"
+unterminated = "« {name} » n’a pas de marque de fin. Les {n} éléments trouvés sont intacts, mais la suite est peut-être tronquée"
+cut = "{summary}. Le fichier n’a pas de marque de fin, la suite est peut-être tronquée"
+
+[archive.hud]
+reveal = "Ouvrir le dossier"
+details = "Détails"
+
+[archive.undo]
+extract = "Extraction"
+create = "Compresser"
+
+[archive.note]
+skipped = "ignoré"
+unterminated = "Le fichier n’a pas de marque de fin. Des éléments peuvent manquer, l’original est donc conservé"
+
+[archive.reason]
+path-traversal = "le chemin sort de la destination"
+link-escape = "le lien sort de la destination"
+special-file = "périphérique ou fichier spécial"
+name-invalid = "nom non valide"
+checksum = "endommagé (somme de contrôle incorrecte)"
+unsupported-method = "méthode de compression non prise en charge"
+unreadable = "illisible"
+link-loop = "lien qui ramène au même dossier"
+
+[archive.column]
+name = "Nom"
+size = "Taille"
+packed = "Compressé"
+modified = "Modifié"
+encrypted = "Verrouillé"
+
+[archive.browser]
+search = "Rechercher des noms"
+status = "{n} éléments · {size} · {format}"
+selected = "{n} sélectionnés · {size}"
+solid = "Les données précédentes doivent d’abord être décompressées, environ {n} s"
+mismatch = "L’extension ne correspond pas au contenu. Ouverte en tant que {format}."
+lost = "Cette archive n’est plus lisible. Fermez la fenêtre et rouvrez-la."
+encoding = "Encodage des noms de fichiers"
+encoding_auto = "Encodage des noms (détecté)"
+extract_selected = "Extraire la sélection…"
+extract_all = "Tout extraire"
+
+[archive.preview]
+loading = "Chargement"
+too_large = "Trop volumineux pour l’aperçu"
+executable = "Pas d’aperçu pour les programmes et scripts"
+none = "Pas d’aperçu pour ce type de fichier"
+unreadable = "Contenu illisible"
+password = "Mot de passe requis"
+truncated = "Seul le début est affiché"
+
+[archive.association]
+choose = "Choisir les formats…"
+title = "Ouvrir les archives avec X"
+message = "Choisissez les formats ouverts dans X par double-clic. Pour revenir à une autre app, utilisez Lire les informations dans le Finder."
+done = "{n} formats s’ouvrent désormais dans X"
+
+[archive.error]
+not_found = "« {name} » introuvable"
+no_access = "Accès à « {name} » impossible. Vérifiez l’accès aux dossiers sous Confidentialité dans Réglages Système"
+no_space = "« {name} » : disque plein. Arrêt et suppression de la sortie partielle"
+space = "« {name} » nécessite {need}, mais il ne reste que {free}"
+io = "Impossible de lire ou d’écrire « {name} »"
+crashed = "La tâche traitant « {name} » s’est arrêtée de façon inattendue"
+cannot_open = "Impossible d’ouvrir « {name} ». La tâche s’est arrêtée plusieurs fois de façon inattendue"
+stalled = "La tâche de « {name} » ne répondait plus et a été arrêtée"
+worker = "Impossible de démarrer la tâche d’archive. Réinstallez X"
+sandbox = "La tâche d’archive n’a pas pu être isolée de façon sûre : elle n’a pas démarré"
+unsupported = "« {name} » : format ou méthode non pris en charge ({what})"
+unknown_format = "« {name} » n’est pas dans un format connu"
+memory = "« {name} » exige {mb} Mo de mémoire pour l’extraction : elle n’a pas été ouverte"
+strict = "« {name} » : {n} éléments refusés, tout a été annulé : {items}"
+rollback = "« {name} » : le déplacement a échoué et certaines modifications n’ont pas pu être annulées. Les fichiers d’origine sont dans le dossier « .x-backup- » à côté, et X réessaiera au redémarrage"
+corrupt = "« {name} » est endommagée"
+password_required = "« {name} » nécessite un mot de passe"
+wrong_password = "Mot de passe incorrect pour « {name} »"
+limit = "« {name} » : arrêt, la taille extraite dépasse la limite"
+empty = "Rien à traiter dans « {name} »"
+missing_part = "« {name} » nécessite aussi la partie « {part} »"
+dest = "Impossible d’écrire dans « {name} ». Choisissez un autre emplacement"
+unsafe = "La sortie de « {name} » a échoué au contrôle de sécurité et a été supprimée"
+mark = "« {name} » : impossible de marquer les fichiers comme téléchargés, la sortie a été supprimée"
+exists = "« {name} » : un fichier de ce nom existe déjà"
+format_option = "{format} ne prend en charge ni mot de passe ni division"
+relative = "Utilisez un chemin complet"
+no_job = "Cette tâche n’existe pas"
+
+[cmd."archive.extract.smart"]
+title = "Extraction intelligente"
+desc = "Extrait, en créant un dossier s’il y a plusieurs éléments"
+
+[cmd."archive.extract.here"]
+title = "Extraire ici"
+desc = "Extrait directement dans le dossier de l’archive"
+
+[cmd."archive.extract.to"]
+title = "Extraire vers"
+desc = "Extrait à l’emplacement choisi"
+
+[cmd."archive.extract.open"]
+title = "Extraire et ouvrir"
+desc = "Extrait, puis ouvre le dossier obtenu"
+
+[cmd."archive.extract.entries"]
+title = "Extraire les éléments sélectionnés"
+desc = "Extrait seulement les éléments choisis"
+
+[cmd."archive.browse.open"]
+title = "Parcourir l’archive"
+desc = "Regarde à l’intérieur sans extraire"
+
+[cmd."archive.browse.list"]
+title = "Lister le contenu de l’archive"
+desc = "Renvoie les éléments d’une archive en JSON"
+
+[cmd."archive.verify.run"]
+title = "Tester l’archive"
+desc = "Cherche les éléments endommagés sans extraire"
+
+[cmd."archive.create.quick"]
+title = "Compression rapide"
+desc = "Crée une archive à côté de l’original avec les réglages par défaut"
+
+[cmd."archive.create.custom"]
+title = "Compresser avec options"
+desc = "Choisit format, mot de passe, division et emplacement"
+
+[cmd."archive.job.show"]
+title = "Afficher les tâches d’archive"
+desc = "Affiche les tâches d’archive en cours et terminées"
+
+[cmd."archive.job.pause"]
+title = "Suspendre/reprendre une tâche d’archive"
+desc = "Suspend ou reprend les tâches d’archive"
+
+[cmd."archive.job.cancel"]
+title = "Annuler une tâche d’archive"
+desc = "Arrête la tâche et supprime sa sortie partielle"
+
+[cmd."archive.job.reveal"]
+title = "Afficher le dernier résultat d’archive"
+desc = "Affiche le dernier résultat dans le gestionnaire de fichiers"
+
+[cmd."archive.password.manage"]
+title = "Gérer les mots de passe d’archive"
+desc = "Gère les mots de passe à essayer sur les archives chiffrées"
+
+[cmd."archive.repair.run"]
+title = "Réparer l’archive"
+desc = "Reconstruit un ZIP endommagé à partir des éléments intacts"
+
+[cmd."archive.menu.enable"]
+title = "Activer le menu contextuel"
+desc = "Ouvre les réglages des extensions du Finder. Activez X pour compresser et extraire par clic droit"
+
+[cmd."archive.association.set"]
+title = "Ouvrir les archives avec X"
+desc = "Choisit les formats ouverts dans X par double-clic"
+
+[settings.option]
+smart = "Extraction intelligente"
+browse = "Parcourir"
+here = "Extraire ici"
+ask = "Demander"
+overwrite = "Remplacer"
+skip = "Ignorer"
+rename = "Ajouter un numéro"
+auto = "Automatique"
+nfc = "NFC (composé)"
+nfd = "NFD (décomposé)"
+store = "Aucun"
+fast = "Rapide"
+normal = "Normal"
+max = "Minimale"
+
+[settings.section.archive]
+association = "App par défaut"
+extract = "Extraction"
+"extract.limits" = "Limites contre les bombes d’archive"
+create = "Compression"
+
+[settings.key.archive]
+open_action = "Au double-clic sur une archive"
+max_parallel_jobs = "Tâches simultanées"
+
+[settings.key.archive.extract]
+conflict = "En cas de nom identique"
+open_after = "Ouvrir le dossier à la fin"
+delete_source = "Mettre l’original à la corbeille en cas de succès"
+normalize = "Forme Unicode des noms"
+preview_max_mb = "Taille maximale d’aperçu (Mo)"
+offer_keychain = "Proposer d’enregistrer les mots de passe dans le trousseau"
+auto_try_passwords = "Essayer automatiquement les mots de passe enregistrés (Pro)"
+
+[settings.key.archive.extract.limits]
+ratio = "Multiple de la taille de l’archive"
+ratio_min_gb = "Vérifier le rapport au-delà de (Go)"
+size_gb = "Taille extraite (Go)"
+entries = "Nombre d’éléments"
+
+[settings.key.archive.create]
+format = "Format par défaut"
+preset = "Compression par défaut"
+threads = "Threads (0 : automatique)"
+normalize = "Forme Unicode des noms"
+exclude = "Noms à exclure"
+store_compressed = "Stocker tels quels les fichiers déjà compressés"
+solid = "Archives 7z solides"
+encrypt_names = "Chiffrer les noms dans les 7z protégés"
+split_mb = "Taille de division (Mo, 0 pour aucune)"
+follow_symlinks = "Stocker la cible au lieu des liens symboliques"

@@ -3,9 +3,8 @@
 use std::ptr::NonNull;
 
 use block2::RcBlock;
-use objc2::rc::{Retained, autoreleasepool};
-use objc2::runtime::AnyObject;
 use objc2::msg_send;
+use objc2::rc::{Retained, autoreleasepool};
 use objc2_app_kit::{NSApplicationActivationPolicy, NSRunningApplication, NSWorkspace};
 use objc2_foundation::{NSDistributedNotificationCenter, NSNotification, NSNotificationCenter, NSString};
 
@@ -48,16 +47,13 @@ pub fn activate_pid(pid: i32) -> bool {
     })
 }
 
-/// 알림에 들어 있는 NSRunningApplication의 번들 ID.
-pub fn notification_bundle_id(n: &NSNotification) -> Option<String> {
+/// 알림에 들어 있는 앱.
+pub fn notification_app(n: &NSNotification) -> Option<RunningApp> {
     let info = n.userInfo()?;
     let key = NSString::from_str("NSWorkspaceApplicationKey");
     // SAFETY: userInfo는 NSDictionary, 값은 NSRunningApplication이다.
-    let app: Option<Retained<AnyObject>> = unsafe { msg_send![&*info, objectForKey: &*key] };
-    let app = app?;
-    // SAFETY: NSRunningApplication.bundleIdentifier는 NSString 또는 nil.
-    let bid: Option<Retained<NSString>> = unsafe { msg_send![&*app, bundleIdentifier] };
-    bid.map(|s| s.to_string())
+    let app: Option<Retained<NSRunningApplication>> = unsafe { msg_send![&*info, objectForKey: &*key] };
+    app.map(|a| app_info(&a))
 }
 
 fn observe(center: &NSNotificationCenter, name: &str, f: impl Fn(&NSNotification) + 'static) {
@@ -79,6 +75,11 @@ pub fn observe_workspace(name: &str, f: impl Fn(&NSNotification) + 'static) {
         let center = NSWorkspace::sharedWorkspace().notificationCenter();
         observe(&center, name, f);
     })
+}
+
+/// 프로세스 안의 기본 알림 센터 구독.
+pub fn observe_default(name: &str, f: impl Fn(&NSNotification) + 'static) {
+    autoreleasepool(|_| observe(&NSNotificationCenter::defaultCenter(), name, f))
 }
 
 /// 분산 알림(화면 잠금 등) 구독.

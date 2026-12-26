@@ -1,0 +1,77 @@
+[cmd."command.run.cancel"]
+title = "Laufenden Befehl abbrechen"
+desc = "Stoppt einen noch laufenden Befehl"
+
+[arg]
+run = "Laufnummer"
+menu = "Menü"
+
+[command.run]
+cancel = "Abbrechen"
+finished = "Dieser Befehl ist bereits beendet"
+
+[command.confirm]
+client = "Das Programm {source} möchte „{command}“ ausführen"
+
+[command.trust.kind]
+client = "Programm: {source}"
+ext = "Erweiterung: {source}"
+
+[command.cheatsheet]
+search = "Kurzbefehle suchen"
+
+[command.radial]
+none = "Kein Radialmenü vorhanden. Füge eines unter command.radial in den Einstellungen hinzu"
+bad_name = "Ein Radialmenüname ist leer oder doppelt ({name})"
+bad_direction = "Radialmenü {menu}: {item} ist keine Richtung"
+unknown_command = "Radialmenü {menu}: Der Befehl für {item} wurde nicht gefunden"
+bad_args = "Radialmenü {menu}: Die Argumente für {item} sind ungültig"
+
+[command.secure_input]
+badge = "Kurzbefehle funktionieren während der Passworteingabe nicht"
+
+[command.panel]
+automation_now = "Eine Regel hat gerade „{command}“ ausgeführt"
+automation_minutes = "Eine Regel hat vor {n} Min. „{command}“ ausgeführt"
+automation_hours = "Eine Regel hat vor {n} Std. „{command}“ ausgeführt"
+automation_days = "Eine Regel hat vor {n} Tg. „{command}“ ausgeführt"
+
+[command.system_shortcut]
+next_window = "Nächstes Fenster fokussieren"
+screenshot = "Bildschirmfoto"
+mission_control = "Mission Control"
+app_windows = "Programmfenster"
+dock = "Dock-Ausblenden ein-/ausschalten"
+input_source = "Eingabequelle auswählen"
+spotlight = "Spotlight-Suche"
+finder_search = "Finder-Suche"
+space = "Zwischen Spaces wechseln"
+accessibility = "Kurzbefehl für Bedienungshilfen"
+app_switcher = "Apps wechseln"
+force_quit = "Sofort beenden"
+lock = "Bildschirm sperren"
+
+[command.script]
+desc = "Skriptbefehl"
+bad_header = "Die x:-Deklaration in Zeile {line} ist nicht lesbar"
+bad_name = "Der Dateiname braucht mindestens einen Buchstaben oder eine Ziffer"
+not_text = "Das ist kein Textskript bis 1 MB, das mit #! beginnt"
+duplicate = "Ein anderes Skript verwendet diesen Namen bereits"
+missing = "Skriptdatei nicht lesbar. Lade die Skriptbefehle neu"
+failed_start = "Skript konnte nicht starten. Prüfe den Interpreterpfad in der ersten Zeile"
+timeout = "Das Skript hat sein Zeitlimit überschritten und wurde gestoppt"
+failed = "Skript fehlgeschlagen (Exit-Code {code}) {detail}"
+needs_trust = "Dieses Skript ist neu oder geändert. Prüfe und erlaube es zuerst"
+trust_title = "Skript „{name}“ ausführen?"
+trust_text = "Dieses Skript läuft mit den Rechten deines Accounts. Prüfe es, bevor du es erlaubst. Bei Änderungen der Datei wirst du erneut gefragt."
+trust_changed = "Die Datei hat sich seit deiner letzten Erlaubnis geändert. Prüfe den neuen Inhalt, bevor du sie erlaubst."
+trust_truncated = "Die Datei ist lang, daher wird nur der Anfang gezeigt. Prüfe den Rest in einem Editor."
+output_truncated = "Die Ausgabe ist lang, daher wird nur der Anfang gezeigt"
+copied = "In die Zwischenablage kopiert"
+reloaded = "{count} Skriptbefehle geladen ({skipped} Dateien nicht verwendbar)"
+
+[sheet.button]
+cancel = "Abbrechen"
+close = "Schließen"
+copy = "Kopieren"
+trust = "Vertrauen und ausführen"

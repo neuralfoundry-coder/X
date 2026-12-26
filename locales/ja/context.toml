@@ -1,0 +1,534 @@
+[context.expr]
+empty = "条件が空です"
+trailing = "式の後に余分なテキストがあります"
+expected_value = "ここにはシグナルか値が必要です"
+unclosed_string = "引用符が閉じられていません"
+missing_paren = "閉じ括弧がありません"
+missing_bracket = "閉じ角括弧がありません"
+bad_signal = "シグナル名はmodule.target.valueのように3つの部分でできています"
+bad_alias = "エイリアスは英小文字で始まり、英小文字、数字、ハイフンだけを使えます"
+bad_number = "この数値を読み取れません"
+bad_enum = "このシグナルは{value}という値になりません（使える値: {allowed}）"
+unknown_signal = "そのシグナルはありません: {id}"
+unknown_alias = "このエイリアスは定義されていません: @{name}"
+alias_no_value = "このエイリアスにはこのOS用の値がありません"
+type_mismatch = "両辺の型が違うため比較できません"
+not_bool = "このシグナルは真偽値ではないため、比較が必要です"
+not_ordered = "この値には比較できる順序がありません"
+not_set = "containsはリストのシグナルでのみ使えます"
+not_string = "matchesはテキストのシグナルでのみ使えます"
+set_needs_contains = "リストのシグナルを調べるにはcontainsを使います"
+needs_constant = "ここにはシグナルではなく値を書きます"
+empty_range = "範囲が空か逆になっています"
+expected_in = "notの後にはinが必要です"
+expected_string = "引用符で囲んだテキストが必要です"
+expected_range = "範囲はstart..endの形で書きます"
+expected_literal = "ここには値が必要です"
+unexpected = "ここに予期しないテキストがあります"
+too_long = "条件が長すぎます。ルールを分けてください"
+too_deep = "括弧の入れ子が深すぎます。ルールを分けてください"
+
+[context.rule]
+not_found = "ルール「{name}」が見つかりません"
+off_in_file = "「{name}」はあなたがオフにしたため、ほかのルールではオンにできません"
+run_by_rule = "ルールから別のルールを直接実行することはできません"
+enabled = "「{name}」をオンにしました"
+disabled = "「{name}」をオフにしました"
+
+[context.rule.issue]
+type = "値の型が違います"
+missing = "必須のキーがありません"
+bad_id = "IDには英小文字、数字、ハイフンだけを使えます"
+duplicate_id = "別のルールがこのIDを使っています"
+bad_kind = "種類はstateかeventです"
+wrong_kind = "このキーはこの種類のルールでは使えません"
+one_trigger = "onとon_changeはどちらか一方だけを使います"
+continuous = "このシグナルは常に変わるため、変化をきっかけにできません。条件で比較してください"
+hysteresis = "数値のシグナルに0以上の値を使ってください"
+on_exit = "on_exitはrevertかkeepです"
+too_many_actions = "アクションが多すぎます。マクロにまとめてください"
+unknown_command = "そのコマンドはありません（{command}）"
+
+[context.profile]
+not_found = "プロファイル「{name}」が見つかりません"
+not_active = "プロファイル「{name}」はオンではありません"
+none_active = "オンにしたプロファイルはありません"
+activated = "プロファイル「{name}」をオンにしました"
+deactivated = "プロファイル「{name}」をオフにしました"
+
+[context.profile.state]
+off = "オフ"
+manual = "自分でオンにしました"
+rule = "{rules}によってオン"
+hidden = "グループ内の別のプロファイルが優先されています"
+
+[context.profile.note]
+protected = "無視しました: プロファイルはこの設定を変更できません"
+pro = "Proで適用されます"
+
+[context.profile.issue]
+type = "値の型が違います"
+missing = "IDがありません"
+bad_id = "IDには英小文字、数字、ハイフンだけを使えます"
+duplicate_id = "別のプロファイルがこのIDを使っています"
+
+[context.engine]
+paused = "すべてのルールを一時停止しています"
+resumed = "ルールを再開しました"
+
+[context.signal]
+read_failed = "シグナルを読み取れませんでした"
+no_battery = "このデバイスにはバッテリーがありません"
+no_lid = "このデバイスには蓋がありません"
+unknown_lock = "ロック状態はまだ分かりません"
+unknown = "そのシグナルはありません"
+module_off = "このシグナルを出すモジュールがオフです"
+
+[context.signal.name]
+env_power_source = "電源"
+env_battery_present = "バッテリーの有無"
+env_battery_percent = "バッテリー残量"
+env_battery_charging = "充電中"
+env_display_count = "ディスプレイ"
+env_display_external = "外部ディスプレイ"
+env_display_layout = "ディスプレイの配置"
+env_display_mirrored = "ディスプレイのミラーリング"
+env_lid_closed = "蓋が閉じている"
+env_app_frontmost = "最前面のアプリ"
+env_app_running = "実行中のアプリ"
+env_window_fullscreen = "フルスクリーン"
+env_idle_duration = "操作のない時間"
+env_session_locked = "画面ロック"
+env_wifi_ssid = "Wi-Fi名"
+env_network_kind = "ネットワークの種類"
+env_usb_devices = "USBデバイス"
+env_bluetooth_devices = "Bluetoothデバイス"
+env_audio_output = "サウンド出力"
+env_time_clock = "時刻"
+env_time_weekday = "曜日"
+env_focus_active = "集中モード"
+power_awake_active = "スリープ防止中"
+power_awake_display = "画面を点灯し続ける"
+power_awake_closed-lid = "蓋を閉じてもスリープしない"
+power_charge_limit = "充電上限"
+power_charge_status = "充電状態"
+power_charge_top-up = "満充電まで充電中"
+power_charge_overshoot = "充電上限を超過"
+power_battery_temperature = "バッテリー温度"
+command_last_id = "最後のコマンド"
+command_secure-input_active = "セキュア入力"
+monitor_cpu_percent = "CPU使用率"
+monitor_memory_percent = "メモリ使用率"
+monitor_memory_pressure = "メモリプレッシャー"
+monitor_disk_free-percent = "ディスクの空き容量"
+monitor_network_down-rate = "ダウンロード速度"
+monitor_network_up-rate = "アップロード速度"
+monitor_gpu_percent = "GPU使用率"
+monitor_temp_cpu = "CPU温度"
+monitor_temp_gpu = "GPU温度"
+monitor_fan_rpm = "ファンの回転数"
+monitor_power_watts = "消費電力"
+monitor_alert_active = "モニタの警告"
+window_layout_active = "使用中のウインドウレイアウト"
+window_drag_active = "ウインドウをドラッグ中"
+menubar_backend_state = "メニューバーの状態"
+menubar_hidden_revealed = "隠した項目を表示中"
+menubar_items_clipped = "メニューバーの項目が見切れている"
+menubar_own_collapsed = "Xの項目を折りたたみ中"
+menubar_items_count = "メニューバー項目"
+menubar_items_hidden-count = "隠したメニューバー項目"
+input_transform_state = "入力変換の状態"
+input_mouse_connected = "マウス接続中"
+archive_job_active = "アーカイブ処理中"
+archive_job_count = "アーカイブ処理の数"
+capture_record_active = "画面を録画中"
+capture_selection_active = "キャプチャ範囲を選択中"
+capture_pin_count = "固定したキャプチャ"
+launcher_palette_visible = "パレットを表示中"
+launcher_clipboard_paused = "クリップボード履歴を一時停止中"
+launcher_snippets_paused = "スニペットを一時停止中"
+settings_safe-mode_active = "セーフモード"
+settings_update_available = "アップデートあり"
+settings_permissions_blocked = "許可されていない権限"
+settings_sync_state = "同期の状態"
+context_profile_active = "有効なプロファイル"
+context_engine_paused = "ルールを一時停止中"
+
+[context.value]
+true = "はい"
+false = "いいえ"
+unknown = "不明"
+none = "なし"
+ac = "電源アダプタ"
+battery = "バッテリー"
+wifi = "Wi-Fi"
+ethernet = "Ethernet"
+other = "その他"
+mon = "月"
+tue = "火"
+wed = "水"
+thu = "木"
+fri = "金"
+sat = "土"
+sun = "日"
+charging = "充電中"
+holding = "維持中"
+discharging = "放電中"
+full = "満充電"
+normal = "正常"
+warning = "警告"
+critical = "危険"
+active = "有効"
+limited = "制限あり"
+unverified = "未検証"
+paused = "一時停止中"
+off = "オフ"
+on = "オン"
+bypassed = "解除中"
+tripped = "自動停止"
+blocked = "ブロック中"
+idle = "待機中"
+syncing = "同期中"
+conflict = "競合"
+error = "エラー"
+lowering = "上限まで放電中"
+
+[context.block]
+loop = "ルールが互いに実行し合い続けたため停止しました: {rules}"
+limit = "無料版でオンにできるルールは5個までです。Proには制限がありません"
+module_off = "{module}モジュールがオフです"
+pro_signal = "このルールはProのシグナルを使います"
+pro_command = "このルールはProのコマンドを使います"
+approval = "このルールはシステムを変更するため、承認が必要です"
+
+[context.skip]
+blocked = "ルールが有効でないため実行しませんでした"
+engine_paused = "すべてのルールが一時停止中のため実行しませんでした"
+cooldown = "再実行までの待ち時間中のため実行しませんでした"
+loop_depth = "ルールが互いに実行し合ったため停止しました: {rules}"
+loop_rate = "実行回数が多すぎるため停止しました: {rules}"
+yielded = "あなたの変更を優先しました（{command}）"
+failed = "ルールのアクションが失敗しました"
+
+[context.exit]
+edited = "ルールが編集されたため終了しました"
+off = "ルールがオフになったため終了しました"
+condition = "条件が成り立たなくなったため終了しました"
+loop = "ループ保護により終了しました"
+
+[context.action]
+crashed = "アクションが予期せず停止しました"
+timeout = "アクションが時間内に終わりませんでした"
+
+[context.edit]
+shape = "ファイルの構造が想定と違うため編集できません。ファイルを確認してください"
+value = "この値は使えません"
+not_found = "ファイルに項目が見つかりませんでした"
+not_toml = "ルールやプロファイルを含むTOMLではありません"
+nothing_to_import = "読み込むルールやプロファイルがありません"
+io = "ファイルを読み書きできませんでした（{detail}）"
+copied = "TOMLとしてコピーしました"
+exported = "ルールとプロファイルをファイルに書き出しました"
+imported = "ルール{rules}個（オフ）とプロファイル{profiles}個を読み込みました"
+imported_kept = "ルール{rules}個（オフ）とプロファイル{profiles}個を読み込みました。既存のエイリアスは残しました: {aliases}"
+
+[context.tab]
+rules = "ルール"
+profiles = "プロファイル"
+log = "アクティビティ"
+simulator = "シミュレータ"
+gallery = "ギャラリー"
+
+[context.button]
+add = "追加"
+cancel = "キャンセル"
+copy = "TOMLとしてコピー"
+delete = "削除"
+edit = "編集"
+export = "ファイルに書き出す"
+import = "ファイルから読み込む"
+log = "アクティビティを表示"
+new_profile = "新規プロファイル"
+new_rule = "新規ルール"
+paste = "ペースト"
+pause = "すべて一時停止"
+resume = "再開"
+profile_on = "オンにする"
+profile_set = "設定を変更"
+profile_off = "オフにする"
+run = "今すぐ実行"
+save = "保存"
+show = "表示"
+sim_reset = "仮の値を消去"
+
+[context.confirm]
+delete_rule = "このルールを削除しますか？適用中の場合は先に元へ戻します"
+delete_profile = "このプロファイルを削除しますか？"
+
+[context.prompt]
+new_profile = "プロファイル名"
+profile_set = "設定キー = 値（値を空にすると削除）"
+ed_name_layout = "この配置の名前（英小文字、数字、ハイフン）"
+
+[context.banner]
+dry_run = "試行モード — ルールは記録だけを行い、コマンドは実行しません"
+safe_mode = "セーフモードではルールは動きません"
+virtual = "仮の値 — 実際には何も実行しません"
+
+[context.empty]
+rules = "ルールはまだありません。ギャラリーから選んで始めましょう"
+profiles = "プロファイルはまだありません。プロファイルは名前を付けた設定のまとまりです"
+log = "アクティビティはまだありません"
+
+[context.fix]
+approve = "承認"
+module = "モジュールをオンにする"
+permission = "権限を許可"
+resume = "再びオンにする"
+upgrade = "Proについて"
+
+[context.state]
+idle = "待機中"
+applied = "適用中"
+off = "オフ"
+needs_approval = "承認が必要"
+signal_unavailable = "シグナルを利用不可"
+module_off = "モジュールがオフ"
+tier_limit = "プランの上限"
+loop_paused = "一時停止（ループ保護）"
+error = "エラー"
+
+[context.kind]
+state = "状態ルール"
+event = "イベントルール"
+
+[context.cond]
+changes = "{signal}が変わったとき"
+
+[context.join]
+and = "かつ"
+or = "または"
+
+[context.op]
+is = "が成り立つ"
+negate = "ではない"
+in = "次のいずれか"
+not_in = "次のいずれでもない"
+contains = "を含む"
+matches = "パターンに一致"
+
+[context.editor]
+title = "ルールを編集"
+new = "新規ルール"
+name = "名前"
+id = "ID"
+kind = "種類"
+settle = "継続時間"
+cooldown = "再実行までの待ち時間"
+priority = "優先度"
+notify = "実行時に通知"
+dry_run = "試行（記録のみ）"
+at_startup = "起動時にも実行"
+on_error = "アクションが失敗したとき"
+on_error_stop = "停止"
+on_error_continue = "続ける"
+on_change = "きっかけ"
+on_condition = "条件が成り立ったとき"
+on = "とき"
+while = "あいだ"
+if = "次の場合のみ"
+do = "実行"
+exit = "終了時にも実行"
+as_text = "テキストで編集"
+as_cards = "カードで編集"
+add_condition = "条件を追加"
+add_action = "アクションを追加"
+name_layout = "現在のディスプレイ配置に名前を付ける"
+now = "現在: {value}"
+error_at = "{pos}文字目: {why}"
+revert = "終了時に元へ戻す"
+keep = "終了時もそのままにする"
+not_reverted = "終了時に元へ戻らない"
+needs_approval = "保存後に承認が必要"
+approved = "承認済み"
+cycle = "これらのルールは互いに実行し合う可能性があります: {rules}"
+
+[context.arg]
+duration = "例: 30m"
+time = "例: 07:00"
+percent = "例: 80%"
+text = "値"
+
+[context.event]
+fired = "実行"
+entered = "開始"
+exited = "終了"
+manual = "手動で実行"
+skipped = "実行せず"
+yielded = "譲りました"
+loop_paused = "ループ保護"
+failed = "失敗"
+
+[context.result]
+done = "完了"
+would_run = "実行されるはずでした"
+failed = "失敗"
+waiting = "優先度の高いルールを待っています"
+reverted = "元に戻しました"
+revert_failed = "元に戻せませんでした"
+kept = "そのまま維持"
+changed = "その後変更されたため元に戻しませんでした"
+yielded = "譲りました"
+skipped = "前のアクションが失敗したため省略しました"
+
+[context.log]
+all = "すべて"
+cause = "原因: {signal} {from} → {to}"
+startup = "原因: 起動時の評価"
+dry_run = "試行"
+
+[context.sim]
+all = "すべて成立"
+any = "いずれか成立"
+not = "不成立"
+runs = "実行: {commands}"
+no_run = "実行しない"
+
+[context.notice]
+ran = "「{rule}」を実行しました"
+failed = "「{rule}」のアクションが失敗しました: {reason}"
+loop = "互いに実行し合い続けるルールを停止しました: {rules}"
+approval = "「{rule}」が承認を待っています"
+permission = "「{rule}」には{permission}の権限が必要です"
+
+[context.override]
+title = "プロファイル「{profile}」がこの値を設定しています"
+message = "新しい値をどこに適用しますか？"
+profile = "「{profile}」の中で変更"
+session = "今だけ変更"
+config = "基本設定を変更"
+
+[context.settings]
+summary = "ルール{count}個"
+open = "ルールを管理"
+
+[context.gallery]
+added = "「{rule}」を追加しました"
+fill_first = "先に入力してください: {slot}"
+
+[context.gallery.slot]
+profile = "プロファイル"
+meeting-app = "会議アプリ"
+dock = "ドックのUSBデバイス"
+layout = "ウインドウレイアウト名"
+home-wifi = "自宅のWi-Fi名"
+slides = "プレゼンテーションアプリ"
+item = "メニューバー項目"
+app = "アプリ"
+percent = "バッテリー（%）"
+
+[context.gallery.desk-awake]
+title = "デスクではスリープしない"
+desc = "外部ディスプレイと電源アダプタの接続中はスリープを防ぎます"
+
+[context.gallery.low-battery]
+title = "バッテリー低下時に節電"
+desc = "バッテリーが20%以下になるとスリープ防止を終了し、節電プロファイルをオンにします"
+
+[context.gallery.meeting-awake]
+title = "会議中はスリープしない"
+desc = "会議アプリの実行中はスリープを防ぎます"
+
+[context.gallery.dock-layout]
+title = "ドック接続時にウインドウを整列"
+desc = "ドックを接続するとすぐにウインドウレイアウトを適用します"
+
+[context.gallery.travel-full-charge]
+title = "外出先では満充電"
+desc = "自宅以外のWi-Fiでは100%まで充電します"
+
+[context.gallery.work-hours]
+title = "勤務時間のプロファイル"
+desc = "平日の9:00〜18:00にプロファイルをオンにします"
+
+[context.gallery.presentation]
+title = "発表の準備"
+desc = "スライドの全画面表示中は画面を点灯し続け、クリップボード履歴を一時停止します"
+
+[context.gallery.focus-profile]
+title = "集中モードのプロファイル"
+desc = "集中モード中にプロファイルをオンにします"
+
+[context.gallery.idle-release]
+title = "離席中はスリープを許可"
+desc = "バッテリー使用時、30分間操作がないとスリープ防止を終了します"
+
+[cmd."context.profile.activate"]
+title = "プロファイルをオンにする"
+desc = "名前を付けた設定のまとまりをオンにします"
+
+[cmd."context.profile.deactivate"]
+title = "プロファイルをオフにする"
+desc = "1つのプロファイル、または自分でオンにしたすべてをオフにします"
+
+[cmd."context.profile.toggle"]
+title = "プロファイルを切り替え"
+desc = "プロファイルをオンまたはオフにします"
+
+[cmd."context.rule.enable"]
+title = "ルールをオンにする"
+desc = "ルールをオンにして一時停止を解除します"
+
+[cmd."context.rule.disable"]
+title = "ルールをオフにする"
+desc = "ルールをオフにします。一定時間だけにもできます"
+
+[cmd."context.rule.run"]
+title = "ルールを今すぐ実行"
+desc = "条件に関係なくルールのアクションを1回実行します"
+
+[cmd."context.rule.edit"]
+title = "自動化ルールを編集"
+desc = "ルールの一覧とエディタを開きます"
+
+[cmd."context.engine.pause"]
+title = "すべてのルールを一時停止/再開"
+desc = "すべての自動化ルールを一時停止または再開します"
+
+[cmd."context.log.show"]
+title = "ルールのアクティビティを表示"
+desc = "ルールがいつ、なぜ実行されたかを確認します"
+
+[cmd."context.simulator.show"]
+title = "ルールシミュレータを開く"
+desc = "今、または仮の状況でどのルールが動くかを確認します"
+
+[cmd."context.gallery.show"]
+title = "ルールギャラリーを開く"
+desc = "用意されたルールから選んで追加します"
+
+[settings.key.context]
+dry_run = "すべてのルールを試行にする"
+startup_settle = "起動時に最初の値を待つ時間"
+wake_settle = "スリープ解除後の待ち時間"
+action_timeout = "アクションの制限時間"
+log_retention_days = "ルールのアクティビティを残す日数"
+
+[settings.key.context.limits]
+chain_depth = "ルールの連鎖の深さ"
+rate_count = "時間枠内の最大実行回数"
+rate_window = "実行回数を数える時間枠"
+causal_window = "変更をルールによるものとみなす時間"
+
+[settings.section.context]
+limits = "ループ保護"
+
+[arg]
+id = "ID"
+rule = "ルール"
+
+[pal.focus]
+unsupported = "集中モードの状態を読むにはAppleの別の許可が必要で、このバージョンでは使えません"
+
+[pal.network]
+location = "Wi-Fi名を読むには位置情報の権限が必要です"

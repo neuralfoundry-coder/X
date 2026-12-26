@@ -53,12 +53,7 @@ pub struct PaletteCfg {
 
 impl Default for PaletteCfg {
     fn default() -> Self {
-        Self {
-            display: "active-window".into(),
-            close_on_blur: true,
-            restore_within: "90s".into(),
-            show_preview: true,
-        }
+        Self { display: "active-window".into(), close_on_blur: true, restore_within: "90s".into(), show_preview: true }
     }
 }
 
@@ -78,6 +73,8 @@ pub struct SearchCfg {
     pub choseong: bool,
     pub transliteration_aliases: bool,
     pub fallbacks: Vec<String>,
+    /// 앱 별칭 (FR-LAU-037): `"앱 ID=이름"`.
+    pub app_aliases: Vec<String>,
 }
 
 impl Default for SearchCfg {
@@ -87,16 +84,23 @@ impl Default for SearchCfg {
             layout_correction: true,
             choseong: true,
             transliteration_aliases: true,
-            fallbacks: vec![
-                "quicklink:google".into(),
-                "quicklink:naver".into(),
-                "launcher.files.search".into(),
-            ],
+            fallbacks: vec!["quicklink:google".into(), "quicklink:naver".into(), "launcher.files.search".into()],
+            app_aliases: Vec::new(),
         }
     }
 }
 
 impl SearchCfg {
+    /// 앱 ID → 별칭들. 형식이 틀린 줄은 무시한다.
+    pub fn app_aliases(&self) -> std::collections::HashMap<String, Vec<String>> {
+        let mut m: std::collections::HashMap<String, Vec<String>> = Default::default();
+        for (id, name) in self.app_aliases.iter().filter_map(|l| l.split_once('=')) {
+            if !id.trim().is_empty() && !name.trim().is_empty() {
+                m.entry(id.trim().to_string()).or_default().push(name.trim().to_string());
+            }
+        }
+        m
+    }
     pub fn half_life(&self) -> f64 {
         self.frecency_half_life_days.clamp(1.0, 90.0)
     }
@@ -121,10 +125,18 @@ pub struct SourceRule {
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(default)]
 pub struct SourcesCfg {
+    pub commands: SourceCfg,
+    pub calculator: SourceCfg,
+    /// 잠금·재시동 같은 시스템 동작 커맨드.
+    pub system: SourceCfg,
     pub apps: SourceCfg,
     pub files: SourceCfg,
     pub clipboard: SourceCfg,
     pub windows: SourceCfg,
+    pub snippets: SourceCfg,
+    pub quicklinks: SourceCfg,
+    /// 다른 모듈과 확장의 검색 제공자.
+    pub providers: SourceCfg,
 }
 
 impl SourcesCfg {
@@ -135,14 +147,32 @@ impl SourcesCfg {
             max_in_root: c.max_in_root.unwrap_or(max),
         }
     }
+    pub fn commands(&self) -> SourceRule {
+        Self::rule(&self.commands, true, 100)
+    }
+    pub fn calculator(&self) -> SourceRule {
+        Self::rule(&self.calculator, true, 1)
+    }
+    pub fn system(&self) -> SourceRule {
+        Self::rule(&self.system, true, 100)
+    }
     pub fn apps(&self) -> SourceRule {
-        Self::rule(&self.apps, true, usize::MAX)
+        Self::rule(&self.apps, true, 100)
     }
     pub fn files(&self) -> SourceRule {
         Self::rule(&self.files, true, 5)
     }
     pub fn clipboard(&self) -> SourceRule {
         Self::rule(&self.clipboard, false, 3)
+    }
+    pub fn snippets(&self) -> SourceRule {
+        Self::rule(&self.snippets, true, 5)
+    }
+    pub fn quicklinks(&self) -> SourceRule {
+        Self::rule(&self.quicklinks, true, 5)
+    }
+    pub fn providers(&self) -> SourceRule {
+        Self::rule(&self.providers, true, 5)
     }
     pub fn windows(&self) -> SourceRule {
         Self::rule(&self.windows, true, 5)
@@ -208,13 +238,6 @@ pub const DEFAULT_EXCLUDED_APPS: &[&str] = &[
 ];
 
 impl ClipboardCfg {
-    /// Free에서는 0(무제한, Pro)을 90일로 본다 (FR-LAU-077/078).
-    pub fn retention_days(&self) -> u32 {
-        match self.retention_days {
-            0 => 90,
-            d => d.min(90),
-        }
-    }
     pub fn max_text_bytes(&self) -> u64 {
         self.max_text_kb * 1024
     }
@@ -226,8 +249,7 @@ impl ClipboardCfg {
     }
     pub fn is_excluded(&self, app: &str) -> bool {
         let a = app.to_ascii_lowercase();
-        DEFAULT_EXCLUDED_APPS.iter().any(|x| *x == a)
-            || self.exclude_apps.iter().any(|x| x.eq_ignore_ascii_case(app))
+        DEFAULT_EXCLUDED_APPS.iter().any(|x| *x == a) || self.exclude_apps.iter().any(|x| x.eq_ignore_ascii_case(app))
     }
     pub fn paste_by_default(&self) -> bool {
         self.default_action != "copy"
@@ -252,19 +274,21 @@ impl Default for SnippetsCfg {
 #[serde(default)]
 pub struct CalculatorCfg {
     pub currency: bool,
+    /// 전체 환율표를 주는 주소. 비어 있으면 받지 않는다 (제공처 미정, §14-10).
+    pub rates_url: String,
     pub decimal_places: u32,
 }
 
 impl Default for CalculatorCfg {
     fn default() -> Self {
-        Self { currency: false, decimal_places: 6 }
+        Self { currency: false, rates_url: String::new(), decimal_places: 6 }
     }
 }
 
-/// 로드 정책 판정: 클립보드 히스토리가 켜져 있으면 시작 시 감시부를 올린다 (§8.1, §14-1).
+/// 로드 정책 판정: 클립보드 히스토리나 스니펫 자동 확장이 켜져 있으면 시작 시 감시부를 올린다 (§8.1, §14-1).
 pub fn eager_if(v: &toml::Value) -> bool {
     let c = LauncherConfig::from_value(v);
-    c.enabled && c.clipboard.enabled && c.sources.clipboard().enabled
+    c.enabled && ((c.clipboard.enabled && c.sources.clipboard().enabled) || c.snippets.auto_expand)
 }
 
 #[cfg(test)]
@@ -284,7 +308,10 @@ mod tests {
 
     #[test]
     fn partial_source_table() {
-        let v: toml::Value = toml::from_str("[sources]\nfiles = { max_in_root = 2 }\n[clipboard]\nenabled = false").unwrap();
+        let v: toml::Value = toml::from_str(
+            "[sources]\nfiles = { max_in_root = 2 }\n[clipboard]\nenabled = false\n[snippets]\nauto_expand = false",
+        )
+        .unwrap();
         let c = LauncherConfig::from_value(&v);
         assert_eq!(c.sources.files().max_in_root, 2);
         assert!(c.sources.files().in_root);

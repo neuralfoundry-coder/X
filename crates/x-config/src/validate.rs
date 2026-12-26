@@ -15,9 +15,18 @@ pub(crate) struct Schema {
     pub defaults: Table,
     pub ranges: HashMap<String, (f64, f64)>,
     pub open: Vec<String>,
+    /// 문자열 값의 선택지. 공개하는 JSON Schema에만 쓰고, 값의 검증은 읽는 쪽이 한다.
+    pub choices: HashMap<String, Vec<String>>,
+    /// 프로필이 덮어쓸 수 없는 접두어 (동의, 보안, 라이선스 …).
+    pub protected: Vec<String>,
 }
 
 impl Schema {
+    /// 프로필이 덮어쓸 수 없는 키인가.
+    pub fn is_protected(&self, path: &str) -> bool {
+        self.protected.iter().any(|o| path == o || (path.starts_with(o.as_str()) && path[o.len()..].starts_with('.')))
+    }
+
     pub fn is_open(&self, path: &str) -> bool {
         self.open.iter().any(|o| path == o || (path.starts_with(o.as_str()) && path[o.len()..].starts_with('.')))
     }
@@ -34,7 +43,15 @@ impl Schema {
     }
 
     fn check_known(&self, path: &str, dv: &Value, v: &Value) -> Result<Value, (IssueKind, LocalizedText)> {
+        // 기본값이 "system" 같은 낱말이고 범위가 등록된 키는 숫자도 받는다 (`input.default.pointer.speed`).
+        // 설정 창은 글자로 보내므로 숫자로 읽히는 글자도 숫자로 바꾼다.
+        let word_or_number = matches!(dv, Value::String(_)) && self.ranges.contains_key(path);
         let v = match (dv, v) {
+            (Value::String(_), Value::Integer(i)) if word_or_number => Value::Float(*i as f64),
+            (Value::String(_), Value::Float(_)) if word_or_number => v.clone(),
+            (Value::String(_), Value::String(s)) if word_or_number && s.trim().parse::<f64>().is_ok() => {
+                Value::Float(s.trim().parse().expect("방금 확인했다"))
+            }
             (Value::Float(_), Value::Integer(i)) => Value::Float(*i as f64),
             (Value::Table(_), Value::Table(_)) => return Ok(v.clone()),
             _ if type_name(dv) == type_name(v) => v.clone(),
@@ -144,11 +161,12 @@ fn walk(
                 // 빈 표로 정의된 기본값은 아무 키나 받는 열린 표로 본다.
                 let open_parent = defaults.is_some_and(|d| d.is_empty()) && !path.is_empty();
                 if !open_parent {
-                    let suggestion = defaults
-                        .and_then(|d| nearest(k, d.keys().map(String::as_str)))
-                        .map(|s| join(path, s));
+                    let suggestion =
+                        defaults.and_then(|d| nearest(k, d.keys().map(String::as_str))).map(|s| join(path, s));
                     let message = match &suggestion {
-                        Some(s) => LocalizedText::new("config.issue.unknown_suggest").arg("key", &p).arg("suggestion", s),
+                        Some(s) => {
+                            LocalizedText::new("config.issue.unknown_suggest").arg("key", &p).arg("suggestion", s)
+                        }
                         None => LocalizedText::new("config.issue.unknown").arg("key", &p),
                     };
                     issues.push(ctx.issue(Severity::Warning, &p, IssueKind::UnknownKey { suggestion }, message));

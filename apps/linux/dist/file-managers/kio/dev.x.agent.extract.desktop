@@ -1,0 +1,32 @@
+# KDE 파일 관리자(Dolphin)의 메뉴 (FR-ARC-080). /usr/share/kio/servicemenus/에 놓는다.
+[Desktop Entry]
+Type=Service
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-tar;application/x-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+X-KDE-Submenu=X
+Icon=dev.x.agent
+Actions=smart;here;to;browse;
+
+[Desktop Action smart]
+Name=Smart Extract
+Name[ko]=알아서 풀기
+Icon=dev.x.agent
+Exec=x-agent --files archive.extract.smart %F
+
+[Desktop Action here]
+Name=Extract Here
+Name[ko]=여기에 풀기
+Icon=dev.x.agent
+Exec=x-agent --files archive.extract.here %F
+
+[Desktop Action to]
+Name=Extract To…
+Name[ko]=다음 위치에 풀기…
+Icon=dev.x.agent
+Exec=x-agent --files archive.extract.to %F
+
+[Desktop Action browse]
+Name=Browse Archive
+Name[ko]=내용 보기
+Icon=dev.x.agent
+Exec=x-agent --files archive.browse.open %F

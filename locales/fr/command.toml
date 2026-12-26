@@ -1,0 +1,77 @@
+[cmd."command.run.cancel"]
+title = "Annuler la commande en cours"
+desc = "Arrête une commande encore en cours"
+
+[arg]
+run = "Numéro d’exécution"
+menu = "Menu"
+
+[command.run]
+cancel = "Annuler"
+finished = "Cette commande est déjà terminée"
+
+[command.confirm]
+client = "Le programme {source} veut exécuter « {command} »"
+
+[command.trust.kind]
+client = "Programme : {source}"
+ext = "Extension : {source}"
+
+[command.cheatsheet]
+search = "Rechercher des raccourcis"
+
+[command.radial]
+none = "Aucun menu radial à afficher. Ajoutez-en un à command.radial dans les réglages"
+bad_name = "Un nom de menu radial est vide ou en double ({name})"
+bad_direction = "Menu radial {menu} : {item} n’est pas une direction"
+unknown_command = "Menu radial {menu} : la commande de {item} est introuvable"
+bad_args = "Menu radial {menu} : les arguments de {item} ne sont pas valides"
+
+[command.secure_input]
+badge = "Les raccourcis ne fonctionnent pas pendant la saisie d’un mot de passe"
+
+[command.panel]
+automation_now = "Une règle vient d’exécuter « {command} »"
+automation_minutes = "Une règle a exécuté « {command} » il y a {n} min"
+automation_hours = "Une règle a exécuté « {command} » il y a {n} h"
+automation_days = "Une règle a exécuté « {command} » il y a {n} j"
+
+[command.system_shortcut]
+next_window = "Placer la cible sur la fenêtre suivante"
+screenshot = "Capture d’écran"
+mission_control = "Mission Control"
+app_windows = "Fenêtres de l’application"
+dock = "Activer/désactiver le masquage du Dock"
+input_source = "Sélectionner la méthode de saisie"
+spotlight = "Recherche Spotlight"
+finder_search = "Recherche du Finder"
+space = "Passer d’un Space à l’autre"
+accessibility = "Raccourci d’accessibilité"
+app_switcher = "Changer d’app"
+force_quit = "Forcer à quitter"
+lock = "Verrouiller l’écran"
+
+[command.script]
+desc = "Commande de script"
+bad_header = "La déclaration x: de la ligne {line} est illisible"
+bad_name = "Le nom du fichier doit contenir au moins une lettre ou un chiffre"
+not_text = "Ce n’est pas un script texte de 1 Mo maximum commençant par #!"
+duplicate = "Un autre script utilise déjà ce nom"
+missing = "Impossible de lire le script. Rechargez les commandes de script"
+failed_start = "Le script n’a pas pu démarrer. Vérifiez le chemin de l’interpréteur à la première ligne"
+timeout = "Le script a dépassé sa limite de temps et a été arrêté"
+failed = "Échec du script (code de sortie {code}) {detail}"
+needs_trust = "Ce script est nouveau ou a changé. Vérifiez-le et autorisez-le d’abord"
+trust_title = "Exécuter le script « {name} » ?"
+trust_text = "Ce script s’exécute avec les droits de votre compte. Vérifiez-le avant de l’autoriser. La question sera reposée si le fichier change."
+trust_changed = "Le fichier a changé depuis votre dernière autorisation. Vérifiez le nouveau contenu avant de l’autoriser."
+trust_truncated = "Le fichier est long : seul le début est affiché. Vérifiez le reste dans un éditeur."
+output_truncated = "La sortie est longue : seul le début est affiché"
+copied = "Copié dans le presse-papiers"
+reloaded = "{count} commandes de script chargées ({skipped} fichiers inutilisables)"
+
+[sheet.button]
+cancel = "Annuler"
+close = "Fermer"
+copy = "Copier"
+trust = "Approuver et exécuter"

@@ -2,9 +2,13 @@
   "$comment": "X가 직접 정하는 색 (05 §2.2). 나머지는 OS 동적 색을 쓴다. light/dark/contrast.",
   "color": {
     "brand": { "light": "#5B5BD6", "dark": "#8B8BFF", "contrast": "#2F2FB0" },
+    "brand.fill": { "light": "#5B5BD6", "dark": "#5F5FDB", "contrast": "#2F2FB0" },
     "status.ok": { "light": "#1F9D55", "dark": "#3DD68C", "contrast": "#0B6B33" },
     "status.warning": { "light": "#B7791F", "dark": "#F5C451", "contrast": "#7A4F00" },
     "status.critical": { "light": "#D93025", "dark": "#FF6B5E", "contrast": "#9E1B12" },
+    "surface.window": { "light": "#F5F5F7", "dark": "#1E1E22", "contrast": "#FFFFFF" },
+    "surface.panel": { "light": "#F3F3F6F2", "dark": "#1C1C20F0", "contrast": "#FFFFFF" },
+    "surface.card": { "light": "#FFFFFF", "dark": "#FFFFFF12", "contrast": "#FFFFFF" },
     "overlay.zone": { "light": "#5B5BD633", "dark": "#8B8BFF40", "contrast": "#2F2FB066" },
     "overlay.dim": { "light": "#00000033", "dark": "#00000066", "contrast": "#00000080" },
     "chart.1": { "light": "#5B5BD6", "dark": "#8B8BFF", "contrast": "#2F2FB0" },

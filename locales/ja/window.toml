@@ -1,0 +1,504 @@
+[module.window]
+title = "ウインドウ管理"
+
+[window]
+no_window = "配置するウインドウがありません"
+ignored = "{app}は除外リストにあるため、ウインドウを配置しません"
+partial = "ウインドウが要求したサイズを受け付けなかったため、できるだけ近い位置に置きました（一部適用）"
+
+[window.refuse]
+fullscreen = "フルスクリーンのウインドウは配置できません。フルスクリーンを解除してもう一度お試しください"
+dialog = "ダイアログとシートは配置しません"
+not_movable = "このウインドウは移動もサイズ変更もできません"
+
+[window.restore]
+no_free_frame = "戻す元のサイズがありません。{product}はこのウインドウを配置していません"
+
+[window.undo]
+closed = "ウインドウはすでに閉じています"
+label = "ウインドウの配置を取り消す"
+
+[window.display]
+only_one = "移動先のディスプレイがありません"
+none = "ディスプレイの情報を読み取れませんでした"
+unknown = "そのディスプレイが見つかりません"
+
+[window.desktop]
+unsupported = "macOSにはウインドウを操作スペース間で移動する公開APIがないため、対応していません"
+
+[window.ignore]
+added = "{app}を除外リストに追加しました"
+removed = "{app}を除外リストから外しました"
+no_app = "どのアプリか分かりませんでした。app引数でアプリの識別子を渡してください"
+undo = "除外リストの変更を取り消す"
+
+[window.zone]
+unknown_set = "その名前の区画セットはありません"
+no_active = "このディスプレイで有効な区画セットがありません。先に有効にするか作成してください"
+no_index = "その番号の区画はありません"
+invalid = "区画セットを保存できませんでした。名前と1つ以上の区画が必要です"
+activated = "区画セット{set}を有効にしました"
+deactivated = "このディスプレイの区画セットをオフにしました"
+saved = "区画セット{set}を保存して有効にしました"
+undo = "区画セットの変更を取り消す"
+new_name = "区画セット"
+
+[window.zone.editor]
+title = "区画を編集"
+hint = "グリッド上をドラッグして区画を追加します。端をドラッグするとサイズが変わります。区画を選んでDeleteを押すと削除します"
+name = "名前"
+columns = "列"
+rows = "行"
+gap = "間隔"
+gap_outer = "外側の間隔"
+delete = "区画を削除"
+save = "保存"
+cancel = "キャンセル"
+
+[window.rule]
+none = "アプリのルールがありません。設定ファイルのwindow.ruleに追加してください"
+done = "アプリのルールで{moved}個のウインドウを配置しました（失敗{failed}個）"
+
+[window.layout]
+section = "保存したレイアウト"
+row = "ウインドウ{count}個。編集すると名前を変更、空にすると削除します"
+exists = "{name}という名前のレイアウトはすでにあります。置き換えるには上書きをオンにしてください"
+empty = "保存するウインドウがありません"
+saved = "レイアウト{name}を保存しました（ウインドウ{count}個）"
+unknown = "その名前のレイアウトはありません"
+unreadable = "layouts.tomlを読み取れませんでした。ファイルを直してもう一度お試しください"
+write_failed = "layouts.tomlを保存できませんでした"
+bad_name = "その名前は使えません。1〜64文字にしてください。autoは予約されています"
+no_auto = "このディスプレイ構成で記憶したレイアウトはありません"
+applied = "{moved}個のウインドウを配置しました"
+applied_partly = "{moved}個のウインドウを配置し、{skipped}個をスキップしました: {reason}"
+deleted = "レイアウト{name}を削除しました"
+renamed = "レイアウトの名前を{name}に変更しました"
+undo_rename = "レイアウト名の変更を取り消す"
+list = "保存したレイアウト: {names}"
+list_empty = "保存したレイアウトはありません"
+
+[window.layout.skip]
+ignored = "アプリが除外リストにあります"
+no_window = "一致するウインドウがありません"
+other_space = "ウインドウが別の操作スペースにあります"
+launch_failed = "アプリを起動できませんでした"
+launch_timeout = "時間内にウインドウが表示されませんでした"
+failed = "ウインドウが動きませんでした"
+
+[window.drag]
+enabled = "ドラッグスナップをオンにしました"
+disabled = "ドラッグスナップをオフにしました"
+undo = "ドラッグスナップの変更を取り消す"
+
+[window.native]
+title = "ウインドウを端にドラッグしたとき、どちらで処理しますか？"
+body = "OSの端への配置がオンです。両方使うとプレビューが2つ出るため、どちらかを選んでください"
+unreadable = "OSの設定を読み取れませんでした。選んでください"
+
+[window.native.x]
+label = "{product}を使う"
+detail = "システム設定を開きます。OSの配置をオフにすると{product}のドラッグスナップが始まります"
+turn_off = "ドラッグスナップを使うには、システム設定でウインドウの配置をオフにしてください"
+
+[window.native.os]
+label = "OSに任せる"
+detail = "{product}のドラッグスナップだけをオフにします。ショートカットとメニューは使えます"
+done = "ドラッグスナップはOSが処理します"
+
+[window.radial]
+cancel = "キャンセル"
+
+[window.focus]
+none = "その方向にウインドウがありません"
+
+[arg]
+generation = "世代"
+zone = "区画"
+item = "項目"
+delta = "変化量"
+definition = "定義"
+choice = "選択"
+menu = "メニュー"
+to = "新しい名前"
+window = "ウインドウ"
+app = "アプリ"
+index = "区画番号"
+set = "区画セット"
+display = "ディスプレイ"
+name = "名前"
+overwrite = "上書き"
+launch = "アプリを起動"
+on = "オン"
+
+[cmd."window.snap.left-half"]
+title = "左半分"
+desc = "ウインドウを左半分に置きます。繰り返すと2/3と1/3に切り替わります"
+
+[cmd."window.snap.right-half"]
+title = "右半分"
+desc = "ウインドウを右半分に置きます。繰り返すと2/3と1/3に切り替わります"
+
+[cmd."window.snap.top-half"]
+title = "上半分"
+desc = "ウインドウを上半分に置きます"
+
+[cmd."window.snap.bottom-half"]
+title = "下半分"
+desc = "ウインドウを下半分に置きます"
+
+[cmd."window.snap.top-left"]
+title = "左上1/4"
+desc = "ウインドウを左上1/4に置きます"
+
+[cmd."window.snap.top-right"]
+title = "右上1/4"
+desc = "ウインドウを右上1/4に置きます"
+
+[cmd."window.snap.bottom-left"]
+title = "左下1/4"
+desc = "ウインドウを左下1/4に置きます"
+
+[cmd."window.snap.bottom-right"]
+title = "右下1/4"
+desc = "ウインドウを右下1/4に置きます"
+
+[cmd."window.snap.first-third"]
+title = "最初の1/3"
+desc = "ウインドウを最初の1/3に置きます"
+
+[cmd."window.snap.center-third"]
+title = "中央の1/3"
+desc = "ウインドウを中央の1/3に置きます"
+
+[cmd."window.snap.last-third"]
+title = "最後の1/3"
+desc = "ウインドウを最後の1/3に置きます"
+
+[cmd."window.snap.first-two-thirds"]
+title = "最初の2/3"
+desc = "ウインドウを最初の2/3に置きます"
+
+[cmd."window.snap.last-two-thirds"]
+title = "最後の2/3"
+desc = "ウインドウを最後の2/3に置きます"
+
+[cmd."window.snap.top-left-sixth"]
+title = "左上1/6"
+desc = "ウインドウを左上1/6に置きます"
+
+[cmd."window.snap.top-center-sixth"]
+title = "中央上1/6"
+desc = "ウインドウを中央上1/6に置きます"
+
+[cmd."window.snap.top-right-sixth"]
+title = "右上1/6"
+desc = "ウインドウを右上1/6に置きます"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "左下1/6"
+desc = "ウインドウを左下1/6に置きます"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "中央下1/6"
+desc = "ウインドウを中央下1/6に置きます"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "右下1/6"
+desc = "ウインドウを右下1/6に置きます"
+
+[cmd."window.snap.maximize"]
+title = "最大化"
+desc = "作業領域いっぱいに広げます（フルスクリーンではありません）"
+
+[cmd."window.snap.almost-maximize"]
+title = "ほぼ最大化"
+desc = "作業領域の大部分のサイズで中央に置きます"
+
+[cmd."window.snap.center"]
+title = "中央"
+desc = "サイズを変えずにウインドウを中央へ移動します"
+
+[cmd."window.snap.restore"]
+title = "復元"
+desc = "{product}が配置する前の位置とサイズにウインドウを戻します"
+
+[cmd."window.display.previous"]
+title = "前のディスプレイ"
+desc = "ウインドウを前のディスプレイへ移動します"
+
+[cmd."window.display.next"]
+title = "次のディスプレイ"
+desc = "ウインドウを次のディスプレイへ移動します"
+
+[cmd."window.desktop.previous"]
+title = "前のデスクトップ"
+desc = "ウインドウを前の仮想デスクトップへ移動します"
+
+[cmd."window.desktop.next"]
+title = "次のデスクトップ"
+desc = "ウインドウを次の仮想デスクトップへ移動します"
+
+[cmd."window.radial.show"]
+title = "ウインドウのラジアルメニュー"
+desc = "ラジアルメニューを開き、方向でウインドウを配置します"
+
+[cmd."window.zone.snap"]
+title = "区画にスナップ"
+desc = "有効な区画セットの区画にウインドウを置きます"
+
+[cmd."window.zone.activate"]
+title = "区画セットを有効にする"
+desc = "ディスプレイの区画セットを選びます"
+
+[cmd."window.zone.edit"]
+title = "区画を編集"
+desc = "グリッド上で区画セットを編集します"
+
+[cmd."window.rule.apply"]
+title = "アプリのルールを再適用"
+desc = "開いているウインドウにアプリごとの配置ルールを再適用します"
+
+[cmd."window.layout.save"]
+title = "レイアウトを保存"
+desc = "表示中のウインドウの位置に名前を付けて保存します"
+
+[cmd."window.layout.apply"]
+title = "レイアウトを適用"
+desc = "保存したレイアウトに従ってウインドウを配置します"
+
+[cmd."window.layout.delete"]
+title = "レイアウトを削除"
+desc = "保存したレイアウトを削除します"
+
+[cmd."window.drag.toggle"]
+title = "ドラッグスナップのオン/オフ"
+desc = "画面の端へドラッグしてスナップする機能をオンまたはオフにします"
+
+[cmd."window.ignore.toggle"]
+title = "アプリの除外を切り替え"
+desc = "現在のアプリをウインドウの除外リストに追加、または削除します"
+
+[cmd."window.layout.list"]
+title = "レイアウトの一覧"
+desc = "保存したレイアウトの名前を表示します"
+
+[cmd."window.layout.rename"]
+title = "レイアウトの名前を変更"
+desc = "保存したレイアウトの名前を変更します"
+
+[cmd."window.focus.left"]
+title = "左のウインドウへ"
+desc = "左側で最も近いウインドウをアクティブにします"
+
+[cmd."window.focus.right"]
+title = "右のウインドウへ"
+desc = "右側で最も近いウインドウをアクティブにします"
+
+[cmd."window.focus.up"]
+title = "上のウインドウへ"
+desc = "上側で最も近いウインドウをアクティブにします"
+
+[cmd."window.focus.down"]
+title = "下のウインドウへ"
+desc = "下側で最も近いウインドウをアクティブにします"
+
+[cmd."window.drag.drop"]
+title = "ドラッグスナップを適用"
+desc = "ドロップした位置にウインドウを配置します"
+
+[cmd."window.zone.drop"]
+title = "区画にドロップ"
+desc = "ドロップした区画にウインドウを配置します"
+
+[cmd."window.radial.choose"]
+title = "ラジアルの項目を選択"
+desc = "ラジアルメニューで選んだ項目を実行します"
+
+[cmd."window.radial.size"]
+title = "ラジアルのサイズを変更"
+desc = "ラジアルメニューの項目のサイズを順に切り替えます"
+
+[cmd."window.zone.save"]
+title = "区画セットを保存"
+desc = "編集した区画セットを保存します"
+
+[cmd."window.drag.native"]
+title = "ドラッグスナップの担当"
+desc = "画面端へのスナップを{product}とOSのどちらが処理するか選びます"
+
+[settings.key]
+"window.gap" = "ウインドウの間隔"
+"window.gap_outer" = "画面端との間隔"
+"window.ignore" = "除外するアプリ"
+"window.snap.cycle" = "サイズを順に切り替え"
+"window.snap.almost_maximize" = "「ほぼ最大化」のサイズ"
+"window.snap.cross_display" = "一巡したら次のディスプレイへ"
+"window.snap.restore_on_drag" = "ドラッグで離したら元のサイズに戻す"
+"window.drag.enabled" = "ドラッグスナップ"
+"window.drag.native" = "OSの配置がオンのとき"
+"window.drag.edge" = "端の太さ"
+"window.drag.corner" = "角の長さ"
+"window.drag.zone_modifier" = "区画用の修飾キー"
+"window.drag.edges.top" = "上端"
+"window.drag.edges.left" = "左端"
+"window.drag.edges.right" = "右端"
+"window.drag.edges.bottom" = "下端"
+"window.drag.edges.corners" = "角"
+"window.preview.motion" = "プレビューの動き"
+"window.animation.enabled" = "ウインドウの移動をアニメーション表示"
+"window.animation.duration_ms" = "アニメーションの長さ"
+"window.radial.dead_zone" = "中央のキャンセル範囲の半径"
+"window.radial.items.left" = "左"
+"window.radial.items.right" = "右"
+"window.radial.items.up" = "上り"
+"window.radial.items.down" = "下り"
+"window.radial.items.up_left" = "左上"
+"window.radial.items.up_right" = "右上"
+"window.radial.items.down_left" = "左下"
+"window.radial.items.down_right" = "右下"
+"window.modifier_drag.enabled" = "修飾キーを押しながらドラッグしてウインドウを移動"
+"window.modifier_drag.modifier" = "修飾キー"
+"window.modifier_drag.ignore" = "除外するアプリ"
+"window.layout.launch" = "実行していないアプリを開く"
+"window.layout.launch_timeout_s" = "アプリを待つ時間"
+"window.layout.remember_per_display" = "ディスプレイ構成ごとにレイアウトを記憶"
+
+[settings.section]
+"window.snap" = "スナップ"
+"window.drag" = "ドラッグ"
+"window.drag.edges" = "ドラッグ: 端"
+"window.preview" = "プレビュー"
+"window.animation" = "アニメーション"
+"window.radial" = "ラジアルメニュー"
+"window.radial.items" = "ラジアルメニュー: 方向"
+"window.modifier_drag" = "修飾キー + ドラッグ"
+"window.layout" = "レイアウト"
+
+[settings.option]
+ask = "確認する"
+x = "{product}"
+os = "OS"
+full = "満充電"
+reduced = "控えめ"
+quarters = "1/4"
+thirds = "1/3"
+none = "なし"
+maximize = "最大化"
+almost-maximize = "ほぼ最大化"
+left-half = "左半分"
+right-half = "右半分"
+top-half = "上半分"
+bottom-half = "下半分"
+first-third = "最初の1/3"
+last-third = "最後の1/3"
+first-two-thirds = "最初の2/3"
+last-two-thirds = "最後の2/3"
+
+[cmd."window.align.grid"]
+title = "アプリのウインドウをグリッドに整列"
+desc = "前面のアプリのウインドウをグリッドに並べます"
+
+[cmd."window.align.columns"]
+title = "アプリのウインドウを横に並べる"
+desc = "前面のアプリのウインドウを左から右に並べます"
+
+[cmd."window.align.rows"]
+title = "アプリのウインドウを縦に並べる"
+desc = "前面のアプリのウインドウを上から下に並べます"
+
+[cmd."window.align.stack"]
+title = "アプリのウインドウを最大化して重ねる"
+desc = "前面のアプリのウインドウをすべて画面サイズで重ねます"
+
+[cmd."window.align.last"]
+title = "前回の並べ方で整列"
+desc = "このアプリで最後に使った並べ方を繰り返します"
+
+[cmd."window.align.next-display"]
+title = "次のディスプレイに整列"
+desc = "前面のアプリのウインドウを次のディスプレイに移して整列します"
+
+[cmd."window.align.restore"]
+title = "整列前の位置に戻す"
+desc = "整列前の位置に戻します。もう一度実行すると整列した位置に戻ります"
+
+[cmd."window.align.all-grid"]
+title = "すべてのアプリをグリッドに整列"
+desc = "この画面の全アプリのウインドウをグリッドに並べます"
+
+[cmd."window.align.all-columns"]
+title = "すべてのアプリを横に並べる"
+desc = "この画面の全アプリのウインドウを左から右に並べます"
+
+[cmd."window.align.all-rows"]
+title = "すべてのアプリを縦に並べる"
+desc = "この画面の全アプリのウインドウを上から下に並べます"
+
+[cmd."window.align.by-app"]
+title = "アプリごとにまとめて整列"
+desc = "同じアプリのウインドウを1マスに重ね、アプリ同士をグリッドに並べます"
+
+[cmd."window.focus.slot-1"]
+title = "1番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-1"]
+title = "上から1番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-2"]
+title = "2番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-2"]
+title = "上から2番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-3"]
+title = "3番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-3"]
+title = "上から3番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-4"]
+title = "4番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-4"]
+title = "上から4番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.snap.center-two-thirds"]
+title = "中央の2/3"
+desc = "ウインドウを中央の2/3に配置します"
+
+[cmd."window.focus.where"]
+title = "現在のウインドウの位置"
+desc = "現在のウインドウの行と列を知らせます"
+
+[cmd."window.focus.read"]
+title = "開いているウインドウを読み上げ"
+desc = "前面のアプリのウインドウ名を順に知らせます"
+
+[window.align]
+none = "整列するウインドウがありません"
+done = "{n}個のウインドウを{cols}×{rows}に整列"
+done_stack = "{n}個のウインドウを最大化して重ねました"
+done_apps = "{apps}個のアプリの{n}個のウインドウを整列"
+some = "{n}個を整列し、{left}個はそのままです"
+nothing = "元に戻す整列はありません"
+restore_failed = "元の位置に戻せませんでした"
+restored = "{n}個のウインドウを元の位置に戻しました"
+not_aligned = "先にウインドウを整列してください"
+empty_slot = "{n}番目のウインドウはありません"
+untitled = "名称未設定"
+windows = "ウインドウ{n}個: {titles}"
+not_in = "{title} — 整列したウインドウではありません"
+at = "{title} — {row}行{col}列"
+at_stack = "{title} — 重なった{n}個のうち{i}番目"
+title = "ウインドウを整列"
+front = "前面のアプリ"
+all = "すべてのアプリ"

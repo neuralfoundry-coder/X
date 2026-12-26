@@ -1,0 +1,339 @@
+[module.command]
+title = "コマンド"
+
+[module.settings]
+title = "設定"
+
+[module.keymap]
+title = "ショートカット"
+
+[module.permissions]
+title = "アクセス権"
+
+[module.general]
+title = "一般"
+
+[module.menubar]
+title = "メニューバー"
+
+[module.archive]
+title = "アーカイブ"
+
+[module.capture]
+title = "キャプチャ"
+
+[module.automation]
+title = "自動化"
+
+[module.extensions]
+title = "機能拡張"
+
+[cmd."command.history.undo"]
+title = "直前の操作を取り消す"
+desc = "取り消せる直前の操作を取り消します"
+
+[cmd."command.history.repeat"]
+title = "直前のコマンドを繰り返す"
+desc = "直前のコマンドをもう一度実行します"
+
+[cmd."command.history.show"]
+title = "アクティビティを表示"
+desc = "最近実行したコマンド"
+
+[cmd."command.keymap.show"]
+title = "ショートカット一覧"
+desc = "現在のすべてのショートカットを表示します"
+
+[cmd."command.keymap.edit"]
+title = "ショートカットを編集"
+desc = "ショートカットを変更します"
+
+[cmd."command.hotkeys.pause"]
+title = "ショートカットを一時停止/再開"
+desc = "Xのショートカットを一時的に止めます"
+
+[cmd."command.palette.toggle"]
+title = "コマンドパレット"
+desc = "コマンドだけを検索する簡易パレット"
+
+[cmd."command.panel.toggle"]
+title = "Xパネルの表示/非表示"
+desc = "よく使う機能のタイル"
+
+[cmd."command.radial.show"]
+title = "ラジアルメニューを表示"
+desc = "マウスでコマンドを選びます"
+
+[cmd."command.macro.run"]
+title = "マクロを実行"
+desc = "複数のコマンドを順に実行します"
+
+[cmd."command.script.reload"]
+title = "スクリプトコマンドを再読み込み"
+desc = "スクリプトフォルダを読み直します"
+
+[cmd."settings.window.open"]
+title = "設定を開く"
+desc = "Xの設定ウインドウを開きます"
+
+[cmd."settings.onboarding.start"]
+title = "はじめに"
+desc = "初期設定をもう一度実行します"
+
+[cmd."settings.permissions.show"]
+title = "権限を確認"
+desc = "Xに必要なmacOSの権限を確認して許可します"
+
+[cmd."settings.module.enable"]
+title = "モジュールをオンにする"
+desc = "機能モジュールをオンにします"
+
+[cmd."settings.module.disable"]
+title = "モジュールをオフにする"
+desc = "機能モジュールをオフにし、変更したシステム設定を元に戻します"
+
+[cmd."settings.config.reveal"]
+title = "設定ファイルを表示"
+desc = "config.tomlをFinderに表示します"
+
+[cmd."settings.config.edit"]
+title = "設定ファイルを編集"
+desc = "設定ファイルを開きます"
+
+[cmd."settings.config.reload"]
+title = "設定を再読み込み"
+desc = "設定ファイルを読み直します"
+
+[cmd."settings.config.set"]
+title = "設定を保存"
+desc = "設定ファイルに値を書き込みます"
+
+[cmd."settings.config.reset"]
+title = "設定をリセット"
+desc = "設定をデフォルトに戻します"
+
+[cmd."settings.notices.show"]
+title = "オープンソースの告知"
+desc = "Xに含まれるオープンソースとそのライセンスを表示します"
+[cmd."settings.diagnostics.export"]
+title = "診断ファイルを作成"
+desc = "問題解決用の診断ファイルを作成します（個人データは含みません）"
+
+[cmd."settings.safe-mode.enter"]
+title = "セーフモードで再起動"
+desc = "システムモジュールだけで再起動します"
+
+[cmd."settings.safe-mode.exit"]
+title = "通常起動"
+desc = "セーフモードを終了して再起動します"
+
+[cmd."settings.app.restart"]
+title = "Xを再起動"
+desc = "Xを再起動"
+
+[cmd."settings.app.quit"]
+title = "Xを終了"
+desc = "Xを終了"
+
+[cmd."settings.update.check"]
+title = "アップデートを確認"
+desc = "新しいバージョンがあるか確認します"
+
+[cmd."settings.license.activate"]
+title = "ライセンスを有効化"
+desc = "Proのライセンスキーを入力します"
+
+[arg]
+value = "値"
+command = "コマンド"
+duration = "時間"
+tile = "タイル"
+menu = "メニュー"
+path = "パス"
+step = "手順"
+permission = "権限"
+module = "モジュール"
+key = "キー"
+section = "セクション"
+
+[command]
+not_in_this_version = "このバージョンではまだ使えません"
+
+[command.history]
+nothing_to_undo = "取り消す操作はありません"
+undone = "取り消しました"
+undo_action = "取り消す"
+
+[command.hotkeys]
+paused = "ショートカットを一時停止しました"
+resumed = "ショートカットを再開しました"
+
+[command.confirm]
+action = "実行"
+url = "{source}からのリンクが「{command}」を実行しようとしています"
+
+[command.trust]
+always = "常に許可"
+allow = "許可"
+granted = "許可しました。もう一度コマンドを実行してください"
+cli = "コマンドラインが「{command}」を実行しようとしています"
+section = "事前に許可したもの"
+
+[command.trust.kind]
+url = "リンク: {source}"
+cli = "コマンドライン"
+rule = "ルール: {source}"
+script = "スクリプト"
+
+[command.macro]
+unknown = "その名前のマクロはありません"
+done = "マクロが終了しました"
+partial = "{total}個の手順のうち{failed}個が失敗しました"
+step_failed = "手順{step}で停止しました: {reason}"
+
+[command.user]
+nested = "{command}はマクロやプリセットの中では使えません"
+unknown_target = "commands.toml: 不明なコマンドです（{command}）"
+bad_arg = "commands.toml: {command}の引数{arg}が正しくありません"
+bad_name = "commands.toml: 名前には英小文字、数字、ハイフンだけを使えます（{name}）"
+duplicate = "commands.toml: 名前が重複しています（{name}）"
+no_steps = "commands.toml: マクロに手順がありません"
+macro_desc = "{count}個の手順のマクロ"
+
+[error.command]
+extension = "機能拡張はこのコマンドを実行できません"
+internal_only = "このコマンドは内部専用です"
+rule_not_allowed = "先にこのルールにこのコマンドを許可してください"
+cli_not_allowed = "コマンドラインから実行するには、先にこのコマンドを許可してください"
+not_ready = "Xはまだ準備中です"
+
+[input.bypass]
+hud = "入力変換とショートカットはオフです"
+resume = "再びオンにする"
+badge = "入力変換オフ"
+
+[input.tile]
+title = "入力変換"
+
+[power.awake]
+badge = "スリープ防止"
+
+[palette]
+empty = "一致するコマンドがありません"
+
+[palette.placeholder]
+commands = "コマンドを検索"
+
+[palette.source]
+command = "コマンド"
+
+[palette.hint]
+run = "実行"
+
+[safe_mode]
+reverted = "元に戻したシステム変更"
+suspect = "原因の可能性"
+blamed = "「{module}」をオンにした後にXがまた停止したため、このモジュールをオフにしました"
+enable_all = "すべてオンに戻す"
+start = "通常どおり起動"
+title = "X はセーフモードで動作中です"
+badge = "セーフモード"
+recovered = "前回の予期しない終了の前に変更したシステム設定を元に戻しました"
+
+[safe_mode.reason]
+crashes = "Xが5分間に3回予期せず終了したため、セーフモードで起動しました。システムモジュールだけがオンです。"
+requested = "要求に応じてセーフモードで起動しました。システムモジュールだけがオンです。"
+
+[settings]
+usage = "{state} · CPU {cpu} ms · メモリ {memory} · 実行 {calls}回 · 復帰 毎分{wakeups}回"
+
+[settings.state]
+disabled = "オフ"
+enabled = "オン（待機中）"
+loading = "読み込み中"
+active = "動作中"
+throttled = "節電中"
+faulted = "エラーで停止"
+
+[settings.source]
+default = "デフォルト"
+file = "config.toml"
+os = "config.toml（OS別）"
+local = "local.toml"
+session = "このセッションのみ"
+profile = "プロファイル"
+profile_named = "プロファイル「{profile}」 · 基本設定: {value}"
+pinned = "今だけ変更中（プロファイル「{profile}」） · 基本設定: {value}"
+keymap = "keymap.toml"
+
+[settings.status]
+available = "利用可能"
+permission = "アクセス権が必要"
+unsupported = "この OS では使えません"
+later = "近日公開"
+later_reason = "このモジュールは今後のバージョンで提供します"
+
+[settings.badge]
+later = "近日"
+
+[settings.permissions]
+open = "権限の設定を開く"
+
+[settings.permission]
+accessibility = "アクセシビリティ"
+input-monitoring = "入力監視"
+location = "位置情報"
+granted = "許可済み"
+denied = "許可されていません。システム設定で X をオンにしてください"
+not_determined = "まだ求めていません"
+unknown = "不明"
+
+[settings.module]
+enabled = "{module}をオンにしました"
+disabled = "{module}をオフにしました"
+enable_action = "オンにする"
+
+[settings.config]
+reloaded = "設定を再読み込みしました（エラー{errors}件）"
+reset_done = "デフォルト設定に戻しました"
+
+[settings.diagnostics]
+failed = "診断ファイルを作成できませんでした"
+
+[settings.keymap]
+conflict = "すでに{command}に割り当てられています"
+duplicate = "{chord}は複数のコマンドに割り当てられているため、どれも実行されません: {commands}"
+unparsable = "{command}のショートカット「{value}」を読み取れません"
+reserved = "{command}の「{value}」は緊急解除用に予約されています"
+emergency = "緊急解除: 両方のShiftキーを押しながらEscを押すと、入力変換とショートカットを一度にすべてオフにします"
+
+[settings.option]
+expo-out = "速く始まる（expo-out）"
+cubic-out = "なめらか（cubic-out）"
+quad-out = "おだやか（quad-out）"
+linear = "一定（linear）"
+none = "なし"
+horizontal = "横スクロール"
+zoom = "拡大/縮小"
+curve = "カスタムカーブ"
+system = "システムに合わせる"
+ko = "한국어"
+en = "English"
+light = "ライト"
+dark = "ダーク"
+natural = "ナチュラル"
+standard = "標準"
+paste = "ペースト"
+copy = "コピー"
+keep = "保持"
+off = "オフ"
+on = "オン"
+text = "数値"
+bar = "バー"
+sparkline = "グラフ"
+separate = "個別"
+combined = "まとめる"
+
+[settings.notices]
+open = "開く"
+missing = "告知ファイルが見つかりません。インストールしたXでもう一度お試しください"

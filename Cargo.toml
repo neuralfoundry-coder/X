@@ -1,7 +1,7 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "bins/*", "tools/xtask"]
-default-members = ["crates/*", "bins/*", "tools/xtask"]
+members = ["crates/*", "bins/*", "tools/xtask", "apps/linux"]
+default-members = ["crates/*", "bins/*", "tools/xtask", "apps/linux"]
 
 [workspace.package]
 version = "0.1.0"
@@ -43,7 +43,18 @@ x-mod-launcher = { path = "crates/x-mod-launcher" }
 x-mod-power = { path = "crates/x-mod-power" }
 x-mod-input = { path = "crates/x-mod-input" }
 x-mod-monitor = { path = "crates/x-mod-monitor" }
-x-mod-settings = { path = "crates/x-mod-settings" }
+x-mod-archive = { path = "crates/x-mod-archive" }
+x-mod-capture = { path = "crates/x-mod-capture" }
+x-mod-menubar = { path = "crates/x-mod-menubar" }
+x-context = { path = "crates/x-context" }
+x-import = { path = "crates/x-import" }
+x-license = { path = "crates/x-license" }
+x-cloud = { path = "crates/x-cloud" }
+x-archive = { path = "crates/x-archive" }
+x-pal-image = { path = "crates/x-pal-image" }
+x-pal-sandbox = { path = "crates/x-pal-sandbox" }
+x-pal-helper = { path = "crates/x-pal-helper" }
+x-exthost = { path = "crates/x-exthost" }
 
 # 외부
 anyhow = "1"
@@ -72,6 +83,9 @@ dirs = "6"
 libc = "0.2"
 aes-gcm = "0.10"
 rand = "0.9"
+rustix = { version = "1.1", features = ["fs", "net", "process"] }
+zeroize = { version = "1.9", features = ["derive"] }
+postcard = { version = "1", features = ["use-std"] }
 
 [profile.release]
 panic = "unwind"

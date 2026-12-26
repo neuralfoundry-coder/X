@@ -16,10 +16,7 @@ const START: Rect = Rect::new(200, 200, 800, 600);
 async fn start(fake: &Fake, config: &str) -> (Arc<dyn ModuleInstance>, common::TestEnv) {
     let te = common::env(fake.platform(), None);
     let cfg: toml::Value = toml::from_str(config).unwrap();
-    let inst = WindowModule
-        .start(common::ctx("window", &te.env, cfg))
-        .await
-        .unwrap();
+    let inst = WindowModule::default().start(common::ctx("window", &te.env, cfg)).await.unwrap();
     (inst, te)
 }
 
@@ -62,6 +59,78 @@ async fn left_half_cycles_and_undo_restores() {
     assert_eq!(fake.frame(W1), START);
 }
 
+/// FR-WIN-001, 002, 003, 005, 010, 081: 모든 고정 위치의 자리. 간격을 두면 이웃한 두 창의 보이는 틈이
+/// 정확히 `window.gap`이고 화면 가장자리는 `window.gap_outer`다.
+#[tokio::test]
+async fn fr_win_001_every_fixed_position_with_and_without_gaps() {
+    // (커맨드, 열 시작, 열 끝, 행 시작, 행 끝) — 작업 영역의 6분의 1과 2분의 1 단위.
+    let table = [
+        ("left-half", 0, 3, 0, 2),
+        ("right-half", 3, 6, 0, 2),
+        ("top-half", 0, 6, 0, 1),
+        ("bottom-half", 0, 6, 1, 2),
+        ("top-left", 0, 3, 0, 1),
+        ("top-right", 3, 6, 0, 1),
+        ("bottom-left", 0, 3, 1, 2),
+        ("bottom-right", 3, 6, 1, 2),
+        ("first-third", 0, 2, 0, 2),
+        ("center-third", 2, 4, 0, 2),
+        ("last-third", 4, 6, 0, 2),
+        ("first-two-thirds", 0, 4, 0, 2),
+        ("last-two-thirds", 2, 6, 0, 2),
+        ("top-left-sixth", 0, 2, 0, 1),
+        ("top-center-sixth", 2, 4, 0, 1),
+        ("top-right-sixth", 4, 6, 0, 1),
+        ("bottom-left-sixth", 0, 2, 1, 2),
+        ("bottom-center-sixth", 2, 4, 1, 2),
+        ("bottom-right-sixth", 4, 6, 1, 2),
+    ];
+    for (gap, outer) in [(0, 0), (12, 20)] {
+        let mut out = std::collections::HashMap::new();
+        for (name, c0, c1, r0, r1) in table {
+            let fake = Fake::new(Profile::Macos);
+            let (inst, _te) = start(&fake, &format!("gap = {gap}\ngap_outer = {outer}")).await;
+            run(&inst, &format!("window.snap.{name}")).await.unwrap();
+            let f = fake.frame(W1);
+            let w = MAIN_WORK;
+            // 안쪽 변은 간격의 절반만큼, 바깥 변은 가장자리 간격만큼 들어온다. 나머지 픽셀은 1 px까지.
+            let edge = |k: i32, n: i32, a: i32, len: i32, low: bool| match (k == 0, k == n) {
+                (true, _) => a + outer,
+                (_, true) => a + len - outer,
+                _ => {
+                    let mid = a + outer + (len - 2 * outer - (n - 1) * gap) * k / n + gap * (k - 1);
+                    if low { mid + gap } else { mid }
+                }
+            };
+            // 6칸이 아니라 실제로 나누는 칸 수로 센다.
+            let cols = if (c0, c1) == (0, 6) {
+                1
+            } else if c0 % 3 == 0 && c1 % 3 == 0 {
+                2
+            } else {
+                3
+            };
+            let (k0, k1) = (c0 * cols / 6, c1 * cols / 6);
+            let rows = if (r0, r1) == (0, 2) { 1 } else { 2 };
+            let (j0, j1) = (r0 * rows / 2, r1 * rows / 2);
+            let want = [
+                edge(k0, cols, w.x, w.w, true),
+                edge(k1, cols, w.x, w.w, false),
+                edge(j0, rows, w.y, w.h, true),
+                edge(j1, rows, w.y, w.h, false),
+            ];
+            let got = [f.x, f.right(), f.y, f.bottom()];
+            assert!(want.iter().zip(got).all(|(a, b)| (a - b).abs() <= 1), "{name} {gap}/{outer}: {got:?} ≠ {want:?}");
+            out.insert(name, f);
+        }
+        for (a, b) in [("left-half", "right-half"), ("first-third", "center-third"), ("first-two-thirds", "last-third")]
+        {
+            assert_eq!(out[b].x - out[a].right(), gap, "{a} | {b}");
+        }
+        assert_eq!(out["bottom-half"].y - out["top-half"].bottom(), gap);
+    }
+}
+
 /// FR-WIN-008: 오른쪽 절반은 오른쪽 변을 고정한 채 순환한다. 다른 커맨드나 사용자 이동은 순환을 끊는다.
 #[tokio::test]
 async fn cycle_keeps_anchor_and_resets() {
@@ -75,10 +144,7 @@ async fn cycle_keeps_anchor_and_resets() {
     assert_eq!(b.right(), 1920 - 10);
     assert!(b.w > a.w);
     // 사용자가 창을 옮기면 다음 실행은 1/2부터.
-    fake.platform()
-        .windows
-        .set_frame(W1, Rect::new(100, 100, 500, 500))
-        .unwrap();
+    fake.platform().windows.set_frame(W1, Rect::new(100, 100, 500, 500)).unwrap();
     run(&inst, "window.snap.right-half").await.unwrap();
     assert_eq!(fake.frame(W1), a);
     // 다른 커맨드 뒤에도 1/2부터.
@@ -102,10 +168,7 @@ async fn empty_cycle_disables_cycling() {
 async fn restore_returns_to_free_frame() {
     let fake = Fake::new(Profile::Macos);
     let (inst, _te) = start(&fake, "").await;
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.restore").await),
-        "window.restore.no_free_frame"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.restore").await), "window.restore.no_free_frame");
     run(&inst, "window.snap.maximize").await.unwrap();
     assert_eq!(fake.frame(W1), MAIN_WORK);
     run(&inst, "window.snap.top-left").await.unwrap();
@@ -156,25 +219,16 @@ async fn thirds_use_rows_on_portrait() {
 async fn ignore_list_and_toggle() {
     let fake = Fake::new(Profile::Macos);
     let (inst, te) = start(&fake, "ignore = [\"com.example.editor\"]").await;
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.left-half").await),
-        "window.ignored"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.left-half").await), "window.ignored");
     assert_eq!(fake.frame(W1), START);
-    assert_eq!(
-        te.env.bus.get("window.ignore.apps"),
-        Some(serde_json::json!(["com.example.editor"]))
-    );
+    assert_eq!(te.env.bus.get("window.ignore.apps"), Some(serde_json::json!(["com.example.editor"])));
 
     let d = run(&inst, "window.ignore.toggle").await.unwrap();
     assert_eq!(d.result.as_ref().unwrap()["ignored"], false);
     run(&inst, "window.snap.left-half").await.unwrap();
     assert_eq!(fake.frame(W1), Rect::new(0, 25, 960, 1055));
     undo(d).await.unwrap();
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.right-half").await),
-        "window.ignored"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.right-half").await), "window.ignored");
 
     // 다른 앱을 인자로 넣고 상태 저장소에 남는지.
     let inv = Invocation::new("window.ignore.toggle", Origin::Palette)
@@ -192,46 +246,28 @@ async fn refuses_unplaceable_windows() {
     let fake = Fake::new(Profile::Macos);
     let (inst, _te) = start(&fake, "").await;
     fake.with(|w| w.windows.get_mut(&W1).unwrap().fullscreen = true);
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.maximize").await),
-        "window.refuse.fullscreen"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.maximize").await), "window.refuse.fullscreen");
     fake.with(|w| {
         let win = w.windows.get_mut(&W1).unwrap();
         win.fullscreen = false;
         win.is_dialog = true;
     });
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.maximize").await),
-        "window.refuse.dialog"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.maximize").await), "window.refuse.dialog");
     fake.with(|w| {
         let win = w.windows.get_mut(&W1).unwrap();
         win.is_dialog = false;
         win.movable = false;
     });
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.maximize").await),
-        "window.refuse.not_movable"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.maximize").await), "window.refuse.not_movable");
     fake.focus_window(None);
-    assert_eq!(
-        failed_key(run(&inst, "window.snap.maximize").await),
-        "window.no_window"
-    );
+    assert_eq!(failed_key(run(&inst, "window.snap.maximize").await), "window.no_window");
 }
 
 /// FR-WIN-013: 최소 크기를 강제하는 창은 기준 변을 맞춰 받아들이고 "부분 적용"을 한 번 알린다.
 #[tokio::test]
 async fn min_size_quirk_is_partial() {
     let fake = Fake::new(Profile::Macos);
-    fake.set_quirk(
-        W1,
-        WindowQuirk {
-            min_w: 1200,
-            ..Default::default()
-        },
-    );
+    fake.set_quirk(W1, WindowQuirk { min_w: 1200, ..Default::default() });
     let (inst, _te) = start(&fake, "").await;
     let d = run(&inst, "window.snap.right-half").await.unwrap();
     assert_eq!(d.result.as_ref().unwrap()["partial"], true);
@@ -252,22 +288,12 @@ async fn min_size_quirk_is_partial() {
 #[tokio::test]
 async fn size_twice_retry_succeeds() {
     let fake = Fake::new(Profile::Macos);
-    fake.set_quirk(
-        W1,
-        WindowQuirk {
-            ignore_first_resize: true,
-            ..Default::default()
-        },
-    );
+    fake.set_quirk(W1, WindowQuirk { ignore_first_resize: true, ..Default::default() });
     let (inst, _te) = start(&fake, "").await;
     let d = run(&inst, "window.snap.left-half").await.unwrap();
     assert_eq!(d.result.as_ref().unwrap()["partial"], false);
     assert_eq!(fake.frame(W1), Rect::new(0, 25, 960, 1055));
-    let sets = fake
-        .calls()
-        .iter()
-        .filter(|c| matches!(c, x_pal_fake::Call::SetFrame(..)))
-        .count();
+    let sets = fake.calls().iter().filter(|c| matches!(c, x_pal_fake::Call::SetFrame(..))).count();
     assert_eq!(sets, 2);
 }
 
@@ -331,10 +357,7 @@ async fn display_next_previous_transfer() {
 async fn display_next_single_display() {
     let fake = Fake::new(Profile::Macos);
     let (inst, _te) = start(&fake, "").await;
-    assert_eq!(
-        failed_key(run(&inst, "window.display.next").await),
-        "window.display.only_one"
-    );
+    assert_eq!(failed_key(run(&inst, "window.display.next").await), "window.display.only_one");
 }
 
 /// §11: 되돌리려는 창이 이미 닫혔으면 실패한다.
@@ -378,52 +401,40 @@ async fn window_argument_selects_target() {
         title: None,
     });
     let (inst, _te) = start(&fake, "").await;
-    let inv = Invocation::new("window.snap.maximize", Origin::Cli).with_arg(
-        "window",
-        x_core::ArgValue::Str("app:com.example.chat".into()),
-    );
+    let inv = Invocation::new("window.snap.maximize", Origin::Cli)
+        .with_arg("window", x_core::ArgValue::Str("app:com.example.chat".into()));
     inst.handle(inv).await.unwrap();
     assert_eq!(fake.frame(WindowId(7)), MAIN_WORK);
     assert_eq!(fake.frame(W1), START);
 }
 
-/// §5: 이번 버전에 없는 커맨드는 이유와 함께 Unavailable.
+/// FR-WIN-025: 가상 데스크톱 이동은 공개 API가 없어 이유와 함께 거절한다.
 #[tokio::test]
-async fn later_commands_are_unavailable() {
+async fn fr_win_025_desktop_move_is_unsupported() {
     let fake = Fake::new(Profile::Macos);
     let (inst, _te) = start(&fake, "").await;
-    for c in [
-        "window.layout.save",
-        "window.zone.snap",
-        "window.desktop.next",
-        "window.radial.show",
-        "window.drag.toggle",
-    ] {
+    for c in ["window.desktop.next", "window.desktop.previous"] {
         match run(&inst, c).await {
-            Err(CommandError::Unavailable { reason, .. }) => {
-                assert_eq!(reason.key, "window.not_in_this_version")
-            }
+            Err(CommandError::Unavailable { reason, .. }) => assert_eq!(reason.key, "window.desktop.unsupported"),
             other => panic!("{c}: {other:?}"),
         }
     }
+    assert_eq!(fake.frame(W1), START);
 }
 
 /// 매니페스트: §5 커맨드 전체, 문구 키(ko·en), 권한, macOS 가상 데스크톱 X 등급.
 #[test]
 fn manifest_is_complete_and_localized() {
-    let m = WindowModule.manifest();
-    assert_eq!(m.commands.len(), 37);
+    let m = WindowModule::default().manifest();
+    assert_eq!(m.commands.len(), 71);
+    assert!(m.commands.iter().all(|c| !c.planned));
     let cat = Catalog::builtin();
     assert!(cat.has(Lang::Ko, "module.window.title") && cat.has(Lang::En, "module.window.title"));
     for c in &m.commands {
         assert!(x_core::CommandId::is_valid(c.id.as_str()), "{}", c.id);
         for lang in Lang::ALL {
             assert!(cat.has(lang, &c.title.key), "{lang:?} {}", c.title.key);
-            assert!(
-                cat.has(lang, &c.description.key),
-                "{lang:?} {}",
-                c.description.key
-            );
+            assert!(cat.has(lang, &c.description.key), "{lang:?} {}", c.description.key);
             for a in &c.args {
                 assert!(cat.has(lang, &a.label.key), "{lang:?} {}", a.label.key);
             }
@@ -446,7 +457,7 @@ fn manifest_is_complete_and_localized() {
         "window.undo.closed",
         "window.restore.no_free_frame",
         "window.display.only_one",
-        "window.not_in_this_version",
+        "window.desktop.unsupported",
     ] {
         assert!(cat.has(Lang::Ko, key) && cat.has(Lang::En, key), "{key}");
     }

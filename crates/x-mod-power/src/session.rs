@@ -32,13 +32,25 @@ pub struct Request {
     /// 충전 세션 (FR-PWR-005).
     #[serde(default)]
     pub while_charging: bool,
+    /// 충전 상한에 닿을 때까지 (FR-PWR-020).
+    #[serde(default)]
+    pub until_limit: bool,
     /// 디스플레이도 깨워 두는가 (FR-PWR-009).
     pub display: bool,
     /// 배터리 하한 (%). 0이면 끔 (FR-PWR-006).
     pub min_battery: u8,
+    /// 덮개를 닫아도 깨어 있다 (FR-PWR-011).
+    #[serde(default)]
+    pub closed_lid: bool,
 }
 
 impl Request {
+    /// 시작 시각과 마감 말고는 같은 요청인가.
+    pub fn same_terms(&self, o: &Self) -> bool {
+        let key = |r: &Self| Self { id: 0, started: 0, deadline: None, ..r.clone() };
+        key(self) == key(o)
+    }
+
     pub fn is_user(&self) -> bool {
         self.owner == Owner::User
     }
@@ -67,11 +79,7 @@ pub fn next_local_time(now: i64, hhmm: &str) -> Option<i64> {
 
 /// 유닉스 초 → 지역 `HH:MM`.
 pub fn local_hhmm(ts: i64) -> String {
-    Local
-        .timestamp_opt(ts, 0)
-        .single()
-        .map(|d| d.format("%H:%M").to_string())
-        .unwrap_or_else(|| "--:--".into())
+    Local.timestamp_opt(ts, 0).single().map(|d| d.format("%H:%M").to_string()).unwrap_or_else(|| "--:--".into())
 }
 
 /// 남은 시간 문구. 분 단위로 올림한다 ("1시간 59분 남음").
@@ -107,6 +115,9 @@ pub fn describe(req: &Request, now: i64) -> LocalizedText {
             None => remaining_text(left),
         };
     }
+    if req.until_limit {
+        return LocalizedText::new("power.desc.until_limit");
+    }
     if req.while_charging {
         return LocalizedText::new("power.desc.charging");
     }
@@ -114,6 +125,26 @@ pub fn describe(req: &Request, now: i64) -> LocalizedText {
         Owner::Rule(r) => LocalizedText::new("power.desc.rule").arg("rule", r),
         Owner::User => LocalizedText::new("power.desc.indefinite"),
     }
+}
+
+/// `describe`에 없는 종료 조건들 (FR-PWR-016).
+pub fn conditions(req: &Request, now: i64) -> Vec<LocalizedText> {
+    let mut out = Vec::new();
+    if !req.while_apps.is_empty()
+        && let Some(left) = req.remaining(now)
+    {
+        out.push(remaining_text(left));
+    }
+    if req.while_charging && (!req.while_apps.is_empty() || req.deadline.is_some()) {
+        out.push(LocalizedText::new("power.desc.charging"));
+    }
+    if req.min_battery > 0 {
+        out.push(LocalizedText::new("power.cond.battery").arg("percent", req.min_battery));
+    }
+    if req.closed_lid {
+        out.push(LocalizedText::new("arg.closed-lid"));
+    }
+    out
 }
 
 /// OS 도구에 보일 사유 (FR-PWR-012). 앱 이름만 넣고 창 제목·경로는 넣지 않는다 (§12).
@@ -124,6 +155,9 @@ pub fn reason_detail(req: &Request) -> LocalizedText {
     }
     if let Some(d) = req.deadline {
         return LocalizedText::new("power.desc.until").arg("time", local_hhmm(d));
+    }
+    if req.until_limit {
+        return LocalizedText::new("power.desc.until_limit");
     }
     if req.while_charging {
         return LocalizedText::new("power.desc.charging");
@@ -139,10 +173,7 @@ pub fn app_matches(want: &str, app: &x_pal::AppEntry) -> bool {
     let w = want.trim();
     app.id.eq_ignore_ascii_case(w)
         || app.name.eq_ignore_ascii_case(w)
-        || app
-            .localized_names
-            .iter()
-            .any(|(_, n)| n.eq_ignore_ascii_case(w))
+        || app.localized_names.iter().any(|(_, n)| n.eq_ignore_ascii_case(w))
 }
 
 #[cfg(test)]
@@ -177,8 +208,10 @@ mod tests {
             until: None,
             while_apps: vec!["Xcode".into()],
             while_charging: false,
+            until_limit: false,
             display: true,
             min_battery: 20,
+            closed_lid: false,
         };
         let v = serde_json::to_value(&r).unwrap();
         assert!(v.get("id").is_none());

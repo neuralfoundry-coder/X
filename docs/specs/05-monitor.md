@@ -99,7 +99,7 @@ Windows·Linux의 `B`: 트레이는 고정 크기 아이콘만 받는다. 위젯
 | ID | 요구사항 | 우선순위 | 티어 | macOS | Windows | Linux |
 |---|---|---|---|---|---|---|
 | FR-MON-040 | 지표별 상세 패널(팝오버): 현재 값, 최근 그래프, 세부 분류, 관련 상위 프로세스 5개. | P0 | Free | A | A | A |
-| FR-MON-041 | X 패널 안의 통합 대시보드: 지표별 타일을 한 화면에 보여준다. `monitor.panel.toggle`로 여닫는다. | P0 | Free | A | A | A |
+| FR-MON-041 | X 패널 안의 통합 대시보드: 지표별 타일을 한 화면에 보여준다. 타일은 큰 숫자와 짧은 설명을 보이고, 빨리 바뀌는 값은 최근 그래프로, 천천히 바뀌는 비율은 고리로 그린다. 처음 여섯 지표는 크게, 나머지는 작게 놓는다. 경고색은 기준을 넘은 값에만 쓴다. `monitor.panel.toggle`로 여닫는다. | P0 | Free | A | A | A |
 | FR-MON-042 | 타일의 표시 여부와 순서를 편집한다. 값을 얻을 수 없는 지표의 타일은 이유와 해결 방법을 보여주거나 숨긴다(설정). | P1 | Free | A | A | A |
 | FR-MON-043 | 그래프의 시간 범위를 고른다: 5분, 1시간(Free), 24시간, 30일(Pro). | P0 | Free | A | A | A |
 | FR-MON-044 | 패널이 닫히면 500 ms 안에 패널용 구독을 해지한다. | P0 | Free | A | A | A |
@@ -130,7 +130,7 @@ Windows·Linux의 `B`: 트레이는 고정 크기 아이콘만 받는다. 위젯
 | FR-MON-065 | `monitor.alert.pause`로 알림을 일정 시간 멈춘다. 발동과 해제는 활동 기록에 남는다. | P0 | Pro | A | A | A |
 | FR-MON-066 | 바로 쓸 수 있는 알림 템플릿을 제공한다: CPU 90% 5분, 메모리 압박 위험 1분, 시스템 볼륨 여유 10% 미만, CPU 온도 95 °C 2분. 모두 기본은 꺼짐이다. | P0 | Pro | A | A | A |
 
-온도·팬·전력 지표를 쓰는 알림과 신호는 그 지표의 등급(§4.1)을 따른다. 값 없음 상태에서는 조건을 거짓으로 보고 지속 시간을 처음부터 다시 센다.
+온도·팬·전력 지표를 쓰는 알림과 신호는 그 지표의 등급(§4.1)을 따른다. 값 없음 상태에서는 조건을 거짓으로 보고 지속 시간을 처음부터 다시 센다. 이미 발동 중인 알림은 값 없음이 60초 이어질 때 해제한다. 잠자기에서 깨어난 직후의 첫 표본에는 속도 값이 없어, 바로 풀면 재알림 간격 동안 다시 알리지 못하기 때문이다.
 
 ### 4.7 프로세스
 
@@ -213,14 +213,15 @@ memory = "percent"           # "percent" | "size"
 layout = "combined"          # "combined"(결합 위젯 하나) | "separate"
 order = ["cpu", "memory", "network"]   # 결합 위젯과 패널 안의 지표 순서. 메뉴바에서 X 항목들의 순서는 menubar.own.order
 
+# 위젯은 기본으로 모두 꺼져 있다. 메뉴바에는 X 아이콘 하나만 있고, 사용자가 켠 것만 나온다 (FR-MNB-001, 002)
 [monitor.widgets.cpu]
-enabled = true
+enabled = false
 style = "sparkline"          # "text" | "bar" | "sparkline"
 warn = 70                    # 색을 바꾸는 수준. 0이면 끔
 critical = 90
 
 [monitor.network]
-exclude_interfaces = ["utun*"]   # 합계에서 뺄 인터페이스
+exclude_interfaces = ["utun*", "lo*", "awdl*", "llw*", "bridge*", "anpi*", "ap*"]   # 합계에서 뺄 인터페이스
 
 [monitor.history]
 enabled = true

@@ -1,0 +1,545 @@
+# Context engine strings (specs/09).
+
+[context.expr]
+empty = "The condition is empty"
+trailing = "There is extra text after the expression"
+expected_value = "Expected a signal or a value here"
+unclosed_string = "This quote is not closed"
+missing_paren = "A closing parenthesis is missing"
+missing_bracket = "A closing bracket is missing"
+bad_signal = "A signal name has three parts, like module.target.value"
+bad_alias = "An alias starts with a lowercase letter and uses only lowercase letters, digits and hyphens"
+bad_number = "This number cannot be read"
+bad_enum = "This signal never has the value {value} (allowed: {allowed})"
+unknown_signal = "There is no such signal: {id}"
+unknown_alias = "This alias is not defined: @{name}"
+alias_no_value = "This alias has no value for this OS"
+type_mismatch = "The two sides have different types and cannot be compared"
+not_bool = "This signal is not true or false, so it needs a comparison"
+not_ordered = "This value has no order to compare"
+not_set = "contains works only with list signals"
+not_string = "matches works only with text signals"
+set_needs_contains = "Use contains to check a list signal"
+needs_constant = "Write a value here, not a signal"
+empty_range = "The range is empty or reversed"
+expected_in = "Expected in after not"
+expected_string = "Expected quoted text"
+expected_range = "Write a range as start..end"
+expected_literal = "Expected a value here"
+unexpected = "Unexpected text here"
+too_long = "The condition is too long. Split the rule"
+too_deep = "The parentheses are nested too deeply. Split the rule"
+
+[context.rule]
+not_found = "Rule \"{name}\" was not found"
+off_in_file = "\"{name}\" was turned off by you, so another rule cannot turn it on"
+run_by_rule = "A rule cannot run another rule directly"
+enabled = "Turned on \"{name}\""
+disabled = "Turned off \"{name}\""
+
+[context.rule.issue]
+type = "The value has the wrong type"
+missing = "A required key is missing"
+bad_id = "An ID uses only lowercase letters, digits and hyphens"
+duplicate_id = "Another rule already uses this ID"
+bad_kind = "The kind is state or event"
+wrong_kind = "This key does not apply to this kind of rule"
+one_trigger = "Use either on or on_change, not both"
+continuous = "This signal changes all the time and cannot trigger on change. Compare it in a condition"
+hysteresis = "Use a value of 0 or more on a numeric signal"
+on_exit = "on_exit is revert or keep"
+too_many_actions = "There are too many actions. Group them in a macro"
+unknown_command = "There is no such command ({command})"
+
+[context.profile]
+not_found = "Profile \"{name}\" was not found"
+not_active = "Profile \"{name}\" is not on"
+none_active = "You have not turned on any profile"
+activated = "Turned on profile \"{name}\""
+deactivated = "Turned off profile \"{name}\""
+
+[context.profile.state]
+off = "Off"
+manual = "Turned on by you"
+rule = "Turned on by {rules}"
+hidden = "Hidden by another profile in its group"
+
+[context.profile.note]
+protected = "Ignored: a profile cannot change this setting"
+pro = "Applies in Pro"
+
+[context.profile.issue]
+type = "The value has the wrong type"
+missing = "The ID is missing"
+bad_id = "An ID uses only lowercase letters, digits and hyphens"
+duplicate_id = "Another profile already uses this ID"
+
+[context.engine]
+paused = "All rules are paused"
+resumed = "Rules resumed"
+
+[context.signal]
+read_failed = "The signal could not be read"
+no_battery = "This device has no battery"
+no_lid = "This device has no lid"
+unknown_lock = "The lock state is not known yet"
+unknown = "There is no such signal"
+module_off = "The module that provides this signal is off"
+
+[context.signal.name]
+env_power_source = "Power source"
+env_battery_present = "Battery present"
+env_battery_percent = "Battery level"
+env_battery_charging = "Charging"
+env_display_count = "Displays"
+env_display_external = "External displays"
+env_display_layout = "Display arrangement"
+env_display_mirrored = "Display mirroring"
+env_lid_closed = "Lid closed"
+env_app_frontmost = "Frontmost app"
+env_app_running = "Running apps"
+env_window_fullscreen = "Full screen"
+env_idle_duration = "Idle time"
+env_session_locked = "Screen locked"
+env_wifi_ssid = "Wi-Fi name"
+env_network_kind = "Network type"
+env_usb_devices = "USB devices"
+env_bluetooth_devices = "Bluetooth devices"
+env_audio_output = "Sound output"
+env_time_clock = "Time"
+env_time_weekday = "Day of the week"
+env_focus_active = "Focus"
+power_awake_active = "Keeping awake"
+power_awake_display = "Keeping the display on"
+power_awake_closed-lid = "Awake with the lid closed"
+power_charge_limit = "Charge limit"
+power_charge_status = "Charge status"
+power_charge_top-up = "Topping up"
+power_charge_overshoot = "Over the charge limit"
+power_battery_temperature = "Battery temperature"
+command_last_id = "Last command"
+command_secure-input_active = "Secure input"
+monitor_cpu_percent = "CPU usage"
+monitor_memory_percent = "Memory usage"
+monitor_memory_pressure = "Memory pressure"
+monitor_disk_free-percent = "Free disk space"
+monitor_network_down-rate = "Download rate"
+monitor_network_up-rate = "Upload rate"
+monitor_gpu_percent = "GPU usage"
+monitor_temp_cpu = "CPU temperature"
+monitor_temp_gpu = "GPU temperature"
+monitor_fan_rpm = "Fan speed"
+monitor_power_watts = "Power draw"
+monitor_alert_active = "Monitor alerts"
+window_layout_active = "Active window layout"
+window_drag_active = "Dragging a window"
+menubar_backend_state = "Menu bar state"
+menubar_hidden_revealed = "Hidden items shown"
+menubar_items_clipped = "Menu bar items clipped"
+menubar_own_collapsed = "X items collapsed"
+menubar_items_count = "Menu bar items"
+menubar_items_hidden-count = "Hidden menu bar items"
+input_transform_state = "Input transform state"
+input_mouse_connected = "Mouse connected"
+archive_job_active = "Archive job running"
+archive_job_count = "Archive jobs"
+capture_record_active = "Recording the screen"
+capture_selection_active = "Selecting a capture area"
+capture_pin_count = "Pinned captures"
+launcher_palette_visible = "Palette open"
+launcher_clipboard_paused = "Clipboard history paused"
+launcher_snippets_paused = "Snippets paused"
+settings_safe-mode_active = "Safe mode"
+settings_update_available = "Update available"
+settings_permissions_blocked = "Blocked permissions"
+settings_sync_state = "Sync state"
+context_profile_active = "Active profiles"
+context_engine_paused = "Rules paused"
+
+[context.value]
+true = "Yes"
+false = "No"
+unknown = "Unknown"
+none = "None"
+ac = "Adapter"
+battery = "Battery"
+wifi = "Wi-Fi"
+ethernet = "Ethernet"
+other = "Other"
+mon = "Mon"
+tue = "Tue"
+wed = "Wed"
+thu = "Thu"
+fri = "Fri"
+sat = "Sat"
+sun = "Sun"
+charging = "Charging"
+holding = "Holding"
+discharging = "Discharging"
+full = "Full"
+normal = "Normal"
+warning = "Warning"
+critical = "Critical"
+active = "Active"
+limited = "Limited"
+unverified = "Unverified"
+paused = "Paused"
+off = "Off"
+on = "On"
+bypassed = "Bypassed"
+tripped = "Tripped"
+blocked = "Blocked"
+idle = "Idle"
+syncing = "Syncing"
+pending = "Changes waiting"
+conflict = "Conflict"
+error = "Error"
+lowering = "Discharging to limit"
+
+[context.block]
+loop = "Stopped because rules kept triggering each other: {rules}"
+limit = "The free version can have 5 rules on. Pro has no limit"
+module_off = "The {module} module is off"
+pro_signal = "This rule uses a Pro signal"
+pro_command = "This rule uses a Pro command"
+approval = "This rule changes the system and needs your approval"
+
+[context.skip]
+blocked = "Not run because the rule is inactive"
+engine_paused = "Not run because all rules are paused"
+cooldown = "Not run because the cooldown has not passed"
+loop_depth = "Stopped because rules triggered each other: {rules}"
+loop_rate = "Stopped because it ran too often: {rules}"
+yielded = "Yielded to your own change ({command})"
+failed = "An action of the rule failed"
+
+[context.exit]
+edited = "Ended because the rule was edited"
+off = "Ended because the rule was turned off"
+condition = "Ended because the condition is no longer true"
+loop = "Ended by loop protection"
+
+[context.action]
+crashed = "The action stopped unexpectedly"
+timeout = "The action did not finish in time"
+
+[context.edit]
+shape = "The file has an unexpected shape and cannot be edited. Check the file"
+value = "This value cannot be used"
+not_found = "The item was not found in the file"
+not_toml = "This is not TOML with rules or profiles"
+nothing_to_import = "There are no rules or profiles to import"
+io = "The file could not be read or written ({detail})"
+copied = "Copied as TOML"
+exported = "Exported rules and profiles to a file"
+imported = "Imported {rules} rules (turned off) and {profiles} profiles"
+imported_kept = "Imported {rules} rules (turned off) and {profiles} profiles. Kept your existing aliases: {aliases}"
+
+[context.tab]
+rules = "Rules"
+profiles = "Profiles"
+log = "Activity"
+simulator = "Simulator"
+gallery = "Gallery"
+
+[context.button]
+add = "Add"
+cancel = "Cancel"
+copy = "Copy as TOML"
+delete = "Delete"
+edit = "Edit"
+export = "Export to File"
+import = "Import from File"
+log = "Show Activity"
+new_profile = "New Profile"
+new_rule = "New Rule"
+paste = "Paste"
+pause = "Pause All"
+resume = "Resume"
+profile_on = "Turn On"
+profile_set = "Change a Setting"
+profile_off = "Turn Off"
+run = "Run Now"
+save = "Save"
+show = "Show"
+sim_reset = "Clear Virtual Values"
+
+[context.confirm]
+delete_rule = "Delete this rule? If it is applied, it is reverted first"
+delete_profile = "Delete this profile?"
+
+[context.prompt]
+new_profile = "Profile name"
+profile_set = "Setting key = value (leave the value empty to remove it)"
+ed_name_layout = "Name for this arrangement (lowercase letters, digits, hyphens)"
+
+[context.banner]
+dry_run = "Dry run — rules only record and run no commands"
+safe_mode = "Rules do not run in safe mode"
+virtual = "Virtual values — nothing actually runs"
+
+[context.empty]
+rules = "No rules yet. Pick one from the gallery to start"
+profiles = "No profiles yet. A profile is a named set of settings"
+log = "No activity yet"
+
+[context.fix]
+approve = "Approve"
+module = "Turn On Module"
+permission = "Allow Permission"
+resume = "Turn Back On"
+upgrade = "About Pro"
+
+[context.state]
+idle = "Waiting"
+applied = "Applied"
+off = "Off"
+needs_approval = "Needs approval"
+signal_unavailable = "Signal unavailable"
+module_off = "Module off"
+tier_limit = "Plan limit"
+loop_paused = "Paused (loop protection)"
+error = "Error"
+
+[context.kind]
+state = "State rule"
+event = "Event rule"
+
+[context.cond]
+changes = "When {signal} changes"
+
+[context.join]
+and = "and"
+or = "or"
+
+[context.op]
+is = "is true"
+negate = "not"
+in = "is one of"
+not_in = "is not one of"
+contains = "contains"
+matches = "matches"
+
+[context.editor]
+title = "Edit Rule"
+new = "New Rule"
+name = "Name"
+id = "ID"
+kind = "Kind"
+settle = "Hold for"
+cooldown = "Cooldown"
+priority = "Priority"
+notify = "Notify when it runs"
+dry_run = "Dry run (record only)"
+at_startup = "Also run at startup"
+on_error = "If an action fails"
+on_error_stop = "Stop"
+on_error_continue = "Continue"
+on_change = "Trigger"
+on_condition = "When a condition becomes true"
+on = "When"
+while = "While"
+if = "Only if"
+do = "Do"
+exit = "Also run when it ends"
+as_text = "Edit as Text"
+as_cards = "Edit as Cards"
+add_condition = "Add Condition"
+add_action = "Add Action"
+name_layout = "Name the Current Display Arrangement"
+now = "Now: {value}"
+error_at = "At character {pos}: {why}"
+revert = "Revert when it ends"
+keep = "Keep when it ends"
+not_reverted = "Not reverted when it ends"
+needs_approval = "Needs approval after saving"
+approved = "Approved"
+cycle = "These rules may trigger each other: {rules}"
+
+[context.arg]
+duration = "e.g. 30m"
+time = "e.g. 07:00"
+percent = "e.g. 80%"
+text = "Value"
+
+[context.event]
+fired = "Ran"
+entered = "Entered"
+exited = "Ended"
+manual = "Run by you"
+skipped = "Not run"
+yielded = "Yielded"
+loop_paused = "Loop protection"
+failed = "Failed"
+
+[context.result]
+done = "Done"
+would_run = "Would have run"
+failed = "Failed"
+waiting = "Waiting for a higher priority rule"
+reverted = "Reverted"
+revert_failed = "Could not revert"
+kept = "Kept"
+changed = "Not reverted because it changed since"
+yielded = "Yielded"
+skipped = "Skipped after an earlier failure"
+
+[context.log]
+all = "All"
+cause = "Cause: {signal} {from} → {to}"
+startup = "Cause: evaluated at startup"
+dry_run = "Dry run"
+
+[context.sim]
+all = "All of"
+any = "Any of"
+not = "Not"
+runs = "Runs: {commands}"
+no_run = "Does not run"
+
+[context.notice]
+ran = "Ran \"{rule}\""
+failed = "An action of \"{rule}\" failed: {reason}"
+loop = "Stopped rules that kept triggering each other: {rules}"
+approval = "\"{rule}\" is waiting for your approval"
+permission = "\"{rule}\" needs the {permission} permission"
+
+[context.override]
+title = "Profile \"{profile}\" sets this value"
+message = "Where should the new value apply?"
+profile = "Change it in \"{profile}\""
+session = "Change it for now"
+config = "Change the base setting"
+
+[context.settings]
+summary = "{count} rules"
+open = "Manage Rules"
+
+[context.gallery]
+added = "Added \"{rule}\""
+fill_first = "Fill this in first: {slot}"
+
+[context.gallery.slot]
+profile = "Profile"
+meeting-app = "Meeting app"
+dock = "USB device of the dock"
+layout = "Window layout name"
+home-wifi = "Home Wi-Fi name"
+slides = "Presentation app"
+item = "Menu bar item"
+app = "App"
+percent = "Battery (%)"
+
+[context.gallery.desk-awake]
+title = "Stay Awake at the Desk"
+desc = "Keeps the device awake while an external display and the adapter are connected"
+
+[context.gallery.low-battery]
+title = "Save Power on Low Battery"
+desc = "Ends keep-awake and turns on a saving profile at 20% battery or less"
+
+[context.gallery.meeting-awake]
+title = "Stay Awake in Meetings"
+desc = "Keeps the device awake while your meeting app runs"
+
+[context.gallery.dock-layout]
+title = "Arrange Windows at the Dock"
+desc = "Applies a window layout the moment you connect the dock"
+
+[context.gallery.travel-full-charge]
+title = "Charge Fully Away from Home"
+desc = "Charges to 100% on a Wi-Fi network other than your home"
+
+[context.gallery.work-hours]
+title = "Work Hours Profile"
+desc = "Turns on a profile from 9:00 to 18:00 on weekdays"
+
+[context.gallery.presentation]
+title = "Ready to Present"
+desc = "Keeps the display on and pauses clipboard history while slides are full screen"
+
+[context.gallery.focus-profile]
+title = "Focus Profile"
+desc = "Turns on a profile while Focus is on"
+
+[context.gallery.idle-release]
+title = "Allow Sleep When Away"
+desc = "Ends keep-awake after 30 minutes without input on battery"
+
+[cmd."context.profile.activate"]
+title = "Turn On Profile"
+desc = "Turn on a named set of settings"
+
+[cmd."context.profile.deactivate"]
+title = "Turn Off Profile"
+desc = "Turn off a profile, or all the ones you turned on"
+
+[cmd."context.profile.toggle"]
+title = "Toggle Profile"
+desc = "Turn a profile on or off"
+
+[cmd."context.rule.enable"]
+title = "Turn On Rule"
+desc = "Turn on a rule and clear its pause"
+
+[cmd."context.rule.disable"]
+title = "Turn Off Rule"
+desc = "Turn off a rule, optionally for a while"
+
+[cmd."context.rule.run"]
+title = "Run Rule Now"
+desc = "Run the actions of a rule once, whatever its condition"
+
+[cmd."context.rule.edit"]
+title = "Edit Automation Rules"
+desc = "Open the rule list and editor"
+
+[cmd."context.engine.pause"]
+title = "Pause or Resume All Rules"
+desc = "Pause or resume every automation rule"
+
+[cmd."context.log.show"]
+title = "Show Rule Activity"
+desc = "See when and why rules ran"
+
+[cmd."context.simulator.show"]
+title = "Open Rule Simulator"
+desc = "See which rules run now or in a made-up situation"
+
+[cmd."context.gallery.show"]
+title = "Open Rule Gallery"
+desc = "Pick a ready-made rule to add"
+
+[settings.key.context]
+dry_run = "Dry run for all rules"
+startup_settle = "Time to wait for first values at startup"
+wake_settle = "Time to wait after waking"
+action_timeout = "Action timeout"
+log_retention_days = "Days to keep rule activity"
+
+[settings.key.context.limits]
+chain_depth = "How deep rules may chain"
+rate_count = "Most runs within the time window"
+rate_window = "Time window for counting runs"
+causal_window = "Time in which a change counts as caused by a rule"
+
+[settings.section.context]
+limits = "Loop protection"
+
+[arg]
+id = "ID"
+rule = "Rule"
+
+[pal.focus]
+unsupported = "Reading the Focus state needs a separate entitlement from Apple and is not supported in this version"
+
+[pal.network]
+location = "Reading the Wi-Fi name needs the Location permission"
+
+[cmd."context.signal.read"]
+desc = "Lets another program read app names, network names and rule activity"
+title = "Read app, network and rule activity"
+
+[context.run]
+paused = "All rules are paused. Resume them first"
+safe_mode = "Rules do not run in safe mode"

@@ -1,0 +1,77 @@
+[cmd."command.run.cancel"]
+title = "Cancelar comando en ejecución"
+desc = "Detiene un comando que sigue en ejecución"
+
+[arg]
+run = "Número de ejecución"
+menu = "Menú"
+
+[command.run]
+cancel = "Cancelar"
+finished = "Ese comando ya ha terminado"
+
+[command.confirm]
+client = "El programa {source} quiere ejecutar «{command}»"
+
+[command.trust.kind]
+client = "Programa: {source}"
+ext = "Extensión: {source}"
+
+[command.cheatsheet]
+search = "Buscar atajos"
+
+[command.radial]
+none = "No hay ningún menú radial. Añade uno en command.radial de los ajustes"
+bad_name = "Un nombre de menú radial está vacío o repetido ({name})"
+bad_direction = "Menú radial {menu}: {item} no es una dirección"
+unknown_command = "Menú radial {menu}: no se encontró el comando de {item}"
+bad_args = "Menú radial {menu}: los argumentos de {item} no son válidos"
+
+[command.secure_input]
+badge = "Los atajos no funcionan mientras se escribe una contraseña"
+
+[command.panel]
+automation_now = "Una regla acaba de ejecutar «{command}»"
+automation_minutes = "Una regla ejecutó «{command}» hace {n} min"
+automation_hours = "Una regla ejecutó «{command}» hace {n} h"
+automation_days = "Una regla ejecutó «{command}» hace {n} d"
+
+[command.system_shortcut]
+next_window = "Mover el foco a la ventana siguiente"
+screenshot = "Captura de pantalla"
+mission_control = "Mission Control"
+app_windows = "Ventanas de la aplicación"
+dock = "Activar/desactivar ocultación del Dock"
+input_source = "Seleccionar fuente de entrada"
+spotlight = "Búsqueda de Spotlight"
+finder_search = "Búsqueda del Finder"
+space = "Moverse entre Spaces"
+accessibility = "Atajo de accesibilidad"
+app_switcher = "Cambiar de app"
+force_quit = "Forzar salida"
+lock = "Bloquear pantalla"
+
+[command.script]
+desc = "Comando de script"
+bad_header = "No se pudo leer la declaración x: de la línea {line}"
+bad_name = "El nombre del archivo necesita al menos una letra o un dígito"
+not_text = "No es un script de texto de 1 MB o menos que empiece por #!"
+duplicate = "Otro script ya usa este nombre"
+missing = "No se pudo leer el script. Vuelve a cargar los comandos de script"
+failed_start = "El script no pudo iniciarse. Revisa la ruta del intérprete en la primera línea"
+timeout = "El script superó su límite de tiempo y se detuvo"
+failed = "El script falló (código de salida {code}) {detail}"
+needs_trust = "Este script es nuevo o ha cambiado. Revísalo y permítelo primero"
+trust_title = "¿Ejecutar el script «{name}»?"
+trust_text = "Este script se ejecuta con los permisos de tu cuenta. Revísalo antes de permitirlo. Se te volverá a preguntar si el archivo cambia."
+trust_changed = "El archivo ha cambiado desde la última vez que lo permitiste. Revisa el contenido nuevo antes de permitirlo."
+trust_truncated = "El archivo es largo, así que solo se muestra el principio. Revisa el resto en un editor."
+output_truncated = "La salida es larga, así que solo se muestra el principio"
+copied = "Copiado al portapapeles"
+reloaded = "Se cargaron {count} comandos de script ({skipped} archivos no se pudieron usar)"
+
+[sheet.button]
+cancel = "Cancelar"
+close = "Cerrar"
+copy = "Copiar"
+trust = "Confiar y ejecutar"

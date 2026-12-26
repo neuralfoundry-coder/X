@@ -10,6 +10,7 @@ publish.workspace = true
 x-pal.workspace = true
 x-i18n.workspace = true
 parking_lot.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

@@ -6,7 +6,6 @@ title = "Window Management"
 no_window = "There is no window to place"
 ignored = "{app} is on the ignore list, so its windows are not placed"
 partial = "The window did not accept the requested size; placed as close as possible (partially applied)"
-not_in_this_version = "This feature is not available in this version yet"
 
 [window.refuse]
 fullscreen = "Windows in full-screen mode cannot be placed. Exit full screen and try again"
@@ -23,6 +22,10 @@ label = "Undo window placement"
 [window.display]
 only_one = "There is no other display to move to"
 none = "Could not read display information"
+unknown = "Could not find that display"
+
+[window.desktop]
+unsupported = "macOS has no public API for moving windows between Spaces, so this is not supported"
 
 [window.ignore]
 added = "Added {app} to the ignore list"
@@ -31,6 +34,14 @@ no_app = "Could not tell which app. Pass the app identifier with the app argumen
 undo = "Undo ignore list change"
 
 [arg]
+generation = "Generation"
+zone = "Zone"
+item = "Item"
+delta = "Change"
+definition = "Definition"
+choice = "Choice"
+menu = "Menu"
+to = "New name"
 window = "Window"
 app = "App"
 index = "Zone number"
@@ -188,3 +199,307 @@ desc = "Turn snapping by dragging to screen edges on or off"
 [cmd."window.ignore.toggle"]
 title = "Toggle Ignore App"
 desc = "Add or remove the current app from the window ignore list"
+
+[cmd."window.layout.list"]
+title = "List Layouts"
+desc = "Show the names of saved layouts"
+
+[cmd."window.layout.rename"]
+title = "Rename Layout"
+desc = "Rename a saved layout"
+
+[cmd."window.focus.left"]
+title = "Focus Left"
+desc = "Activate the nearest window to the left"
+
+[cmd."window.focus.right"]
+title = "Focus Right"
+desc = "Activate the nearest window to the right"
+
+[cmd."window.focus.up"]
+title = "Focus Up"
+desc = "Activate the nearest window above"
+
+[cmd."window.focus.down"]
+title = "Focus Down"
+desc = "Activate the nearest window below"
+
+[cmd."window.drag.drop"]
+title = "Apply Drag Snap"
+desc = "Place the window where it was dropped"
+
+[cmd."window.zone.drop"]
+title = "Drop in Zone"
+desc = "Place the window in the zone it was dropped on"
+
+[cmd."window.radial.choose"]
+title = "Choose Radial Item"
+desc = "Run the item chosen in the radial menu"
+
+[cmd."window.radial.size"]
+title = "Change Radial Size"
+desc = "Cycle the size of radial menu items"
+
+[cmd."window.zone.save"]
+title = "Save Zone Set"
+desc = "Save the edited zone set"
+
+[cmd."window.drag.native"]
+title = "Drag Snap Handler"
+desc = "Choose whether {product} or the OS handles edge snapping"
+
+[window.zone]
+unknown_set = "There is no zone set with that name"
+no_active = "No zone set is active on this display. Activate or create one first"
+no_index = "There is no zone with that number"
+invalid = "Could not save the zone set. It needs a name and at least one zone"
+activated = "Zone set {set} is active"
+deactivated = "Turned off the zone set on this display"
+saved = "Saved and activated zone set {set}"
+undo = "Undo zone set change"
+new_name = "Zone Set"
+
+[window.zone.editor]
+title = "Edit Zones"
+hint = "Drag on the grid to add a zone. Drag an edge to resize it. Select a zone and press Delete to remove it"
+name = "Name"
+columns = "Columns"
+rows = "Rows"
+gap = "Gap"
+gap_outer = "Outer gap"
+delete = "Delete Zone"
+save = "Save"
+cancel = "Cancel"
+
+[window.rule]
+none = "There are no app rules. Add them under window.rule in the config file"
+done = "Placed {moved} windows by app rules ({failed} failed)"
+
+[window.layout]
+section = "Saved Layouts"
+row = "{count} windows. Edit to rename, clear to delete"
+exists = "A layout named {name} already exists. Turn on overwrite to replace it"
+empty = "There are no windows to save"
+saved = "Saved layout {name} ({count} windows)"
+unknown = "There is no layout with that name"
+unreadable = "Could not read layouts.toml. Fix the file and try again"
+write_failed = "Could not save layouts.toml"
+bad_name = "That name cannot be used. Use 1–64 characters; auto is reserved"
+no_auto = "No layout is remembered for this display setup"
+applied = "Placed {moved} windows"
+applied_partly = "Placed {moved} windows, skipped {skipped}: {reason}"
+deleted = "Deleted layout {name}"
+renamed = "Renamed the layout to {name}"
+undo_rename = "Undo layout rename"
+list = "Saved layouts: {names}"
+list_empty = "There are no saved layouts"
+
+[window.layout.skip]
+ignored = "the app is on the ignore list"
+no_window = "no matching window"
+other_space = "the window is on another Space"
+launch_failed = "the app could not be launched"
+launch_timeout = "no window appeared in time"
+failed = "the window did not move"
+
+[window.drag]
+enabled = "Drag snap is on"
+disabled = "Drag snap is off"
+undo = "Undo drag snap change"
+
+[window.native]
+title = "Which one should handle dragging windows to edges?"
+body = "Edge tiling in the OS is on. Using both would show two previews, so choose one"
+unreadable = "Could not read the OS setting. Please choose"
+
+[window.native.x]
+label = "Use {product}"
+detail = "Opens System Settings. Drag snap in {product} starts once OS tiling is off"
+turn_off = "Turn off window tiling in System Settings to start drag snap"
+
+[window.native.os]
+label = "Leave it to the OS"
+detail = "Turns off only drag snap in {product}. Shortcuts and menus keep working"
+done = "The OS handles drag snapping"
+
+[window.radial]
+cancel = "Cancel"
+
+[window.focus]
+none = "There is no window in that direction"
+
+[settings.key]
+"window.gap" = "Gap between windows"
+"window.gap_outer" = "Gap at screen edges"
+"window.ignore" = "Ignored apps"
+"window.snap.cycle" = "Cycle sizes"
+"window.snap.almost_maximize" = "Almost Maximize size"
+"window.snap.cross_display" = "Continue to the next display after cycling"
+"window.snap.restore_on_drag" = "Restore size when dragged away"
+"window.drag.enabled" = "Drag snap"
+"window.drag.native" = "When OS tiling is on"
+"window.drag.edge" = "Edge thickness"
+"window.drag.corner" = "Corner length"
+"window.drag.zone_modifier" = "Zone modifier"
+"window.drag.edges.top" = "Top edge"
+"window.drag.edges.left" = "Left edge"
+"window.drag.edges.right" = "Right edge"
+"window.drag.edges.bottom" = "Bottom edge"
+"window.drag.edges.corners" = "Corners"
+"window.preview.motion" = "Preview motion"
+"window.animation.enabled" = "Animate window moves"
+"window.animation.duration_ms" = "Animation duration"
+"window.radial.dead_zone" = "Center cancel radius"
+"window.radial.items.left" = "Left"
+"window.radial.items.right" = "Right"
+"window.radial.items.up" = "Up"
+"window.radial.items.down" = "Down"
+"window.radial.items.up_left" = "Up left"
+"window.radial.items.up_right" = "Up right"
+"window.radial.items.down_left" = "Down left"
+"window.radial.items.down_right" = "Down right"
+"window.modifier_drag.enabled" = "Move windows by dragging with a modifier"
+"window.modifier_drag.modifier" = "Modifier"
+"window.modifier_drag.ignore" = "Apps to skip"
+"window.layout.launch" = "Open apps that are not running"
+"window.layout.launch_timeout_s" = "Time to wait for apps"
+"window.layout.remember_per_display" = "Remember layouts per display setup"
+
+[settings.section]
+"window.snap" = "Snapping"
+"window.drag" = "Dragging"
+"window.drag.edges" = "Dragging: Edges"
+"window.preview" = "Preview"
+"window.animation" = "Animation"
+"window.radial" = "Radial Menu"
+"window.radial.items" = "Radial Menu: Directions"
+"window.modifier_drag" = "Modifier Drag"
+"window.layout" = "Layouts"
+
+[settings.option]
+"ask" = "Ask"
+"x" = "{product}"
+"os" = "OS"
+"full" = "Full"
+"reduced" = "Reduced"
+"quarters" = "Quarters"
+"thirds" = "Thirds"
+"none" = "None"
+"maximize" = "Maximize"
+"almost-maximize" = "Almost Maximize"
+"left-half" = "Left Half"
+"right-half" = "Right Half"
+"top-half" = "Top Half"
+"bottom-half" = "Bottom Half"
+"first-third" = "First Third"
+"last-third" = "Last Third"
+"first-two-thirds" = "First Two Thirds"
+"last-two-thirds" = "Last Two Thirds"
+
+[cmd."window.align.grid"]
+title = "Align app windows in a grid"
+desc = "Arranges the front app's windows in a grid"
+
+[cmd."window.align.columns"]
+title = "Align app windows side by side"
+desc = "Arranges the front app's windows from left to right"
+
+[cmd."window.align.rows"]
+title = "Align app windows top to bottom"
+desc = "Arranges the front app's windows from top to bottom"
+
+[cmd."window.align.stack"]
+title = "Stack app windows full size"
+desc = "Makes every window of the front app full size, stacked. Step through them with the focus shortcuts"
+
+[cmd."window.align.last"]
+title = "Align with last layout"
+desc = "Repeats the layout last used for this app"
+
+[cmd."window.align.next-display"]
+title = "Align app windows on next display"
+desc = "Moves all windows of the front app to the next display and aligns them"
+
+[cmd."window.align.restore"]
+title = "Restore previous arrangement"
+desc = "Puts windows back where they were; run it again to switch back"
+
+[cmd."window.align.all-grid"]
+title = "Align all apps in a grid"
+desc = "Arranges windows of every visible app on this display in a grid"
+
+[cmd."window.align.all-columns"]
+title = "Align all apps side by side"
+desc = "Arranges windows of every visible app from left to right"
+
+[cmd."window.align.all-rows"]
+title = "Align all apps top to bottom"
+desc = "Arranges windows of every visible app from top to bottom"
+
+[cmd."window.align.by-app"]
+title = "Stack windows by app"
+desc = "Stacks each app's windows in one cell and tiles the apps in a grid"
+
+[cmd."window.focus.slot-1"]
+title = "Focus window 1"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-1"]
+title = "Row 1 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-2"]
+title = "Focus window 2"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-2"]
+title = "Row 2 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-3"]
+title = "Focus window 3"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-3"]
+title = "Row 3 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-4"]
+title = "Focus window 4"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-4"]
+title = "Row 4 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Center two thirds"
+desc = "Places the window in the center two thirds"
+
+[cmd."window.focus.where"]
+title = "Where am I?"
+desc = "Tells the row and column of the current window"
+
+[cmd."window.focus.read"]
+title = "Read open windows"
+desc = "Tells the titles of the front app's windows in order"
+
+[window.align]
+none = "No windows to align"
+done = "Aligned {n} windows, {cols}×{rows}"
+done_stack = "Stacked {n} windows full size"
+done_apps = "Stacked {n} windows of {apps} apps"
+some = "Aligned {n} windows; {left} left as they were"
+nothing = "Nothing to restore"
+restore_failed = "Could not restore the previous arrangement"
+restored = "Restored {n} windows"
+not_aligned = "Align windows first"
+empty_slot = "There is no window {n}"
+untitled = "Untitled"
+windows = "{n} windows: {titles}"
+not_in = "{title} — not in the current alignment"
+at = "{title} — row {row}, column {col}"
+at_stack = "{title} — {i} of {n}, stacked"
+title = "Align windows"
+front = "Front app"
+all = "All apps"

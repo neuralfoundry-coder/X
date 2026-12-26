@@ -12,6 +12,7 @@ x-i18n.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 parking_lot.workspace = true
+x-pal-helper.workspace = true
 libc.workspace = true
 notify.workspace = true
 tracing.workspace = true
@@ -22,8 +23,18 @@ objc2-foundation = "0.3"
 objc2-app-kit = "0.3"
 block2 = "0.6"
 security-framework = "3"
+objc2-screen-capture-kit = "0.3"
+objc2-vision = "0.3"
+objc2-av-foundation = { version = "0.3", features = ["objc2-core-media"] }
+objc2-core-media = "0.3"
+objc2-core-video = "0.3"
+objc2-core-graphics = "0.3"
+objc2-core-audio-types = "0.3"
+objc2-core-foundation = "0.3"
+dispatch2 = "0.3"
 
 [dev-dependencies]
+x-pal-image.workspace = true
 rtrb.workspace = true
 
 [lints]

@@ -13,7 +13,8 @@ use x_core::store::MemoryStore;
 use x_core::tasks::TaskSet;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, CommandCatalog, CommandEntry, CommandError, CommandSpec, Invocation, Invoker,
-    Localizer, ModuleContext, ModuleEnv, ModuleFactory, Origin, Outcome, OutcomeStatus,
+    Localizer, ModuleContext, ModuleEnv, ModuleFactory, ModuleInstance, Origin, Outcome, OutcomeStatus, ProviderHit,
+    ProviderInfo,
 };
 use x_i18n::{Catalog, Lang, LocalizedText};
 use x_pal::{AppEntry, ClipContent, FileHit};
@@ -28,6 +29,8 @@ use crate::clipboard::Inserted;
 use crate::index::{Engine, SearchOpts};
 use crate::instance::Shared;
 use crate::usage::Usage;
+
+mod services;
 
 // ───────────────────────────── 시험 도구 ─────────────────────────────
 
@@ -63,21 +66,60 @@ impl RecSink {
 #[derive(Default)]
 struct RecInvoker {
     calls: Mutex<Vec<Invocation>>,
+    /// 다음 호출이 낼 오류.
+    fail: Mutex<Option<CommandError>>,
 }
 
 #[async_trait]
 impl Invoker for RecInvoker {
     async fn invoke(&self, inv: Invocation) -> Result<Outcome, CommandError> {
         self.calls.lock().push(inv);
-        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false })
+        if let Some(e) = self.fail.lock().take() {
+            return Err(e);
+        }
+        Ok(Outcome { status: OutcomeStatus::Done, result: None, message: None, undoable: false, undo_token: None })
     }
 }
 
-struct TestCatalog(Vec<CommandEntry>);
+/// 시험용 검색 제공자.
+#[derive(Clone)]
+struct TestProvider {
+    id: &'static str,
+    title: &'static str,
+    hits: Vec<ProviderHit>,
+    delay: Duration,
+}
 
+#[derive(Default)]
+struct TestCatalog {
+    entries: Vec<CommandEntry>,
+    providers: Mutex<Vec<TestProvider>>,
+    /// 제공자가 받은 질의.
+    asked: Mutex<Vec<(String, String)>>,
+    dir: Option<std::path::PathBuf>,
+    pro: std::sync::atomic::AtomicBool,
+}
+
+#[async_trait]
 impl CommandCatalog for TestCatalog {
     fn entries(&self) -> Vec<CommandEntry> {
-        self.0.clone()
+        self.entries.clone()
+    }
+    fn providers(&self) -> Vec<ProviderInfo> {
+        let title = |t: &str| LocalizedText::new(t);
+        self.providers.lock().iter().map(|p| ProviderInfo { id: p.id.into(), title: title(p.title) }).collect()
+    }
+    async fn search(&self, provider: &str, query: &str, _limit: usize) -> Vec<ProviderHit> {
+        self.asked.lock().push((provider.into(), query.into()));
+        let p = self.providers.lock().iter().find(|p| p.id == provider).cloned().unwrap();
+        tokio::time::sleep(p.delay).await;
+        p.hits
+    }
+    fn pro(&self) -> bool {
+        self.pro.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn config_dir(&self) -> Option<std::path::PathBuf> {
+        self.dir.clone()
     }
 }
 
@@ -152,6 +194,7 @@ struct Harness {
     sink: Arc<RecSink>,
     invoker: Arc<RecInvoker>,
     inst: Arc<LauncherInstance>,
+    catalog: Arc<TestCatalog>,
 }
 
 impl Harness {
@@ -160,8 +203,14 @@ impl Harness {
     }
 
     async fn with(config: &str, apps: Vec<AppEntry>, commands: Vec<CommandEntry>) -> Self {
+        let dir = temp_dir("config");
+        Self::build(config, apps, TestCatalog { entries: commands, dir: Some(dir), ..Default::default() }).await
+    }
+
+    async fn build(config: &str, apps: Vec<AppEntry>, catalog: TestCatalog) -> Self {
         let fake = Fake::new(Profile::Macos);
         fake.with(|w| w.apps = apps);
+        let catalog = Arc::new(catalog);
         let platform = fake.platform();
         let rt = tokio::runtime::Handle::current();
         let sink = Arc::new(RecSink::default());
@@ -182,7 +231,7 @@ impl Harness {
             cache_dir: data_dir.join("cache"),
             accounting: accounting.clone(),
             invoker: invoker.clone(),
-            commands: Arc::new(TestCatalog(commands)),
+            commands: catalog.clone(),
             runtime: rt.clone(),
         };
         let account = accounting.account("launcher");
@@ -194,7 +243,7 @@ impl Harness {
             account,
         };
         let inst = LauncherInstance::start(ctx).await;
-        let h = Self { fake, sink, invoker, inst };
+        let h = Self { fake, sink, invoker, inst, catalog };
         h.wait(|s| s.apps_ready.load(std::sync::atomic::Ordering::SeqCst)).await;
         h
     }
@@ -420,6 +469,28 @@ async fn inline_args_invoke_directly_fr_lau_007() {
     assert!(u.learned.contains_key("awake") && !u.learned.contains_key("awake 2h"));
 }
 
+/// 실패하면 입력하던 그대로 다시 열어 이유를 보인다. 확인·권한은 디스패처의 HUD에 맡긴다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn failure_is_shown_in_the_palette_fr_cmd_031() {
+    let h = Harness::new("").await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.query("awake 2h").await;
+    *h.invoker.fail.lock() = Some(CommandError::failed("launcher.error.open"));
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(h.invoker.calls.lock()[0].context.shows_errors, "디스패처가 HUD를 또 띄우지 않는다");
+    let vm = h.sink.last();
+    assert!(vm.visible && vm.query == "awake 2h", "{vm:?}");
+    assert!(vm.message.is_some() && h.sink.huds.lock().is_empty());
+    let vm = h.query("awake 3h").await;
+    assert!(vm.message.is_none(), "고치면 사라진다");
+
+    *h.invoker.fail.lock() = Some(CommandError::NeedsConfirmation);
+    h.intent(PaletteIntent::Activate { secondary: false }).await;
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(!h.sink.last().visible);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn disabled_command_shows_reason_fr_lau_040() {
     let h = Harness::new("").await;
@@ -460,18 +531,25 @@ async fn calculator_row_on_top_fr_lau_100() {
     assert!(!h.fake.calls().contains(&Call::Paste));
 }
 
+/// `⌘1–9`가 모두 가리킬 행이 있어야 한다.
+#[test]
+fn nine_rows_for_number_keys_fr_lau_005() {
+    assert_eq!(crate::palette::PAGE, 9);
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn palette_vm_holds_at_most_12_rows_fr_lau_021() {
-    let apps: Vec<AppEntry> = (0..50).map(|i| app(&format!("com.test.app{i:02}"), &format!("Appy {i:02}"), None)).collect();
+    let apps: Vec<AppEntry> =
+        (0..50).map(|i| app(&format!("com.test.app{i:02}"), &format!("Appy {i:02}"), None)).collect();
     let h = Harness::with("", apps, Vec::new()).await;
     h.run("launcher.palette.open").await.unwrap();
     let vm = h.query("appy").await;
-    assert_eq!(vm.rows().count(), 12);
+    assert_eq!(vm.rows().count(), crate::palette::PAGE);
     assert_eq!(vm.total, 50);
     h.intent(PaletteIntent::RequestMore).await;
     let vm = h.sink.last();
-    assert_eq!(vm.rows().count(), 12);
-    assert_eq!(vm.rows().next().unwrap().title, "Appy 12");
+    assert_eq!(vm.rows().count(), crate::palette::PAGE);
+    assert_eq!(vm.rows().next().unwrap().title, "Appy 09");
     for _ in 0..30 {
         h.intent(PaletteIntent::Move { delta: 1 }).await;
     }
@@ -513,7 +591,11 @@ async fn files_in_root_after_three_chars_fr_lau_042() {
     let h = Harness::new("").await;
     h.fake.with(|w| {
         w.files = (0..10)
-            .map(|i| FileHit { path: format!("/Users/u/Documents/report{i}.pdf"), name: format!("report{i}.pdf"), is_dir: false })
+            .map(|i| FileHit {
+                path: format!("/Users/u/Documents/report{i}.pdf"),
+                name: format!("report{i}.pdf"),
+                is_dir: false,
+            })
             .collect();
         w.files.push(FileHit { path: "/Users/u/.hidden/report.txt".into(), name: "report.txt".into(), is_dir: false });
     });
@@ -558,9 +640,10 @@ async fn action_panel_and_secondary_fr_lau_060() {
     h.intent(PaletteIntent::QueryChanged { text: "위치".into(), composing: true }).await;
     let vm = h.sink.last();
     assert_eq!(vm.actions.as_ref().unwrap().len(), 1);
-    assert_eq!(vm.query, "chrome", "액션 검색은 본 질의를 바꾸지 않는다");
+    assert_eq!(vm.query, "위치", "입력란은 액션 필터를 보인다");
     h.intent(PaletteIntent::Back).await;
     assert!(h.sink.last().actions.is_none());
+    assert_eq!(h.sink.last().query, "chrome", "액션 검색은 본 질의를 바꾸지 않는다");
     // ⌘Enter = 두 번째 액션 (위치 보기)
     h.intent(PaletteIntent::Activate { secondary: true }).await;
     tokio::time::sleep(Duration::from_millis(100)).await;
@@ -572,8 +655,17 @@ async fn system_actions_fr_lau_044() {
     let h = Harness::new("").await;
     h.run("launcher.system.mute").await.unwrap();
     assert!(h.fake.calls().contains(&Call::SystemAction(x_pal::SystemAction::Mute)));
-    let err = h.run("launcher.snippets.show").await.unwrap_err();
-    assert!(matches!(err, CommandError::Unavailable { .. }));
+    for (id, action) in [
+        ("lock", x_pal::SystemAction::Lock),
+        ("sleep", x_pal::SystemAction::Sleep),
+        ("restart", x_pal::SystemAction::Restart),
+        ("shutdown", x_pal::SystemAction::Shutdown),
+        ("logout", x_pal::SystemAction::Logout),
+        ("empty-trash", x_pal::SystemAction::EmptyTrash),
+    ] {
+        h.run(&format!("launcher.system.{id}")).await.unwrap();
+        assert!(h.fake.calls().contains(&Call::SystemAction(action)), "{id}");
+    }
 }
 
 // ───────────────────────────── 클립보드 ─────────────────────────────
@@ -651,12 +743,103 @@ async fn clipboard_sub_view_pastes_after_hide_fr_lau_071_072() {
     assert_eq!(s.clip.read().as_ref().unwrap().count(), 2);
 }
 
+/// 키가 사라지면 "잠김"이고, 저장소는 그대로 둔다. 사용자가 고르면 새로 시작한다 (§11).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn clipboard_locked_when_key_unavailable() {
+async fn lost_key_locks_history_until_user_starts_over_fr_lau_076() {
+    let h = Harness::new("").await;
+    let s = h.shared().clone();
+    h.fake.external_copy(text("옛 기록"));
+    s.poll_clipboard().await;
+    let path = s.ctx.env.data_dir.join("clipboard.db");
+    for lose in [true, false] {
+        s.stop_clipboard();
+        *s.clip.write() = None;
+        h.fake.with(|w| {
+            if lose {
+                w.secrets.clear();
+            } else {
+                w.secrets.values_mut().for_each(|v| *v = vec![9; 32]);
+            }
+        });
+        // 키가 다른 경우를 보려면 기록이 있어야 한다.
+        let before = std::fs::metadata(&path).unwrap().len();
+        s.start_clipboard().await;
+        assert!(s.clip.read().is_none(), "잠겨 있다");
+        assert_eq!(h.inst.status()["clipboard_locked"], true);
+        h.run("launcher.clipboard.show").await.unwrap();
+        assert!(h.sink.last().message.unwrap().contains("잠겨"));
+        assert_eq!(std::fs::metadata(&path).unwrap().len(), before);
+        let clear = |r: &str| {
+            Invocation::new("launcher.clipboard.clear", Origin::Palette).with_arg("range", ArgValue::Str(r.into()))
+        };
+        assert!(h.inst.handle(clear("today")).await.is_err(), "일부만 지울 수는 없다");
+        h.inst.handle(clear("all")).await.unwrap();
+        assert_eq!(s.clip.read().as_ref().unwrap().count(), 0);
+        h.fake.external_copy(text("새 기록"));
+        s.poll_clipboard().await;
+        assert_eq!(s.clip.read().as_ref().unwrap().count(), 1);
+    }
+    let kept = std::fs::read_dir(path.parent().unwrap()).unwrap().flatten();
+    assert!(kept.filter(|e| e.file_name().to_string_lossy().contains("locked-")).count() >= 1, "옛 파일을 남긴다");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn clipboard_off_is_explained_fr_lau_071() {
     let h = Harness::new("[clipboard]\nenabled = false").await;
     assert!(h.shared().clip.read().is_none());
     h.run("launcher.clipboard.show").await.unwrap();
     assert_eq!(h.sink.last().message.as_deref(), Some("클립보드 히스토리가 꺼져 있습니다"));
+}
+
+/// 조합 중 이동은 질의를 건드리지 않고, Enter가 겹쳐 와도 한 번만 실행한다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn enter_while_composing_runs_once_fr_lau_036() {
+    let h = Harness::new("").await;
+    h.run("launcher.palette.open").await.unwrap();
+    h.intent(PaletteIntent::QueryChanged { text: "카카옽".into(), composing: true }).await;
+    assert_eq!(first_title(&h.sink.last()), "카카오톡");
+    h.intent(PaletteIntent::Move { delta: 1 }).await;
+    h.intent(PaletteIntent::Move { delta: -1 }).await;
+    assert_eq!(h.sink.last().query, "카카옽");
+    for _ in 0..2 {
+        h.intent(PaletteIntent::Activate { secondary: false }).await;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    let launches = h.fake.calls().into_iter().filter(|c| matches!(c, Call::Launch(_))).count();
+    assert_eq!(launches, 1);
+}
+
+/// 코드가 쓰는 문구가 두 언어에 모두 있다.
+#[test]
+fn every_text_key_exists() {
+    let c = Catalog::builtin();
+    let mut n = 0;
+    for f in std::fs::read_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap().flatten() {
+        let path = f.path();
+        if path.extension().is_none_or(|e| e != "rs") || path.file_name().is_some_and(|n| n == "tests.rs") {
+            continue;
+        }
+        let src = std::fs::read_to_string(&path).unwrap();
+        for lit in src.split('"').skip(1) {
+            let prefixes = ["calc", "clipboard", "action", "snippets", "quicklinks", "selection", "hidden", "badge"];
+            let more = ["section", "source", "sub", "preview", "args", "files", "fallback", "error", "provider", "url"];
+            let ours = |p: &&str| lit.strip_prefix("launcher.").is_some_and(|r| r.starts_with(&format!("{p}.")));
+            let is_key = lit.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || "._".contains(c));
+            let command = crate::commands().iter().any(|c| c.id.as_str() == lit);
+            if !is_key || command || !prefixes.iter().chain(&more).any(ours) {
+                continue;
+            }
+            // 신호 이름과 설정 키는 문구가 아니다.
+            if lit.ends_with(".paused") && !c.has(Lang::Ko, lit) || lit.ends_with('.') {
+                continue;
+            }
+            n += 1;
+            for lang in Lang::ALL {
+                assert!(c.has(lang, lit), "{lang:?} {lit} ({})", path.display());
+            }
+        }
+    }
+    assert!(n > 100, "{n}");
 }
 
 // ───────────────────────────── 매니페스트·사전 ─────────────────────────────
@@ -665,7 +848,8 @@ async fn clipboard_locked_when_key_unavailable() {
 fn manifest_commands_and_locales() {
     let m = crate::LauncherModule.manifest();
     assert_eq!(m.id, "launcher");
-    assert_eq!(m.commands.len(), 24);
+    assert_eq!(m.commands.len(), 25);
+    assert!(m.commands.iter().all(|c| !c.planned), "선언만 한 커맨드가 없다");
     let c = Catalog::builtin();
     for cmd in &m.commands {
         assert!(x_core::CommandId::is_valid(cmd.id.as_str()), "{}", cmd.id);
@@ -746,7 +930,13 @@ fn bench_search_budget() {
     }
     let names = ["카카오톡", "Google Chrome", "계산기", "Visual Studio Code", "메모", "Safari", "슬랙", "포토샵"];
     let apps: Vec<AppEntry> = (0..500)
-        .map(|i| app(&format!("com.bench.app{i}"), &format!("{} {i}", names[i % 8]), Some(&format!("{} 앱{i}", names[(i + 3) % 8]))))
+        .map(|i| {
+            app(
+                &format!("com.bench.app{i}"),
+                &format!("{} {i}", names[i % 8]),
+                Some(&format!("{} 앱{i}", names[(i + 3) % 8])),
+            )
+        })
         .collect();
     let mut e = Engine::new();
     let t0 = std::time::Instant::now();
@@ -758,7 +948,8 @@ fn bench_search_budget() {
         u.record(&format!("q{i}"), &format!("cmd:bench.group-{}.action-{i}", i % 37), 1_000_000 - i);
     }
     let opts = SearchOpts { now: 1_000_000, ..Default::default() };
-    let queries = ["w", "win", "window snap", "ㅋㅋㅇ", "zkzkdh", "캌", "초개ㅡㄷ", "vsc", "왼쪽", "ㅊ", "awake 2h", "xyzq"];
+    let queries =
+        ["w", "win", "window snap", "ㅋㅋㅇ", "zkzkdh", "캌", "초개ㅡㄷ", "vsc", "왼쪽", "ㅊ", "awake 2h", "xyzq"];
     let mut worst = Duration::ZERO;
     for q in queries {
         // 첫 실행은 스레드 지역 매처 준비를 포함한다.

@@ -1,0 +1,272 @@
+[module.power]
+title = "電源"
+
+[power]
+reason = "{product} 保持喚醒：{detail}"
+pro_only = "需要 Pro 版"
+
+[power.desc]
+until_limit = "直到充電上限"
+app = "{apps} 執行期間"
+until = "直到 {time}"
+charging = "充電期間"
+rule = "規則 {rule}"
+indefinite = "無限期"
+
+[power.left]
+hm = "剩餘 {h} 小時 {m} 分鐘"
+h = "剩餘 {h} 小時"
+m = "剩餘 {m} 分鐘"
+
+[power.dur]
+hm = "{h} 小時 {m} 分鐘"
+h = "{h} 小時"
+m = "{m} 分鐘"
+
+[power.ended]
+limit_reached = "已達到充電上限，防止睡眠已結束"
+expired = "已到設定時間，保持喚醒結束"
+apps_quit = "App 已結束，保持喚醒結束"
+unplugged = "電源轉接器已斷開，保持喚醒結束"
+on_battery = "Mac 切換為電池供電，保持喚醒結束"
+battery_low = "電量降至 {percent}%，保持喚醒結束"
+lid_closed = "上蓋已合上，保持喚醒結束"
+
+[power.awake]
+refused = "系統未接受保持喚醒請求"
+held = "已擱置：電量不足"
+off_state = "關"
+on = "保持喚醒已開啟 · {detail}"
+on_note = "保持喚醒已開啟 · {detail}（{note}）"
+off = "保持喚醒已關閉"
+extended = "保持喚醒 · {detail}"
+no_session = "沒有保持喚醒會話"
+extend_indefinite = "無限期會話無法縮短"
+negative_duration = "時長必須大於零"
+app_not_running = "{apps} 未在執行，因此未開始保持喚醒"
+not_charging = "未連接電源轉接器，因此未開始充電會話"
+closed_lid_unavailable = "闔蓋模式需要輔助程式，未套用"
+closed_lid_not_allowed = "闔蓋模式須先在設定中允許，未套用"
+on_state = "開"
+
+[power.tile]
+awake = "保持喚醒"
+battery = "電池"
+
+[power.status]
+tooltip = "保持喚醒 · {detail}"
+
+[power.undo]
+start = "復原開始保持喚醒"
+extend = "復原延長保持喚醒"
+limit = "復原充電上限更改"
+top_up = "復原充滿"
+discharge = "還原放電"
+energy = "還原能源模式"
+
+[power.battery]
+none = "此裝置沒有電池"
+
+[power.battery.summary]
+charging = "電池 {percent}% · 正在充電"
+full = "電池 {percent}% · 已充滿"
+ac = "電池 {percent}% · 使用電源轉接器"
+discharging = "電池 {percent}% · 使用電池"
+unknown = "電池 {percent}%"
+holding = "電池 {percent}% · 保持在 {limit}% 上限"
+lowering = "電池 {percent}% · 正在放電至 {limit}%"
+
+[power.cond]
+battery = "電量低於 {percent}% 時結束"
+
+[power.sheet]
+battery = "電池"
+
+[power.section]
+now = "現在"
+health = "健康"
+charge = "正在充電"
+sessions = "活躍"
+options = "此會話的選項"
+hungry = "耗電較多的 App"
+menubar = "選單列"
+
+[power.row]
+manage = "用 X 管理充電上限"
+manage_hint = "關閉後恢復原來的上限"
+hardware = "硬體電量"
+source = "電源"
+source_ac = "電源轉接器"
+source_battery = "電池"
+time_left = "剩餘時間"
+time_to_limit = "達到上限所需時間"
+power = "電池功率"
+adapter = "轉接器額定功率"
+temperature = "溫度"
+health = "最大容量"
+cycles = "循環計數"
+condition = "狀況"
+limit_now = "當前上限"
+limit = "預設上限"
+schedule = "定時充滿"
+heat = "過熱保護"
+tools = "其他充電工具"
+below-80 = "低於 80% 的上限與放電"
+below-80_hint = "最低可設為 50%。這些數值 Apple 並未公開提供，充電電流和溫度保護仍由 Mac 負責"
+energy = "能源模式"
+menubar = "在選單列顯示電池"
+menubar_hint = "始終顯示電量，按一下可打開此畫面"
+hide_os = "macOS 電池圖像"
+
+[power.condition]
+normal = "正常"
+service = "建議維修"
+
+[power.health]
+pro = "健康歷史及其圖表需要 Pro 版"
+collecting = "健康狀況每天記錄一次，兩天後顯示圖表"
+
+[power.source]
+base = "預設設定"
+heat = "過熱保護"
+top_up = "立即充滿"
+schedule = "定時充滿"
+discharge = "放電至指定電量"
+
+[power.action]
+take_over = "結束 {tools} 並改用 X"
+more = "更多"
+start = "開始"
+resume = "套用上限"
+restore = "回復系統預設"
+consent = "允許低於 80%"
+os_settings = "系統電池設定"
+approve = "在系統設定中允許"
+discharge = "放電至 {limit}%"
+hide_os = "隱藏…"
+
+[power.charge]
+tool_running = "{tools} 正在執行，X 不會更改充電設定。結束該 App 後即可在此設定"
+tool_gone = "其他充電工具已結束，X 重新管理充電上限"
+taken = "現在由 X 管理充電上限。請確認該 App 不會在登入時再次開啟"
+take_failed = "該 App 未結束，未做任何更改。請自行結束後再試"
+disabled = "充電管理已關閉，不會更改任何內容"
+enable_howto = "要設定上限，請在「電源」設定中開啟充電管理"
+unavailable = "無法更改充電上限"
+upgrade = "需要系統 {min} 或更高版本"
+no_discharge = "此系統不支援自動校正"
+no_full = "此處無法使用 100% 上限，因此未開始充滿"
+no_way_back = "日後無法回復原來的 {limit}% 上限，因此未更改"
+no_ledger = "無法記錄原始值，因此未更改"
+ignored = "作業系統未接受該值"
+not_applied = "充電上限未生效。當前系統設定：{actual}"
+failed_title = "充電上限未生效"
+restore_failed = "無法回復原來的充電上限"
+restored = "充電上限已回復為 {limit}%"
+untouched = "沒有更改過的充電設定"
+released = "保持系統預設"
+set = "充電上限 {limit}%"
+set_above = "充電上限 {limit}% · 已超過上限，電量下降前不會充電"
+above = "超過上限，電量下降前不會充電"
+snapped = "充電上限 {limit}% · 此裝置僅支援 {list}%"
+top_up_on = "正在充至 100%，之後回復為 {limit}%"
+already_full = "已達 100%"
+not_plugged = "未連接電源轉接器"
+back_at = "在 {time} 前回復為 {limit}%"
+next = "{start} 開始 · {target} 前達 100%"
+heat_limit = "低於 80% 時無法停止充電"
+heat_no_sensor = "此裝置不報告電池溫度"
+overshoot = "正在超過上限充電"
+overshoot_title = "正在超過上限充電"
+overshoot_body = "電池 {percent}%，上限 {limit}%。可能由其他充電工具、系統定期充滿或更改失敗引起"
+adopted_title = "充電上限已在別處更改"
+adopted_body = "預設上限現為 {limit}%"
+conflict_title = "充電設定衝突"
+conflict_body = "其他程式不斷更改上限，{product} 已停止套用。當前 {limit}%"
+conflict = "衝突：其他工具正在更改上限，已停止套用"
+tool_body = "{tools} 正在執行，兩個工具同時更改上限會互相覆蓋"
+tools_hint = "請只使用其中一個"
+consent_text = "低於 80% 的上限可能使用廠商或系統未正式支援的方法。系統更新後可能隨時失效，屆時上限會回復到 80% 或更高。系統的定期充滿仍會進行"
+helper_waiting = "需要允許 X 的充電輔助程式。請在「系統設定 > 一般 > 登入項目與延伸功能」中開啟 X"
+helper_approve = "在系統設定中開啟 X 後即可使用低於 80% 的上限"
+heat_hint = "電池達到 {temp}°C 時停止充電和放電，僅使用電源轉接器"
+discharge_on = "接上電源時放電至 {limit}% 並保持。拔下轉接器後恢復原上限"
+discharge_below = "電量已不高於 {limit}%"
+starving_title = "已解除充電上限"
+starving_body = "接上電源時電量仍遠低於上限 {limit}%，為安全起見已恢復原充電設定。請檢查轉接器和線材"
+
+[arg]
+"until-limit" = "直到充電上限"
+duration = "時長"
+until = "截止時間"
+while-app = "App 執行期間"
+while-charging = "充電期間"
+awake-display = "保持顯示器開啓"
+closed-lid = "闔蓋模式"
+min-battery = "最低電量"
+limit = "上限"
+discharge_to = "目標電量"
+energy_mode = "模式"
+
+[cmd."power.awake.toggle"]
+title = "開關保持喚醒"
+desc = "開啟或關閉保持喚醒"
+
+[cmd."power.awake.start"]
+title = "開始保持喚醒"
+desc = "在一段時間內、到某個時間、App 執行期間或充電期間保持喚醒"
+
+[cmd."power.awake.stop"]
+title = "停止保持喚醒"
+desc = "結束所有保持喚醒請求"
+
+[cmd."power.awake.extend"]
+title = "延長保持喚醒"
+desc = "延長或縮短當前會話"
+
+[cmd."power.charge.set-limit"]
+title = "設定充電上限"
+desc = "設定電池充電上限"
+
+[cmd."power.charge.top-up"]
+title = "立即充滿"
+desc = "臨時將上限提高到 100%"
+
+[cmd."power.charge.resume-limit"]
+title = "回復充電上限"
+desc = "取消充滿並回復上限"
+
+[cmd."power.charge.restore-default"]
+title = "回復充電預設值"
+desc = "將充電設定回復為系統預設"
+
+[cmd."power.charge.discharge"]
+title = "放電至"
+desc = "接通電源時使用電池直到指定電量"
+
+[cmd."power.charge.calibrate"]
+title = "校准電池"
+desc = "開始電池校准步驟"
+
+[cmd."power.view.intent"]
+title = "電源視圖操作"
+desc = "接收來自電源視圖的操作"
+
+[cmd."power.battery.show"]
+title = "顯示電池資訊"
+desc = "顯示電量、充電狀態和健康狀況"
+
+[power.hungry]
+none = "目前沒有"
+
+[power.energy]
+automatic = "自動"
+low = "低耗電"
+high = "高效能"
+set = "能源模式：{mode}"
+unavailable = "此裝置不支援該能源模式"
+helper_approve = "在系統設定的登入項目中開啟 X 後即可更改能源模式"
+
+[cmd."power.energy.set"]
+title = "更改能源模式"
+desc = "將目前電源切換為自動、低耗電或高效能"

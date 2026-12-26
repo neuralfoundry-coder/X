@@ -119,7 +119,7 @@ FR-SET-045의 `B`와 Linux `X`는 FR-CMD-023과 같다. 다른 앱의 로그인 
 
 | ID | 요구사항 | 우선순위 | 티어 | macOS | Windows | Linux |
 |---|---|---|---|---|---|---|
-| FR-SET-050 | 설정 창은 사이드바와 내용 영역으로 구성한다. 사이드바: 기능 모듈 8개 / 자동화, 단축키, 확장 / 일반. "일반"은 언어와 시작, 권한, 동기화와 백업, 업데이트, 라이선스, 저장 공간, 진단, 정보 구획을 가진다. 자동화·단축키·확장 화면의 내용은 각각 [09-context-engine.md](09-context-engine.md), [10-command-system.md](10-command-system.md) §7.1, [../10-extension-sdk.md](../10-extension-sdk.md)가 정한다. | P0 | Free | A | A | A |
+| FR-SET-050 | 설정 창은 사이드바와 내용 영역으로 구성한다. 사이드바: 일반, 권한 / 기능 모듈 8개 / 자동화, 단축키, 확장 / 관리. 첫 화면은 "일반"이고 메뉴바 아이콘과 언어·시작을 둔다. "관리"는 동기화와 백업, 업데이트, 라이선스, 저장 공간, 진단, 정보 구획을 가진다. 자동화·단축키·확장 화면의 내용은 각각 [09-context-engine.md](09-context-engine.md), [10-command-system.md](10-command-system.md) §7.1, [../10-extension-sdk.md](../10-extension-sdk.md)가 정한다. | P0 | Free | A | A | A |
 | FR-SET-051 | 사이드바 위쪽 검색창은 모든 설정을 이름, 설명, 설정 키, 키워드로 찾는다. 한국어·영어를 모두 받고 초성과 한/영 자판 오타 보정을 지원한다([01-launcher.md](01-launcher.md) §4.3과 같은 규칙). 결과를 고르면 해당 항목으로 이동해 강조한다. | P0 | Free | A | A | A |
 | FR-SET-052 | 모든 화면과 설정 항목은 `x://settings/<경로>` 링크를 가진다(§7.1). 이 링크는 설정 창을 그 위치로 열 뿐 값을 바꾸지 않는다. | P0 | Free | A | A | A |
 | FR-SET-053 | 설정 항목마다 설정 파일 키를 보여주고 복사할 수 있다. "설정 파일에서 보기"는 해당 파일의 해당 줄을 연다. 값이 기본값과 다르면 표시하고, 항목별·구획별로 기본값으로 되돌릴 수 있다. | P0 | Free | A | A | A |
@@ -130,7 +130,7 @@ FR-SET-045의 `B`와 Linux `X`는 FR-CMD-023과 같다. 다른 앱의 로그인 
 | FR-SET-058 | 모듈을 끄기 전에 영향 범위를 보여준다: 해제될 단축키 수, 그 모듈의 커맨드를 쓰는 규칙, 원래대로 되돌릴 OS 상태(FR-SET-113). | P0 | Free | A | A | A |
 | FR-SET-059 | 값을 바꾸면 즉시 적용하고 저장한다(저장 버튼 없음). 스키마에 맞지 않는 값은 입력란에서 거부하고 파일에 쓰지 않는다. | P0 | Free | A | A | A |
 | FR-SET-060 | 유효 값의 출처가 기본 설정 파일이 아니면 그 출처(OS별 덮어쓰기, `local.toml`, 활성 프로필, 세션 덮어쓰기)와 기본 설정 값을 함께 보여준다([../09-data-config.md](../09-data-config.md) §3). 프로필이 덮어쓰는 항목은 편집 대상(기본 설정 / 해당 프로필)을 고를 수 있다. 프로필 전환은 `context.profile.*` 커맨드가 한다. | P0 | Free | A | A | A |
-| FR-SET-061 | Pro 전용 설정은 숨기지 않고 "Pro" 표시와 함께 비활성으로 보여준다. 구매를 권하는 모달이나 시작 시 안내를 띄우지 않는다. | P0 | Free | A | A | A |
+| FR-SET-061 | (제품에는 티어가 없다. [ADR-014](../adr/ADR-014-no-paid-tier.md)) Pro 전용 설정은 숨기지 않고 "Pro" 표시와 함께 비활성으로 보여준다. 구매를 권하는 모달이나 시작 시 안내를 띄우지 않는다. | P0 | Free | A | A | A |
 | FR-SET-062 | 설정 창의 모든 조작은 키보드만으로 가능하고 화면 낭독기가 항목 이름·값·상태를 읽는다. 능력 상태는 색만으로 구분하지 않고 글자를 함께 쓴다. | P0 | Free | A | A | A |
 
 ### 4.6 설정 파일, 백업, 초기화
@@ -158,7 +158,7 @@ FR-SET-045의 `B`와 Linux `X`는 FR-CMD-023과 같다. 다른 앱의 로그인 
 | FR-SET-076 | 설정 파일 쓰기는 결정적이다. 같은 설정은 바이트 단위로 같은 파일이 되고, 타임스탬프나 기기 고유 값을 설정 파일에 쓰지 않는다. 사용자가 값을 바꾸지 않았는데 파일이 바뀌는 일이 없어야 한다. | P0 | Free | A | A | A |
 | FR-SET-077 | 기기마다 달라야 하는 값은 동기화에서 빠지는 `local.toml`에 둔다. 설정 창은 항목마다 "이 기기에만 적용"을 고를 수 있게 하고, 고르면 그 키를 `local.toml`에 쓴다. 창 위치 같은 상태는 설정 파일에 두지 않는다. | P0 | Free | A | A | A |
 | FR-SET-078 | 클라우드 드라이브가 만든 충돌 사본을 감지해 알린다. 두 파일의 차이를 보고 고르는 화면은 P1. | P0 | Free | A | A | A |
-| FR-SET-079 | 내장 동기화: 계정으로 로그인해 켠다. 내용은 기기에서 암호화하며 서버는 읽을 수 없다. 처음 켤 때 복구 키를 한 번 보여주고 사용자가 보관했는지 확인한다. 기기 추가는 기존 기기에서 승인하거나 복구 키를 입력한다. 복구 키와 모든 기기를 잃으면 복구할 수 없음을 분명히 알린다. | P0 | Pro | A | A | A |
+| FR-SET-079 | 내장 동기화: 계정으로 로그인해 켠다. 내용은 기기에서 암호화하며 서버는 읽을 수 없다. 처음 켤 때 복구 키를 한 번 보여주고 사용자가 보관했는지 확인한다. 기기 추가는 기존 기기에서 승인하거나 복구 키를 입력한다. 승인은 두 기기에 같은 여섯 자리 코드가 보이는지 확인한 뒤에만 된다. 기기를 빼면 마스터 키와 복구 키를 새로 만들고 새 복구 키를 보여준다. 복구 키와 모든 기기를 잃으면 복구할 수 없음을 분명히 알린다. | P0 | Pro | A | A | A |
 | FR-SET-081 | 동기화 구획은 무엇이 올라가고(설정 디렉터리의 파일) 무엇이 올라가지 않는지(`local.toml`, 클립보드, 캡처, 지표, 비밀 값), 마지막 동기화 시각, 연결된 기기, 보내지 못한 변경 수, 오류를 보여준다. 지금 동기화, 일시 정지, 기기 제거, 서버 데이터 전체 삭제를 제공한다. | P0 | Pro | A | A | A |
 | FR-SET-082 | 서로 다른 키의 변경은 자동으로 합친다. 같은 키가 양쪽에서 바뀌면 나중 변경을 적용하고 충돌 기록에 남긴다. 사용자는 기록에서 반대쪽 값을 고를 수 있다. | P0 | Pro | A | A | A |
 | FR-SET-083 | 내장 동기화를 끄거나 Pro가 만료돼도 로컬 설정은 그대로 남는다. 만료 시 동기화만 멈춘다. 서버 보관 기간은 [../14-business-licensing.md](../14-business-licensing.md). | P0 | Pro | A | A | A |
@@ -211,6 +211,7 @@ Linux의 `B`: 네이티브 패키지는 패키지 관리자가 업데이트한�
 | 커맨드 ID | 이름 | 인자 | 기본 단축키 | 되돌리기 |
 |---|---|---|---|---|
 | `settings.window.open` | 설정 열기 | `path?` | `Mod+,` | — |
+| `settings.notices.show` | 오픈소스 고지 열기 | — | — | — |
 | `settings.onboarding.start` | 온보딩 다시 실행 | `step?` | — | — |
 | `settings.import.start` | 기존 앱 설정 가져오기 | `app?`, `file?` | — | 지원 (자동 백업) |
 | `settings.permissions.show` | 권한 상태 보기 | — | — | — |
@@ -237,7 +238,9 @@ Linux의 `B`: 네이티브 패키지는 패키지 관리자가 업데이트한�
 - 기본 단축키는 [10-command-system.md](10-command-system.md) §6의 `Mod+,` 하나다.
 - 프로필 전환·편집 커맨드는 컨텍스트 엔진의 `context.profile.*`이다. 설정 모듈은 프로필 커맨드를 등록하지 않는다.
 - 개별 설정 값의 조회·변경·검증·번들 처리는 `xctl config …`로도 할 수 있다([../09-data-config.md](../09-data-config.md) §10).
-- `settings.app.uninstall`과 `settings.license.deactivate`는 규칙·URL에서 "항상 허용"을 제공하지 않는다.
+- `settings.app.uninstall`과 `settings.license.deactivate`는 규칙·URL에서 "항상 허용"을 제공하지 않는다. `settings.license.deactivate`는 규칙과 `xctl`에서 실행할 수 없다.
+- `settings.bundle.export`와 `settings.diagnostics.export`는 있는 파일을 덮어쓰지 않고 이름에 번호를 붙인다.
+- 번들·링크로 새로 들어온 규칙은 꺼진 채로 들어온다. 이미 있던 같은 규칙은 켜짐 상태를 유지한다.
 
 ## 6. 설정
 
@@ -248,7 +251,7 @@ Linux의 `B`: 네이티브 패키지는 패키지 관리자가 업데이트한�
 language = "system"          # "system" | "ko" | "en" (P1: "ja" "zh-Hans" "zh-Hant" "de" "fr" "es"). 지원하지 않는 값이면 영어
 theme = "system"             # "system" | "light" | "dark"
 autostart = true             # PAL Autostart로 OS에 등록한다
-show_config_keys = true      # 설정 창에서 항목마다 설정 키를 보여준다
+show_config_keys = false     # 설정 창에서 항목마다 설정 키를 보여준다. 꺼도 "더 보기"에서 복사할 수 있다
 
 [settings.update]
 channel = "stable"           # "stable" | "beta"
@@ -266,6 +269,9 @@ crash_reports = false
 [settings.diagnostics]
 log_level = "info"           # "error" | "warn" | "info" | "debug"
 module_log_levels = {}       # 예: { window = "debug" }
+
+[settings.extensions]
+developer_mode = false       # 서명되지 않은 확장을 켤 수 있다
 
 [settings.permissions]
 notify_on_revoke = true      # 권한이 풀리면 알린다
@@ -383,7 +389,7 @@ flowchart TB
 |---|---|---|
 | `settings.safe-mode.active` | 불리언 | 안전 모드로 동작 중인지 |
 | `settings.update.available` | 불리언 | 설치할 수 있는 새 버전이 있는지 |
-| `settings.sync.state` | `"off"` · `"idle"` · `"syncing"` · `"conflict"` · `"error"` | 내장 동기화 상태 |
+| `settings.sync.state` | `"off"` · `"idle"` · `"pending"` · `"syncing"` · `"paused"` · `"conflict"` · `"error"` | 내장 동기화 상태 |
 | `settings.permissions.blocked` | 정수 | 켠 모듈의 기능 중 권한 때문에 막힌 것의 수 |
 
 규칙의 액션으로 쓸 만한 커맨드: `settings.module.enable`·`disable`(배터리 사용 중 모니터 끄기 등), `settings.sync.pause`. `confirm` 위험도의 커맨드는 FR-CMD-041의 사전 허용이 있어야 규칙에서 실행된다.

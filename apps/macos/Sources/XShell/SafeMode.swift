@@ -12,23 +12,22 @@ struct SafeModeView: View {
             VStack(alignment: .leading, spacing: Tokens.space3) {
                 Label(vm.title, systemImage: "exclamationmark.shield").font(.title2)
                 Text(vm.reason)
+                if let n = vm.note { Label(n, systemImage: "exclamationmark.triangle") }
                 if !vm.reverted.isEmpty {
-                    Text("되돌린 시스템 변경").bold()
+                    Text(vm.revertedLabel ?? "").bold()
                     ForEach(vm.reverted, id: \.self) { Text("• \($0)").font(.callout) }
                 }
                 Divider()
                 ForEach(vm.modules) { m in
                     HStack {
                         Text(m.title)
-                        if m.suspect { Text("의심").font(.caption).foregroundStyle(.orange) }
+                        if m.suspect { Text(vm.suspectLabel ?? "").font(.caption).foregroundStyle(.orange) }
                         Spacer()
-                        Toggle("", isOn: Binding(get: { m.enabled }, set: { bridge.settings(["intent": "set_module_enabled", "module": m.id, "enabled": $0]) })).labelsHidden()
+                        Toggle("", isOn: Binding(get: { m.enabled }, set: { bridge.settings(["intent": "set_module_enabled", "module": m.id, "enabled": $0]) })).labelsHidden().accessibilityLabel(m.title)
                     }
                 }
-                HStack {
-                    Button("진단 파일 만들기") { bridge.invoke("settings.diagnostics.export", origin: "settings") }
-                    Spacer()
-                    Button("평소대로 시작") { bridge.invoke("settings.safe-mode.exit", origin: "settings", confirmed: true) }.keyboardShortcut(.defaultAction)
+                DialogButtons(buttons: vm.buttons ?? []) { b in
+                    bridge.settings(["view": "sheet_button", "id": "safe-mode", "button": b])
                 }
             }
             .padding(Tokens.space6)

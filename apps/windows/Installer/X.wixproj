@@ -1,0 +1,24 @@
+<!--
+  Windows 설치 프로그램 (ADR-008). Windows에서만 만든다:
+    dotnet publish ..\XShell\XShell.csproj -c Release -p:Platform=x64 -o <셸 폴더>
+    cargo build -r -p xctl -p x-worker -p x-exthost-bin
+    THIRD-PARTY-NOTICES.txt는 docs/13-build-release.md의 Windows 절에 적은 xtask licenses로 만든다.
+    dotnet build X.wixproj -c Release -p:ShellDir=<셸 폴더> -p:CliDir=<xctl.exe, x-worker.exe, x-exthost.exe, THIRD-PARTY-NOTICES.txt가 있는 폴더> -p:Version=<버전>
+  셸 폴더에는 X.exe와 x_ffi.dll, 자체 포함 런타임이 모두 있어야 한다. 서명은 배포 단계에서 X.exe, x_ffi.dll, xctl.exe, x-worker.exe, x-exthost.exe와 MSI에 따로 한다.
+  화면이 있는 마법사는 넣지 않았다. 묻는 것이 없고 진행 표시는 Windows Installer가 한다.
+  WiX 5는 MS-RL이고 만드는 도구로만 쓴다. 결과물에 들어가지 않는다.
+-->
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <Version Condition="'$(Version)' == ''">0.1.0</Version>
+    <OutputName>X-$(Version)-x64</OutputName>
+    <Cultures>ko-KR;en-US</Cultures>
+    <DefineConstants>$(DefineConstants);ProductVersion=$(Version);ShellDir=$(ShellDir);CliDir=$(CliDir)</DefineConstants>
+  </PropertyGroup>
+  <Target Name="CheckInputs" BeforeTargets="BeforeBuild">
+    <Error Condition="!Exists('$(ShellDir)\X.exe') Or !Exists('$(ShellDir)\x_ffi.dll')" Text="ShellDir에 X.exe와 x_ffi.dll이 없습니다" />
+    <Error Condition="!Exists('$(CliDir)\xctl.exe') Or !Exists('$(CliDir)\x-worker.exe') Or !Exists('$(CliDir)\x-exthost.exe') Or !Exists('$(CliDir)\THIRD-PARTY-NOTICES.txt')" Text="CliDir에 xctl.exe, x-worker.exe, x-exthost.exe, THIRD-PARTY-NOTICES.txt가 모두 있어야 합니다" />
+  </Target>
+</Project>

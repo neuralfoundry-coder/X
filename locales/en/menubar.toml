@@ -1,0 +1,290 @@
+# 메뉴바 모듈 (specs/03)
+
+[menubar.state]
+"active" = "Active"
+"limited" = "Limited"
+"unverified" = "Unverified"
+"paused" = "Paused"
+"off" = "Off"
+
+[menubar.detail]
+"active" = "Managing items from other apps"
+"limited" = "Only some features are available on this OS"
+"unverified" = "Not yet verified on this OS version"
+
+[menubar.paused]
+"user" = "All items are being shown"
+"failed" = "The result was not as expected, so changes were reverted. All items are being shown"
+"crash" = "X quit while applying changes last time. All items are being shown"
+
+[menubar.off]
+"disabled" = "Managing items from other apps is turned off"
+"consent" = "Review the explanation before turning this on"
+"read_failed" = "Could not read menu bar items"
+
+[menubar.error]
+"button" = "This kind of click is not supported"
+"duration" = "Duration must be greater than zero"
+"gone" = "That item is no longer in the menu bar"
+"item_format" = "An item must look like 'app#item'"
+"locked" = "This item is fixed by the OS and cannot be changed"
+"section" = "Unknown section"
+"simple_mode" = "Always Hidden is only available in sections mode"
+
+[menubar.hud]
+"applied" = "Sections applied again"
+"shown_all" = "All items are shown. Nothing will be hidden until you apply again"
+"clipped" = "Some menu bar items do not fit. You can see them in the secondary bar"
+"divider" = "The divider was added back. To turn it off, use Settings"
+"restore_failed" = "Could not restore every menu bar item. Log out and back in to restore them"
+"verify_failed" = "Menu bar changes did not work as expected, so they were reverted and paused"
+"spacing" = "Item spacing may take effect after you log in again"
+"spacing_failed" = "Could not change item spacing"
+
+[menubar.action]
+"bar" = "Open Secondary Bar"
+"resume" = "Apply Again"
+"edit" = "Edit Sections"
+"os_settings" = "Open OS Settings"
+
+[menubar.zone]
+"shown" = "Shown"
+"hidden" = "Hidden"
+"always-hidden" = "Always Hidden"
+
+[menubar.item]
+"unknown" = "Unknown item"
+
+[menubar.bar]
+"empty" = "No hidden items"
+
+[menubar.tile]
+"hidden" = "{count} hidden"
+
+[menubar.search]
+"placeholder" = "Search menu bar items"
+"empty" = "No matching items"
+"hint" = "↵ Click   ⌘↵ Right-click   ⌥↵ Option-click"
+
+[menubar.preset]
+"title" = "Menu bar item: {app}"
+
+[menubar.undo]
+"section" = "Set item section"
+
+[menubar.editor]
+"title" = "Edit Menu Bar Sections"
+"empty" = "No items"
+"shortcut" = "Shortcut"
+"locked" = "Fixed by the OS"
+"unstable" = "This app gives no identifier, so items are told apart by order. Sections may swap if the order changes"
+"note_drag" = "Drag items to change their section and order"
+"note_cmd_drag" = "Move items in the menu bar with ⌘-drag"
+"note_read_only" = "Items cannot be hidden or moved on this OS. Search, click, and shortcuts work"
+
+[menubar.consent]
+"decline" = "Don't Turn On"
+"private_api" = "This uses a method Apple does not support. It may stop working after an OS update"
+"other_manager" = "Another menu bar manager is running. Using both may hide each other's items"
+
+[menubar.consent.manage]
+"title" = "Manage menu bar items from other apps?"
+"body" = "X reads the names and positions of menu bar items from other apps. This never leaves your device"
+"os_first" = "To remove an item entirely, the OS setting is safer"
+"accept" = "Turn On"
+
+[menubar.consent.unverified]
+"title" = "Turn on for an unverified OS version?"
+"body" = "This OS build has not been tested. Items may appear wrong or disappear. If that happens, run 'Show All Items'"
+"accept" = "Turn On Anyway"
+
+[menubar.template]
+"battery-low" = "Show only when battery is at or below {percent}%"
+"app-running" = "Show only while an app is running"
+"external-display" = "Show everything with an external display"
+
+[menubar.own]
+"icon_hidden" = "The X icon is hidden in the menu bar. Allow it in OS settings. You can still open the X panel from the palette"
+
+[menubar.os]
+"title" = "What the OS already does"
+"macos" = "System Settings > Menu Bar can turn off items per app, and macOS 27 gathers items that don't fit under the « button. X adds choosing what to hide, a secondary bar, and search"
+"windows" = "Windows gathers tray icons in the overflow window. X adds choosing what to hide"
+"linux" = "Your desktop environment manages the tray. Change it in desktop settings"
+
+[menubar.pointer]
+"title" = "Clicking for you"
+"body" = "On this OS the pointer moves briefly (right-click and ⌥-click)"
+
+[menubar.data]
+"heading" = "Data this module reads (never leaves your device)"
+
+[menubar.data.identity]
+"what" = "Item's app, position, and size"
+"why" = "Assigning sections and checking results. Accessibility permission"
+"kept" = "Only the app identifier, in the config file"
+
+[menubar.data.title]
+"what" = "Item titles"
+"why" = "Search and editor display. Accessibility permission"
+"kept" = "Memory"
+
+[menubar.data.image]
+"what" = "Item images"
+"why" = "Pictures in the secondary bar and editor. Screen Recording permission"
+"kept" = "Memory"
+
+[menubar.data.pointer]
+"what" = "Pointer movement and clicks on the menu bar"
+"why" = "Revealing hidden items"
+"kept" = "Not stored"
+
+[settings.preset]
+"failed" = "Could not save the preset"
+"bad_chord" = "That shortcut cannot be used"
+
+[settings.section.menubar]
+"own" = "X Items"
+"reveal" = "Items from Other Apps · Reveal"
+"bar" = "Items from Other Apps · Secondary Bar"
+"appearance" = "Appearance"
+"appearance.border" = "Appearance · Border"
+"others" = "Items from Other Apps"
+cycle = "Menu bar icon"
+
+[settings.key.menubar]
+"manage_others" = "Manage items from other apps"
+"mode" = "Mode"
+"new_item_section" = "New items"
+"allow_unverified_os" = "Use on unverified OS versions"
+"pin_order" = "Keep saved order"
+
+[settings.key.menubar.own]
+"collapsed" = "Collapse widgets"
+"icon" = "X icon"
+"order" = "Widget order"
+cycle = "Rotate status"
+cycle_items = "Shown information"
+cycle_seconds = "Change every"
+
+[settings.desc.menubar.own]
+cycle = "Shows battery, CPU and other values one after another in the X icon. Warnings stay put"
+cycle_items = "Shown in the order you pick them"
+cycle_seconds = "From 0.5 to 30 seconds"
+
+[settings.key.menubar.reveal]
+"on_click" = "Reveal when clicking an empty area"
+"on_hover" = "Reveal on hover"
+"hover_delay_ms" = "Hover delay (ms)"
+"on_scroll" = "Reveal on scroll"
+"rehide_after" = "Hide again after"
+"rehide_on_app_switch" = "Hide again when switching apps"
+"always_hidden_modifier" = "Key to reveal Always Hidden"
+
+[settings.key.menubar.bar]
+"use" = "Use secondary bar"
+"show_images" = "Show item images"
+
+[settings.desc.menubar.bar]
+"show_images" = "Asks for Screen Recording permission when turned on"
+
+[settings.key.menubar.appearance]
+"enabled" = "Style the menu bar"
+"tint" = "Color"
+"opacity" = "Opacity"
+"shape" = "Shape"
+"shadow" = "Shadow"
+"item_spacing" = "Item spacing"
+
+[settings.key.menubar.appearance.border]
+"color" = "Border color"
+"width" = "Border width"
+
+[arg]
+"value" = "Value"
+"name" = "Name"
+"title" = "Title"
+"args" = "Arguments"
+"chord" = "Shortcut"
+"item" = "Item"
+"button" = "Click"
+"query" = "Query"
+
+[cmd."menubar.hidden.toggle"]
+title = "Show / Hide Hidden Items"
+desc = "Reveals hidden menu bar items or hides them again"
+
+[cmd."menubar.hidden.show"]
+title = "Show Hidden Items"
+desc = "Reveals hidden menu bar items"
+
+[cmd."menubar.hidden.hide"]
+title = "Hide Items Again"
+desc = "Hides revealed menu bar items again"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "Show / Hide Always Hidden Section"
+desc = "Reveals or hides the Always Hidden section"
+
+[cmd."menubar.bar.toggle"]
+title = "Open / Close Secondary Bar"
+desc = "Shows hidden or clipped items below the menu bar"
+
+[cmd."menubar.items.search"]
+title = "Search Menu Bar Items"
+desc = "Finds a menu bar item by name or app and clicks it"
+
+[cmd."menubar.item.activate"]
+title = "Click Menu Bar Item"
+desc = "Clicks a menu bar item for you"
+
+[cmd."menubar.item.set-section"]
+title = "Set Item Section"
+desc = "Puts a menu bar item in the Shown, Hidden, or Always Hidden section"
+
+[cmd."menubar.item.show"]
+title = "Show Item Temporarily"
+desc = "Shows an item without changing its section"
+
+[cmd."menubar.item.hide"]
+title = "Hide Item Temporarily"
+desc = "Hides an item without changing its section"
+
+[cmd."menubar.item.reset"]
+title = "Clear Temporary Show / Hide"
+desc = "Returns items to their assigned section"
+
+[cmd."menubar.items.show-all"]
+title = "Show All Items (Emergency)"
+desc = "Shows every item and stops hiding"
+
+[cmd."menubar.items.apply"]
+title = "Apply Sections Again"
+desc = "Resumes paused menu bar management"
+
+[cmd."menubar.layout.edit"]
+title = "Open Section Editor"
+desc = "Edits sections and shortcuts for menu bar items"
+
+[cmd."menubar.appearance.toggle"]
+title = "Turn Menu Bar Styling On / Off"
+desc = "Turns the menu bar tint and shape on or off"
+
+[cmd."menubar.widgets.toggle"]
+title = "Collapse / Expand X Widgets"
+desc = "Collapses extra widgets to just the X icon, or expands them"
+
+[cmd."menubar.system.open-settings"]
+title = "Open OS Menu Bar Settings"
+desc = "Opens the OS settings for the menu bar or tray"
+
+[cmd."settings.preset.bind"]
+title = "Bind Preset Shortcut"
+desc = "Used by modules to create presets"
+
+[error.command]
+internal_only = "This command is for internal use only"
+
+[menubar.cycle]
+hotkeys_paused = "Shortcuts paused"
+states = "Active features"

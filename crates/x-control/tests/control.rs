@@ -15,10 +15,14 @@ struct Dummy {
 
 #[async_trait::async_trait]
 impl ControlHandler for Dummy {
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    async fn call(&self, peer: &Peer, method: &str, params: Value) -> Result<Value, RpcError> {
         match method {
             "app.status" => Ok(json!({ "version": "0.1.0", "safe_mode": false })),
             "echo" => Ok(params),
+            "slow" => {
+                peer.notify("progress", json!({ "run": 7, "fraction": 0.5 }));
+                Ok(json!({ "pid": peer.pid }))
+            }
             "command.run" => {
                 Err(RpcError::new(RpcError::COMMAND_FAILED, "unknown command").with_data(json!({ "exit_code": 64 })))
             }
@@ -26,7 +30,7 @@ impl ControlHandler for Dummy {
         }
     }
 
-    fn subscribe(&self, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
+    fn subscribe(&self, _: &Peer, topics: Vec<String>) -> Result<broadcast::Receiver<Value>, RpcError> {
         assert_eq!(topics, vec!["power.awake.active".to_string()]);
         Ok(self.events.subscribe())
     }
@@ -122,4 +126,18 @@ fn notifications_stream() {
     // 알림 사이에 요청을 끼워도 섞이지 않는다
     assert_eq!(c.call("app.status", json!({})).unwrap()["safe_mode"], false);
     assert_eq!(c.next_event().unwrap()["value"], false);
+}
+
+/// FR-CMD-034, 045: 진행 알림이 응답보다 먼저 오고, 서버는 상대 프로세스를 안다.
+#[test]
+fn fr_cmd_034_progress_notifications_and_peer() {
+    let dir = tempfile::tempdir().unwrap();
+    let rt = rt();
+    let (server, _tx) = start(dir.path(), &rt);
+    let mut c = ControlClient::connect(server.path()).unwrap();
+    let mut seen = Vec::new();
+    let r = c.call_with("slow", json!({}), |n| seen.push(n)).unwrap();
+    assert_eq!(r["pid"], std::process::id());
+    assert_eq!((seen.len(), seen[0].method.as_str()), (1, "progress"));
+    assert_eq!(seen[0].params["run"], 7);
 }

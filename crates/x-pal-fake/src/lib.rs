@@ -9,12 +9,43 @@
 //! - OS별 능력 프로파일 ([`Profile`]).
 #![forbid(unsafe_code)]
 
+mod capture;
+mod charge;
+mod context;
+mod file_ops;
+pub mod host;
+pub mod input;
+mod menubar;
+mod network;
+mod notifications;
+mod peripherals;
+pub mod selection;
+mod sensors;
+
+pub use charge::FakeCharge;
+pub use notifications::FakeNotifications;
+pub use sensors::FakeSensors;
+mod window;
+
+pub use menubar::BarWorld;
+
+pub use context::ContextWorld;
+pub use network::NetworkWorld;
+pub use peripherals::PeripheralWorld;
+
+pub use capture::{CaptureWorld, pattern as screen_pattern};
+
+pub use file_ops::FakeFileOps;
+
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
 
+pub use input::{InputWorld, Synth};
 use parking_lot::Mutex;
-use x_pal::input::{Decision, HookCore, InputHub, RawEvent};
+use x_pal::input::{Decision, HookCore, RawEvent};
 use x_pal::*;
+
+pub use window::WindowExtra;
 
 /// 세 OS의 능력 차이를 흉내 낸다. 같은 시나리오를 프로파일마다 돌린다 (15 §2.3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -48,10 +79,17 @@ pub enum Call {
     Launch(String),
     ClipboardWrite,
     Paste,
+    /// 붙여넣은 순간의 클립보드 글.
+    PasteText(String),
+    CopyKey,
+    Tap(x_pal::input::Key, usize),
+    TypeText(String),
+    OpenWith(String, String),
     SystemAction(SystemAction),
     SynthScroll(f64, f64),
     Terminate(i32, bool),
     Open(String),
+    EditAt(String, u32),
 }
 
 /// 창이 요청을 어떻게 받아들이는지 (보정 표 시험용, specs/02 §8.5).
@@ -67,6 +105,8 @@ pub struct WindowQuirk {
 
 #[derive(Default)]
 pub struct World {
+    /// 줄로 가는 방법을 아는 편집기가 기본 앱인가.
+    pub knows_editor: bool,
     pub displays: Vec<Display>,
     pub windows: BTreeMap<WindowId, WindowInfo>,
     pub quirks: HashMap<WindowId, WindowQuirk>,
@@ -85,6 +125,7 @@ pub struct World {
     pub network: Vec<NetCounters>,
     pub processes: Vec<ProcessSample>,
     pub pointer: PointerValues,
+    pub natural_scroll: Option<bool>,
     pub devices: Vec<InputDevice>,
     pub apps: Vec<AppEntry>,
     pub files: Vec<FileHit>,
@@ -95,10 +136,28 @@ pub struct World {
     pub lid_closed: Option<bool>,
     pub on_ac: Option<bool>,
     pub hook: Option<HookCore>,
+    pub input: InputWorld,
     pub display_listeners: Vec<Listener<()>>,
     pub window_listeners: Vec<Listener<WindowEvent>>,
     pub system_listeners: Vec<Listener<SystemEvent>>,
     pub app_listeners: Vec<Listener<()>>,
+    pub host: host::HostWorld,
+    pub file_ops: FakeFileOps,
+    pub capture: capture::CaptureWorld,
+    /// GPU·온도·팬·전력. `None`이면 지원하지 않는 기기다.
+    pub sensors: FakeSensors,
+    pub notes: FakeNotifications,
+    pub charge: FakeCharge,
+    pub reduce_motion: bool,
+    pub nudges: u32,
+    pub low_power: bool,
+    pub net: NetworkWorld,
+    pub peripherals: PeripheralWorld,
+    pub context: ContextWorld,
+    /// 런처가 쓰는 선택·입력 상태.
+    pub launcher: selection::LauncherWorld,
+    pub window_extra: WindowExtra,
+    pub menubar: BarWorld,
 }
 
 /// 가짜 PAL. `Arc<Fake>`를 그대로 각 트레이트 객체로 쓴다.
@@ -140,6 +199,7 @@ impl Fake {
                 ..Default::default()
             },
             pointer: PointerValues { speed: Some(0.5), acceleration: Some(true) },
+            natural_scroll: None,
             on_ac: Some(false),
             lid_closed: Some(false),
             next_assertion: 1,
@@ -161,10 +221,7 @@ impl Fake {
         );
         w.focused = Some(WindowId(1));
         if profile == Profile::LinuxWayland {
-            w.caps.insert(
-                "windows",
-                Capability::unsupported("pal.windows.wayland_unsupported"),
-            );
+            w.caps.insert("windows", Capability::unsupported("pal.windows.wayland_unsupported"));
         }
         Self { profile, world: Arc::new(Mutex::new(w)) }
     }
@@ -189,7 +246,16 @@ impl Fake {
             text: a.clone(),
             system_actions: a.clone(),
             system_state: a.clone(),
-            secrets: a,
+            secrets: a.clone(),
+            capture: a.clone(),
+            menubar: a.clone(),
+            notifications: a.clone(),
+            charge: a.clone(),
+            network: a.clone(),
+            peripherals: a.clone(),
+            selection: a.clone(),
+            file_ops: a.clone(),
+            host: a.clone(),
         }
     }
 
@@ -223,6 +289,11 @@ impl Fake {
     pub fn close_window(&self, id: WindowId) {
         self.world.lock().windows.remove(&id);
         self.emit_window(WindowEvent::Closed(id));
+    }
+
+    /// 창 없이 앱만 활성화한다.
+    pub fn activate(&self, app_id: &str) {
+        self.emit_window(WindowEvent::AppActivated(app_id.to_string()));
     }
 
     pub fn focus_window(&self, id: Option<WindowId>) {
@@ -284,6 +355,20 @@ impl Fake {
         }
     }
 
+    /// 위치가 있는 버튼 이벤트를 주입한다.
+    pub fn inject_pointer(&self, ev: x_pal::drag::PointerEvent, now_us: u64) -> Decision {
+        match self.world.lock().hook.as_mut() {
+            Some(core) => core.on_pointer(&ev, false, now_us),
+            None => Decision::Pass,
+        }
+    }
+
+    /// 사용자가 창을 옮긴 상황. 이동 이벤트가 온다.
+    pub fn user_move(&self, id: WindowId, frame: Rect) {
+        self.world.lock().windows.get_mut(&id).expect("창").frame = frame;
+        self.emit_window(WindowEvent::Moved(id));
+    }
+
     /// OS가 훅을 끊었다가 다시 설치한 상황.
     pub fn simulate_hook_reinstall(&self, now_us: u64) {
         if let Some(core) = self.world.lock().hook.as_mut() {
@@ -323,6 +408,28 @@ impl Displays for Fake {
     }
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().display_listeners.push(listener);
+    }
+    fn identities(&self) -> PalResult<Vec<DisplayIdentity>> {
+        self.check("displays")?;
+        let w = self.world.lock();
+        Ok(w.context.identities.clone().unwrap_or_else(|| {
+            let id = |d: &Display| DisplayIdentity {
+                vendor: 1,
+                model: d.id.0.bytes().map(u32::from).sum(),
+                serial: None,
+                native: (d.frame.w, d.frame.h),
+                frame: d.frame,
+                primary: d.primary,
+                builtin: d.builtin,
+            };
+            w.displays.iter().map(id).collect()
+        }))
+    }
+    fn mirrored(&self) -> PalResult<bool> {
+        Ok(self.world.lock().context.mirrored)
+    }
+    fn refresh_hz(&self) -> f32 {
+        self.world.lock().window_extra.refresh_hz
     }
 }
 
@@ -385,31 +492,36 @@ impl Windows for Fake {
         self.focus_window(Some(id));
         Ok(())
     }
+    fn close(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.close_window(id);
+        Ok(())
+    }
+    fn minimize(&self, id: WindowId) -> PalResult<()> {
+        self.check("windows")?;
+        self.world.lock().window_extra.hidden.insert(id);
+        Ok(())
+    }
     fn watch(&self, listener: Listener<WindowEvent>) {
         self.world.lock().window_listeners.push(listener);
     }
-}
-
-impl InputHub for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("input")
+    fn set_frame_ordered(&self, id: WindowId, frame: Rect, order: FrameOrder) -> PalResult<()> {
+        self.world.lock().window_extra.orders.push((id, order));
+        self.set_frame(id, frame)
     }
-    fn install(&self, core: HookCore) -> PalResult<()> {
-        self.check("input")?;
-        self.world.lock().hook = Some(core);
-        Ok(())
+    fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
+        self.check("windows")?;
+        Ok(window::at(&self.world.lock(), p))
     }
-    fn uninstall(&self) {
-        self.world.lock().hook = None;
+    fn is_visible(&self, id: WindowId) -> PalResult<bool> {
+        Ok(!self.world.lock().window_extra.hidden.contains(&id))
     }
-    fn installed(&self) -> bool {
-        self.world.lock().hook.is_some()
+    fn has_windows_elsewhere(&self, app_id: &str) -> PalResult<bool> {
+        Ok(self.world.lock().window_extra.elsewhere.contains(app_id))
     }
-    fn synthesize_scroll(&self, dx_px: f64, dy_px: f64) -> PalResult<()> {
-        self.log(Call::SynthScroll(dx_px, dy_px));
-        Ok(())
+    fn edge_tiling(&self) -> PalResult<EdgeTiling> {
+        Ok(self.world.lock().window_extra.tiling.clone())
     }
-    fn release_synthesized(&self) {}
 }
 
 impl PowerAssertions for Fake {
@@ -439,16 +551,14 @@ impl Battery for Fake {
         self.check("battery")?;
         Ok(self.world.lock().battery.clone())
     }
+    fn watch(&self, listener: Listener<()>) {
+        self.world.lock().context.battery_listeners.push(listener);
+    }
 }
 
 impl Sensors for Fake {
     fn capabilities(&self, group: SensorGroup) -> Capability {
-        match group {
-            SensorGroup::Temperature | SensorGroup::Fan | SensorGroup::Gpu => {
-                Capability::unsupported("pal.sensors.unsupported")
-            }
-            _ => self.cap("sensors"),
-        }
+        self.world.lock().sensors.capability(group).unwrap_or_else(|| self.cap("sensors"))
     }
     fn cpu(&self) -> PalResult<CpuSample> {
         self.check("sensors")?;
@@ -470,8 +580,13 @@ impl Sensors for Fake {
         self.check("sensors")?;
         Ok(self.world.lock().network.clone())
     }
-    fn temperatures(&self) -> PalResult<Vec<(String, f32)>> {
-        Err(PalError::unsupported("pal.sensors.unsupported"))
+    fn gpu(&self) -> PalResult<Vec<GpuSample>> {
+        Sensors::capabilities(self, SensorGroup::Gpu).require()?;
+        Ok(self.world.lock().sensors.gpu.clone().unwrap_or_default())
+    }
+    fn thermal(&self) -> PalResult<Vec<SensorReading>> {
+        let w = self.world.lock();
+        w.sensors.thermal.clone().ok_or_else(|| PalError::unsupported("pal.sensors.unsupported"))
     }
 }
 
@@ -484,41 +599,17 @@ impl Processes for Fake {
         Ok(self.world.lock().processes.clone())
     }
     fn terminate(&self, pid: i32, force: bool) -> PalResult<()> {
+        self.check("terminate")?;
         self.log(Call::Terminate(pid, force));
         Ok(())
     }
-}
-
-impl PointerSettings for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("pointer")
+    fn running_apps(&self) -> PalResult<Vec<String>> {
+        self.check("processes")?;
+        Ok(self.world.lock().context.running.clone())
     }
-    fn get(&self) -> PalResult<PointerValues> {
-        self.check("pointer")?;
-        Ok(self.world.lock().pointer)
+    fn watch_apps(&self, listener: Listener<()>) {
+        self.world.lock().context.app_run_listeners.push(listener);
     }
-    fn set(&self, values: PointerValues) -> PalResult<()> {
-        self.check("pointer")?;
-        self.log(Call::PointerSet(values));
-        let mut w = self.world.lock();
-        if values.speed.is_some() {
-            w.pointer.speed = values.speed;
-        }
-        if values.acceleration.is_some() {
-            w.pointer.acceleration = values.acceleration;
-        }
-        Ok(())
-    }
-}
-
-impl Devices for Fake {
-    fn capabilities(&self) -> Capability {
-        self.cap("devices")
-    }
-    fn list(&self) -> PalResult<Vec<InputDevice>> {
-        Ok(self.world.lock().devices.clone())
-    }
-    fn watch(&self, _listener: Listener<()>) {}
 }
 
 impl Apps for Fake {
@@ -534,6 +625,11 @@ impl Apps for Fake {
         self.log(Call::Launch(id.to_string()));
         Ok(())
     }
+    fn open_with(&self, id: &str, target: &str) -> PalResult<()> {
+        self.check("apps")?;
+        self.log(Call::OpenWith(id.to_string(), target.to_string()));
+        Ok(())
+    }
     fn watch(&self, listener: Listener<()>) {
         self.world.lock().app_listeners.push(listener);
     }
@@ -546,15 +642,7 @@ impl FileSearch for Fake {
     fn query(&self, text: &str, _roots: &[String], limit: usize) -> PalResult<Vec<FileHit>> {
         self.check("files")?;
         let t = text.to_lowercase();
-        Ok(self
-            .world
-            .lock()
-            .files
-            .iter()
-            .filter(|f| f.name.to_lowercase().contains(&t))
-            .take(limit)
-            .cloned()
-            .collect())
+        Ok(self.world.lock().files.iter().filter(|f| f.name.to_lowercase().contains(&t)).take(limit).cloned().collect())
     }
     fn open(&self, path: &str) -> PalResult<()> {
         self.log(Call::Open(path.to_string()));
@@ -563,6 +651,20 @@ impl FileSearch for Fake {
     fn reveal(&self, path: &str) -> PalResult<()> {
         self.log(Call::Open(path.to_string()));
         Ok(())
+    }
+    fn edit_at(&self, path: &str, line: u32) -> PalResult<()> {
+        // `edit_at` 능력을 켠 시험에서만 아는 편집기가 있는 것으로 본다.
+        if !self.with(|w| w.knows_editor) {
+            return Err(PalError::unsupported("pal.common.unsupported"));
+        }
+        self.log(Call::EditAt(path.to_string(), line));
+        Ok(())
+    }
+    fn info(&self, path: &str, head_bytes: usize) -> PalResult<FileInfo> {
+        self.check("files")?;
+        let mut i = self.world.lock().launcher.file_info.get(path).cloned().ok_or(PalError::NotFound)?;
+        i.head = i.head.map(|h| h.chars().take(head_bytes).collect());
+        Ok(i)
     }
 }
 
@@ -575,13 +677,39 @@ impl Clipboard for Fake {
     }
     fn read(&self) -> PalResult<ClipContent> {
         self.check("clipboard")?;
-        Ok(self.world.lock().clipboard.clone())
+        let mut w = self.world.lock();
+        w.launcher.clipboard_reads += 1;
+        Ok(w.clipboard.clone())
     }
     fn write(&self, content: &ClipContent) -> PalResult<()> {
         self.check("clipboard")?;
         self.log(Call::ClipboardWrite);
         let mut w = self.world.lock();
         w.clipboard = ClipContent { from_self: true, ..content.clone() };
+        w.clipboard_count += 1;
+        Ok(())
+    }
+    fn formats(&self) -> PalResult<ClipFormats> {
+        self.check("clipboard")?;
+        let w = self.world.lock();
+        let c = &w.clipboard;
+        Ok(ClipFormats {
+            concealed: c.concealed,
+            transient: c.transient,
+            from_self: c.from_self,
+            source_app: c.source_app.clone(),
+        })
+    }
+    fn take_snapshot(&self) -> PalResult<ClipSnapshot> {
+        self.check("clipboard")?;
+        let raw = serde_json::to_vec(&self.world.lock().clipboard).map_err(|e| PalError::Os(e.to_string()))?;
+        Ok(ClipSnapshot(vec![vec![("fake".into(), raw)]]))
+    }
+    fn restore(&self, snapshot: &ClipSnapshot) -> PalResult<()> {
+        self.check("clipboard")?;
+        let raw = snapshot.0.first().and_then(|i| i.first()).ok_or(PalError::NotFound)?;
+        let mut w = self.world.lock();
+        w.clipboard = serde_json::from_slice(&raw.1).map_err(|e| PalError::Os(e.to_string()))?;
         w.clipboard_count += 1;
         Ok(())
     }
@@ -603,7 +731,35 @@ impl TextInjection for Fake {
     fn paste(&self) -> PalResult<()> {
         self.check("text")?;
         self.log(Call::Paste);
+        let mut w = self.world.lock();
+        if w.launcher.record_text
+            && let Some(t) = w.clipboard.text.clone()
+        {
+            w.calls.push(Call::PasteText(t));
+        }
         Ok(())
+    }
+    fn copy(&self) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::CopyKey);
+        let next = self.world.lock().launcher.copy_yields.clone();
+        if let Some(c) = next {
+            self.external_copy(c);
+        }
+        Ok(())
+    }
+    fn tap(&self, key: x_pal::input::Key, count: usize) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::Tap(key, count));
+        Ok(())
+    }
+    fn type_text(&self, text: &str) -> PalResult<()> {
+        self.check("text")?;
+        self.log(Call::TypeText(text.to_string()));
+        Ok(())
+    }
+    fn input_state(&self) -> PalResult<InputState> {
+        Ok(self.world.lock().launcher.input_state)
     }
 }
 
@@ -631,8 +787,35 @@ impl SystemState for Fake {
     fn on_ac_power(&self) -> PalResult<Option<bool>> {
         Ok(self.world.lock().on_ac)
     }
+    fn nudge_pointer(&self) -> PalResult<()> {
+        self.check("nudge")?;
+        self.world.lock().nudges += 1;
+        Ok(())
+    }
+    fn low_power_mode(&self) -> PalResult<Option<bool>> {
+        Ok(Some(self.world.lock().low_power))
+    }
+    fn reduce_motion(&self) -> PalResult<Option<bool>> {
+        Ok(Some(self.world.lock().reduce_motion))
+    }
     fn watch(&self, listener: Listener<SystemEvent>) {
         self.world.lock().system_listeners.push(listener);
+    }
+    fn screen_locked(&self) -> PalResult<Option<bool>> {
+        Ok(self.world.lock().context.locked)
+    }
+    fn focus_active(&self) -> PalResult<bool> {
+        self.world.lock().context.focus.ok_or_else(|| PalError::unsupported("pal.focus.unsupported"))
+    }
+    fn watch_focus(&self, listener: Listener<()>) {
+        self.world.lock().context.focus_listeners.push(listener);
+    }
+    fn on_next_activity(&self, listener: Box<dyn FnOnce() + Send>) -> PalResult<()> {
+        self.world.lock().context.activity.push(listener);
+        Ok(())
+    }
+    fn watch_clock(&self, listener: Listener<()>) {
+        self.world.lock().context.clock_listeners.push(listener);
     }
 }
 

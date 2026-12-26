@@ -1,0 +1,45 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "Befehl {id} nicht gefunden"
+needs_confirmation = "Diese Aktion muss bestätigt werden"
+pro_required = "In Pro verfügbar"
+cancelled = "Abgebrochen"
+ignored = "Läuft bereits"
+
+[error.module]
+disabled = "Das Modul {module} ist ausgeschaltet"
+faulted = "Im Modul {module} trat ein Problem auf, es wurde angehalten"
+system = "Systemmodule können nicht ausgeschaltet werden"
+
+[error.pal]
+not_found = "Ziel nicht gefunden"
+timeout = "Gestoppt, weil keine Antwort kam"
+os = "Das Betriebssystem konnte die Anfrage nicht verarbeiten"
+
+[error.arg]
+unknown = "Unbekanntes Argument"
+missing = "Ein erforderliches Argument fehlt"
+type = "Das Argument hat das falsche Format"
+range = "Das Argument liegt außerhalb des Bereichs"
+
+[pal.windows]
+app_not_allowed = "X darf diese App nicht steuern. Erlaube es unter „Berechtigungen“"
+wayland_unsupported = "Mit diesem Compositor lassen sich Fenster anderer Apps nicht bewegen"
+not_movable = "Dieses Fenster lässt sich nicht bewegen"
+accessibility = "Zum Bewegen von Fenstern ist die Berechtigung „Bedienungshilfen“ nötig"
+
+[pal.input]
+swipe_unsupported = "Trackpad-Gesten können hier nicht als Kurzbefehle dienen"
+permission = "Kurzbefehle und Eingabeumwandlung brauchen „Eingabeüberwachung“ und „Bedienungshilfen“"
+
+[pal.sensors]
+unsupported = "Dieser Sensor ist auf diesem Gerät nicht lesbar"
+
+[pal.pointer]
+per_device = "Dieses System hat keine gerätespezifischen Zeigereinstellungen"
+curve = "Dieses System bietet keinen öffentlichen Weg für eine eigene Beschleunigungskurve"
+
+[pal.common]
+unsupported = "Auf diesem Betriebssystem nicht unterstützt"

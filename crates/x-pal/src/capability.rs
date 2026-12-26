@@ -9,9 +9,14 @@ use x_i18n::LocalizedText;
 pub enum Capability<T = ()> {
     Available(T),
     /// 권한, 설치, 설정으로 해결할 수 있다.
-    Blocked { reason: LocalizedText, remedy: Remedy },
+    Blocked {
+        reason: LocalizedText,
+        remedy: Remedy,
+    },
     /// 이 환경에서는 방법이 없다.
-    Unsupported { reason: LocalizedText },
+    Unsupported {
+        reason: LocalizedText,
+    },
 }
 
 impl Capability<()> {
@@ -77,6 +82,10 @@ pub enum Permission {
     FullDiskAccess,
     Automation,
     Notifications,
+    Microphone,
+    Camera,
+    /// Wi-Fi 이름을 읽는 데 필요하다 (specs/09 §4.2).
+    Location,
 }
 
 impl Permission {
@@ -88,6 +97,9 @@ impl Permission {
             Permission::FullDiskAccess => "full-disk-access",
             Permission::Automation => "automation",
             Permission::Notifications => "notifications",
+            Permission::Microphone => "microphone",
+            Permission::Camera => "camera",
+            Permission::Location => "location",
         }
     }
 }
@@ -141,6 +153,7 @@ mod tests {
             serde_json::to_string(&e).unwrap();
         }
         serde_json::to_string(&Capability::available()).unwrap();
-        serde_json::to_string(&Capability::<()>::blocked("k", Remedy::GrantPermission(Permission::Accessibility))).unwrap();
+        serde_json::to_string(&Capability::<()>::blocked("k", Remedy::GrantPermission(Permission::Accessibility)))
+            .unwrap();
     }
 }

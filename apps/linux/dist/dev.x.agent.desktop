@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=X
+Exec=x-agent %U
+Icon=dev.x.agent
+Categories=Utility;
+MimeType=x-scheme-handler/x;application/zip;application/x-7z-compressed;application/vnd.rar;application/x-tar;application/x-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/gzip;application/x-bzip2;application/x-xz;application/zstd;
+DBusActivatable=false
+StartupNotify=false
+X-GNOME-Autostart-enabled=true

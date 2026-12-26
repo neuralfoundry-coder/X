@@ -36,6 +36,8 @@ pub struct Scheduler {
     inner: Arc<Mutex<Inner>>,
     notify: Arc<Notify>,
     next: Arc<AtomicU64>,
+    /// 공유 샘플러. 스케줄러와 수명이 같고 처음 쓸 때 만든다.
+    sampler: Arc<std::sync::OnceLock<crate::sampler::SharedSampler>>,
 }
 
 impl std::fmt::Debug for Scheduler {
@@ -56,10 +58,22 @@ impl Scheduler {
             inner: Arc::new(Mutex::new(Inner { timers: BTreeMap::new(), low_power_factor: 1 })),
             notify: Arc::new(Notify::new()),
             next: Arc::new(AtomicU64::new(1)),
+            sampler: Arc::default(),
         };
         let me = s.clone();
         runtime.spawn(async move { me.run().await });
         s
+    }
+
+    /// 이 스케줄러 위에서 도는 공유 샘플러. 몇 번을 불러도 같은 것이다.
+    pub fn sampler(
+        &self,
+        platform: &x_pal::Platform,
+        runtime: &tokio::runtime::Handle,
+    ) -> crate::sampler::SharedSampler {
+        self.sampler
+            .get_or_init(|| crate::sampler::SharedSampler::new(platform.clone(), self.clone(), runtime.clone()))
+            .clone()
     }
 
     /// 주기 작업. 첫 실행은 한 주기 뒤.
@@ -106,10 +120,7 @@ impl Scheduler {
         let id = TimerId(self.next.fetch_add(1, Ordering::Relaxed));
         let factor = self.inner.lock().low_power_factor;
         let first = if stretch { first * factor } else { first };
-        self.inner
-            .lock()
-            .timers
-            .insert(id, Timer { period, stretch, deadline: Instant::now() + first, f, account });
+        self.inner.lock().timers.insert(id, Timer { period, stretch, deadline: Instant::now() + first, f, account });
         self.notify.notify_one();
         id
     }
@@ -180,12 +191,20 @@ mod tests {
         let m = Arc::new(AtomicUsize::new(0));
         let n2 = n.clone();
         let m2 = m.clone();
-        let id = s.every(Duration::from_secs(2), None, Arc::new(move || {
-            n2.fetch_add(1, Ordering::SeqCst);
-        }));
-        s.after(Duration::from_secs(1), None, Arc::new(move || {
-            m2.fetch_add(1, Ordering::SeqCst);
-        }));
+        let id = s.every(
+            Duration::from_secs(2),
+            None,
+            Arc::new(move || {
+                n2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
+        s.after(
+            Duration::from_secs(1),
+            None,
+            Arc::new(move || {
+                m2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
         tokio::time::sleep(Duration::from_millis(6100)).await;
         assert_eq!(n.load(Ordering::SeqCst), 3);
         assert_eq!(m.load(Ordering::SeqCst), 1);
@@ -201,9 +220,13 @@ mod tests {
         s.set_low_power_factor(2);
         let n = Arc::new(AtomicUsize::new(0));
         let n2 = n.clone();
-        s.every(Duration::from_secs(1), None, Arc::new(move || {
-            n2.fetch_add(1, Ordering::SeqCst);
-        }));
+        s.every(
+            Duration::from_secs(1),
+            None,
+            Arc::new(move || {
+                n2.fetch_add(1, Ordering::SeqCst);
+            }),
+        );
         tokio::time::sleep(Duration::from_millis(4100)).await;
         assert_eq!(n.load(Ordering::SeqCst), 2);
     }

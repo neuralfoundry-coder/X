@@ -142,6 +142,7 @@ x/
 |---|---|
 | 형식 | 서명한 설치 프로그램. 시스템 전체 설치(`Program Files`)를 기본으로 한다. |
 | 이유 | `uiAccess`가 보안 위치 설치와 서명을 요구한다. |
+| 오픈소스 고지 | `cargo xtask licenses --target x86_64-pc-windows-msvc --out <폴더>\THIRD-PARTY-NOTICES.txt`로 만들어 `X.exe` 옆에 둔다. .NET·WinUI 구성 요소의 고지는 이 파일에 없으므로 배포 전에 더한다. |
 | 패키지 ID | 희소 패키지를 함께 등록해 새 컨텍스트 메뉴(`IExplorerCommand`)와 테두리 없는 캡처 권한을 얻는다. |
 | 구성 | `x-agent`(WinUI 셸 + 코어 DLL), `x-helper`(Windows 서비스, 요청 시 시작), `x-worker`, `x-exthost`, `xctl`, 셸 확장 DLL |
 | 런타임 | .NET과 Windows App SDK의 포함 방식(자체 포함 대 프레임워크 의존)은 SP-07에서 크기와 시작 시간을 재서 정한다. |
@@ -159,10 +160,13 @@ SmartScreen 평판은 다운로드가 쌓여야 생긴다. 베타부터 정식�
 | 형식 | deb(Debian·Ubuntu), rpm(Fedora·openSUSE), AUR 패키지 |
 | 저장소 | 서명한 자체 apt·dnf 저장소. 업데이트는 배포판 패키지 관리자가 한다. X 안의 자체 업데이터는 넣지 않고 새 버전 알림만 한다. |
 | 구성 | `x-agent`(GTK 셸 + 코어), `x-helper`(systemd 시스템 서비스 + polkit 정책 + D-Bus 정책), `x-inputd`, `x-worker`, `x-exthost`, `xctl`, udev 규칙, 데스크톱 파일, 파일 관리자 확장, GNOME Shell 확장, KWin 스크립트 |
-| 권한 | udev 규칙으로 `/dev/uinput`과 입력 장치 접근을 준다. 설치 후 사용자를 그룹에 넣는 단계는 온보딩에서 안내한다. |
+| 권한 | udev 규칙으로 `/dev/uinput`과 입력 장치 접근을 준다. 접근 권한은 `x-inputd`의 전용 그룹에만 준다. |
 | 자동 시작 | XDG 자동 시작 + systemd 사용자 서비스 |
 | GNOME 확장 | 패키지에 포함하고, GNOME 확장 사이트에도 올린다(심사 정책은 SP-08에서 확인). |
-| 의존성 | GTK4, libadwaita, PipeWire, 포털은 시스템 것을 쓴다. 최소 버전을 패키지 의존성에 적는다. |
+| 파일 관리자 메뉴 | `apps/linux/dist/file-managers`의 파일을 설치한다. Dolphin은 `/usr/share/kio/servicemenus`(실행 권한 필요), Thunar는 `/usr/share/Thunar/sendto`, Nautilus는 `/usr/share/nautilus-python/extensions`(nautilus-python 필요). |
+| `x-inputd` 배치 | `x-agent`와 같은 폴더에 root 소유로 둔다. 데몬만 전용 그룹 `x-inputd`의 setgid(2755)를 갖는다. 사용자를 `input` 그룹에 넣지 않는다. |
+| 오픈소스 고지 | `cargo xtask licenses --target x86_64-unknown-linux-gnu --out THIRD-PARTY-NOTICES.txt`로 만들어 `x-agent`와 같은 폴더에 둔다. |
+| 의존성 | GTK4, libadwaita, PipeWire, 포털은 시스템 것을 쓴다. 최소 버전을 패키지 의존성에 적는다. 녹화에 쓰는 GStreamer 도구와 플러그인(`gst-launch-1.0`, H.264 인코더, `pipewiresrc`), 글자 인식의 tesseract, 코드 인식의 zbar는 권장 패키지로만 적고 함께 배포하지 않는다. |
 | 기능 제한판 | Flatpak (P2). 입력 변환과 충전 제어가 빠진다. |
 
 ## 5. 릴리스 채널

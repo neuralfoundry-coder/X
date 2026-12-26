@@ -1,0 +1,290 @@
+# 메뉴바 모듈 (specs/03)
+
+[menubar.state]
+"active" = "동작 중"
+"limited" = "제한됨"
+"unverified" = "검증되지 않음"
+"paused" = "정지"
+"off" = "꺼짐"
+
+[menubar.detail]
+"active" = "다른 앱의 항목을 관리하고 있습니다"
+"limited" = "이 OS에서는 일부 기능만 쓸 수 있습니다"
+"unverified" = "이 OS 버전에서 아직 검증되지 않았습니다"
+
+[menubar.paused]
+"user" = "모든 항목이 표시되고 있습니다"
+"failed" = "적용 결과가 예상과 달라 되돌리고 멈췄습니다. 모든 항목이 표시되고 있습니다"
+"crash" = "지난번 적용 중에 X가 끝나서 멈췄습니다. 모든 항목이 표시되고 있습니다"
+
+[menubar.off]
+"disabled" = "다른 앱 항목 관리가 꺼져 있습니다"
+"consent" = "켜기 전에 설명을 확인해야 합니다"
+"read_failed" = "메뉴바 항목을 읽지 못했습니다"
+
+[menubar.error]
+"button" = "이 클릭 방식은 지원하지 않습니다"
+"duration" = "기간은 0보다 커야 합니다"
+"gone" = "그 항목이 메뉴바에 없습니다"
+"item_format" = "항목은 '앱#항목' 형식이어야 합니다"
+"locked" = "OS가 고정한 항목이라 바꿀 수 없습니다"
+"section" = "알 수 없는 구역입니다"
+"simple_mode" = "항상 숨김은 구역 모드에서만 쓸 수 있습니다"
+
+[menubar.hud]
+"applied" = "구역을 다시 적용했습니다"
+"shown_all" = "모든 항목을 표시했습니다. 다시 적용할 때까지 숨기지 않습니다"
+"clipped" = "공간이 모자라 가려진 메뉴바 항목이 있습니다. 보조 바에서 볼 수 있습니다"
+"divider" = "구분선을 다시 만들었습니다. 끄려면 설정에서 끄세요"
+"restore_failed" = "메뉴바 항목을 모두 되돌리지 못했습니다. 다시 로그인하면 돌아옵니다"
+"verify_failed" = "메뉴바 적용 결과가 예상과 달라 되돌리고 멈췄습니다"
+"spacing" = "항목 간격은 다시 로그인하면 반영될 수 있습니다"
+"spacing_failed" = "항목 간격을 바꾸지 못했습니다"
+
+[menubar.action]
+"bar" = "보조 바 열기"
+"resume" = "다시 적용"
+"edit" = "구역 편집"
+"os_settings" = "OS 설정 열기"
+
+[menubar.zone]
+"shown" = "표시"
+"hidden" = "숨김"
+"always-hidden" = "항상 숨김"
+
+[menubar.item]
+"unknown" = "알 수 없는 항목"
+
+[menubar.bar]
+"empty" = "숨긴 항목이 없습니다"
+
+[menubar.tile]
+"hidden" = "숨김 항목 {count}"
+
+[menubar.search]
+"placeholder" = "메뉴바 항목 검색"
+"empty" = "맞는 항목이 없습니다"
+"hint" = "↵ 클릭   ⌘↵ 우클릭   ⌥↵ 옵션 클릭"
+
+[menubar.preset]
+"title" = "메뉴바 항목: {app}"
+
+[menubar.undo]
+"section" = "항목의 구역 지정"
+
+[menubar.editor]
+"title" = "메뉴바 구역 편집"
+"empty" = "항목 없음"
+"shortcut" = "단축키"
+"locked" = "OS가 고정한 항목"
+"unstable" = "앱이 식별자를 주지 않아 순번으로 구분합니다. 순번이 바뀌면 구역이 뒤바뀔 수 있습니다"
+"note_drag" = "항목을 끌어 구역과 순서를 바꾸세요"
+"note_cmd_drag" = "메뉴바에서 ⌘-드래그로 옮기세요"
+"note_read_only" = "이 OS에서는 항목을 숨기거나 옮길 수 없습니다. 검색, 클릭, 단축키는 쓸 수 있습니다"
+
+[menubar.consent]
+"decline" = "켜지 않음"
+"private_api" = "Apple이 지원하지 않는 방식을 씁니다. OS 업데이트 뒤에 동작하지 않을 수 있습니다"
+"other_manager" = "다른 메뉴바 관리 앱이 실행 중입니다. 함께 쓰면 서로의 항목을 숨길 수 있습니다"
+
+[menubar.consent.manage]
+"title" = "다른 앱의 메뉴바 항목을 관리할까요?"
+"body" = "X가 다른 앱의 메뉴바 항목 이름과 위치를 읽습니다. 이 정보는 기기 밖으로 나가지 않습니다"
+"os_first" = "항목을 아예 없애려면 OS 설정이 더 안전합니다"
+"accept" = "켜기"
+
+[menubar.consent.unverified]
+"title" = "검증되지 않은 OS 버전에서 켤까요?"
+"body" = "이 OS 빌드에서는 시험하지 않았습니다. 항목이 잘못 보이거나 숨을 수 있습니다. 문제가 생기면 '모든 항목 표시'를 실행하세요"
+"accept" = "위험을 알고 켜기"
+
+[menubar.template]
+"battery-low" = "배터리가 {percent}% 이하일 때만 표시"
+"app-running" = "앱이 실행 중일 때만 표시"
+"external-display" = "외장 디스플레이가 있을 때 전부 표시"
+
+[menubar.own]
+"icon_hidden" = "X 아이콘이 메뉴바에서 가려져 있습니다. OS 설정에서 표시를 허용하세요. 팔레트에서 X 패널을 열 수 있습니다"
+
+[menubar.os]
+"title" = "OS가 해 주는 것"
+"macos" = "시스템 설정의 '메뉴바'에서 앱마다 항목 표시를 끌 수 있고, 자리가 모자라면 macOS 27이 « 버튼에 모읍니다. X는 무엇을 숨길지 고르기, 보조 바, 검색을 더합니다"
+"windows" = "Windows는 트레이 아이콘을 넘침 창에 모아 줍니다. X는 무엇을 숨길지 고르기를 더합니다"
+"linux" = "트레이는 데스크톱 환경이 관리합니다. 데스크톱 설정에서 바꾸세요"
+
+[menubar.pointer]
+"title" = "클릭 대행"
+"body" = "이 OS에서는 포인터가 잠깐 움직입니다 (우클릭, ⌥클릭)"
+
+[menubar.data]
+"heading" = "이 모듈이 읽는 데이터 (기기 밖으로 보내지 않음)"
+
+[menubar.data.identity]
+"what" = "항목의 앱, 위치, 크기"
+"why" = "구역 배정과 적용 결과 확인. 접근성 권한"
+"kept" = "앱 식별자만 설정 파일"
+
+[menubar.data.title]
+"what" = "항목 제목"
+"why" = "검색과 편집기 표시. 접근성 권한"
+"kept" = "메모리"
+
+[menubar.data.image]
+"what" = "항목 이미지"
+"why" = "보조 바와 편집기의 그림. 화면 기록 권한"
+"kept" = "메모리"
+
+[menubar.data.pointer]
+"what" = "메뉴바 위의 포인터 움직임과 클릭"
+"why" = "숨긴 항목 드러내기"
+"kept" = "저장 안 함"
+
+[settings.preset]
+"failed" = "프리셋을 저장하지 못했습니다"
+"bad_chord" = "쓸 수 없는 단축키입니다"
+
+[settings.section.menubar]
+"own" = "X 항목"
+"reveal" = "다른 앱 항목 · 드러내기"
+"bar" = "다른 앱 항목 · 보조 바"
+"appearance" = "꾸미기"
+"appearance.border" = "꾸미기 · 테두리"
+"others" = "다른 앱 항목"
+cycle = "메뉴바 아이콘"
+
+[settings.key.menubar]
+"manage_others" = "다른 앱 항목 관리"
+"mode" = "방식"
+"new_item_section" = "처음 보는 항목"
+"allow_unverified_os" = "검증되지 않은 OS 버전에서도 사용"
+"pin_order" = "저장한 순서 고정"
+
+[settings.key.menubar.own]
+"collapsed" = "위젯 접기"
+"icon" = "X 아이콘"
+"order" = "위젯 순서"
+cycle = "상태 번갈아 보기"
+cycle_items = "보여 줄 정보"
+cycle_seconds = "바뀌는 간격"
+
+[settings.desc.menubar.own]
+cycle = "배터리, CPU 같은 값을 X 아이콘에 차례로 보여 줍니다. 경고는 돌리지 않고 그대로 둡니다"
+cycle_items = "고른 순서대로 보입니다"
+cycle_seconds = "0.5초에서 30초 사이로 고릅니다"
+
+[settings.key.menubar.reveal]
+"on_click" = "메뉴바 빈 곳을 클릭하면 드러내기"
+"on_hover" = "포인터를 올리면 드러내기"
+"hover_delay_ms" = "기다리는 시간 (ms)"
+"on_scroll" = "스크롤하면 드러내기"
+"rehide_after" = "다시 숨기기까지"
+"rehide_on_app_switch" = "앱을 바꾸면 다시 숨기기"
+"always_hidden_modifier" = "항상 숨김을 드러내는 키"
+
+[settings.key.menubar.bar]
+"use" = "보조 바 사용"
+"show_images" = "항목 이미지 표시"
+
+[settings.desc.menubar.bar]
+"show_images" = "켤 때 화면 기록 권한을 요청합니다"
+
+[settings.key.menubar.appearance]
+"enabled" = "메뉴바 꾸미기"
+"tint" = "색"
+"opacity" = "불투명도"
+"shape" = "모양"
+"shadow" = "그림자"
+"item_spacing" = "항목 간격"
+
+[settings.key.menubar.appearance.border]
+"color" = "테두리 색"
+"width" = "테두리 두께"
+
+[arg]
+"value" = "값"
+"name" = "이름"
+"title" = "제목"
+"args" = "인자"
+"chord" = "단축키"
+"item" = "항목"
+"button" = "클릭 방식"
+"query" = "검색어"
+
+[cmd."menubar.hidden.toggle"]
+title = "숨긴 항목 표시 / 다시 숨기기"
+desc = "숨긴 메뉴바 항목을 드러내거나 다시 숨깁니다"
+
+[cmd."menubar.hidden.show"]
+title = "숨긴 항목 표시"
+desc = "숨긴 메뉴바 항목을 드러냅니다"
+
+[cmd."menubar.hidden.hide"]
+title = "숨긴 항목 다시 숨기기"
+desc = "드러낸 메뉴바 항목을 다시 숨깁니다"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "항상 숨김 구역 표시 / 숨기기"
+desc = "항상 숨김 구역까지 드러내거나 숨깁니다"
+
+[cmd."menubar.bar.toggle"]
+title = "보조 바 열기 / 닫기"
+desc = "숨기거나 가려진 항목을 메뉴바 아래에 보여줍니다"
+
+[cmd."menubar.items.search"]
+title = "메뉴바 항목 검색"
+desc = "메뉴바 항목을 이름과 앱으로 찾아 클릭합니다"
+
+[cmd."menubar.item.activate"]
+title = "메뉴바 항목 클릭"
+desc = "메뉴바 항목을 대신 클릭합니다"
+
+[cmd."menubar.item.set-section"]
+title = "항목의 구역 지정"
+desc = "메뉴바 항목을 표시, 숨김, 항상 숨김 구역에 놓습니다"
+
+[cmd."menubar.item.show"]
+title = "항목 임시 표시"
+desc = "배정을 바꾸지 않고 항목을 잠시 표시합니다"
+
+[cmd."menubar.item.hide"]
+title = "항목 임시 숨김"
+desc = "배정을 바꾸지 않고 항목을 잠시 숨깁니다"
+
+[cmd."menubar.item.reset"]
+title = "임시 표시·숨김 해제"
+desc = "항목을 배정된 구역으로 돌려놓습니다"
+
+[cmd."menubar.items.show-all"]
+title = "모든 항목 표시 (비상)"
+desc = "모든 항목을 표시하고 숨기기를 멈춥니다"
+
+[cmd."menubar.items.apply"]
+title = "구역 다시 적용"
+desc = "멈춘 메뉴바 관리를 다시 시작합니다"
+
+[cmd."menubar.layout.edit"]
+title = "구역 편집기 열기"
+desc = "메뉴바 항목의 구역과 단축키를 편집합니다"
+
+[cmd."menubar.appearance.toggle"]
+title = "메뉴바 꾸미기 켜기 / 끄기"
+desc = "메뉴바의 색조와 모양을 켜거나 끕니다"
+
+[cmd."menubar.widgets.toggle"]
+title = "X 위젯 접기 / 펴기"
+desc = "추가 위젯을 접어 X 아이콘만 남기거나 다시 폅니다"
+
+[cmd."menubar.system.open-settings"]
+title = "OS 메뉴바·트레이 설정 열기"
+desc = "OS의 메뉴바 또는 트레이 설정 화면을 엽니다"
+
+[cmd."settings.preset.bind"]
+title = "프리셋 단축키 배정"
+desc = "모듈이 프리셋을 만들 때 씁니다"
+
+[error.command]
+internal_only = "코어 내부에서만 쓰는 커맨드입니다"
+
+[menubar.cycle]
+hotkeys_paused = "단축키 멈춤"
+states = "켜진 기능"

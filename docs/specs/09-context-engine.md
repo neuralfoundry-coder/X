@@ -78,7 +78,7 @@
 
 - 앱 식별자는 OS마다 다르다: macOS 번들 ID, Windows 실행 파일 이름 또는 앱 사용자 모델 ID (확인 필요), Linux 데스크톱 파일 ID. OS 간 이식에는 별칭(FR-CTX-008)을 쓴다.
 - `env.wifi.ssid`의 `B`: 위치 권한이 있어야 한다. 없으면 `Blocked { GrantPermission(위치) }`다.
-- `env.focus.active`의 `B`: 켜짐 여부만 안다. 어떤 모드인지는 알 수 없다 (확인 필요). Linux에는 대응 개념이 없다.
+- `env.focus.active`의 `B`: 켜짐 여부만 안다. 어떤 모드인지는 알 수 없다. macOS의 `INFocusStatusCenter`는 사용자 승인이 필요하고, 통신 알림 자격이 없으면 늘 꺼짐으로 답한다는 개발자 포럼 보고가 있다(Apple의 답은 없음, 확인 필요). Linux에는 대응 개념이 없다.
 - `env.app.frontmost`·`env.window.fullscreen`의 `C`: 활성 창을 알려주는 컴포지터 백엔드가 있어야 한다(08 §5.3).
 - `env.idle.duration`의 `B`: Wayland에서는 컴포지터의 유휴 알림 지원에 따른다 (확인 필요).
 

@@ -1,0 +1,45 @@
+[app]
+name = "{product}"
+
+[error.command]
+unknown = "Commande {id} introuvable"
+needs_confirmation = "Cette action demande une confirmation"
+pro_required = "Disponible dans Pro"
+cancelled = "Annulé"
+ignored = "Déjà en cours"
+
+[error.module]
+disabled = "Le module {module} est désactivé"
+faulted = "Le module {module} a rencontré un problème et a été suspendu"
+system = "Les modules système ne peuvent pas être désactivés"
+
+[error.pal]
+not_found = "Cible introuvable"
+timeout = "Arrêté faute de réponse"
+os = "Le système d’exploitation n’a pas pu traiter la demande"
+
+[error.arg]
+unknown = "Argument inconnu"
+missing = "Un argument requis manque"
+type = "Le format de l’argument est incorrect"
+range = "L’argument est hors limites"
+
+[pal.windows]
+app_not_allowed = "X n’est pas autorisé à contrôler cette app. Autorisez-le dans Autorisations"
+wayland_unsupported = "Ce compositeur ne permet pas de déplacer les fenêtres d’autres apps"
+not_movable = "Cette fenêtre ne peut pas être déplacée"
+accessibility = "Déplacer des fenêtres nécessite l’autorisation Accessibilité"
+
+[pal.input]
+swipe_unsupported = "Les gestes du trackpad ne peuvent pas servir de raccourcis ici"
+permission = "Les raccourcis et la transformation des entrées nécessitent Surveillance de l’entrée et Accessibilité"
+
+[pal.sensors]
+unsupported = "Ce capteur n’est pas lisible sur cet appareil"
+
+[pal.pointer]
+per_device = "Ce système n’a pas de réglages de pointeur par appareil"
+curve = "Ce système n’offre aucun moyen public de définir une courbe d’accélération"
+
+[pal.common]
+unsupported = "Non pris en charge par ce système d’exploitation"

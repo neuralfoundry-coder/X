@@ -1,0 +1,38 @@
+[pal.macos]
+paste_accessibility = "粘贴需要“辅助功能”权限"
+screen_recording = "截取屏幕需要“屏幕录制”权限"
+microphone = "录制麦克风需要“麦克风”权限"
+camera = "使用摄像头需要“摄像头”权限"
+no_media_device = "未连接设备"
+menubar_accessibility = "读取和点按菜单栏项需要“辅助功能”权限"
+menubar_hide = "macOS 27 没有公开的方式来隐藏其他应用的菜单栏项，搜索和点按仍可使用"
+menubar_reorder = "macOS 没有公开的方式来移动其他应用的菜单栏项，你可以自行按住 ⌘ 拖动"
+menubar_spacing = "macOS 没有公开的项目间距设置"
+menubar_image = "此版本以应用图标代替项目图片"
+menubar_pointer = "此版本不会隐藏任何内容，因此没有可用指针显示的项目"
+menubar_locked = "macOS 锁定了此项，无法代为点按"
+menubar_offscreen_click = "不可见的项目仅支持普通点按"
+
+[pal.sensors]
+no_hardware = "此设备没有该硬件"
+unverified_os = "尚未在此操作系统版本上验证"
+
+[pal.processes]
+not_permitted = "你无权结束此进程"
+
+[pal.power]
+nudge_accessibility = "移动指针需要“辅助功能”权限"
+
+[pal.notifications]
+not_bundled = "仅在作为应用运行时才能使用系统通知"
+denied = "X 的通知已在系统设置中关闭"
+
+[pal.charge]
+no_battery = "此设备没有电池"
+intel = "无法在 Intel Mac 上更改充电上限"
+os_too_old = "充电上限需要更新版本的 macOS"
+shortcuts_missing = "缺少用于设置充电上限的快捷指令"
+shortcuts_howto = "请在“快捷指令”App 中，用设置充电上限的操作创建名为 X Charge 80、85、90、95 和 100 的快捷指令"
+value_not_supported = "此设备不支持该上限"
+lid_helper = "合盖保持唤醒需要特权辅助程序"
+helper_unreachable = "充电助手没有响应。请检查系统设置的登录项中是否已打开 X"

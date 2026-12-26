@@ -1,0 +1,272 @@
+[module.power]
+title = "電源"
+
+[power]
+reason = "{product} スリープ防止 — {detail}"
+pro_only = "Proが必要"
+
+[power.desc]
+until_limit = "充電上限まで"
+app = "{apps}の実行中"
+until = "{time}まで"
+charging = "充電中"
+rule = "ルール{rule}"
+indefinite = "無期限"
+
+[power.left]
+hm = "残り{h}時間{m}分"
+h = "残り{h}時間"
+m = "残り{m}分"
+
+[power.dur]
+hm = "{h}時間{m}分"
+h = "{h}時間"
+m = "{m}分"
+
+[power.ended]
+limit_reached = "充電上限に達したためスリープ防止を終了しました"
+expired = "設定した時刻になったため、スリープ防止を終了しました"
+apps_quit = "アプリが終了したため、スリープ防止を終了しました"
+unplugged = "電源アダプタが外れたため、スリープ防止を終了しました"
+on_battery = "バッテリー駆動に切り替わったため、スリープ防止を終了しました"
+battery_low = "バッテリーが{percent}%まで減ったため、スリープ防止を終了しました"
+lid_closed = "蓋を閉じたため、スリープ防止を終了しました"
+
+[power.awake]
+refused = "システムがスリープ防止の要求を受け付けませんでした"
+held = "保留中: バッテリー残量低下"
+off_state = "オフ"
+on = "スリープ防止オン · {detail}"
+on_note = "スリープ防止オン · {detail}（{note}）"
+off = "スリープ防止オフ"
+extended = "スリープ防止 · {detail}"
+no_session = "スリープ防止は動作していません"
+extend_indefinite = "無期限のセッションは短縮できません"
+negative_duration = "時間は0より大きくしてください"
+app_not_running = "{apps}が実行されていないため、スリープ防止を開始しませんでした"
+not_charging = "電源アダプタが接続されていないため、充電中のセッションを開始しませんでした"
+closed_lid_unavailable = "蓋を閉じた状態のモードにはヘルパーが必要なため、適用しませんでした"
+closed_lid_not_allowed = "蓋を閉じた状態のモードは設定で許可する必要があるため、適用しませんでした"
+on_state = "オン"
+
+[power.tile]
+awake = "スリープ防止"
+battery = "バッテリー"
+
+[power.status]
+tooltip = "スリープ防止 · {detail}"
+
+[power.undo]
+start = "スリープ防止の開始を取り消す"
+extend = "スリープ防止の延長を取り消す"
+limit = "充電上限の変更を取り消す"
+top_up = "満充電を取り消す"
+discharge = "放電を取り消す"
+energy = "エネルギーモードを元に戻す"
+
+[power.battery]
+none = "このデバイスにはバッテリーがありません"
+
+[power.battery.summary]
+charging = "バッテリー {percent}% · 充電中"
+full = "バッテリー {percent}% · 満充電"
+ac = "バッテリー {percent}% · 電源アダプタ使用中"
+discharging = "バッテリー {percent}% · バッテリー使用中"
+unknown = "バッテリー {percent}%"
+holding = "バッテリー {percent}% · 上限{limit}%で維持中"
+lowering = "バッテリー {percent}% · 上限 {limit}% まで放電中"
+
+[power.cond]
+battery = "バッテリーが{percent}%を下回ると終了"
+
+[power.sheet]
+battery = "バッテリー"
+
+[power.section]
+now = "現在"
+health = "状態"
+charge = "充電中"
+sessions = "有効"
+options = "このセッションのオプション"
+hungry = "電力を多く使用中のアプリ"
+menubar = "メニューバー"
+
+[power.row]
+manage = "Xで充電上限を管理"
+manage_hint = "オフにすると元の上限に戻します"
+hardware = "ハードウェアの残量"
+source = "電源"
+source_ac = "電源アダプタ"
+source_battery = "バッテリー"
+time_left = "残り時間"
+time_to_limit = "上限までの時間"
+power = "バッテリー電力"
+adapter = "アダプタの定格"
+temperature = "温度"
+health = "最大容量"
+cycles = "充放電回数"
+condition = "状態"
+limit_now = "現在の上限"
+limit = "デフォルトの上限"
+schedule = "満充電の予約"
+heat = "高温保護"
+tools = "ほかの充電ツール"
+below-80 = "80%未満の上限と放電"
+below-80_hint = "50%まで下げられます。Appleが画面に出していない値ですが、充電電流と温度保護は引き続きMacが担います"
+energy = "エネルギーモード"
+menubar = "メニューバーにバッテリーを表示"
+menubar_hint = "残量を常に表示し、クリックするとこの画面が開きます"
+hide_os = "macOSのバッテリーアイコン"
+
+[power.condition]
+normal = "正常"
+service = "修理サービス推奨"
+
+[power.health]
+pro = "状態の履歴とグラフにはProが必要です"
+collecting = "状態は1日1回記録します。グラフは2日後から表示されます"
+
+[power.source]
+base = "デフォルト設定"
+heat = "高温保護"
+top_up = "今すぐ満充電"
+schedule = "満充電の予約"
+discharge = "指定残量まで放電"
+
+[power.action]
+take_over = "{tools}を終了してXで管理"
+more = "その他"
+start = "開始"
+resume = "上限を適用"
+restore = "OSのデフォルトに戻す"
+consent = "80%未満を許可"
+os_settings = "OSのバッテリー設定"
+approve = "システム設定で許可"
+discharge = "{limit}%まで放電"
+hide_os = "隠す…"
+
+[power.charge]
+tool_running = "{tools}が実行中のため、Xは充電設定を変更しません。終了するとXで設定できます"
+tool_gone = "他の充電ツールが終了したため、Xが充電上限の管理を再開します"
+taken = "Xが充電上限を管理します。ログイン時に元のアプリが再び開かないか確認してください"
+take_failed = "アプリが終了しなかったため引き継いでいません。自分で終了してからやり直してください"
+disabled = "充電管理がオフのため、何も変更しません"
+enable_howto = "上限を設定するには、電源の設定で充電管理をオンにしてください"
+unavailable = "充電上限を変更できません"
+upgrade = "OS {min}以降が必要です"
+no_discharge = "このOSでは自動キャリブレーションに対応していません"
+no_full = "ここでは100%の上限を使えないため、満充電を開始しませんでした"
+no_way_back = "元の上限{limit}%を後で復元できないため、変更しませんでした"
+no_ledger = "元の値を記録できなかったため、変更しませんでした"
+ignored = "OSが値を受け付けませんでした"
+not_applied = "充電上限が適用されませんでした。現在のOSの設定: {actual}"
+failed_title = "充電上限を適用できませんでした"
+restore_failed = "元の充電上限を復元できませんでした"
+restored = "充電上限を{limit}%に戻しました"
+untouched = "変更した充電設定はありません"
+released = "OSのデフォルトのままです"
+set = "充電上限 {limit}%"
+set_above = "充電上限 {limit}% · 上限を超えているため、減るまで充電しません"
+above = "上限超過 — 減るまで充電しません"
+snapped = "充電上限 {limit}% · このデバイスが対応するのは{list}%だけです"
+top_up_on = "100%まで充電中です。その後{limit}%に戻します"
+already_full = "すでに100%です"
+not_plugged = "電源アダプタが接続されていません"
+back_at = "{time}までに{limit}%へ戻します"
+next = "{start}開始 · {target}までに100%"
+heat_limit = "80%未満では充電を止められません"
+heat_no_sensor = "このデバイスはバッテリー温度を報告しません"
+overshoot = "上限を超えて充電中"
+overshoot_title = "上限を超えて充電中"
+overshoot_body = "バッテリー{percent}%、上限{limit}%。別の充電ツール、OSによる定期的な満充電、または変更の失敗が原因の可能性があります"
+adopted_title = "充電上限が別の場所で変更されました"
+adopted_body = "デフォルトの上限を{limit}%にしました"
+conflict_title = "充電設定の競合"
+conflict_body = "別の何かが上限を変え続けているため、{product}は適用をやめました。現在 {limit}%"
+conflict = "競合 — 別のツールが上限を変更しているため、適用をやめました"
+tool_body = "{tools}が実行中です。2つのツールが上限を変えると互いに上書きします"
+tools_hint = "どちらか一方だけを使ってください"
+consent_text = "80%未満の上限には、メーカーやOSが公式にサポートしない方法を使うことがあります。OSのアップデート後に予告なく動かなくなることがあり、その場合は上限が80%以上に戻ります。OSによる定期的な満充電は引き続き行われます"
+helper_waiting = "Xの充電ヘルパーの許可が必要です。システム設定 > 一般 > ログイン項目と機能拡張でXをオンにしてください"
+helper_approve = "システム設定でXをオンにすると80%未満の上限を使えます"
+heat_hint = "{temp}°C以上になると充電も放電も止め、アダプタだけで動かします"
+discharge_on = "電源につないだまま{limit}%まで放電し、その残量を保ちます。アダプタを外すと元の上限に戻ります"
+discharge_below = "残量はすでに{limit}%以下です"
+starving_title = "充電の上限を解除しました"
+starving_body = "電源につないでいるのに残量が上限{limit}%を大きく下回ったため、安全のため元の充電設定に戻しました。アダプタとケーブルを確認してください"
+
+[arg]
+"until-limit" = "充電上限に達するまで"
+duration = "時間"
+until = "終了時刻"
+while-app = "アプリの実行中"
+while-charging = "充電中"
+awake-display = "画面を点灯し続ける"
+closed-lid = "蓋を閉じた状態のモード"
+min-battery = "バッテリーの下限"
+limit = "上限"
+discharge_to = "目標残量"
+energy_mode = "モード"
+
+[cmd."power.awake.toggle"]
+title = "スリープ防止のオン/オフ"
+desc = "スリープ防止をオンまたはオフにします"
+
+[cmd."power.awake.start"]
+title = "スリープ防止を開始"
+desc = "一定時間、指定した時刻まで、アプリの実行中、または充電中にスリープを防ぎます"
+
+[cmd."power.awake.stop"]
+title = "スリープ防止を終了"
+desc = "すべてのスリープ防止の要求を終了します"
+
+[cmd."power.awake.extend"]
+title = "スリープ防止を延長"
+desc = "現在のセッションを延長または短縮します"
+
+[cmd."power.charge.set-limit"]
+title = "充電上限を設定"
+desc = "バッテリーの充電上限を設定します"
+
+[cmd."power.charge.top-up"]
+title = "今すぐ満充電にする"
+desc = "一時的に上限を100%に上げます"
+
+[cmd."power.charge.resume-limit"]
+title = "充電上限を再開"
+desc = "満充電をやめて上限に戻します"
+
+[cmd."power.charge.restore-default"]
+title = "充電をデフォルトに戻す"
+desc = "充電設定をOSのデフォルトに戻します"
+
+[cmd."power.charge.discharge"]
+title = "指定した残量まで放電"
+desc = "電源に接続したまま、指定した残量までバッテリーを使います"
+
+[cmd."power.charge.calibrate"]
+title = "バッテリーを校正"
+desc = "バッテリーの校正手順を開始します"
+
+[cmd."power.view.intent"]
+title = "電源画面のアクション"
+desc = "電源画面からのアクションを受け取ります"
+
+[cmd."power.battery.show"]
+title = "バッテリー情報を表示"
+desc = "残量、充電状態、バッテリーの状態を表示します"
+
+[power.hungry]
+none = "現在はありません"
+
+[power.energy]
+automatic = "自動"
+low = "低電力"
+high = "高出力"
+set = "エネルギーモード: {mode}"
+unavailable = "このデバイスでは選べないエネルギーモードです"
+helper_approve = "システム設定のログイン項目でXをオンにするとエネルギーモードを変更できます"
+
+[cmd."power.energy.set"]
+title = "エネルギーモードを変更"
+desc = "使用中の電源のモードを自動、低電力、高出力に切り替えます"

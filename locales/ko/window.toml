@@ -6,7 +6,6 @@ title = "창 관리"
 no_window = "배치할 창이 없습니다"
 ignored = "{app}은(는) 제외 목록에 있어 창을 배치하지 않습니다"
 partial = "창이 요청한 크기를 따르지 않아 가능한 범위로 맞췄습니다 (부분 적용)"
-not_in_this_version = "이 버전에서는 아직 쓸 수 없는 기능입니다"
 
 [window.refuse]
 fullscreen = "전체 화면 모드인 창은 배치할 수 없습니다. 전체 화면을 끈 뒤 다시 시도하세요"
@@ -23,6 +22,10 @@ label = "창 배치 되돌리기"
 [window.display]
 only_one = "옮길 다른 디스플레이가 없습니다"
 none = "디스플레이 정보를 읽을 수 없습니다"
+unknown = "그 디스플레이를 찾을 수 없습니다"
+
+[window.desktop]
+unsupported = "macOS에는 창을 다른 Space로 옮기는 공개 API가 없어 지원하지 않습니다"
 
 [window.ignore]
 added = "{app}을(를) 제외 목록에 넣었습니다"
@@ -31,6 +34,14 @@ no_app = "대상 앱을 알 수 없습니다. app 인자로 앱 식별자를 주
 undo = "제외 목록 변경 되돌리기"
 
 [arg]
+generation = "세대 번호"
+zone = "영역"
+item = "항목"
+delta = "변화량"
+definition = "정의"
+choice = "선택"
+menu = "메뉴"
+to = "새 이름"
 window = "창"
 app = "앱"
 index = "영역 번호"
@@ -188,3 +199,307 @@ desc = "창을 화면 가장자리로 끌어 붙이는 기능을 켜거나 끕�
 [cmd."window.ignore.toggle"]
 title = "현재 앱 제외하기/되돌리기"
 desc = "현재 앱을 창 관리 제외 목록에 넣거나 뺍니다"
+
+[cmd."window.layout.list"]
+title = "배치 목록"
+desc = "저장한 창 배치의 이름을 봅니다"
+
+[cmd."window.layout.rename"]
+title = "배치 이름 바꾸기"
+desc = "저장한 창 배치의 이름을 바꿉니다"
+
+[cmd."window.focus.left"]
+title = "왼쪽 창으로"
+desc = "왼쪽에 있는 가장 가까운 창을 활성화합니다"
+
+[cmd."window.focus.right"]
+title = "오른쪽 창으로"
+desc = "오른쪽에 있는 가장 가까운 창을 활성화합니다"
+
+[cmd."window.focus.up"]
+title = "위쪽 창으로"
+desc = "위쪽에 있는 가장 가까운 창을 활성화합니다"
+
+[cmd."window.focus.down"]
+title = "아래쪽 창으로"
+desc = "아래쪽에 있는 가장 가까운 창을 활성화합니다"
+
+[cmd."window.drag.drop"]
+title = "드래그 스냅 적용"
+desc = "끌어 놓은 자리에 창을 배치합니다"
+
+[cmd."window.zone.drop"]
+title = "구역에 놓기"
+desc = "끌어 놓은 구역에 창을 배치합니다"
+
+[cmd."window.radial.choose"]
+title = "방사형 메뉴 선택"
+desc = "방사형 메뉴에서 고른 항목을 실행합니다"
+
+[cmd."window.radial.size"]
+title = "방사형 메뉴 크기 바꾸기"
+desc = "방사형 메뉴 항목의 크기를 순환합니다"
+
+[cmd."window.zone.save"]
+title = "구역 세트 저장"
+desc = "편집한 구역 세트를 저장합니다"
+
+[cmd."window.drag.native"]
+title = "드래그 스냅 처리 방식"
+desc = "가장자리 스냅을 {product}와 OS 중 어디서 처리할지 정합니다"
+
+[window.zone]
+unknown_set = "그 이름의 구역 세트가 없습니다"
+no_active = "이 디스플레이에 켜 둔 구역 세트가 없습니다. 구역 세트를 먼저 켜거나 만드세요"
+no_index = "그 번호의 영역이 없습니다"
+invalid = "구역 세트를 저장할 수 없습니다. 이름과 영역이 하나 이상 있어야 합니다"
+activated = "구역 세트 {set}을(를) 켰습니다"
+deactivated = "이 디스플레이의 구역 세트를 껐습니다"
+saved = "구역 세트 {set}을(를) 저장하고 켰습니다"
+undo = "구역 세트 변경 되돌리기"
+new_name = "구역 세트"
+
+[window.zone.editor]
+title = "구역 편집"
+hint = "격자를 끌어 영역을 만들고, 경계를 끌어 크기를 바꿉니다. 영역을 고르고 Delete를 누르면 지웁니다"
+name = "이름"
+columns = "열"
+rows = "행"
+gap = "창 간격"
+gap_outer = "가장자리 간격"
+delete = "영역 지우기"
+save = "저장"
+cancel = "취소"
+
+[window.rule]
+none = "앱별 규칙이 없습니다. 설정 파일의 window.rule에 추가하세요"
+done = "앱별 규칙으로 창 {moved}개를 배치했습니다 (실패 {failed}개)"
+
+[window.layout]
+section = "저장한 배치"
+row = "창 {count}개. 이름을 고치면 바뀌고, 비우면 삭제합니다"
+exists = "{name} 배치가 이미 있습니다. 덮어쓰려면 overwrite를 켜세요"
+empty = "저장할 창이 없습니다"
+saved = "{name} 배치를 저장했습니다 (창 {count}개)"
+unknown = "그 이름의 배치가 없습니다"
+unreadable = "layouts.toml을 읽을 수 없습니다. 파일을 고친 뒤 다시 시도하세요"
+write_failed = "layouts.toml을 저장하지 못했습니다"
+bad_name = "쓸 수 없는 이름입니다. 1–64자이고 auto는 예약된 이름입니다"
+no_auto = "이 디스플레이 구성에서 기억한 배치가 없습니다"
+applied = "창 {moved}개를 제자리에 놓았습니다"
+applied_partly = "창 {moved}개를 놓고 {skipped}개는 건너뛰었습니다: {reason}"
+deleted = "{name} 배치를 삭제했습니다"
+renamed = "배치 이름을 {name}(으)로 바꿨습니다"
+undo_rename = "배치 이름 되돌리기"
+list = "저장한 배치: {names}"
+list_empty = "저장한 배치가 없습니다"
+
+[window.layout.skip]
+ignored = "제외 목록에 있는 앱"
+no_window = "맞는 창이 없음"
+other_space = "다른 Space에 있어 건너뜀"
+launch_failed = "앱을 실행하지 못함"
+launch_timeout = "제한 시간 안에 창이 뜨지 않음"
+failed = "창이 움직이지 않음"
+
+[window.drag]
+enabled = "드래그 스냅을 켰습니다"
+disabled = "드래그 스냅을 껐습니다"
+undo = "드래그 스냅 전환 되돌리기"
+
+[window.native]
+title = "창을 끌어 붙일 때 무엇을 쓸까요?"
+body = "OS의 가장자리 타일링이 켜져 있습니다. 둘을 함께 쓰면 미리보기가 겹치므로 하나를 골라 주세요"
+unreadable = "OS 설정을 확인할 수 없습니다. 직접 골라 주세요"
+
+[window.native.x]
+label = "{product} 사용"
+detail = "시스템 설정을 열어 드립니다. OS 타일링을 끄면 {product}의 드래그 스냅이 켜집니다"
+turn_off = "시스템 설정에서 창 타일링을 끄면 드래그 스냅이 켜집니다"
+
+[window.native.os]
+label = "OS에 맡기기"
+detail = "{product}의 드래그 스냅만 끕니다. 단축키와 메뉴는 그대로 동작합니다"
+done = "드래그 스냅은 OS에 맡깁니다"
+
+[window.radial]
+cancel = "취소"
+
+[window.focus]
+none = "그 방향에 다른 창이 없습니다"
+
+[settings.key]
+"window.gap" = "창 사이 간격"
+"window.gap_outer" = "화면 가장자리 간격"
+"window.ignore" = "제외 앱"
+"window.snap.cycle" = "순환 크기"
+"window.snap.almost_maximize" = "거의 최대화 크기"
+"window.snap.cross_display" = "순환이 끝나면 옆 디스플레이로"
+"window.snap.restore_on_drag" = "끌어내면 원래 크기로"
+"window.drag.enabled" = "드래그 스냅"
+"window.drag.native" = "OS 타일링과 함께 있을 때"
+"window.drag.edge" = "가장자리 두께"
+"window.drag.corner" = "모서리 길이"
+"window.drag.zone_modifier" = "구역 수식키"
+"window.drag.edges.top" = "위 변"
+"window.drag.edges.left" = "왼쪽 변"
+"window.drag.edges.right" = "오른쪽 변"
+"window.drag.edges.bottom" = "아래 변"
+"window.drag.edges.corners" = "모서리"
+"window.preview.motion" = "미리보기 모션"
+"window.animation.enabled" = "창 이동 애니메이션"
+"window.animation.duration_ms" = "애니메이션 시간"
+"window.radial.dead_zone" = "가운데 취소 반경"
+"window.radial.items.left" = "왼쪽"
+"window.radial.items.right" = "오른쪽"
+"window.radial.items.up" = "위"
+"window.radial.items.down" = "아래"
+"window.radial.items.up_left" = "왼쪽 위"
+"window.radial.items.up_right" = "오른쪽 위"
+"window.radial.items.down_left" = "왼쪽 아래"
+"window.radial.items.down_right" = "오른쪽 아래"
+"window.modifier_drag.enabled" = "수식키를 누른 채 끌어 창 옮기기"
+"window.modifier_drag.modifier" = "수식키"
+"window.modifier_drag.ignore" = "쓰지 않을 앱"
+"window.layout.launch" = "실행 중이 아닌 앱 열기"
+"window.layout.launch_timeout_s" = "앱을 기다리는 시간"
+"window.layout.remember_per_display" = "디스플레이 구성별로 배치 기억"
+
+[settings.section]
+"window.snap" = "스냅"
+"window.drag" = "드래그"
+"window.drag.edges" = "드래그: 변별 동작"
+"window.preview" = "미리보기"
+"window.animation" = "애니메이션"
+"window.radial" = "방사형 메뉴"
+"window.radial.items" = "방사형 메뉴: 방향"
+"window.modifier_drag" = "수식키 드래그"
+"window.layout" = "배치"
+
+[settings.option]
+"ask" = "물어보기"
+"x" = "{product}"
+"os" = "OS"
+"full" = "전체"
+"reduced" = "줄임"
+"quarters" = "4분할"
+"thirds" = "3분할"
+"none" = "없음"
+"maximize" = "최대화"
+"almost-maximize" = "거의 최대화"
+"left-half" = "왼쪽 절반"
+"right-half" = "오른쪽 절반"
+"top-half" = "위쪽 절반"
+"bottom-half" = "아래쪽 절반"
+"first-third" = "첫째 1/3"
+"last-third" = "마지막 1/3"
+"first-two-thirds" = "첫째부터 2/3"
+"last-two-thirds" = "마지막까지 2/3"
+
+[cmd."window.align.grid"]
+title = "앱 창 격자 정렬"
+desc = "앞에 있는 앱의 창을 격자로 놓습니다"
+
+[cmd."window.align.columns"]
+title = "앱 창 나란히 정렬"
+desc = "앞에 있는 앱의 창을 왼쪽에서 오른쪽으로 놓습니다"
+
+[cmd."window.align.rows"]
+title = "앱 창 위아래 정렬"
+desc = "앞에 있는 앱의 창을 위에서 아래로 놓습니다"
+
+[cmd."window.align.stack"]
+title = "앱 창 크게 겹치기"
+desc = "앞에 있는 앱의 창을 모두 화면 크기로 겹칩니다. 방향키 단축키로 넘겨 봅니다"
+
+[cmd."window.align.last"]
+title = "마지막 방식으로 다시 정렬"
+desc = "이 앱에 마지막으로 쓴 정렬을 다시 씁니다"
+
+[cmd."window.align.next-display"]
+title = "앱 창을 다음 디스플레이에 정렬"
+desc = "앞에 있는 앱의 창을 모두 다음 디스플레이로 옮겨 정렬합니다"
+
+[cmd."window.align.restore"]
+title = "정렬 전 자리로"
+desc = "정렬하기 전 자리로 되돌립니다. 한 번 더 부르면 다시 정렬한 자리로 갑니다"
+
+[cmd."window.align.all-grid"]
+title = "모든 앱 격자 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 격자로 놓습니다"
+
+[cmd."window.align.all-columns"]
+title = "모든 앱 나란히 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 왼쪽에서 오른쪽으로 놓습니다"
+
+[cmd."window.align.all-rows"]
+title = "모든 앱 위아래 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 위에서 아래로 놓습니다"
+
+[cmd."window.align.by-app"]
+title = "앱별로 모아 정렬"
+desc = "같은 앱의 창을 겹쳐 한 칸에 모으고, 앱끼리 격자로 놓습니다"
+
+[cmd."window.focus.slot-1"]
+title = "첫째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-1"]
+title = "첫째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-2"]
+title = "둘째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-2"]
+title = "둘째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-3"]
+title = "셋째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-3"]
+title = "셋째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-4"]
+title = "넷째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-4"]
+title = "넷째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.snap.center-two-thirds"]
+title = "가운데 2/3"
+desc = "창을 가운데 2/3 자리에 놓습니다"
+
+[cmd."window.focus.where"]
+title = "지금 창의 위치 알리기"
+desc = "지금 창이 정렬의 몇 행 몇 열인지 알립니다"
+
+[cmd."window.focus.read"]
+title = "열린 창 읽기"
+desc = "앞에 있는 앱의 창 제목을 차례로 알립니다"
+
+[window.align]
+none = "정렬할 창이 없습니다"
+done = "창 {n}개를 {cols}×{rows}로 정렬"
+done_stack = "창 {n}개를 크게 겹침"
+done_apps = "앱 {apps}개의 창 {n}개를 앱별로 정렬"
+some = "창 {n}개를 정렬했고 {left}개는 그대로입니다"
+nothing = "되돌릴 정렬이 없습니다"
+restore_failed = "이전 자리로 되돌리지 못했습니다"
+restored = "창 {n}개를 이전 자리로 되돌림"
+not_aligned = "먼저 창을 정렬하세요"
+empty_slot = "{n}번 자리에 창이 없습니다"
+untitled = "제목 없음"
+windows = "창 {n}개: {titles}"
+not_in = "{title} — 정렬한 창이 아닙니다"
+at = "{title} — {row}행 {col}열"
+at_stack = "{title} — 겹친 창 {n}개 중 {i}번째"
+title = "창 정렬"
+front = "앞의 앱"
+all = "모든 앱"

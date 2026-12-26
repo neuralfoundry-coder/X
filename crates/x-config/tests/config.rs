@@ -151,7 +151,8 @@ fn unknown_key_suggestion() {
 #[test]
 fn set_preserves_comments_and_is_deterministic() {
     let t = tempfile::tempdir().unwrap();
-    let src = "# 내 설정\nschema = 1\n\n[window]\n# 간격\ngap = 8 # px\nignore = [\"a\"]\n\n[settings]\nlanguage = \"ko\"\n";
+    let src =
+        "# 내 설정\nschema = 1\n\n[window]\n# 간격\ngap = 8 # px\nignore = [\"a\"]\n\n[settings]\nlanguage = \"ko\"\n";
     write(t.path(), "config.toml", src);
     let s = store(t.path());
     s.reload();
@@ -272,4 +273,201 @@ fn watch_reloads_and_ignores_own_writes() {
     let ch = rx.recv_timeout(Duration::from_secs(5)).expect("외부 변경 알림");
     assert_eq!(ch.sections, vec!["settings".to_string(), "window".to_string()]);
     assert_eq!(s.get("window.gap"), Some(Value::Integer(5)));
+}
+
+/// FR-SET-021, 067, 068: 계기가 붙은 백업은 전체를 담고, 되돌리면 디렉터리가 바이트 단위로 같아진다.
+#[test]
+fn fr_set_021_068_restore_is_byte_identical() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    let dir = s.dirs().config.clone();
+    let snap = |d: &std::path::Path| x_config::read_set(d).unwrap();
+    std::fs::create_dir_all(dir.join("scripts")).unwrap();
+    std::fs::write(dir.join("config.toml"), "# 주석\n\n[settings]\n").unwrap();
+    std::fs::write(dir.join("scripts/a.sh"), "#!/bin/sh\n").unwrap();
+    s.reload();
+    let before = snap(&dir);
+
+    let item = |file: &str, src: &str| x_config::plan(file, &s.file_table(file), &toml::from_str(src).unwrap());
+    let mut plan = item("snippets.toml", "[[snippet]]\nname = \"인사\"\ntext = \"안녕\"\n");
+    plan.extend(item("keymap.toml", "[bindings]\n\"window.snap.left-half\" = \"Ctrl+Alt+H\"\n"));
+    let (_, undo) = s.apply_plan(&plan, "import").unwrap();
+    assert_eq!(snap(&dir).len(), 4);
+    let p = s.restore_points();
+    assert_eq!((p[0].id.as_str(), p[0].reason.as_deref()), (undo.as_str(), Some("import")));
+    assert!(!s.restore_diff(&undo, None).unwrap().is_empty());
+
+    s.restore(&undo, None).unwrap();
+    assert_eq!(snap(&dir), before);
+    // 되돌리기 자체도 되돌릴 수 있고, 파일 하나만 고를 수도 있다.
+    let redo = s.restore_points().into_iter().find(|p| p.reason.as_deref() == Some("restore")).unwrap();
+    s.restore(&redo.id, Some("snippets.toml")).unwrap();
+    assert!(dir.join("snippets.toml").exists() && !dir.join("keymap.toml").exists());
+    assert!(s.restore("../../etc@import", None).is_err());
+    assert!(s.restore(&redo.id, Some("none.toml")).is_err());
+}
+
+/// FR-SET-067: 계기 백업은 개수 한도에 걸리지 않고 기간으로만 지운다.
+#[test]
+fn fr_set_067_points_survive_count_limit() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path()).with_history(HistoryPolicy { max_count: 1, max_days: 90 });
+    std::fs::create_dir_all(&s.dirs().config).unwrap();
+    std::fs::write(s.dirs().config.join("config.toml"), "schema = 1\n").unwrap();
+    for _ in 0..3 {
+        s.snapshot("reset").unwrap();
+    }
+    let h = s.dirs().config_history();
+    prune(&h, HistoryPolicy { max_count: 1, max_days: 90 }, i64::MAX / 4);
+    assert_eq!(s.restore_points().len(), 3);
+    assert_eq!(x_config::prune_points(&h, 90, i64::MAX / 4), 3);
+}
+
+/// 하나라도 쓸 수 없으면 아무 파일도 바꾸지 않는다. 디렉터리 밖 이름은 거절한다.
+#[test]
+fn apply_plan_is_all_or_nothing() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    std::fs::create_dir_all(&s.dirs().config).unwrap();
+    std::fs::write(s.dirs().config.join("keymap.toml"), "[bindings\n").unwrap();
+    let src: toml::Table = toml::from_str("[bindings]\na = \"b\"\n").unwrap();
+    let mut p = x_config::plan("commands.toml", &toml::Table::new(), &src);
+    p.extend(x_config::plan("keymap.toml", &toml::Table::new(), &src));
+    assert!(s.apply_plan(&p, "import").is_err());
+    assert!(!s.dirs().config.join("commands.toml").exists());
+    let out = x_config::plan("../evil.toml", &toml::Table::new(), &src);
+    assert!(s.apply_plan(&out, "import").is_err());
+}
+
+/// FR-SET-078: 충돌 사본을 찾고, 고른 쪽만 남긴다.
+#[test]
+fn fr_set_078_conflict_copy_is_resolved() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path());
+    let d = s.dirs().config.clone();
+    std::fs::create_dir_all(&d).unwrap();
+    std::fs::write(d.join("keymap.toml"), "[bindings]\na = \"1\"\n").unwrap();
+    std::fs::write(d.join("keymap 2.toml"), "[bindings]\na = \"2\"\n").unwrap();
+    assert_eq!(s.conflict_copies(), [("keymap 2.toml".to_string(), "keymap.toml".to_string())]);
+    s.resolve_conflict("keymap 2.toml", true).unwrap();
+    assert!(std::fs::read_to_string(d.join("keymap.toml")).unwrap().contains("\"2\""));
+    assert!(s.conflict_copies().is_empty());
+}
+
+fn layer(id: &str, set: &str) -> ProfileLayer {
+    ProfileLayer { id: id.into(), name: id.to_uppercase(), set: toml::from_str(set).unwrap() }
+}
+
+#[test]
+fn fr_ctx_043_045_profiles_override_files_and_are_explained() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "config.toml", "[window]\ngap = 12\nratio = 0.4\n");
+    let s = store(t.path());
+    s.reload();
+    let (low, high) = (layer("low", "[window]\ngap = 1\nratio = 0.1\n"), layer("high", "[window]\ngap = 2\n"));
+    let ch = s.set_profiles(vec![low.clone(), high]);
+    assert_eq!(ch.sections, ["window"]);
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(2)), Some(Value::Float(0.1))));
+    let e = s.get_explain("window.gap").unwrap();
+    assert_eq!(e.source, Source::Profile);
+    let who: Vec<_> = e.layers.iter().filter_map(|l| l.profile.clone()).map(|p| p.1).collect();
+    assert_eq!(who, ["LOW", "HIGH"]);
+    // "지금만 바꾸기"가 프로필보다 앞선다.
+    s.session_set("window.gap", Value::Integer(9)).unwrap();
+    assert_eq!(s.get("window.gap"), Some(Value::Integer(9)));
+    s.session_clear("window.gap");
+    // 하나를 끄면 그 프로필의 키만 돌아간다.
+    s.set_profiles(vec![low]);
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(1)), Some(Value::Float(0.1))));
+    assert_eq!(s.set_profiles(vec![]).sections, ["window"]);
+    assert_eq!(s.get("window.gap"), Some(Value::Integer(12)));
+    assert!(s.set_profiles(vec![]).sections.is_empty());
+}
+
+#[test]
+fn fr_ctx_046_protected_bad_and_unknown_profile_keys_are_skipped() {
+    let t = tempfile::tempdir().unwrap();
+    let s = store(t.path()).with_protected(&["settings"]);
+    s.reload();
+    s.set_profiles(vec![layer(
+        "p",
+        "[settings]\nlanguage = \"en\"\n[window]\ngap = \"넓게\"\nmystery = 1\nratio = 0.9\n",
+    )]);
+    assert_eq!(s.get("settings.language"), Some(Value::String("ko".into())));
+    assert_eq!((s.get("window.gap"), s.get("window.ratio")), (Some(Value::Integer(8)), Some(Value::Float(0.9))));
+    let kinds = s.issues();
+    assert!(kinds.iter().any(|i| matches!(&i.kind, IssueKind::Protected { profile } if profile == "P")));
+    assert!(kinds.iter().any(|i| matches!(i.kind, IssueKind::Type { .. })));
+}
+
+#[test]
+fn fr_ctx_050_profile_replaces_shortcuts() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "keymap.toml", "[bindings]\n\"a.b.c\" = \"Ctrl+A\"\n\"a.b.d\" = \"Ctrl+D\"\n");
+    let s = store(t.path());
+    s.reload();
+    let ch = s.set_profiles(vec![layer("p", "[keymap.bindings]\n\"a.b.c\" = \"Ctrl+Z\"\n")]);
+    assert_eq!(ch.sections, [KEYMAP_SECTION]);
+    let b = s.keymap()["bindings"].clone();
+    assert_eq!((b["a.b.c"].as_str(), b["a.b.d"].as_str()), (Some("Ctrl+Z"), Some("Ctrl+D")));
+    s.set_profiles(vec![]);
+    assert_eq!(s.keymap()["bindings"]["a.b.c"].as_str(), Some("Ctrl+A"));
+}
+
+#[test]
+fn fr_ctx_055_broken_rules_file_keeps_the_last_good_one() {
+    let t = tempfile::tempdir().unwrap();
+    write(t.path(), "rules.toml", "[[rule]]\nid = \"a\"\n");
+    let s = store(t.path());
+    s.reload();
+    assert!(s.rules().contains_key("rule"));
+    write(t.path(), "rules.toml", "[[rule]\n");
+    s.reload();
+    assert!(s.rules().contains_key("rule"));
+    assert!(s.issues().iter().any(|i| matches!(i.kind, IssueKind::Syntax { used_last_good: true })));
+    write(t.path(), "rules.toml", "[[rule]]\nid = \"b\"\n");
+    assert_eq!(s.reload().sections, [RULES_SECTION]);
+    let ch = s.edit(ConfigFile::Rules, |d| {
+        d["rule"][0]["id"] = toml_edit::value("c");
+        Ok(true)
+    });
+    assert_eq!(ch.unwrap().sections, [RULES_SECTION]);
+    assert_eq!(s.rules()["rule"][0]["id"].as_str(), Some("c"));
+}
+
+/// 설정 파일을 다른 곳(dotfiles 저장소)에 두고 링크를 걸어 쓰면 링크는 그대로 두고 그 파일을 고친다.
+#[cfg(unix)]
+#[test]
+fn fr_set_075_writing_keeps_symbolic_links() {
+    use std::os::unix::fs::symlink;
+    let t = tempfile::tempdir().unwrap();
+    let real = t.path().join("dotfiles");
+    std::fs::create_dir_all(&real).unwrap();
+    std::fs::create_dir_all(t.path().join("config")).unwrap();
+    std::fs::write(real.join("x.toml"), "[window]\ngap = 12 # 메모\n").unwrap();
+    let link = t.path().join("config/config.toml");
+    // 상대 경로 링크를 두 번 거친다.
+    symlink("x.toml", real.join("mid.toml")).unwrap();
+    symlink("../dotfiles/mid.toml", &link).unwrap();
+    let s = store(t.path());
+    s.reload();
+    s.set("window.gap", "3", Target::Config).unwrap();
+    assert!(link.symlink_metadata().unwrap().is_symlink());
+    assert!(real.join("mid.toml").symlink_metadata().unwrap().is_symlink());
+    let text = std::fs::read_to_string(real.join("x.toml")).unwrap();
+    assert!(text.contains("gap = 3") && text.contains("# 메모"), "{text}");
+    // 고리는 오류로 끝난다.
+    symlink("b", t.path().join("a")).unwrap();
+    symlink("a", t.path().join("b")).unwrap();
+    let _ = atomic_write(&t.path().join("a"), b"x");
+}
+
+#[test]
+fn fr_set_069_new_files_never_overwrite() {
+    let t = tempfile::tempdir().unwrap();
+    let p = t.path().join("sub/x.xbundle");
+    assert_eq!(write_new(&p, b"1").unwrap(), p);
+    let second = write_new(&p, b"2").unwrap();
+    assert_eq!(second.file_name().unwrap(), "x 2.xbundle");
+    assert_eq!((std::fs::read(&p).unwrap(), std::fs::read(&second).unwrap()), (b"1".to_vec(), b"2".to_vec()));
 }

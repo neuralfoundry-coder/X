@@ -27,8 +27,49 @@ pub struct BackupEntry {
     pub taken_at_ms: i64,
 }
 
-/// 임시 파일에 쓰고 이름을 바꾼다.
+/// 심볼릭 링크를 끝까지 따라간 자리. 설정을 dotfiles 저장소에 두고 링크로 쓰는 경우다.
+fn link_target(path: &Path) -> PathBuf {
+    let mut at = path.to_path_buf();
+    // 고리를 이룬 링크에서 멈춘다.
+    for _ in 0..16 {
+        let Ok(to) = std::fs::read_link(&at) else { break };
+        at = at.parent().unwrap_or(Path::new("")).join(to);
+    }
+    at
+}
+
+/// 새 파일로만 쓴다. 같은 이름이 있으면 번호를 붙이고, 실제로 쓴 자리를 준다.
+pub fn write_new(path: &Path, content: &[u8]) -> io::Result<PathBuf> {
+    if let Some(d) = path.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let (stem, ext) = (path.file_stem().unwrap_or_default().to_string_lossy(), path.extension());
+    for n in 1..1000 {
+        let mut at = path.to_path_buf();
+        if n > 1 {
+            at.set_file_name(format!(
+                "{stem} {n}{}",
+                ext.map(|e| format!(".{}", e.to_string_lossy())).unwrap_or_default()
+            ));
+        }
+        // 확인과 쓰기 사이에 끼어들 수 없게 "없을 때만 만들기"로 연다. 링크도 따라가지 않는다.
+        match std::fs::OpenOptions::new().write(true).create_new(true).open(&at) {
+            Ok(mut f) => {
+                let r = f.write_all(content).and_then(|()| f.sync_all());
+                return r.map(|()| at.clone()).inspect_err(|_| {
+                    let _ = std::fs::remove_file(&at);
+                });
+            }
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Err(io::ErrorKind::AlreadyExists.into())
+}
+
+/// 임시 파일에 쓰고 이름을 바꾼다. 링크면 가리키는 파일을 바꾸고 링크는 그대로 둔다.
 pub fn atomic_write(path: &Path, content: &[u8]) -> io::Result<()> {
+    let path = &link_target(path);
     let dir = path.parent().unwrap_or(Path::new("."));
     std::fs::create_dir_all(dir)?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();

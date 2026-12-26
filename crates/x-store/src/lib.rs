@@ -5,6 +5,16 @@
 //! 사용 빈도(frecency) 같은 학습 데이터는 모듈이 `module_state`에 둔다.
 #![forbid(unsafe_code)]
 
+mod archive;
+
+pub use archive::ArchiveMemoryRow;
+pub mod captures;
+mod context;
+mod input;
+mod monitor;
+
+pub use context::RuleActivity;
+
 use std::path::{Path, PathBuf};
 
 use parking_lot::Mutex;
@@ -39,6 +49,32 @@ const MIGRATIONS: &[&str] = &[
         message TEXT
      );
      CREATE INDEX activity_ts ON activity (ts);",
+    // 2: 미리 허용한 호출 (specs/10 §8.6). 기기별이며 동기화하지 않는다.
+    "CREATE TABLE trust (
+        kind TEXT NOT NULL,
+        source TEXT NOT NULL,
+        command TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        PRIMARY KEY (kind, source, command)
+     );",
+    // 3: 지표 기록, 배터리 건강, 영수증
+    include_str!("../migrations/003_monitor.sql"),
+    // 4: 활동 기록, 규칙 상태
+    include_str!("../migrations/004_context.sql"),
+    // 5: 캡처 기록
+    include_str!("../migrations/005_capture.sql"),
+    // 6: 메뉴바 항목
+    include_str!("../migrations/006_menubar.sql"),
+    // 7: 압축 기록
+    include_str!("../migrations/007_archive.sql"),
+    // 8: 스니펫, 퀵링크 사용 기록
+    include_str!("../migrations/008_launcher.sql"),
+    // 9: 장치
+    include_str!("../migrations/009_input.sql"),
+    // 10: 배치, 구역
+    include_str!("../migrations/010_window.sql"),
+    // 11: 커맨드·설정
+    include_str!("../migrations/011_command.sql"),
 ];
 
 /// 현재 코드가 아는 스키마 버전.
@@ -199,6 +235,48 @@ impl StateDb {
         })
     }
 
+    /// 미리 허용한 호출을 기록한다.
+    pub fn trust_add(&self, kind: &str, source: &str, command: &str) -> Result<(), StoreError> {
+        self.conn.lock().execute(
+            "INSERT OR REPLACE INTO trust (kind, source, command, created_at) VALUES (?1, ?2, ?3, ?4)",
+            params![kind, source, command, now()],
+        )?;
+        Ok(())
+    }
+
+    /// 읽지 못하면 허용하지 않은 것으로 본다.
+    pub fn trusted(&self, kind: &str, source: &str, command: &str) -> bool {
+        self.conn
+            .lock()
+            .query_row(
+                "SELECT 1 FROM trust WHERE kind = ?1 AND source = ?2 AND command = ?3",
+                params![kind, source, command],
+                |_| Ok(()),
+            )
+            .is_ok()
+    }
+
+    pub fn trust_remove(&self, kind: &str, source: &str, command: &str) -> bool {
+        self.conn
+            .lock()
+            .execute(
+                "DELETE FROM trust WHERE kind = ?1 AND source = ?2 AND command = ?3",
+                params![kind, source, command],
+            )
+            .is_ok_and(|n| n > 0)
+    }
+
+    /// 허용 목록: (종류, 출처, 커맨드).
+    pub fn trust_list(&self) -> Vec<(String, String, String)> {
+        let conn = self.conn.lock();
+        let read = || -> rusqlite::Result<Vec<_>> {
+            conn.prepare("SELECT kind, source, command FROM trust ORDER BY kind, source, command")?
+                .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+                .collect()
+        };
+        read().unwrap_or_default()
+    }
+
     /// 모듈의 상태를 모두 지운다 ("모든 데이터 지우기"·모듈 초기화).
     pub fn clear_module_state(&self, module: &str) -> usize {
         self.conn.lock().execute("DELETE FROM module_state WHERE module = ?1", params![module]).unwrap_or(0)
@@ -267,6 +345,25 @@ impl Ledger for StateDb {
 }
 
 impl StateStore for StateDb {
+    fn log_activity(&self, what: &str, origin: &str, status: &str, message: Option<&str>) {
+        let _ = ActivityLog::record(
+            self,
+            ActivityRecord {
+                ts: now(),
+                command: what.into(),
+                origin: origin.into(),
+                status: status.into(),
+                message: message.map(String::from),
+            },
+        );
+    }
+    fn metrics(&self) -> Option<&dyn x_core::metrics::MetricStore> {
+        Some(self)
+    }
+    fn input_devices(&self) -> Option<&dyn x_core::input_store::InputDeviceStore> {
+        Some(self)
+    }
+
     fn get(&self, module: &str, key: &str) -> Option<Value> {
         let s: Option<String> = self
             .conn
@@ -292,7 +389,8 @@ impl StateStore for StateDb {
     }
 
     fn remove(&self, module: &str, key: &str) {
-        let _ = self.conn.lock().execute("DELETE FROM module_state WHERE module = ?1 AND key = ?2", params![module, key]);
+        let _ =
+            self.conn.lock().execute("DELETE FROM module_state WHERE module = ?1 AND key = ?2", params![module, key]);
     }
 }
 
@@ -311,8 +409,9 @@ impl ActivityLog for StateDb {
     fn recent(&self, n: usize) -> Vec<ActivityRecord> {
         let conn = self.conn.lock();
         let run = || -> rusqlite::Result<Vec<ActivityRecord>> {
-            let mut st =
-                conn.prepare("SELECT ts, command, origin, status, message FROM activity ORDER BY ts DESC, id DESC LIMIT ?1")?;
+            let mut st = conn.prepare(
+                "SELECT ts, command, origin, status, message FROM activity ORDER BY ts DESC, id DESC LIMIT ?1",
+            )?;
             let rows = st.query_map(params![n as i64], |r| {
                 Ok(ActivityRecord {
                     ts: r.get(0)?,

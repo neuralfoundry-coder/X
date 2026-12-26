@@ -1,0 +1,288 @@
+[menubar.state]
+active = "活跃"
+limited = "受限"
+unverified = "未验证"
+paused = "已暂停"
+off = "关"
+
+[menubar.detail]
+active = "正在管理其他应用的项目"
+limited = "此操作系统仅支持部分功能"
+unverified = "尚未在此操作系统版本上验证"
+
+[menubar.paused]
+user = "正在显示所有项目"
+failed = "结果不符合预期，已还原更改，正在显示所有项目"
+crash = "上次应用更改时 X 退出了，正在显示所有项目"
+
+[menubar.off]
+disabled = "管理其他应用项目的功能已关闭"
+consent = "打开前请先阅读说明"
+read_failed = "无法读取菜单栏项"
+
+[menubar.error]
+button = "不支持这种点按方式"
+duration = "时长必须大于零"
+gone = "该项已不在菜单栏中"
+item_format = "项目格式应为“app#item”"
+locked = "此项由操作系统固定，无法更改"
+section = "未知分区"
+simple_mode = "“始终隐藏”仅在分区模式下可用"
+
+[menubar.hud]
+applied = "已重新应用分区"
+shown_all = "已显示所有项目，重新应用之前不会隐藏任何内容"
+clipped = "部分菜单栏项放不下，可在辅助栏中查看"
+divider = "已重新添加分隔符，如需关闭请使用设置"
+restore_failed = "无法还原所有菜单栏项，请退出登录后重新登录以还原"
+verify_failed = "菜单栏更改未按预期生效，已还原并暂停"
+spacing = "项目间距可能在重新登录后生效"
+spacing_failed = "无法更改项目间距"
+
+[menubar.action]
+bar = "打开辅助栏"
+resume = "重新应用"
+edit = "编辑分区"
+os_settings = "打开系统设置"
+
+[menubar.zone]
+shown = "显示"
+hidden = "隐藏"
+always-hidden = "始终隐藏"
+
+[menubar.item]
+unknown = "未知项目"
+
+[menubar.bar]
+empty = "没有隐藏的项目"
+
+[menubar.tile]
+hidden = "隐藏了 {count} 个"
+
+[menubar.search]
+placeholder = "搜索菜单栏项"
+empty = "没有匹配的项目"
+hint = "↵ 点按   ⌘↵ 右键点按   ⌥↵ Option 点按"
+
+[menubar.preset]
+title = "菜单栏项：{app}"
+
+[menubar.undo]
+section = "设置项目分区"
+
+[menubar.editor]
+title = "编辑菜单栏分区"
+empty = "没有项目"
+shortcut = "快捷键"
+locked = "由系统固定"
+unstable = "此应用不提供标识符，因此按顺序区分项目，顺序变化时分区可能互换"
+note_drag = "拖动项目以更改其分区和顺序"
+note_cmd_drag = "按住 ⌘ 拖动可移动菜单栏项"
+note_read_only = "此操作系统上无法隐藏或移动项目，但可使用搜索、点按和快捷键"
+
+[menubar.consent]
+decline = "不打开"
+private_api = "此功能使用 Apple 不支持的方法，系统更新后可能失效"
+other_manager = "另一个菜单栏管理器正在运行，同时使用可能互相隐藏项目"
+
+[menubar.consent.manage]
+title = "管理其他应用的菜单栏项吗？"
+body = "X 会读取其他应用菜单栏项的名称和位置，这些信息绝不会离开你的设备"
+os_first = "若要彻底移除某项，使用系统设置更安全"
+accept = "打开"
+
+[menubar.consent.unverified]
+title = "在未验证的操作系统版本上打开吗？"
+body = "此操作系统版本未经测试，项目可能显示异常或消失。如出现这种情况，请运行“显示所有项目”"
+accept = "仍然打开"
+
+[menubar.template]
+battery-low = "仅在电量不高于 {percent}% 时显示"
+app-running = "仅在某应用运行时显示"
+external-display = "连接外接显示器时全部显示"
+
+[menubar.own]
+icon_hidden = "X 图标在菜单栏中被隐藏，请在系统设置中允许。你仍可从面板打开 X 面板"
+
+[menubar.os]
+title = "操作系统已有的功能"
+macos = "“系统设置”>“菜单栏”可按应用关闭项目，macOS 27 会把放不下的项目收进 « 按钮。X 增加了自选隐藏项、辅助栏和搜索"
+windows = "Windows 将托盘图标收进溢出窗口，X 增加了自选隐藏内容"
+linux = "托盘由桌面环境管理，请在桌面设置中更改"
+
+[menubar.pointer]
+title = "代为点按"
+body = "在此操作系统上指针会短暂移动（右键点按和 ⌥ 点按）"
+
+[menubar.data]
+heading = "此模块读取的数据（绝不离开你的设备）"
+
+[menubar.data.identity]
+what = "项目所属应用、位置和大小"
+why = "分配分区并检查结果，需要“辅助功能”权限"
+kept = "仅在配置文件中保存应用标识符"
+
+[menubar.data.title]
+what = "项目标题"
+why = "用于搜索和编辑器显示，需要“辅助功能”权限"
+kept = "内存"
+
+[menubar.data.image]
+what = "项目图片"
+why = "辅助栏和编辑器中的图片，需要“屏幕录制”权限"
+kept = "内存"
+
+[menubar.data.pointer]
+what = "菜单栏上的指针移动和点按"
+why = "用于显示隐藏项"
+kept = "不保存"
+
+[settings.preset]
+failed = "无法存储预设"
+bad_chord = "无法使用该快捷键"
+
+[settings.section.menubar]
+own = "X 项目"
+reveal = "其他应用的项目 · 显示方式"
+bar = "其他应用的项目 · 辅助栏"
+appearance = "外观"
+"appearance.border" = "外观 · 边框"
+others = "其他应用的项目"
+cycle = "菜单栏图标"
+
+[settings.key.menubar]
+manage_others = "管理其他应用的项目"
+mode = "模式"
+new_item_section = "新项目"
+allow_unverified_os = "在未验证的操作系统版本上使用"
+pin_order = "保持已存储的顺序"
+
+[settings.key.menubar.own]
+collapsed = "折叠小组件"
+icon = "X 图标"
+order = "小组件顺序"
+cycle = "轮流显示状态"
+cycle_items = "显示的信息"
+cycle_seconds = "切换间隔"
+
+[settings.desc.menubar.own]
+cycle = "在 X 图标中依次显示电池、CPU 等数值。警告会一直显示，不参与轮换"
+cycle_items = "按选择的顺序显示"
+cycle_seconds = "0.5 至 30 秒"
+
+[settings.key.menubar.reveal]
+on_click = "点按空白处时显示"
+on_hover = "指针悬停时显示"
+hover_delay_ms = "悬停延迟（毫秒）"
+on_scroll = "滚动时显示"
+rehide_after = "重新隐藏的时间"
+rehide_on_app_switch = "切换应用时重新隐藏"
+always_hidden_modifier = "显示“始终隐藏”的按键"
+
+[settings.key.menubar.bar]
+use = "使用辅助栏"
+show_images = "显示项目图片"
+
+[settings.key.menubar.appearance]
+enabled = "美化菜单栏"
+tint = "颜色"
+opacity = "不透明度"
+shape = "形状"
+shadow = "阴影"
+item_spacing = "项目间距"
+
+[settings.key.menubar.appearance.border]
+color = "边框颜色"
+width = "边框粗细"
+
+[settings.desc.menubar.bar]
+show_images = "打开时会请求“屏幕录制”权限"
+
+[arg]
+value = "值"
+name = "名称"
+title = "标题"
+args = "参数"
+chord = "快捷键"
+item = "项目"
+button = "点按"
+query = "搜索词"
+
+[cmd."menubar.hidden.toggle"]
+title = "显示/隐藏已隐藏的项目"
+desc = "显示隐藏的菜单栏项或重新隐藏"
+
+[cmd."menubar.hidden.show"]
+title = "显示隐藏的项目"
+desc = "显示隐藏的菜单栏项"
+
+[cmd."menubar.hidden.hide"]
+title = "重新隐藏项目"
+desc = "重新隐藏已显示的菜单栏项"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "显示/隐藏“始终隐藏”分区"
+desc = "显示或隐藏“始终隐藏”分区"
+
+[cmd."menubar.bar.toggle"]
+title = "打开/关闭辅助栏"
+desc = "在菜单栏下方显示隐藏或被截断的项目"
+
+[cmd."menubar.items.search"]
+title = "搜索菜单栏项"
+desc = "按名称或应用查找菜单栏项并点按"
+
+[cmd."menubar.item.activate"]
+title = "点按菜单栏项"
+desc = "代你点按菜单栏项"
+
+[cmd."menubar.item.set-section"]
+title = "设置项目分区"
+desc = "将菜单栏项放入“显示”“隐藏”或“始终隐藏”分区"
+
+[cmd."menubar.item.show"]
+title = "临时显示项目"
+desc = "显示项目而不更改其分区"
+
+[cmd."menubar.item.hide"]
+title = "临时隐藏项目"
+desc = "隐藏项目而不更改其分区"
+
+[cmd."menubar.item.reset"]
+title = "清除临时显示/隐藏"
+desc = "将项目恢复到其分配的分区"
+
+[cmd."menubar.items.show-all"]
+title = "显示所有项目（紧急）"
+desc = "显示每个项目并停止隐藏"
+
+[cmd."menubar.items.apply"]
+title = "重新应用分区"
+desc = "恢复已暂停的菜单栏管理"
+
+[cmd."menubar.layout.edit"]
+title = "打开分区编辑器"
+desc = "编辑菜单栏项的分区和快捷键"
+
+[cmd."menubar.appearance.toggle"]
+title = "打开/关闭菜单栏美化"
+desc = "打开或关闭菜单栏的着色和形状"
+
+[cmd."menubar.widgets.toggle"]
+title = "折叠/展开 X 小组件"
+desc = "将额外小组件折叠为仅 X 图标，或将其展开"
+
+[cmd."menubar.system.open-settings"]
+title = "打开系统的菜单栏设置"
+desc = "打开操作系统的菜单栏或托盘设置"
+
+[cmd."settings.preset.bind"]
+title = "绑定预设快捷键"
+desc = "供模块创建预设时使用"
+
+[error.command]
+internal_only = "此命令仅供内部使用"
+
+[menubar.cycle]
+hotkeys_paused = "快捷键已暂停"
+states = "已开启的功能"

@@ -54,14 +54,16 @@ struct H;
 
 #[async_trait::async_trait]
 impl ControlHandler for H {
-    async fn call(&self, method: &str, params: Value) -> Result<Value, RpcError> {
+    async fn call(&self, _: &x_control::Peer, method: &str, params: Value) -> Result<Value, RpcError> {
         match (method, params["id"].as_str()) {
             ("command.run", Some("power.awake.start")) => {
                 assert_eq!(params["args"]["duration"], "2h");
                 assert_eq!(params["args"]["secret"], "pw");
                 Ok(json!({"status": "done", "result": null, "message": null, "undoable": true}))
             }
-            ("command.run", _) => Err(RpcError::new(RpcError::COMMAND_FAILED, "unknown").with_data(json!({"exit_code": 64}))),
+            ("command.run", _) => {
+                Err(RpcError::new(RpcError::COMMAND_FAILED, "unknown").with_data(json!({"exit_code": 64})))
+            }
             ("config.get", _) => Ok(json!("ko")),
             _ => Err(RpcError::method_not_found(method)),
         }

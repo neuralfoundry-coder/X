@@ -47,18 +47,15 @@ impl ConfigStore {
 
 fn relevant(ev: &notify::Result<notify::Event>) -> bool {
     match ev {
-        Ok(e) => e.paths.iter().any(|p| {
-            p.file_name().and_then(|n| n.to_str()).and_then(ConfigFile::from_file_name).is_some()
-        }),
+        Ok(e) => e
+            .paths
+            .iter()
+            .any(|p| p.file_name().and_then(|n| n.to_str()).and_then(ConfigFile::from_file_name).is_some()),
         Err(_) => false,
     }
 }
 
-fn run(
-    rx: mpsc::Receiver<notify::Result<notify::Event>>,
-    store: Weak<ConfigStore>,
-    on_change: impl Fn(ConfigChange),
-) {
+fn run(rx: mpsc::Receiver<notify::Result<notify::Event>>, store: Weak<ConfigStore>, on_change: impl Fn(ConfigChange)) {
     while let Ok(ev) = rx.recv() {
         if !relevant(&ev) {
             continue;

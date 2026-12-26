@@ -4,8 +4,10 @@ title = "Power"
 
 [power]
 reason = "{product} keep awake — {detail}"
+pro_only = "Requires Pro"
 
 [power.desc]
+until_limit = "Until the charge limit"
 app = "while {apps} runs"
 until = "until {time}"
 charging = "while charging"
@@ -23,6 +25,7 @@ h = "{h}h"
 m = "{m}m"
 
 [power.ended]
+limit_reached = "Keep-awake ended because the charge limit was reached"
 expired = "Keep awake ended at the set time"
 apps_quit = "Keep awake ended because the apps quit"
 unplugged = "Keep awake ended because the power adapter was disconnected"
@@ -31,6 +34,8 @@ battery_low = "Keep awake ended because the battery dropped to {percent}%"
 lid_closed = "Keep awake ended because the lid was closed"
 
 [power.awake]
+battery_low = "Not started: the battery is at {percent}%, below the {min}% minimum"
+refused = "The system did not accept the keep-awake request"
 held = "On hold: battery low"
 off_state = "Off"
 on = "Keep awake on · {detail}"
@@ -44,6 +49,7 @@ app_not_running = "{apps} is not running, so keep awake did not start"
 not_charging = "No power adapter is connected, so the charging session did not start"
 closed_lid_unavailable = "Closed-lid mode needs the helper and was not applied"
 closed_lid_not_allowed = "Closed-lid mode must be allowed in settings and was not applied"
+on_state = "On"
 
 [power.tile]
 awake = "Keep Awake"
@@ -55,9 +61,11 @@ tooltip = "Keep awake · {detail}"
 [power.undo]
 start = "Undo start keep awake"
 extend = "Undo extend keep awake"
+limit = "Undo charge limit"
+top_up = "Undo charge to full"
+discharge = "Undo discharge"
+energy = "Undo energy mode"
 
-[power.charge]
-pending = "Charge management needs the helper and is not ready yet. Keep awake still works"
 
 [power.battery]
 none = "This device has no battery"
@@ -68,8 +76,134 @@ full = "Battery {percent}% · full"
 ac = "Battery {percent}% · on power adapter"
 discharging = "Battery {percent}% · on battery"
 unknown = "Battery {percent}%"
+holding = "Battery {percent}% · holding at {limit}% limit"
+lowering = "Battery {percent}% · running down to {limit}%"
+
+[power.cond]
+battery = "ends below {percent}% battery"
+
+[power.sheet]
+battery = "Battery"
+
+[power.section]
+now = "Now"
+health = "Health"
+charge = "Charging"
+sessions = "Active"
+options = "Options for this session"
+hungry = "Using significant energy"
+menubar = "Menu bar"
+
+[power.row]
+manage = "Manage charge limit with X"
+manage_hint = "Turning this off restores the original limit"
+hardware = "Hardware charge"
+source = "Power source"
+source_ac = "Adapter"
+source_battery = "Battery"
+time_left = "Time remaining"
+time_to_limit = "Time to limit"
+power = "Battery power"
+adapter = "Adapter rating"
+temperature = "Temperature"
+health = "Maximum capacity"
+cycles = "Cycle count"
+condition = "Condition"
+limit_now = "Current limit"
+limit = "Default limit"
+schedule = "Scheduled full charge"
+heat = "Heat protection"
+tools = "Other charging tools"
+below-80 = "Limits below 80% and discharging"
+below-80_hint = "Goes down to 50%. Apple does not offer these values itself; your Mac still controls charging current and temperature protection"
+energy = "Energy mode"
+menubar = "Show battery in menu bar"
+menubar_hint = "Always shows the charge; click it to open this view"
+hide_os = "macOS battery icon"
+
+[power.condition]
+normal = "Normal"
+service = "Service recommended"
+
+[power.health]
+pro = "Health history and its chart require Pro"
+collecting = "Health is recorded once a day. The chart appears after two days"
+
+[power.source]
+base = "Default setting"
+heat = "Heat protection"
+top_up = "Charge to full now"
+schedule = "Scheduled full charge"
+discharge = "Discharging to a set level"
+
+[power.action]
+take_over = "Quit {tools} and use X"
+more = "More"
+start = "Start"
+resume = "Apply limit"
+restore = "Restore OS default"
+consent = "Allow below 80%"
+os_settings = "OS battery settings"
+approve = "Allow in System Settings"
+discharge = "Discharge to {limit}%"
+hide_os = "Hide…"
+
+[power.charge]
+tool_running = "{tools} is running, so X does not change charging. Quit that app to set the limit here"
+tool_gone = "The other charging tool quit. X manages the charge limit again"
+taken = "X now manages the charge limit. Check that the other app does not open again at login"
+take_failed = "That app did not quit, so nothing was changed. Quit it yourself and try again"
+kept_title = "Charge limit not restored"
+kept = "The original charge limit is unknown, so the current system value was left as is. Check it in the system battery settings"
+original_unknown_title = "Original charge limit unknown"
+original_unknown = "The limit is now {limit}%. The previous value could not be read, so turning charge management off will not restore it"
+disabled = "Charge management is off, so nothing is changed"
+enable_howto = "Turn on charge management in the Power settings to set a limit"
+unavailable = "The charge limit cannot be changed"
+upgrade = "Requires OS {min} or later"
+no_discharge = "Automatic calibration is not supported on this OS"
+no_full = "A 100% limit is not available here, so charging to full was not started"
+no_way_back = "Not changed because the original {limit}% limit could not be restored later"
+no_ledger = "Not changed because the original value could not be recorded"
+ignored = "The OS did not accept the value"
+not_applied = "The charge limit was not applied. Current OS setting: {actual}"
+failed_title = "Charge limit not applied"
+restore_failed = "The original charge limit could not be restored"
+restored = "Charge limit restored to {limit}%"
+untouched = "No charge setting had been changed"
+released = "Left at the OS default"
+set = "Charge limit {limit}%"
+set_above = "Charge limit {limit}% · above the limit, so it will not charge until it drains"
+above = "Above the limit — will not charge until it drains"
+snapped = "Charge limit {limit}% · this device supports only {list}%"
+top_up_on = "Charging to 100%. Returns to {limit}% afterwards"
+already_full = "Already at 100%"
+not_plugged = "The power adapter is not connected"
+back_at = "returns to {limit}% by {time}"
+next = "starts {start} · 100% by {target}"
+heat_limit = "Cannot stop charging while below 80%"
+heat_no_sensor = "This device does not report battery temperature"
+overshoot = "Charging above the limit"
+overshoot_title = "Charging above the limit"
+overshoot_body = "Battery {percent}%, limit {limit}%. Another charging tool, a periodic full charge by the OS, or a failed change may be the cause"
+adopted_title = "Charge limit changed elsewhere"
+adopted_body = "{limit}% is now the default limit"
+conflict_title = "Charge setting conflict"
+conflict_body = "Something else keeps changing the limit, so {product} stopped applying it. Currently {limit}%"
+conflict = "Conflict — another tool is changing the limit, so it is no longer applied"
+tool_body = "{tools} is running. Two tools changing the limit overwrite each other"
+tools_hint = "Use only one of them"
+consent_text = "Limits below 80% may use a method the vendor or OS does not officially support. It can stop working without notice after an OS update, in which case the limit returns to 80% or more. Periodic full charges by the OS still apply"
+helper_waiting = "X's charging helper needs your approval. Turn on X in System Settings > General > Login Items & Extensions"
+helper_approve = "Turn on X in System Settings to use limits below 80%"
+heat_hint = "At {temp}°C or above, charging and discharging both stop and the Mac runs on the adapter"
+discharge_on = "Using the battery down to {limit}% while plugged in, then holding there. Unplugging returns to your usual limit"
+discharge_below = "The battery is already at or below {limit}%"
+starving_title = "Charge limit released"
+starving_body = "The battery fell well below the {limit}% limit while plugged in, so the original charging settings were restored for safety. Check the adapter and cable"
 
 [arg]
+"until-limit" = "Until charge limit"
 "duration" = "Duration"
 "until" = "Until"
 "while-app" = "While app runs"
@@ -78,7 +212,8 @@ unknown = "Battery {percent}%"
 "closed-lid" = "Closed-lid mode"
 "min-battery" = "Minimum battery"
 "limit" = "Limit"
-"to" = "Target level"
+"discharge_to" = "Target level"
+energy_mode = "Mode"
 
 [cmd."power.awake.toggle"]
 title = "Toggle Keep Awake"
@@ -120,6 +255,25 @@ desc = "Use the battery down to a level while plugged in"
 title = "Calibrate Battery"
 desc = "Start the battery calibration steps"
 
+[cmd."power.view.intent"]
+title = "Power view action"
+desc = "Receives actions from the power views"
+
 [cmd."power.battery.show"]
 title = "Show Battery Info"
 desc = "Show charge level, charging state, and health"
+
+[power.hungry]
+none = "None right now"
+
+[power.energy]
+automatic = "Automatic"
+low = "Low Power"
+high = "High Power"
+set = "Energy mode: {mode}"
+unavailable = "This energy mode is not available on this device"
+helper_approve = "Turn on X under Login Items in System Settings to change the energy mode"
+
+[cmd."power.energy.set"]
+title = "Set energy mode"
+desc = "Switches the current power source between automatic, low power and high power"
