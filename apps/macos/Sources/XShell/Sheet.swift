@@ -76,15 +76,6 @@ private func levelColor(_ level: String) -> Color {
     }
 }
 
-private func chartColor(_ n: Int) -> Color {
-    switch n {
-    case 2: return Color(nsColor: Tokens.colorChart2)
-    case 3: return Color(nsColor: Tokens.colorChart3)
-    case 4: return Color(nsColor: Tokens.colorChart4)
-    default: return Color(nsColor: Tokens.colorChart1)
-    }
-}
-
 struct ChartView: View {
     let vm: ChartVm
 
@@ -96,18 +87,25 @@ struct ChartView: View {
                         var p = Path()
                         p.move(to: CGPoint(x: 0, y: y * size.height))
                         p.addLine(to: CGPoint(x: size.width, y: y * size.height))
-                        ctx.stroke(p, with: .color(.primary.opacity(0.1)), lineWidth: 1)
+                        ctx.stroke(p, with: .color(.primary.opacity(y == 1 ? 0.14 : 0.08)), style: StrokeStyle(lineWidth: 1, dash: y == 1 ? [] : [2, 4]))
                     }
                     for s in vm.series {
                         for seg in s.segments {
                             let pts = seg.filter { $0.count == 2 }.map { CGPoint(x: CGFloat($0[0]) * size.width, y: (1 - CGFloat($0[1])) * size.height) }
                             guard let first = pts.first else { continue }
-                            let color = chartColor(s.color).opacity(s.faint ? 0.35 : 1)
+                            let color = seriesColor(s.color).opacity(s.faint ? 0.35 : 1)
                             if pts.count == 1 {
                                 ctx.fill(Path(ellipseIn: CGRect(x: first.x - 1, y: first.y - 1, width: 2, height: 2)), with: .color(color))
                             } else {
                                 var p = Path()
                                 p.addLines(pts)
+                                if !s.faint, let last = pts.last {
+                                    var area = p
+                                    area.addLine(to: CGPoint(x: last.x, y: size.height))
+                                    area.addLine(to: CGPoint(x: first.x, y: size.height))
+                                    area.closeSubpath()
+                                    ctx.fill(area, with: .linearGradient(Gradient(colors: [color.opacity(0.28), color.opacity(0.01)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+                                }
                                 ctx.stroke(p, with: .color(color), style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
                             }
                         }
@@ -116,13 +114,13 @@ struct ChartView: View {
                 Text(vm.top).padding(.leading, 2)
                 VStack { Spacer(); Text(vm.bottom).padding(.leading, 2) }
             }
-            .frame(height: 96)
+            .frame(height: 120)
             HStack { Text(vm.start); Spacer(); Text(vm.end) }
             if vm.series.count > 1 {
                 HStack(spacing: Tokens.space2) {
                     ForEach(vm.series, id: \.self) { s in
                         HStack(spacing: Tokens.space1) {
-                            Circle().fill(chartColor(s.color).opacity(s.faint ? 0.35 : 1)).frame(width: 6, height: 6)
+                            Circle().fill(seriesColor(s.color).opacity(s.faint ? 0.35 : 1)).frame(width: 6, height: 6)
                             Text(s.label)
                         }
                     }
@@ -227,32 +225,38 @@ struct SheetView: View {
         VStack(alignment: .leading, spacing: Tokens.space3) {
             HStack(spacing: Tokens.space2) {
                 if embedded {
-                    Button { act("close") } label: { Image(systemName: "chevron.left") }
-                        .buttonStyle(.borderless).keyboardShortcut(.cancelAction).accessibilityLabel(vm.title)
+                    IconButton(symbol: "chevron.left", label: vm.title) { act("close") }
+                        .keyboardShortcut(.cancelAction).padding(.leading, -6)
                 }
-                Image(nsImage: Icons.image(vm.icon, size: 18) ?? NSImage())
-                Text(vm.title).font(.headline)
+                Image(nsImage: Icons.image(vm.icon, size: 16) ?? NSImage()).renderingMode(.template).foregroundStyle(.secondary)
+                Text(vm.title).font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text(vm.value).font(.title3.weight(.semibold)).monospacedDigit().foregroundStyle(levelColor(vm.level))
+                Text(vm.value).font(.system(size: 22, weight: .semibold, design: .rounded)).monospacedDigit().foregroundStyle(levelColor(vm.level))
             }
             if !vm.subtitle.isEmpty { Text(vm.subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             ForEach(tabGroups, id: \.self) { g in
-                HStack(spacing: Tokens.space1) {
+                HStack(spacing: 2) {
                     ForEach(g) { t in
                         Button { act(t.id) } label: {
                             HStack(spacing: 2) {
                                 Text(t.label).lineLimit(1)
                                 if t.locked { Image(systemName: "lock.fill").font(.caption2) }
                             }
-                            .padding(.horizontal, Tokens.space2).padding(.vertical, 2)
-                            .background(RoundedRectangle(cornerRadius: Tokens.radiusSmall).fill(t.selected ? Color.accentColor.opacity(0.3) : Color.primary.opacity(0.06)))
+                            .minimumScaleFactor(0.8)
+                            .foregroundStyle(t.selected ? .primary : .secondary)
+                            .padding(.horizontal, 6).frame(maxWidth: .infinity).frame(height: 22)
+                            .background(RoundedRectangle(cornerRadius: Tokens.radiusSmall, style: .continuous)
+                                .fill(Color.primary.opacity(t.selected ? 0.13 : 0)))
+                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).font(.caption)
+                        .buttonStyle(.plain).font(.system(size: 11, weight: t.selected ? .semibold : .regular))
                         .accessibilityAddTraits(t.selected ? .isSelected : [])
                     }
                 }
+                .padding(2)
+                .background(RoundedRectangle(cornerRadius: Tokens.radiusSmall + 2, style: .continuous).fill(Color.primary.opacity(0.06)))
             }
-            if let c = vm.chart { ChartView(vm: c) }
+            if let c = vm.chart { ChartView(vm: c).padding(Tokens.space3).modifier(CardSurface()) }
             if let s = vm.search {
                 TextField(s.placeholder, text: $search.text)
                     .textFieldStyle(.roundedBorder)
@@ -275,14 +279,21 @@ struct SheetView: View {
         }
         .padding(Tokens.space4)
         .frame(width: Tokens.panelWidth)
+        .modifier(PanelSurface())
     }
 
     private var sections: some View {
         VStack(alignment: .leading, spacing: Tokens.space3) {
             ForEach(Array(vm.sections.filter { !$0.rows.isEmpty }.enumerated()), id: \.offset) { _, s in
                 VStack(alignment: .leading, spacing: Tokens.space2) {
-                    if !s.title.isEmpty { Text(s.title).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader) }
-                    ForEach(keyed(s.rows, \.id)) { SheetRowView(row: $0.row, send: act) }
+                    if !s.title.isEmpty { Text(s.title).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 2).accessibilityAddTraits(.isHeader) }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(keyed(s.rows, \.id).enumerated()), id: \.element.id) { i, k in
+                            if i > 0 { Divider().padding(.leading, Tokens.space3) }
+                            SheetRowView(row: k.row, send: act).padding(.horizontal, Tokens.space3).padding(.vertical, 7)
+                        }
+                    }
+                    .modifier(CardSurface())
                 }
             }
         }
@@ -345,6 +356,7 @@ final class SheetController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             p.delegate = self
             p.contentViewController = view
             h.popover = p
+            p.appearance = NSApp.effectiveAppearance
             p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         } else {
             let w = NSWindow(contentViewController: view)

@@ -91,9 +91,13 @@ struct TileVm: Codable, Hashable, Identifiable {
     var argsJson: String
     var cols: UInt8
     var rows: UInt8
+    var metric: TileMetricVm?
     var jobs: [TileJobVm]?
     var detail: Bool?
 }
+
+/// 숫자로 보이는 타일의 값 (FR-MON-041).
+struct TileMetricVm: Codable, Hashable { var value: String; var note: String; var fraction: Float?; var series: [Float]?; var accent: UInt8 }
 
 /// 타일에 딸린 작업 하나 (FR-ARC-060).
 struct TileJobVm: Codable, Hashable, Identifiable {

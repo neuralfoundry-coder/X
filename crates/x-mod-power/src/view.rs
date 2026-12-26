@@ -10,7 +10,7 @@ use x_viewmodel::sheet::{
     ACTIONS_KIND, ActionVm, ActionsVm, ChartSeriesVm, ChartVm, SHEET_KIND, SheetButtonVm, SheetRowVm, SheetSectionVm,
     SheetTabVm, SheetVm,
 };
-use x_viewmodel::{ControlVm, Level, ShellRequest, TileState, TileUpdate};
+use x_viewmodel::{ControlVm, Level, ShellRequest, TileMetricVm, TileState, TileUpdate};
 
 use crate::policy::{Source, minutes_to};
 use crate::session::{conditions, describe, duration_text, local_hhmm, remaining_text};
@@ -94,7 +94,17 @@ impl Inner {
         }
         subtitle.extend(warn.as_ref().map(|w| self.render(w)));
         let state = if warn.is_some() { TileState::Attention } else { TileState::On };
-        Some(TileUpdate::new(BATTERY_SHEET, subtitle.join(" · "), state))
+        let percent = v.battery.as_ref().and_then(|b| b.percent);
+        let line = self.render(&summary(&v));
+        let metric = percent.map(|p| TileMetricVm {
+            value: format!("{}%", p.round() as i64),
+            // 요약은 "배터리 n% · 상태"다. 숫자는 크게 따로 보이므로 상태만 남긴다.
+            note: line.split_once(" · ").map(|(_, s)| s.to_string()).unwrap_or_default(),
+            fraction: Some((p / 100.0).clamp(0.0, 1.0)),
+            series: Vec::new(),
+            accent: 2,
+        });
+        Some(TileUpdate { metric, ..TileUpdate::new(BATTERY_SHEET, subtitle.join(" · "), state) })
     }
 
     /// 잠자기 방지 타일의 빠른 선택과 상태 항목의 보조 클릭 메뉴 (FR-PWR-015).

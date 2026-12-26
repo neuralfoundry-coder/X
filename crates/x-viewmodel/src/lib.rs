@@ -290,12 +290,31 @@ pub struct TileVm {
     /// 1×1, 2×1, 2×2
     pub cols: u8,
     pub rows: u8,
+    /// 재는 값이면 숫자와 그래프로 보인다 (FR-MON-041).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric: Option<TileMetricVm>,
     /// 진행 중인 작업들. 패널이 타일 아래에 진행 막대와 버튼을 그린다 (FR-ARC-060).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<TileJobVm>,
     /// 누르면 상세 화면이 열린다.
     #[serde(default)]
     pub detail: bool,
+}
+
+/// 숫자로 보이는 타일의 값.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct TileMetricVm {
+    /// 크게 보일 값 (단위 포함).
+    pub value: String,
+    /// 값 옆의 짧은 설명. 없으면 빈 글.
+    pub note: String,
+    /// 0–1. 비율이 아닌 값이면 `None`.
+    pub fraction: Option<f32>,
+    /// 최근 값 0–1, 오래된 것부터.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub series: Vec<f32>,
+    /// 그래프 색 번호 (`chart.1`–`chart.4`).
+    pub accent: u8,
 }
 
 /// 타일에 딸린 작업 하나.
@@ -324,6 +343,8 @@ pub struct TileUpdate {
     /// 매니페스트에 선언한 커맨드 가운데 지금 쓸 것. 없으면 첫 번째다.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metric: Option<TileMetricVm>,
     /// 진행 중인 작업들 (FR-ARC-060).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub jobs: Vec<TileJobVm>,
@@ -331,7 +352,16 @@ pub struct TileUpdate {
 
 impl TileUpdate {
     pub fn new(id: impl Into<String>, subtitle: impl Into<String>, state: TileState) -> Self {
-        Self { id: id.into(), subtitle: subtitle.into(), state, title: None, icon: None, command: None, jobs: vec![] }
+        Self {
+            id: id.into(),
+            subtitle: subtitle.into(),
+            state,
+            title: None,
+            icon: None,
+            command: None,
+            metric: None,
+            jobs: vec![],
+        }
     }
 }
 

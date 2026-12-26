@@ -195,6 +195,7 @@ impl StatusComposer {
                 args_json: serde_json::json!({ "name": p.id }).to_string(),
                 cols: 1,
                 rows: 1,
+                metric: None,
                 jobs: vec![],
                 detail: false,
             });
@@ -211,6 +212,7 @@ impl StatusComposer {
             args_json: String::new(),
             cols: 1,
             rows: 1,
+            metric: None,
             jobs: vec![],
             detail: false,
         });
@@ -224,6 +226,7 @@ impl StatusComposer {
             args_json: args.to_string(),
             cols: 1,
             rows: 1,
+            metric: None,
             jobs: vec![],
             detail: false,
         };
@@ -259,6 +262,7 @@ impl StatusComposer {
             args_json: String::new(),
             cols: 1,
             rows: 1,
+            metric: None,
             jobs: vec![],
             detail: false,
         });
@@ -270,8 +274,12 @@ impl StatusComposer {
         let order = configured_tiles(a);
         let custom = a.config.get_explain(TILES_KEY).is_some_and(|e| e.source != x_config::Source::Default);
         let at = |t: &TileVm| order.iter().position(|o| *o == t.id);
-        let (mut shown, rest): (Vec<_>, Vec<_>) =
-            tiles.into_iter().partition(|t| !custom || at(t).is_some() || t.id.starts_with("notice."));
+        // 처음 구성에서는 같은 것을 두 번 보이지 않는다: 전원의 배터리가 더 자세하고, 설정은 위쪽 버튼이 있다.
+        let battery = tiles.iter().any(|t| t.id == "power.battery");
+        let twice = |t: &TileVm| t.id == "settings" || (t.id == "monitor.battery" && battery);
+        let (mut shown, rest): (Vec<_>, Vec<_>) = tiles
+            .into_iter()
+            .partition(|t| if custom { at(t).is_some() || t.id.starts_with("notice.") } else { !twice(t) });
         // 알림은 맨 앞에 둔다.
         let failed = self.failed.lock();
         for t in &mut shown {
@@ -321,7 +329,12 @@ impl StatusComposer {
             available: rest.into_iter().map(|t| (t.id, t.title)).collect(),
             as_window: a.manager.env().bus.get("ui.menubar.icon-hidden") == Some(true.into()),
             focus_tile: self.focus.lock().clone(),
-            labels: crate::settings_ui::shell_labels(a, &["edit_tiles", "done", "add_tile", "remove_tile", "settings"]),
+            labels: {
+                let keys = ["edit_tiles", "done", "add_tile", "remove_tile", "settings"];
+                let mut l = crate::settings_ui::shell_labels(a, &keys);
+                l.insert("recent".into(), a.localizer.text("launcher.section.recent"));
+                l
+            },
         };
         {
             let mut last = self.last_panel.lock();

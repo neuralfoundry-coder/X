@@ -165,6 +165,10 @@ pub fn validate(specs: &[ArgSpec], args: &mut ArgValues) -> Result<(), CommandEr
         }
     }
     for spec in specs {
+        // 화면은 값이 없는 조작에도 빈 글을 보낸다. 선택 인자의 빈 글은 주지 않은 것과 같다.
+        if !spec.required && matches!(args.get(&spec.name), Some(ArgValue::Str(s)) if s.is_empty()) {
+            args.remove(&spec.name);
+        }
         match args.get(&spec.name) {
             None => {
                 if let Some(d) = &spec.default {

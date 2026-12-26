@@ -237,6 +237,8 @@ async fn fr_cmd_062_063_064_066_panel() {
     settle().await;
     let vm = r.rec.panel_vm();
     assert!(vm.visible && !vm.as_window && ids(&vm).contains(&"power.awake".to_string()));
+    assert!(!ids(&vm).contains(&"settings".to_string()), "위쪽 버튼과 겹치는 타일은 처음에 보이지 않는다");
+    assert!(vm.available.iter().any(|(id, _)| id == "settings"));
     assert_eq!(vm.recent.len(), 1, "패널을 연 것은 최근 실행에 넣지 않는다: {:?}", vm.recent);
     let n = r.rec.panels.lock().len();
     r.run("power.awake.toggle", json!({}), Origin::Hotkey).await.unwrap();
@@ -715,5 +717,27 @@ async fn fr_cmd_061_065_tiles_and_automation_line() {
         r.button("module-disable", "disable").await;
     }
     assert!(!has(&r.rec.panel_vm()));
+    r.a.shutdown();
+}
+
+/// 상세 화면의 조작은 셸이 보내는 모양 그대로(값이 없으면 빈 글) 디스패처를 지나야 한다 (FR-MON-040, 043).
+/// 모듈만 따로 시험하면 디스패처의 인자 검사에 막히는 것을 놓친다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_mon_040_sheet_controls_work_through_the_dispatcher() {
+    let r = start(Fake::new(Profile::Macos), dirs("sheet")).await;
+    r.a.on_shell_intent(json!({"intent": "set_module_enabled", "module": "monitor", "enabled": true})).await;
+    settle().await;
+    r.run("monitor.detail.show", json!({"metric": "cpu"}), Origin::Panel).await.unwrap();
+    settle().await;
+    let sheet = || r.rec.view_of::<sheet::SheetVm>(sheet::SHEET_KIND).unwrap();
+    let press = |id: &str| json!({"sheet": sheet().id, "id": id, "value": ""});
+    assert!(sheet().visible);
+    let hour = sheet().tabs.iter().find(|t| !t.selected && !t.locked).unwrap().id.clone();
+    r.run(&sheet().command, press(&hour), Origin::Panel).await.unwrap();
+    settle().await;
+    assert!(sheet().tabs.iter().find(|t| t.id == hour).unwrap().selected, "기간을 바꾼다");
+    r.run(&sheet().command, press(sheet::SHEET_CLOSED), Origin::Panel).await.unwrap();
+    settle().await;
+    assert!(!sheet().visible, "뒤로 가면 닫힌다");
     r.a.shutdown();
 }

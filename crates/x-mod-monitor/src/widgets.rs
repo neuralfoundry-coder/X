@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use x_core::{Localizer, TileSpec};
 use x_i18n::LocalizedText;
 use x_viewmodel::sheet::{ActionVm, ActionsVm};
-use x_viewmodel::{Level, StatusItemVm, TileState, TileUpdate, WidgetStyle};
+use x_viewmodel::{Level, StatusItemVm, TileMetricVm, TileState, TileUpdate, WidgetStyle};
 
 use crate::config::{Layout, MemUnit, Metric, MonitorConfig, NetUnit, TempUnit, Widget};
 use crate::metrics::{Hub, human_bytes};
@@ -18,6 +18,8 @@ pub const SERIES_LEN: usize = 60;
 #[derive(Debug, Default)]
 pub struct Rings {
     rings: BTreeMap<Metric, VecDeque<f32>>,
+    /// 비율이 아닌 지표의 최근 값 (단위 그대로).
+    raw: BTreeMap<Metric, VecDeque<f64>>,
 }
 
 impl Rings {
@@ -42,6 +44,22 @@ impl Rings {
                 self.push(m, Some(v));
             }
         }
+        for m in [Metric::Network, Metric::Fan, Metric::Power] {
+            if let Some(v) = amount(m, s) {
+                let r = self.raw.entry(m).or_default();
+                if r.len() == SERIES_LEN {
+                    r.pop_front();
+                }
+                r.push_back(v);
+            }
+        }
+    }
+
+    /// 타일의 작은 그래프. 비율이 아닌 값은 최근 최댓값에 맞춘다.
+    pub fn trend(&self, m: Metric) -> Vec<f32> {
+        let Some(r) = self.raw.get(&m) else { return self.series(m) };
+        let top = r.iter().copied().fold(0.0, f64::max);
+        r.iter().map(|v| if top > 0.0 { (v / top) as f32 } else { 0.0 }).collect()
     }
 }
 
@@ -55,6 +73,16 @@ pub fn percent(m: Metric, s: &Hub) -> Option<f64> {
         Metric::Gpu => s.gpu.as_ref().and_then(|g| g.percent),
         // 섭씨 0–100을 막대의 비율로 쓴다.
         Metric::Temperature => hottest(s),
+        _ => None,
+    }
+}
+
+/// 비율이 아닌 지표의 현재 값.
+fn amount(m: Metric, s: &Hub) -> Option<f64> {
+    match m {
+        Metric::Network => s.network.as_ref().and_then(|n| Some(n.down? + n.up.unwrap_or(0.0))),
+        Metric::Fan => s.fan(),
+        Metric::Power => s.power().first().map(|(_, w)| *w),
         _ => None,
     }
 }
@@ -170,6 +198,38 @@ impl Text<'_> {
             self.loc.render(&LocalizedText::new("monitor.widget.value.down").arg("value", self.rate(d))),
             self.loc.render(&LocalizedText::new("monitor.widget.value.up").arg("value", self.rate(u))),
         )
+    }
+
+    /// 패널 타일의 큰 숫자, 짧은 설명, 최근 그래프.
+    fn tile_metric(&self, m: Metric, s: &Hub, rings: &Rings) -> TileMetricVm {
+        let (value, note) = match m {
+            Metric::Network => self.net(s),
+            Metric::Memory => {
+                let of = |m: &crate::metrics::MemoryReading| {
+                    format!("{} / {}", self.size(m.used_bytes), self.size(m.total_bytes))
+                };
+                (self.pct(percent(m, s)), s.memory.as_ref().map(of).unwrap_or_default())
+            }
+            Metric::Disk => {
+                let free =
+                    s.system_volume().map(|v| self.tra("monitor.disk.free", &[("size", &self.size(v.free_bytes))]));
+                (self.value(m, s), free.unwrap_or_default())
+            }
+            _ => (self.value(m, s), String::new()),
+        };
+        TileMetricVm {
+            value: value.split_whitespace().collect::<Vec<_>>().join(" "),
+            note: note.trim().to_string(),
+            fraction: percent(m, s).map(|p| (p / 100.0).clamp(0.0, 1.0) as f32),
+            // 천천히 바뀌는 비율은 고리로 보인다. 그래프는 늘 곧은 선이라 알려 주는 것이 없다.
+            series: if matches!(m, Metric::Memory | Metric::Disk | Metric::Battery) { vec![] } else { rings.trend(m) },
+            accent: match m {
+                // 3번(주황)은 경고색과 비슷해 타일에는 쓰지 않는다.
+                Metric::Cpu | Metric::Gpu | Metric::Temperature => 1,
+                Metric::Battery | Metric::Network | Metric::Power => 2,
+                Metric::Memory | Metric::Disk | Metric::Fan => 4,
+            },
+        }
     }
 
     fn tooltip(&self, m: Metric, s: &Hub) -> String {
@@ -350,10 +410,11 @@ pub fn tile_specs() -> Vec<TileSpec> {
 }
 
 /// 대시보드 타일 (FR-MON-041, 042). 값을 얻을 수 없는 지표는 이유를 보이거나 숨긴다 (§7.3).
-pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) -> Vec<TileUpdate> {
+pub fn tiles(cfg: &MonitorConfig, s: &Hub, rings: &Rings, loc: &Localizer, access: &AccessMap) -> Vec<TileUpdate> {
     let t = Text { loc, cfg };
     let mut out = Vec::new();
     for m in cfg.tiles.order.iter().copied().filter(|m| !cfg.tiles.hidden.contains(m)) {
+        let mut metric = None;
         let (subtitle, state) = match access.get(&m) {
             Some(Access::Absent) => continue,
             Some(Access::Blocked(_)) if !cfg.tiles.show_unavailable => continue,
@@ -365,11 +426,12 @@ pub fn tiles(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, access: &AccessMap) 
                 } else {
                     t.value(m, s).trim().to_string()
                 };
+                metric = Some(t.tile_metric(m, s, rings));
                 let l = level(m, percent(m, s), &cfg.widget(m));
                 (subtitle, if l == Level::Normal { TileState::On } else { TileState::Attention })
             }
         };
-        out.push(TileUpdate::new(tile_id(m), subtitle, state));
+        out.push(TileUpdate { metric, ..TileUpdate::new(tile_id(m), subtitle, state) });
     }
     out
 }
@@ -403,6 +465,25 @@ mod tests {
         assert_eq!(t.rate(Some(1_000_000.0)), "8.0Mb");
     }
 
+    /// 큰 숫자와 그래프에 쓸 값. 비율이 아닌 지표의 그래프는 최근 최댓값에 맞춘다.
+    #[test]
+    fn fr_mon_041_tiles_carry_numbers_and_trends() {
+        let mut rings = Rings::default();
+        rings.raw.insert(Metric::Network, VecDeque::from([50.0, 200.0, 100.0]));
+        rings.raw.insert(Metric::Fan, VecDeque::from([0.0, 0.0]));
+        assert_eq!(rings.trend(Metric::Network), [0.25, 1.0, 0.5]);
+        assert_eq!(rings.trend(Metric::Fan), [0.0, 0.0], "멈춘 팬은 바닥에 붙는다");
+        let loc = Localizer::new(x_i18n::Catalog::builtin(), x_i18n::Lang::Ko);
+        let v = tiles(&MonitorConfig::default(), &Hub::default(), &rings, &loc, &AccessMap::new());
+        let of = |id: &str| v.iter().find(|t| t.id == id).unwrap().metric.clone().unwrap();
+        assert_eq!(of("monitor.network").series.len(), 3);
+        assert_eq!(
+            (of("monitor.cpu").fraction, of("monitor.cpu").value.as_str()),
+            (None, "—"),
+            "값이 없으면 0으로 보이지 않는다"
+        );
+    }
+
     #[test]
     fn fr_mon_042_tile_order_and_visibility() {
         let loc = Localizer::new(x_i18n::Catalog::builtin(), x_i18n::Lang::Ko);
@@ -410,7 +491,7 @@ mod tests {
         access.insert(Metric::Fan, Access::Absent);
         access.insert(Metric::Gpu, Access::Blocked("pal.sensors.unsupported".into()));
         let ids = |c: &MonitorConfig| -> Vec<String> {
-            tiles(c, &Hub::default(), &loc, &access).into_iter().map(|t| t.id).collect()
+            tiles(c, &Hub::default(), &Rings::default(), &loc, &access).into_iter().map(|t| t.id).collect()
         };
         let c = MonitorConfig::parse(
             &toml::from_str("[tiles]\norder = [\"gpu\", \"network\"]\nhidden = [\"cpu\"]\n").unwrap(),

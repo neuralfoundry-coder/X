@@ -690,8 +690,9 @@ impl Inner {
                 s.last_status = Some(v.clone());
                 v
             });
-            let tiles =
-                s.panel_open.then(|| serde_json::to_value(tiles(&cfg, &s.hub, loc, &s.access)).unwrap_or(Value::Null));
+            let tiles = s
+                .panel_open
+                .then(|| serde_json::to_value(tiles(&cfg, &s.hub, &s.rings, loc, &s.access)).unwrap_or(Value::Null));
             (status, tiles, changed)
         };
         for m in changed {
