@@ -318,7 +318,7 @@ tests = ["create_snippet_asks_step_by_step_fr_lau_090_099", "launcher_reads_user
 status = "tested"
 device = false
 tests = ["immediate_and_delimiter_fr_lau_091_094", "keyword_expands_and_restores_clipboard_fr_lau_091_074"]
-note = "가짜 PAL로 테스트함. 실제 앱에서의 치환은 실기 확인이 필요하다"
+note = "2026-12-26 macOS 27.2.1 실기: 텍스트 뷰 하나에서 치환과 클립보드 복원 확인. 다른 앱은 미확인"
 
 ["FR-LAU-092"]
 status = "tested"
@@ -347,8 +347,9 @@ tests = ["buffer_is_bounded_and_cleared_fr_lau_096", "fr_lau_096_key_copy_passes
 
 ["FR-LAU-097"]
 status = "tested"
-device = false
+device = true
 tests = ["backspace_right_after_undoes_once_fr_lau_097", "cursor_placeholder_and_undo_fr_lau_092_097"]
+note = "2026-12-26 macOS 27.2.1 실기: Backspace 한 번에 키워드 복귀"
 
 ["FR-LAU-099"]
 status = "tested"
@@ -378,8 +379,9 @@ note = "환율 제공처 미정. 클라이언트, 캐시, 표시는 로컬 모�
 
 ["FR-LAU-105"]
 status = "tested"
-device = false
+device = true
 tests = ["korean_numbers_fr_lau_105", "korean_round_trip_fr_lau_105"]
+note = "2026-12-26 macOS 27.2.1 실기: \"3억 5천만 / 7\""
 
 ["FR-LAU-106"]
 status = "tested"
@@ -405,6 +407,7 @@ tests = ["web_search_keywords_fr_lau_107_109"]
 status = "tested"
 device = false
 tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "2026-12-26 macOS 27.2.1 실기: 왼쪽·오른쪽 절반만 확인"
 
 ["FR-WIN-002"]
 status = "tested"
@@ -435,6 +438,7 @@ tests = ["maximize_almost_and_center"]
 status = "tested"
 device = false
 tests = ["fr_win_007_free_frame_survives_click_and_follows_user", "restore_returns_to_free_frame"]
+note = "2026-12-26 macOS 27.2.1 실기: 단축키와 커맨드로 복원 확인. 끌어낸 창은 미확인"
 
 ["FR-WIN-008"]
 status = "tested"
@@ -468,8 +472,9 @@ tests = ["min_size_quirk_is_partial", "size_twice_retry_succeeds"]
 
 ["FR-WIN-014"]
 status = "tested"
-device = false
+device = true
 tests = ["left_half_cycles_and_undo_restores"]
+note = "2026-12-26 macOS 27.2.1 실기: ⌃⌥Z로 한 단계 전 프레임"
 
 ["FR-WIN-015"]
 status = "tested"
@@ -601,6 +606,7 @@ tests = ["fr_win_045_radial_menu_places_captured_window"]
 status = "tested"
 device = false
 tests = ["fr_win_055_modifier_drag_blocks_and_throttles", "fr_win_055_modifier_drag_moves_and_snaps"]
+note = "2026-12-26 macOS 27.2.1 실기: 이동은 확인. 클릭이 앱에 가지 않는 것은 따로 보지 않음"
 
 ["FR-WIN-056"]
 status = "tested"
@@ -2313,8 +2319,9 @@ tests = ["fr_inp_063_resume_survives_restart_and_disabled_module", "fr_inp_063_s
 
 ["FR-INP-064"]
 status = "tested"
-device = false
+device = true
 tests = ["emergency_bypass_then_resume"]
+note = "2026-12-26 macOS 27.2.1 실기: 양쪽 Shift+Esc 뒤 단축키가 앱으로 통과, 다시 켜면 복귀"
 
 ["FR-INP-065"]
 status = "tested"
@@ -2333,8 +2340,9 @@ tests = ["fr_inp_067_068_event_origin", "fr_inp_067_068_synthetic_input_passes",
 
 ["FR-INP-068"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_inp_067_068_event_origin", "fr_inp_067_068_synthetic_input_passes"]
+note = "2026-12-26 macOS 27.2.1 실기: 다른 프로세스가 만든 휠 이벤트는 방향·보간 설정과 무관하게 그대로"
 
 ["FR-INP-069"]
 status = "tested"
@@ -2373,13 +2381,13 @@ device = false
 status = "tested"
 device = false
 tests = ["fr_cap_001_area_capture_reaches_clipboard_and_thumbnail", "fr_cap_001_drag_stays_on_starting_display", "fr_cap_001_random_drags_stay_inside"]
-note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면. 2026-12-26 macOS 27.2.1 실기: 한 디스플레이에서 확인"
 
 ["FR-CAP-002"]
 status = "tested"
 device = false
 tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option"]
-note = "macOS 실기 미확인: 가려진 창의 내용"
+note = "macOS 실기 미확인: 가려진 창의 내용. 2026-12-26 macOS 27.2.1 실기: 창과 그림자 확인. 가려진 창은 미확인"
 
 ["FR-CAP-003"]
 status = "tested"
@@ -2391,7 +2399,7 @@ note = "macOS 실기 미확인: 시스템이 주는 그림자와 투명 모서�
 status = "tested"
 device = false
 tests = ["fr_cap_004_screen_under_pointer_by_id_and_all"]
-note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면"
+note = "macOS 실기 미확인: ScreenCaptureKit 정지 화면. 2026-12-26 macOS 27.2.1 실기: display 인자 없이 확인"
 
 ["FR-CAP-005"]
 status = "tested"
@@ -2576,7 +2584,7 @@ note = "macOS 실기 미확인: 고정 창 조작"
 status = "tested"
 device = false
 tests = ["fr_cap_050_053_054_record_with_options"]
-note = "macOS 실기 미확인: SCStream 녹화와 창 따라가기"
+note = "2026-12-26 macOS 27.2.1 실기: 전체 화면 녹화만 확인. 영역·창 녹화와 창 따라가기는 미확인"
 
 ["FR-CAP-051"]
 status = "partial"
@@ -2639,6 +2647,7 @@ note = "macOS 실기 미확인: 실제 입력 관찰. 보안 입력을 켜지 �
 status = "tested"
 device = false
 tests = ["fr_cap_065_068_text_to_clipboard"]
+note = "2026-12-26 macOS 27.2.1 실기: 마지막 캡처에서 인식 확인. 영역 선택과 HUD는 미확인"
 
 ["FR-CAP-066"]
 status = "tested"
