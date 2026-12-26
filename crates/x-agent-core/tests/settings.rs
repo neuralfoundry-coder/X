@@ -557,8 +557,10 @@ async fn fr_set_075_move_config_folder() {
 async fn fr_set_051_search_and_links() {
     let r = rig_with("search", with_apps(&[]), Some("[window]\ngap = 2\n")).await;
     r.run("settings.window.open", json!({"path": "window/gap"}), Origin::Palette).await.unwrap();
-    let p = r.settings_vm().page;
-    assert_eq!((p.id.as_str(), p.highlight.as_deref()), ("window", Some("window.gap")));
+    assert_eq!(r.settings_vm().page.id, "window");
+    // 강조는 한 번만 보낸다. 뒤이은 배경 갱신에는 없다.
+    let lit: Vec<_> = r.rec.settings.lock().iter().filter_map(|v| v.page.highlight.clone()).collect();
+    assert_eq!(lit, ["window.gap"]);
     for (q, want) in [
         ("자연스러운 스크롤", "input.default.scroll.direction"),
         ("dark mode", "settings.theme"),
