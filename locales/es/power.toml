@@ -61,6 +61,7 @@ start = "Deshacer inicio de mantener activo"
 extend = "Deshacer ampliación de mantener activo"
 limit = "Deshacer límite de carga"
 top_up = "Deshacer carga completa"
+discharge = "Deshacer la descarga"
 
 [power.battery]
 none = "Este dispositivo no tiene batería"
@@ -72,6 +73,7 @@ ac = "Batería {percent} % · con adaptador"
 discharging = "Batería {percent} % · con batería"
 unknown = "Batería {percent} %"
 holding = "Batería {percent} % · mantenida en el límite del {limit} %"
+lowering = "Batería {percent} % · descargando hasta {limit} %"
 
 [power.cond]
 battery = "termina por debajo del {percent} % de batería"
@@ -106,6 +108,8 @@ limit = "Límite por defecto"
 schedule = "Carga completa programada"
 heat = "Protección térmica"
 tools = "Otras herramientas de carga"
+below-80 = "Límites inferiores al 80 % y descarga"
+below-80_hint = "Hasta el 50 %. Apple no ofrece estos valores; el Mac sigue controlando la corriente de carga y la protección térmica"
 
 [power.condition]
 normal = "Normal"
@@ -120,6 +124,7 @@ base = "Ajuste por defecto"
 heat = "Protección térmica"
 top_up = "Cargar al completo ahora"
 schedule = "Carga completa programada"
+discharge = "Descarga hasta el nivel elegido"
 
 [power.action]
 take_over = "Salir de {tools} y usar X"
@@ -129,6 +134,8 @@ resume = "Aplicar límite"
 restore = "Restaurar valor del sistema"
 consent = "Permitir menos del 80 %"
 os_settings = "Ajustes de batería del sistema"
+approve = "Permitir en Ajustes del Sistema"
+discharge = "Descargar hasta {limit} %"
 
 [power.charge]
 tool_running = "{tools} está en ejecución, así que X no cambia la carga. Ciérrala para fijar el límite aquí"
@@ -139,7 +146,7 @@ disabled = "La gestión de carga está desactivada, así que no se cambia nada"
 enable_howto = "Activa la gestión de carga en los ajustes de energía para fijar un límite"
 unavailable = "No se puede cambiar el límite de carga"
 upgrade = "Requiere el sistema {min} o posterior"
-no_discharge = "La descarga y la calibración no son compatibles con este sistema"
+no_discharge = "La calibración automática no es compatible con este sistema"
 no_full = "Aquí no hay límite del 100 %, así que no se inició la carga completa"
 no_way_back = "No se cambió porque luego no se podría restaurar el límite original del {limit} %"
 no_ledger = "No se cambió porque no se pudo registrar el valor original"
@@ -172,6 +179,13 @@ conflict = "Conflicto: otra herramienta cambia el límite, así que ya no se apl
 tool_body = "{tools} se está ejecutando. Dos herramientas que cambian el límite se sobrescriben"
 tools_hint = "Usa solo una de ellas"
 consent_text = "Los límites por debajo del 80 % pueden usar un método no admitido oficialmente por el fabricante o el sistema. Puede dejar de funcionar sin aviso tras una actualización, y entonces el límite vuelve al 80 % o más. Las cargas completas periódicas del sistema continúan"
+helper_waiting = "Debes permitir el asistente de carga de X. Activa X en Ajustes del Sistema > General > Ítems de inicio y extensiones"
+helper_approve = "Activa X en Ajustes del Sistema para usar límites inferiores al 80 %"
+heat_hint = "A partir de {temp} °C se detienen la carga y la descarga y el Mac usa solo el adaptador"
+discharge_on = "Se descarga hasta {limit} % estando enchufado y se mantiene. Al desenchufar vuelve el límite habitual"
+discharge_below = "El nivel ya está en {limit} % o menos"
+starving_title = "Límite de carga retirado"
+starving_body = "Aun enchufado, el nivel cayó muy por debajo del límite del {limit} %. Por seguridad se restauraron los ajustes originales. Revisa el adaptador y el cable"
 
 [arg]
 "until-limit" = "Hasta el límite de carga"

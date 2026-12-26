@@ -1,0 +1,17 @@
+[package]
+name = "x-pal-helper"
+description = "특권 헬퍼의 프로토콜, 상태 기계, macOS 통신 (11 §4)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# 권한이 가장 큰 코드다. 의존성을 늘리지 않는다 (11 §4.1 규칙 6).
+[target.'cfg(target_os = "macos")'.dependencies]
+libc.workspace = true
+block2 = "0.6"
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+
+[lints]
+workspace = true

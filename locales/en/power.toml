@@ -63,6 +63,7 @@ start = "Undo start keep awake"
 extend = "Undo extend keep awake"
 limit = "Undo charge limit"
 top_up = "Undo charge to full"
+discharge = "Undo discharge"
 
 
 [power.battery]
@@ -75,6 +76,7 @@ ac = "Battery {percent}% · on power adapter"
 discharging = "Battery {percent}% · on battery"
 unknown = "Battery {percent}%"
 holding = "Battery {percent}% · holding at {limit}% limit"
+lowering = "Battery {percent}% · running down to {limit}%"
 
 [power.cond]
 battery = "ends below {percent}% battery"
@@ -109,6 +111,8 @@ limit = "Default limit"
 schedule = "Scheduled full charge"
 heat = "Heat protection"
 tools = "Other charging tools"
+below-80 = "Limits below 80% and discharging"
+below-80_hint = "Goes down to 50%. Apple does not offer these values itself; your Mac still controls charging current and temperature protection"
 
 [power.condition]
 normal = "Normal"
@@ -123,6 +127,7 @@ base = "Default setting"
 heat = "Heat protection"
 top_up = "Charge to full now"
 schedule = "Scheduled full charge"
+discharge = "Discharging to a set level"
 
 [power.action]
 take_over = "Quit {tools} and use X"
@@ -132,6 +137,8 @@ resume = "Apply limit"
 restore = "Restore OS default"
 consent = "Allow below 80%"
 os_settings = "OS battery settings"
+approve = "Allow in System Settings"
+discharge = "Discharge to {limit}%"
 
 [power.charge]
 tool_running = "{tools} is running, so X does not change charging. Quit that app to set the limit here"
@@ -146,7 +153,7 @@ disabled = "Charge management is off, so nothing is changed"
 enable_howto = "Turn on charge management in the Power settings to set a limit"
 unavailable = "The charge limit cannot be changed"
 upgrade = "Requires OS {min} or later"
-no_discharge = "Discharging and calibration are not supported on this OS"
+no_discharge = "Automatic calibration is not supported on this OS"
 no_full = "A 100% limit is not available here, so charging to full was not started"
 no_way_back = "Not changed because the original {limit}% limit could not be restored later"
 no_ledger = "Not changed because the original value could not be recorded"
@@ -179,6 +186,13 @@ conflict = "Conflict — another tool is changing the limit, so it is no longer 
 tool_body = "{tools} is running. Two tools changing the limit overwrite each other"
 tools_hint = "Use only one of them"
 consent_text = "Limits below 80% may use a method the vendor or OS does not officially support. It can stop working without notice after an OS update, in which case the limit returns to 80% or more. Periodic full charges by the OS still apply"
+helper_waiting = "X's charging helper needs your approval. Turn on X in System Settings > General > Login Items & Extensions"
+helper_approve = "Turn on X in System Settings to use limits below 80%"
+heat_hint = "At {temp}°C or above, charging and discharging both stop and the Mac runs on the adapter"
+discharge_on = "Using the battery down to {limit}% while plugged in, then holding there. Unplugging returns to your usual limit"
+discharge_below = "The battery is already at or below {limit}%"
+starving_title = "Charge limit released"
+starving_body = "The battery fell well below the {limit}% limit while plugged in, so the original charging settings were restored for safety. Check the adapter and cable"
 
 [arg]
 "until-limit" = "Until charge limit"

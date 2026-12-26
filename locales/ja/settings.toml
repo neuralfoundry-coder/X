@@ -600,6 +600,7 @@ open = "開く"
 "option.h264" = "H.264"
 "option.hevc" = "HEVC"
 "option.1x" = "1x"
+"uninstall.part.helper" = "充電ヘルパー"
 
 [setup]
 "welcome.title" = "X へようこそ"
@@ -757,6 +758,7 @@ ok = "完了"
 failed = "失敗"
 not_restored = "元に戻せませんでした"
 data = "設定とデータ"
+"manual.helper" = "バッテリー設定で充電の上限を確認し、ログイン項目でXをオフにしてください"
 
 [update]
 current = "現在のバージョン"

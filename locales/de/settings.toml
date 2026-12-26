@@ -600,6 +600,7 @@ open = "Öffnen"
 "option.h264" = "H.264"
 "option.hevc" = "HEVC"
 "option.1x" = "1x"
+"uninstall.part.helper" = "Ladehelfer"
 
 [setup]
 "welcome.title" = "Willkommen bei X"
@@ -757,6 +758,7 @@ ok = "Fertig"
 failed = "Fehlgeschlagen"
 not_restored = "Konnte nicht zurückgesetzt werden"
 data = "Einstellungen und Daten"
+"manual.helper" = "Prüfe die Ladegrenze in den Batterieeinstellungen und deaktiviere X unter Anmeldeobjekte"
 
 [update]
 current = "Aktuelle Version"

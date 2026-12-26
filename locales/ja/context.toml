@@ -191,6 +191,7 @@ idle = "待機中"
 syncing = "同期中"
 conflict = "競合"
 error = "エラー"
+lowering = "上限まで放電中"
 
 [context.block]
 loop = "ルールが互いに実行し合い続けたため停止しました: {rules}"

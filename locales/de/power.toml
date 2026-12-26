@@ -61,6 +61,7 @@ start = "Start des Wachhaltens widerrufen"
 extend = "Verlängerung des Wachhaltens widerrufen"
 limit = "Ladelimit widerrufen"
 top_up = "Vollladen widerrufen"
+discharge = "Entladen rückgängig machen"
 
 [power.battery]
 none = "Dieses Gerät hat keine Batterie"
@@ -72,6 +73,7 @@ ac = "Batterie {percent} % · am Netzteil"
 discharging = "Batterie {percent} % · Batteriebetrieb"
 unknown = "Batterie {percent} %"
 holding = "Batterie {percent} % · wird am Limit {limit} % gehalten"
+lowering = "Batterie {percent} % · entlädt bis {limit} %"
 
 [power.cond]
 battery = "endet unter {percent} % Batterie"
@@ -106,6 +108,8 @@ limit = "Standardlimit"
 schedule = "Geplantes Vollladen"
 heat = "Hitzeschutz"
 tools = "Andere Ladetools"
+below-80 = "Grenzen unter 80 % und Entladen"
+below-80_hint = "Bis 50 % möglich. Apple bietet diese Werte nicht selbst an; Ladestrom und Temperaturschutz steuert weiterhin der Mac"
 
 [power.condition]
 normal = "Normal"
@@ -120,6 +124,7 @@ base = "Standardeinstellung"
 heat = "Hitzeschutz"
 top_up = "Jetzt voll laden"
 schedule = "Geplantes Vollladen"
+discharge = "Entladen bis zum Zielwert"
 
 [power.action]
 take_over = "{tools} beenden und X verwenden"
@@ -129,6 +134,8 @@ resume = "Limit anwenden"
 restore = "Systemstandard wiederherstellen"
 consent = "Unter 80 % erlauben"
 os_settings = "Batterieeinstellungen des Systems"
+approve = "In Systemeinstellungen erlauben"
+discharge = "Bis {limit} % entladen"
 
 [power.charge]
 tool_running = "{tools} läuft, daher ändert X keine Ladeeinstellungen. Beenden Sie die App, um das Limit hier festzulegen"
@@ -139,7 +146,7 @@ disabled = "Ladeverwaltung ist aus, daher wird nichts geändert"
 enable_howto = "Schalte die Ladeverwaltung in den Energie-Einstellungen ein, um ein Limit zu setzen"
 unavailable = "Das Ladelimit kann nicht geändert werden"
 upgrade = "Erfordert System {min} oder neuer"
-no_discharge = "Entladen und Kalibrieren werden auf diesem System nicht unterstützt"
+no_discharge = "Automatische Kalibrierung wird auf diesem System nicht unterstützt"
 no_full = "Ein Limit von 100 % ist hier nicht verfügbar, daher wurde das Vollladen nicht gestartet"
 no_way_back = "Nicht geändert, weil das ursprüngliche Limit von {limit} % später nicht wiederherstellbar wäre"
 no_ledger = "Nicht geändert, weil der Originalwert nicht gespeichert werden konnte"
@@ -172,6 +179,13 @@ conflict = "Konflikt – ein anderes Tool ändert das Limit, daher wird es nicht
 tool_body = "{tools} läuft. Zwei Tools, die das Limit ändern, überschreiben sich gegenseitig"
 tools_hint = "Verwende nur eines davon"
 consent_text = "Limits unter 80 % nutzen evtl. eine von Hersteller oder System nicht offiziell unterstützte Methode. Sie kann nach einem Systemupdate ohne Warnung ausfallen; das Limit steigt dann wieder auf 80 % oder mehr. Regelmäßiges Vollladen durch das System bleibt bestehen"
+helper_waiting = "Der Ladehelfer von X muss erlaubt werden. Aktiviere X unter Systemeinstellungen > Allgemein > Anmeldeobjekte & Erweiterungen"
+helper_approve = "Aktiviere X in den Systemeinstellungen, um Grenzen unter 80 % zu nutzen"
+heat_hint = "Ab {temp} °C stoppen Laden und Entladen; der Mac läuft nur über das Netzteil"
+discharge_on = "Am Netz wird bis {limit} % entladen und dann gehalten. Beim Abziehen gilt wieder die übliche Grenze"
+discharge_below = "Der Ladestand liegt bereits bei {limit} % oder darunter"
+starving_title = "Ladegrenze aufgehoben"
+starving_body = "Der Ladestand fiel trotz Netzteil deutlich unter die Grenze von {limit} %. Zur Sicherheit gelten wieder die ursprünglichen Ladeeinstellungen. Prüfe Netzteil und Kabel"
 
 [arg]
 "until-limit" = "Bis zum Ladelimit"

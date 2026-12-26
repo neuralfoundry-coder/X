@@ -34,7 +34,7 @@ use x_core::scheduler::TimerId;
 use x_core::{
     ArgKind, ArgSpec, ArgValue, Availability, CmdResult, CommandError, CommandSpec, Done, Feedback, Grade, Invocation,
     LoadPolicy, ModuleContext, ModuleError, ModuleFactory, ModuleInstance, ModuleManifest, Origin, RecoveryContext,
-    RecoveryReason, Risk, Tier, TileSpec, Undo,
+    RecoveryReason, Risk, TileSpec, Undo,
 };
 use x_i18n::LocalizedText;
 use x_pal::{AssertionId, AwakeKind, BatteryState, Capability, Notification, SystemEvent};
@@ -137,14 +137,11 @@ fn commands() -> Vec<CommandSpec> {
         charge("power.charge.resume-limit", "icon.power.charge-limit").keywords(&["상한 복귀", "resume limit"]),
         charge("power.charge.restore-default", "icon.power.charge-reset").keywords(&["기본 상태", "restore default"]),
         charge("power.charge.discharge", "icon.power.discharge")
-            .availability(charge_x)
-            .tier(Tier::Pro)
             .undoable()
             .arg(ArgSpec { label: "arg.discharge_to".into(), ..ArgSpec::new("to", ArgKind::Percent).required() })
             .keywords(&["방전", "discharge"]),
         charge("power.charge.calibrate", "icon.power.calibrate")
             .availability(charge_x)
-            .tier(Tier::Pro)
             .undoable()
             .keywords(&["보정", "calibrate"]),
         CommandSpec::new("power.battery.show", "icon.power.battery").keywords(&[
@@ -1348,7 +1345,8 @@ impl ModuleInstance for PowerInstance {
             "power.charge.resume-limit" => i.resume_cmd().await,
             "power.charge.restore-default" => i.restore_cmd().await,
             // 어느 macOS에서도 만들지 않는다 (ADR-012).
-            "power.charge.discharge" | "power.charge.calibrate" => Err(CommandError::Unavailable {
+            "power.charge.discharge" => i.discharge_cmd(&inv).await,
+            "power.charge.calibrate" => Err(CommandError::Unavailable {
                 reason: LocalizedText::new("power.charge.no_discharge"),
                 capability: Capability::unsupported("power.charge.no_discharge"),
             }),

@@ -207,7 +207,7 @@ fn check_deps() -> Result<()> {
     let mut errors = Vec::new();
     let pal_impls = ["x-pal-macos", "x-pal-windows", "x-pal-linux"];
     let public =
-        ["x-pal", "x-pal-fake", "x-pal-macos", "x-pal-windows", "x-pal-linux", "x-pal-sandbox", "x-ipc", "x-inputd"];
+        ["x-pal", "x-pal-fake", "x-pal-macos", "x-pal-windows", "x-pal-linux", "x-pal-sandbox", "x-pal-helper", "x-helper", "x-ipc", "x-inputd"];
     for p in meta["packages"].as_array().into_iter().flatten() {
         let name = p["name"].as_str().unwrap_or("");
         let deps: Vec<&str> = p["dependencies"]
@@ -342,7 +342,7 @@ fn build_macos() -> Result<()> {
     tokens()?;
     bindings()?;
     let r = root();
-    run(release_build(&["xctl", "x-worker", "x-exthost-bin", "x-ffi-preview"]).current_dir(&r))?;
+    run(release_build(&["xctl", "x-worker", "x-exthost-bin", "x-ffi-preview", ROOT_HELPER]).current_dir(&r))?;
     run(swift_build().env("X_RUST_LIB_DIR", target_dir().join("release")))?;
     Ok(())
 }
@@ -352,7 +352,10 @@ fn app_path() -> PathBuf {
 }
 
 /// 앱 번들 안, 본체 옆에 두는 실행 파일. 에이전트는 자기 옆에서 `x-worker`와 `x-exthost`를 찾는다.
-const HELPERS: [&str; 3] = ["xctl", "x-worker", "x-exthost"];
+const HELPERS: [&str; 4] = ["xctl", "x-worker", "x-exthost", ROOT_HELPER];
+/// 특권 헬퍼 (11 §4). 서명 식별자와 launchd 이름은 `dev.x.helper`다.
+const ROOT_HELPER: &str = "x-helper";
+const ROOT_HELPER_ID: &str = "dev.x.helper";
 
 /// 두 번 눌러 열 수 있는 압축 형식: 확장자, 시스템에 없을 수 있어 선언하는 형식 이름.
 /// `x-mod-archive`의 `ASSOCIATIONS`와 같아야 한다 (아래 시험이 확인한다).
@@ -540,9 +543,11 @@ fn bundle() -> Result<()> {
     let macos = app.join("Contents/MacOS");
     let res = app.join("Contents/Resources");
     let agents = app.join("Contents/Library/LaunchAgents");
+    let daemons = app.join("Contents/Library/LaunchDaemons");
     fs::create_dir_all(&macos)?;
     fs::create_dir_all(&res)?;
     fs::create_dir_all(&agents)?;
+    fs::create_dir_all(&daemons)?;
     let swift_bin = output(swift_build().arg("--show-bin-path"))?;
     let swift_bin = PathBuf::from(swift_bin.trim());
     fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
@@ -600,6 +605,7 @@ fn bundle() -> Result<()> {
     fs::copy(root().join("design/icons/X.icns"), res.join("X.icns"))?;
     let agent = agent_plist();
     fs::write(agents.join(format!("{BUNDLE_ID}.plist")), agent)?;
+    fs::write(daemons.join(format!("{ROOT_HELPER_ID}.plist")), daemon_plist())?;
     fs::write(app.join("Contents/PkgInfo"), "APPL????")?;
     eprintln!("번들: {}", app.display());
     Ok(())
@@ -627,6 +633,26 @@ fn agent_plist() -> String {
     )
 }
 
+/// 특권 헬퍼의 LaunchDaemon. 요청이 올 때, 부팅할 때, 한 시간마다(임대 점검) 잠깐 뜬다 (11 §4.1 규칙 7).
+fn daemon_plist() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>{ROOT_HELPER_ID}</string>
+  <key>BundleProgram</key><string>Contents/MacOS/{ROOT_HELPER}</string>
+  <key>AssociatedBundleIdentifiers</key><array><string>{BUNDLE_ID}</string></array>
+  <key>MachServices</key><dict><key>{ROOT_HELPER_ID}</key><true/></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>ProcessType</key><string>Background</string>
+</dict>
+</plist>
+"#
+    )
+}
+
 fn identity() -> String {
     std::env::var("X_SIGN_IDENTITY").unwrap_or_else(|_| "Developer ID Application: Example (TEAMID0000)".into())
 }
@@ -637,8 +663,10 @@ fn sign() -> Result<()> {
     let ent = r.join("apps/macos/X.entitlements");
     let id = identity();
     for helper in HELPERS {
+        // 식별자를 정해 두지 않으면 파일 이름이 된다. X와 헬퍼는 서로의 식별자를 확인한다.
+        let name = if helper == ROOT_HELPER { ROOT_HELPER_ID } else { helper };
         run(Command::new("codesign")
-            .args(["--force", "--options", "runtime", "--timestamp", "--sign", &id])
+            .args(["--force", "--options", "runtime", "--timestamp", "--identifier", name, "--sign", &id])
             .arg(app.join("Contents/MacOS").join(helper)))?;
     }
     // 안쪽부터 서명한다. 확장은 App Sandbox가 없으면 시스템이 띄우지 않는다.

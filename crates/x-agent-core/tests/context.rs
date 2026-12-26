@@ -62,6 +62,7 @@ async fn boot(root: std::path::PathBuf, control: bool) -> Rig {
     fake.set_power(false);
     let shell = Arc::new(Shell::default());
     let a = Agent::start_in(AgentOptions {
+        paid_tiers: true,
         platform: fake.platform(),
         permissions: None,
         shell: shell.clone(),

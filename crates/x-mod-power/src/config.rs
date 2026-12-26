@@ -112,7 +112,7 @@ pub struct ChargeConfig {
     pub schedule: Vec<Schedule>,
 }
 
-/// 열 보호 (FR-PWR-062, Pro).
+/// 열 보호 (FR-PWR-062).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct HeatConfig {
     pub enabled: bool,
@@ -120,7 +120,7 @@ pub struct HeatConfig {
     pub resume_margin: f32,
 }
 
-/// 예약 완충 한 줄 (FR-PWR-044, Pro).
+/// 예약 완충 한 줄 (FR-PWR-044).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Schedule {
     pub days: Vec<Weekday>,
@@ -154,7 +154,7 @@ impl Default for ChargeConfig {
             top_up_timeout_s: 12 * 3600,
             overshoot_margin: 3,
             warn_conflicts: true,
-            heat: HeatConfig { enabled: false, pause_above: 40.0, resume_margin: 3.0 },
+            heat: HeatConfig { enabled: true, pause_above: 38.0, resume_margin: 3.0 },
             schedule: Vec::new(),
         }
     }
@@ -218,9 +218,9 @@ impl PowerConfig {
             overshoot_margin: c.overshoot_margin.map(|v| v.clamp(2, 10) as u8).unwrap_or(dc.overshoot_margin),
             warn_conflicts: c.warn_conflicts.unwrap_or(dc.warn_conflicts),
             heat: HeatConfig {
-                enabled: c.heat.enabled.unwrap_or(false),
-                pause_above: c.heat.pause_above.map(|v| v.clamp(35.0, 45.0) as f32).unwrap_or(40.0),
-                resume_margin: c.heat.resume_margin.map(|v| v.clamp(1.0, 10.0) as f32).unwrap_or(3.0),
+                enabled: c.heat.enabled.unwrap_or(dc.heat.enabled),
+                pause_above: c.heat.pause_above.map(|v| v.clamp(35.0, 45.0) as f32).unwrap_or(dc.heat.pause_above),
+                resume_margin: c.heat.resume_margin.map(|v| v.clamp(1.0, 10.0) as f32).unwrap_or(dc.heat.resume_margin),
             },
             // 한 줄이 잘못돼도 나머지는 쓴다.
             schedule: c

@@ -130,7 +130,7 @@ pub fn settings_manifest() -> ModuleManifest {
         hidden("settings.permissions.check"),
         hidden("settings.update.rollback").risk(Risk::Confirm),
         CommandSpec::new("settings.update.install", "icon.settings").arg(ArgSpec::new("later", ArgKind::Bool)),
-        CommandSpec::new("settings.license.deactivate", "icon.settings").risk(Risk::Confirm),
+        CommandSpec::new("settings.license.deactivate", "icon.settings").hidden().risk(Risk::Confirm),
         CommandSpec::new("settings.permissions.show", "icon.settings")
             .arg(ArgSpec::new("permission", ArgKind::String))
             .keywords(&["permissions", "권한"]),
@@ -165,6 +165,7 @@ pub fn settings_manifest() -> ModuleManifest {
         CommandSpec::new("settings.app.quit", "icon.system.shutdown").risk(Risk::Confirm).keywords(&["quit x", "종료"]),
         CommandSpec::new("settings.update.check", "icon.settings").keywords(&["update", "업데이트"]),
         CommandSpec::new("settings.license.activate", "icon.settings")
+            .hidden()
             .arg(ArgSpec::new("key", ArgKind::String).required().sensitive())
             .keywords(&["license", "pro", "라이선스"]),
     ];

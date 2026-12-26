@@ -96,6 +96,7 @@ pub async fn start_trusting(fake: Fake, dirs: Dirs, before: impl FnOnce(&Agent))
 async fn boot(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions), before: impl FnOnce(&Agent)) -> Rig {
     let rec = Arc::new(Recorder::default());
     let mut o = AgentOptions {
+        paid_tiers: true,
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),

@@ -167,6 +167,7 @@ impl XCore {
         let r = catch_unwind(AssertUnwindSafe(|| {
             let (platform, permissions) = platform();
             Agent::start(AgentOptions {
+                paid_tiers: false,
                 platform,
                 permissions,
                 shell: Arc::new(Sink(callbacks)),

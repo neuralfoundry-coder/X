@@ -60,7 +60,7 @@ pub fn own(a: &Agent) -> Own {
 }
 
 /// `menubar.own.cycle_seconds`의 범위. 더 빠르면 읽을 수 없고 깜빡임이 된다.
-pub const CYCLE_SECONDS: (f64, f64) = (0.2, 10.0);
+pub const CYCLE_SECONDS: (f64, f64) = (0.5, 30.0);
 pub const HOTKEYS_PAUSED: &str = "ui.command.hotkeys-paused";
 
 /// 값이 없어 아이콘으로만 보일 상태: 신호, 아이콘, 이름. 사용자가 멈춘 것과 지금 진행 중인 것만 둔다.

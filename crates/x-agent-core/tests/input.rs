@@ -49,6 +49,7 @@ async fn start(name: &str, config: &str) -> (Arc<Agent>, Arc<Sink>, Fake) {
     });
     let sink = Arc::new(Sink::default());
     let a = Agent::start_in(AgentOptions {
+        paid_tiers: true,
         platform: fake.platform(),
         permissions: None,
         shell: sink.clone(),

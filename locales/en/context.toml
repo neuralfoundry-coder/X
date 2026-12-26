@@ -194,6 +194,7 @@ syncing = "Syncing"
 pending = "Changes waiting"
 conflict = "Conflict"
 error = "Error"
+lowering = "Discharging to limit"
 
 [context.block]
 loop = "Stopped because rules kept triggering each other: {rules}"

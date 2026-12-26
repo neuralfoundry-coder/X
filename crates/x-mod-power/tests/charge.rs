@@ -14,7 +14,7 @@ use x_core::{
     RecoveryReason,
 };
 use x_mod_power::{CHARGE_KEY, CONSENT_KEY, LEDGER_LIMIT, PowerModule};
-use x_pal::{AppEntry, Capability, PalError, SystemEvent};
+use x_pal::{AppEntry, Capability, HelperState, PalError, SystemEvent};
 use x_pal_fake::{Fake, Profile};
 
 const ON: &str = "[charge]\nenabled = true\n";
@@ -453,21 +453,137 @@ async fn fr_pwr_051_overshoot() {
     assert_eq!(r.signal("power.charge.overshoot"), json!(false));
 }
 
-/// FR-PWR-062: 뜨거우면 잔량 수준으로 낮추고 3°C 식으면 되돌린다. Pro에서만 돈다.
+/// FR-PWR-062: 뜨거우면 잔량 수준으로 낮추고 3°C 식으면 되돌린다. 따로 켜지 않아도 돈다.
 #[tokio::test(start_paused = true)]
 async fn fr_pwr_062_heat_protection() {
-    let cfg = "[charge]\nenabled = true\nlimit = 95\n[charge.heat]\nenabled = true\n";
-    let r = boot(plugged(87.0, 100), cfg, None, true).await;
+    let r = boot(plugged(87.0, 100), "[charge]\nenabled = true\nlimit = 95\n", None, true).await;
     assert_eq!(r.os(), 95);
-    for (t, want) in [(41.0, 85), (38.0, 85), (37.0, 95)] {
+    for (t, want) in [(39.0, 85), (36.0, 85), (35.0, 95)] {
         r.fake.with(|w| w.battery.temperature_c = Some(t));
         r.wait(31).await;
         assert_eq!(r.os(), want, "{t}°C");
     }
-    let free = boot(plugged(87.0, 100), cfg, None, false).await;
-    free.fake.with(|w| w.battery.temperature_c = Some(45.0));
-    free.wait(31).await;
-    assert_eq!(free.os(), 95);
+}
+
+const LOW: &str = "[charge]\nenabled = true\nallow_below_80 = true\nlimit = 60\n";
+
+async fn with_helper(percent: f32) -> Rig {
+    let fake = plugged(percent, 80);
+    fake.enable_helper();
+    let store = Arc::new(MemoryStore::default());
+    store.set("power", CONSENT_KEY, json!(true));
+    let r = boot(fake, LOW, Some(store), true).await;
+    assert_eq!(r.os(), 60);
+    r
+}
+
+fn draining(r: &Rig, percent: f32) {
+    r.fake.with(|w| {
+        w.battery.charging = Some(false);
+        w.battery.percent = Some(percent);
+    });
+}
+
+/// FR-PWR-062: 80% 밑에서도 멈추고, 방전하던 중이면 방전도 멈추고, 뜨거운 동안 내려간 잔량을 채우지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_062_heat_rests_the_battery() {
+    let r = with_helper(74.6).await;
+    let heat = |t: f32| r.fake.with(|w| w.battery.temperature_c = Some(t));
+    draining(&r, 74.6);
+    heat(40.0);
+    r.wait(31).await;
+    assert_eq!(r.os(), 74, "방전을 멈춘다. 지금 잔량보다 높지 않다");
+    draining(&r, 71.2);
+    r.wait(31).await;
+    assert_eq!(r.os(), 71);
+    draining(&r, 73.0);
+    r.wait(31).await;
+    assert_eq!(r.os(), 71, "뜨거운 동안 다시 올리지 않는다");
+    heat(34.0);
+    r.wait(31).await;
+    assert_eq!(r.os(), 60);
+    // 충전 중에 뜨거워지면 그 자리에서 멈춘다.
+    r.percent(55.4);
+    heat(41.0);
+    r.wait(31).await;
+    assert_eq!(r.os(), 55);
+}
+
+/// FR-PWR-061: 목표까지 쓰고 머문다. 빼거나 취소하거나 시간이 지나면 원래 상한이다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_061_discharge_goes_to_target_and_back() {
+    let r = with_helper(78.0).await;
+    draining(&r, 78.0);
+    let go = |to: i64| {
+        let i = Invocation::new("power.charge.discharge", Origin::Palette).with_arg("to", ArgValue::Int(to));
+        async { r.m.handle(i).await }
+    };
+    r.wait(31).await;
+    assert_eq!(r.signal("power.charge.status"), json!("lowering"));
+    go(50).await.unwrap();
+    assert_eq!(r.os(), 50);
+    draining(&r, 50.0);
+    r.wait(31).await;
+    assert_eq!(r.os(), 50, "닿은 뒤에도 머문다");
+    r.plug(false).await;
+    assert_eq!(r.os(), 60);
+    assert_eq!(key(go(50).await), "power.charge.not_plugged");
+    r.plug(true).await;
+    assert_eq!(key(go(50).await), "power.charge.discharge_below");
+    draining(&r, 70.0);
+    r.wait(31).await;
+    go(10).await.unwrap();
+    assert_eq!(r.os(), 50, "50% 밑으로는 가지 않는다");
+    r.run("power.charge.resume-limit", Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 60);
+    go(55).await.unwrap();
+    r.wait(13 * 3600).await;
+    assert_eq!(r.os(), 60);
+    // 지금 완충은 방전을 끝낸다.
+    go(55).await.unwrap();
+    r.run("power.charge.top-up", Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 100);
+}
+
+/// FR-PWR-057: 꽂았는데 충전되지 않은 채 상한보다 크게 내려가면 상한을 풀고 다시 걸지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_057_starving_releases_the_limit() {
+    let r = with_helper(60.0).await;
+    draining(&r, 49.0);
+    r.wait(300).await;
+    assert_eq!(r.os(), 60);
+    r.wait(400).await;
+    assert_eq!(r.os(), 80);
+    assert_eq!(r.titles().iter().filter(|t| t.contains("풀었습니다")).count(), 1);
+    r.wait(1200).await;
+    assert_eq!(r.os(), 80);
+    r.run("power.charge.resume-limit", Origin::Panel).await.unwrap();
+    assert_eq!(r.os(), 60);
+}
+
+/// FR-PWR-042: 스위치 하나로 켠다. 헬퍼가 없으면 등록하고 승인을 기다리며, 허용되면 저절로 적용한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_042_switch_asks_for_the_helper() {
+    let fake = plugged(75.0, 80);
+    fake.with(|w| w.charge.helper = HelperState::Missing);
+    let r = boot(fake, "[charge]\nenabled = true\nlimit = 60\nallow_below_80 = true\n", None, true).await;
+    assert_eq!(r.os(), 80);
+    let i = |id: &str, v: &str| {
+        Invocation::new("power.view.intent", Origin::Panel)
+            .with_arg("id", ArgValue::Str(id.into()))
+            .with_arg("value", ArgValue::Str(v.into()))
+    };
+    let done = r.m.handle(i("below-80", "true")).await.unwrap();
+    assert_eq!(done.feedback.unwrap().text.key, "power.charge.helper_approve");
+    assert_eq!(r.fake.with(|w| (w.charge.installs, w.charge.helper)), (1, HelperState::NeedsApproval));
+    assert_eq!(r.row("below-80").await.unwrap()["level"], "warning");
+    r.fake.enable_helper();
+    r.wait(150).await;
+    assert_eq!(r.os(), 60);
+    // 허용을 거두면 공식 범위로 올라온다.
+    r.fake.with(|w| w.charge.caps.as_mut().unwrap().extended.clear());
+    r.wait(150).await;
+    assert_eq!(r.os(), 80);
 }
 
 /// FR-PWR-053, 054의 앱 쪽: 끄거나 지우면 장부의 원래 값으로 돌린다. 크래시 재시작은 건드리지 않는다.
@@ -524,7 +640,7 @@ async fn fr_pwr_070_blocked_backend_explains_itself() {
     assert_eq!(r.te.sink.requests.lock().len(), 1);
     r.run("power.awake.toggle", Origin::Hotkey).await.unwrap();
     assert_eq!(r.fake.active_assertions().len(), 1);
-    for c in ["power.charge.discharge", "power.charge.calibrate"] {
+    for c in ["power.charge.calibrate"] {
         assert_eq!(key(r.run(c, Origin::Cli).await), "power.charge.no_discharge");
     }
 }

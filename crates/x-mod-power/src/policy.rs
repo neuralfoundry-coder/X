@@ -19,6 +19,8 @@ pub enum Source {
     Heat,
     TopUp,
     Schedule,
+    /// 꽂은 채 지정 잔량까지 쓴다 (FR-PWR-061).
+    Discharge,
     Rule(String),
     #[default]
     Base,
@@ -37,7 +39,9 @@ pub struct Inputs {
     pub rules: Vec<(String, u8, i32)>,
     pub top_up: bool,
     pub schedule: bool,
-    /// 열 보호가 시작될 때의 잔량.
+    /// 방전 목표 (FR-PWR-061).
+    pub discharge: Option<u8>,
+    /// 열 보호 중의 가장 낮은 잔량.
     pub heat: Option<f32>,
 }
 
@@ -52,20 +56,29 @@ fn floor_to(v: f32, allowed: &[u8]) -> u8 {
     under.or_else(|| allowed.iter().copied().min()).unwrap_or(100)
 }
 
-/// §8.4의 우선순위. 열 보호는 상한을 낮추기만 한다.
+/// 열 보호가 쓸 상한. 배터리를 쉬게 한다: 지금 잔량보다 높지 않으므로 충전하지 않고, 상한이 더 낮아 방전하던 중이면
+/// 방전도 멈춘다. 멈출 수 있는 값이 없으면(잔량이 가장 낮은 지원 값보다 낮으면) 가장 낮은 값이다.
+fn rest_at(p: f32, limit: u8, allowed: &[u8]) -> u8 {
+    let h = floor_to(p, allowed);
+    if f32::from(h) > p { h.min(limit) } else { h }
+}
+
+/// §8.4의 우선순위. 열 보호가 늘 이긴다.
 pub fn decide(i: &Inputs, allowed: &[u8]) -> Effective {
     let (raw, source) = if i.top_up {
         (100, Source::TopUp)
     } else if i.schedule {
         (100, Source::Schedule)
+    } else if let Some(v) = i.discharge {
+        (v, Source::Discharge)
     } else if let Some((id, v, _)) = i.rules.iter().max_by_key(|r| r.2) {
         (*v, Source::Rule(id.clone()))
     } else {
         (i.base, Source::Base)
     };
     let limit = snap(raw, allowed);
-    match i.heat.map(|p| floor_to(p, allowed)) {
-        Some(h) if h < limit => Effective { limit: h, source: Source::Heat },
+    match i.heat.map(|p| rest_at(p, limit, allowed)) {
+        Some(h) if h != limit => Effective { limit: h, source: Source::Heat },
         _ => Effective { limit, source },
     }
 }
@@ -133,6 +146,8 @@ pub fn status(b: &BatteryState, limit: Option<u8>) -> &'static str {
         (Some(true), _, _) => "charging",
         (_, Some(false), _) => "discharging",
         (_, Some(true), Some(p)) if p >= 99.5 => "full",
+        // OS가 어댑터 대신 배터리를 써서 상한까지 내린다.
+        (Some(false), Some(true), Some(p)) if limit.is_some_and(|l| l < 100 && p >= f32::from(l) + 1.0) => "lowering",
         // OS는 상한에서 조금 내려간 뒤에야 충전을 다시 시작한다.
         (Some(false), Some(true), Some(p)) if limit.is_some_and(|l| l < 100 && p >= f32::from(l) - 6.0) => "holding",
         _ => "unknown",
@@ -142,6 +157,13 @@ pub fn status(b: &BatteryState, limit: Option<u8>) -> &'static str {
 /// 과충전인가 (FR-PWR-051). 여유와 같은 값은 과충전이 아니다.
 pub fn overshoots(b: &BatteryState, limit: u8, margin: u8) -> bool {
     b.charging == Some(true) && b.percent.is_some_and(|p| p > f32::from(limit) + f32::from(margin))
+}
+
+/// 꽂혀 있는데도 충전하지 않은 채 상한보다 이만큼(%p) 넘게 내려갔다. OS는 보통 몇 %p 안에서 다시 충전한다.
+/// 상한이 걸린 채 배터리가 비는 고장을 막는다 (FR-PWR-057).
+pub fn starving(b: &BatteryState, limit: u8) -> bool {
+    const GAP: f32 = 10.0;
+    b.on_ac == Some(true) && b.charging == Some(false) && b.percent.is_some_and(|p| p <= f32::from(limit) - GAP)
 }
 
 /// 충전 속도 관측: 잔량이 1%p 이상 오를 때마다 1%당 초를 낸다.
@@ -303,19 +325,20 @@ mod tests {
     }
 
     proptest! {
-        /// 어떤 입력이든 결과는 지원 값이고, 열 보호는 상한을 올리지 않는다.
+        /// 어떤 입력이든 결과는 지원 값이고, 열 보호는 충전을 일으키지 않는다: 상한을 올리더라도 지금 잔량을 넘지 않는다.
         #[test]
         fn fr_pwr_041_result_is_always_supported(
             allowed in allowed(), base in 0u8..=255, rule in prop::option::of(0u8..=255),
-            top_up: bool, schedule: bool, heat in prop::option::of(0f32..=100.0),
+            top_up: bool, schedule: bool, discharge in prop::option::of(0u8..=255), heat in prop::option::of(0f32..=100.0),
         ) {
             let i = Inputs {
-                base, rules: rule.map(|r| ("r".to_string(), r, 0)).into_iter().collect(), top_up, schedule, heat,
+                base, rules: rule.map(|r| ("r".to_string(), r, 0)).into_iter().collect(), top_up, schedule, discharge,
+                heat,
             };
             let e = decide(&i, &allowed);
             prop_assert!(allowed.contains(&e.limit));
             let cool = decide(&Inputs { heat: None, ..i }, &allowed);
-            prop_assert!(e.limit <= cool.limit);
+            prop_assert!(e.limit <= cool.limit || heat.is_some_and(|p| f32::from(e.limit) <= p));
         }
 
         #[test]

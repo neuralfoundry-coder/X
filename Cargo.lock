@@ -6168,6 +6168,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "x-helper"
+version = "0.1.0"
+dependencies = [
+ "x-pal-helper",
+]
+
+[[package]]
 name = "x-i18n"
 version = "0.1.0"
 dependencies = [
@@ -6462,6 +6469,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "x-pal-helper"
+version = "0.1.0"
+dependencies = [
+ "block2",
+ "core-foundation",
+ "core-foundation-sys",
+ "libc",
+]
+
+[[package]]
 name = "x-pal-image"
 version = "0.1.0"
 dependencies = [
@@ -6526,6 +6543,7 @@ dependencies = [
  "tracing",
  "x-i18n",
  "x-pal",
+ "x-pal-helper",
  "x-pal-image",
 ]
 

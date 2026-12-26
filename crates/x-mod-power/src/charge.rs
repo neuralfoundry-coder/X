@@ -11,7 +11,7 @@ use x_core::scheduler::TimerId;
 use x_core::store::Ledger;
 use x_core::{CmdResult, CommandError, Done, Feedback, Invocation, Origin, RecoveryContext, Undo};
 use x_i18n::LocalizedText;
-use x_pal::{BatteryState, Capability, ChargeCaps, Notification, PalError, Platform, Remedy};
+use x_pal::{BatteryState, Capability, ChargeCaps, HelperState, Notification, PalError, Platform, Remedy};
 use x_viewmodel::HudKind;
 
 use crate::config::ChargeConfig;
@@ -29,6 +29,8 @@ pub const LEDGER_LIMIT: &str = "charge_limit";
 const REREAD_S: i64 = 120;
 /// 이 안에 외부에서 두 번 바뀌면 충돌이다 (FR-PWR-055).
 const CONFLICT_S: i64 = 600;
+/// 이만큼 이어지면 상한을 풀어 준다 (FR-PWR-057).
+const STARVING_S: i64 = 600;
 /// 분당 쓰기 수 (§8.5).
 const WRITES_PER_MIN: usize = 6;
 
@@ -61,6 +63,9 @@ struct Saved {
     base: Option<(u8, u8)>,
     /// 지금 완충의 마감.
     top_up: Option<i64>,
+    /// 방전 목표와 마감 (FR-PWR-061).
+    #[serde(default)]
+    discharge: Option<(u8, i64)>,
     /// 진행 중인 예약 완충.
     window: Option<Window>,
     /// 끝낸 예약의 끝 시각.
@@ -76,6 +81,7 @@ pub(crate) struct Charge {
     saved: Saved,
     stored: Saved,
     cap: Option<Capability<ChargeCaps>>,
+    helper: HelperState,
     actual: Option<u8>,
     read_at: Option<i64>,
     rules: Vec<(String, u8, i32)>,
@@ -90,6 +96,8 @@ pub(crate) struct Charge {
     /// 상한을 낮췄을 때 잔량이 이미 위에 있었다.
     above: bool,
     overshoot: bool,
+    /// 상한보다 훨씬 낮은데 충전하지 않는 상태를 처음 본 시각.
+    starving: Option<i64>,
     writes: Vec<i64>,
     tracker: RateTracker,
     rates: Vec<f64>,
@@ -113,6 +121,7 @@ pub(crate) struct ChargeView {
     pub failure: Option<LocalizedText>,
     pub rates: Vec<f64>,
     pub consent_needed: bool,
+    pub helper: HelperState,
 }
 
 impl ChargeView {
@@ -145,6 +154,7 @@ impl Charge {
     fn yield_all(&mut self) {
         self.rules.clear();
         self.saved.top_up = None;
+        self.saved.discharge = None;
         if let Some(w) = self.saved.window.take() {
             self.saved.skip = Some(w.end);
         }
@@ -160,6 +170,7 @@ impl Charge {
         self.external.clear();
         self.above = false;
         self.overshoot = false;
+        self.starving = None;
     }
 }
 
@@ -254,8 +265,10 @@ impl Inner {
     }
 
     async fn reread(&self, ch: &mut Charge, now: i64) {
-        let (cap, state) = self.ctx.blocking(|p| (p.charge.capabilities(), p.charge.read())).await;
+        let (cap, state, helper) =
+            self.ctx.blocking(|p| (p.charge.capabilities(), p.charge.read(), p.charge.helper())).await;
         ch.cap = Some(cap);
+        ch.helper = helper;
         ch.actual = state.ok().and_then(|s| s.limit);
         ch.read_at = Some(now);
     }
@@ -331,6 +344,7 @@ impl Inner {
             until: match effective.as_ref().map(|e| &e.source) {
                 Some(Source::TopUp) => ch.saved.top_up,
                 Some(Source::Schedule) => ch.saved.window.map(|w| w.end),
+                Some(Source::Discharge) => ch.saved.discharge.map(|d| d.1),
                 _ => None,
             },
             effective: effective.map(|e| (e.limit, e.source)),
@@ -344,6 +358,7 @@ impl Inner {
             tools: ch.tools.clone(),
             failure: ch.failure.as_ref().map(|f| f.1.clone()),
             rates: ch.rates.clone(),
+            helper: ch.helper,
             consent_needed: cfg.allow_below_80 && has_extended && !self.consented(),
         };
     }
@@ -368,6 +383,10 @@ impl Inner {
         if ch.saved.top_up.is_some_and(|t| t <= now) || !on_ac || full {
             ch.saved.top_up = None;
         }
+        // 목표에 닿은 뒤에도 그 잔량에 머문다. 어댑터를 빼거나 시간이 지나거나 사용자가 멈추면 원래 상한이다.
+        if ch.saved.discharge.is_some_and(|d| d.1 <= now) || !on_ac {
+            ch.saved.discharge = None;
+        }
         let pro = self.ctx.env.pro();
         if let Some(w) = ch.saved.window
             && (w.end <= now || !on_ac || !pro)
@@ -387,6 +406,9 @@ impl Inner {
             ch.heat_yield = false;
         } else if ch.heat.is_none() && !ch.heat_yield {
             ch.heat = b.percent;
+        } else if let (Some(h), Some(p)) = (ch.heat, b.percent) {
+            // 뜨거운 동안 내려간 잔량을 도로 채우지 않는다.
+            ch.heat = Some(h.min(p));
         }
 
         let eff = policy::decide(
@@ -395,6 +417,7 @@ impl Inner {
                 rules: ch.rules.clone(),
                 top_up: ch.saved.top_up.is_some(),
                 schedule: ch.saved.window.is_some(),
+                discharge: ch.saved.discharge.map(|d| d.0),
                 heat: ch.heat,
             },
             &allowed,
@@ -417,6 +440,23 @@ impl Inner {
                 .arg("percent", b.percent.unwrap_or(0.0).round() as i64)
                 .arg("limit", eff.limit);
             self.notify("overshoot", "power.charge.overshoot_title", text).await;
+        }
+
+        // 상한에 묶인 채 배터리가 비는 일이 없게 한다. OS의 공식 값으로 물러나고 사용자가 다시 정할 때까지 손대지 않는다.
+        if policy::starving(b, eff.limit) && !changed {
+            if now - *ch.starving.get_or_insert(now) >= STARVING_S {
+                ch.clear_transient();
+                ch.saved.released = true;
+                let text = LocalizedText::new("power.charge.starving_body").arg("limit", eff.limit);
+                if let Back::Nothing = self.give_back(ch).await {
+                    // 되돌릴 값이 없으면 상한을 끈다.
+                    self.write(ch, 100, &allowed, now).await;
+                }
+                self.notify("starving", "power.charge.starving_title", text).await;
+                return None;
+            }
+        } else {
+            ch.starving = None;
         }
 
         let retry = force || again || ch.failure.as_ref().is_none_or(|(v, _)| *v != eff.limit);
@@ -545,7 +585,8 @@ impl Inner {
         ch.writes.retain(|t| now - t < 60);
         let window = next.filter(|_| on_ac).map(|w| if w.start > now { w.start } else { w.end });
         let limited = (ch.writes.len() >= WRITES_PER_MIN).then(|| now + 60);
-        let at = [ch.saved.top_up, window, limited].into_iter().flatten().min();
+        let discharge = ch.saved.discharge.map(|d| d.1);
+        let at = [ch.saved.top_up, discharge, window, limited].into_iter().flatten().min();
         if ch.timer.map(|t| t.1) == at {
             return;
         }
@@ -771,7 +812,7 @@ impl Inner {
         self.after_charge().await;
         r?;
         let text = if limit != want {
-            let list = allowed.iter().map(u8::to_string).collect::<Vec<_>>().join(" / ");
+            let list = allowed.iter().filter(|v| **v % 5 == 0).map(u8::to_string).collect::<Vec<_>>().join(" / ");
             LocalizedText::new("power.charge.snapped").arg("limit", limit).arg("list", list)
         } else if above {
             LocalizedText::new("power.charge.set_above").arg("limit", limit)
@@ -794,6 +835,7 @@ impl Inner {
         ch.saved.released = false;
         ch.conflict = false;
         ch.external.clear();
+        ch.saved.discharge = None;
         ch.saved.top_up = Some(self.clock.now() + self.cfg.read().charge.top_up_timeout_s);
         let retry = ch.failure.is_some();
         self.evaluate(&mut ch, true, retry).await;
@@ -827,6 +869,7 @@ impl Inner {
     async fn end_full_run(self: &Arc<Self>) {
         let mut ch = self.ch.lock().await;
         ch.saved.top_up = None;
+        ch.saved.discharge = None;
         if let Some(w) = ch.saved.window.take() {
             ch.saved.skip = Some(w.end);
         }
@@ -877,6 +920,79 @@ impl Inner {
             _ => (None, LocalizedText::new("power.charge.untouched")),
         };
         Ok(Done::ok().result(json!({ "limit": limit })).feedback(Feedback::info("icon.power.charge-reset", text)))
+    }
+
+    /// 꽂은 채 지정 잔량까지 배터리를 쓴다 (FR-PWR-061). 상한을 목표로 낮추면 OS가 배터리로 돌리고, 닿으면 멈춘다.
+    /// 어댑터를 끊지 않으므로 목표 밑으로 비지 않는다.
+    pub(crate) async fn discharge_cmd(self: &Arc<Self>, inv: &Invocation) -> CmdResult {
+        let to = inv.i64_arg("to").and_then(|v| u8::try_from(v).ok()).filter(|v| *v <= 100);
+        let to = to.ok_or_else(|| wrong("to"))?;
+        let mut ch = self.ch.lock().await;
+        let allowed = self.ready(&mut ch).await?;
+        let to = policy::snap(to, &allowed);
+        let (percent, on_ac) = {
+            let v = self.view.lock();
+            (v.battery.as_ref().and_then(|b| b.percent), v.on_ac())
+        };
+        if !on_ac {
+            return Err(CommandError::failed("power.charge.not_plugged"));
+        }
+        if percent.is_none_or(|p| p <= f32::from(to)) {
+            return Err(CommandError::Failed {
+                reason: LocalizedText::new("power.charge.discharge_below").arg("limit", to),
+            });
+        }
+        let was = ch.saved.released;
+        ch.yield_all();
+        ch.saved.released = false;
+        ch.conflict = false;
+        ch.external.clear();
+        ch.saved.discharge = Some((to, self.clock.now() + self.cfg.read().charge.top_up_timeout_s));
+        let retry = ch.failure.is_some();
+        self.evaluate(&mut ch, true, retry).await;
+        let r = Self::outcome(&ch);
+        let base = ch.base(&self.cfg.read().charge);
+        if r.is_err() {
+            ch.saved.discharge = None;
+            ch.saved.released = was;
+        }
+        drop(ch);
+        self.after_charge().await;
+        r?;
+        let me = self.clone();
+        Ok(Done::ok()
+            .result(json!({ "to": to, "returns_to": base }))
+            .feedback(Feedback::success(
+                "icon.power.discharge",
+                LocalizedText::new("power.charge.discharge_on").arg("limit", to),
+            ))
+            .undo(Undo::new(LocalizedText::new("power.undo.discharge"), move || async move {
+                me.end_full_run().await;
+                Ok(())
+            })))
+    }
+
+    /// 80% 미만 상한을 켜고 끈다. 켤 때 헬퍼가 없으면 등록하고 승인 화면을 연다 (§7.3).
+    pub(crate) async fn set_below_80(self: &Arc<Self>, on: bool) -> CmdResult {
+        if self.cfg.read().charge.allow_below_80 != on {
+            self.write_config("power.charge.allow_below_80", on.into()).await?;
+            self.cfg.write().charge.allow_below_80 = on;
+        }
+        if !on {
+            self.tick_charge(true).await;
+            return Ok(Done::ok());
+        }
+        self.ctx.env.state.set(MODULE_ID, CONSENT_KEY, json!(true));
+        let r = match self.ctx.blocking(|p| p.charge.helper()).await {
+            HelperState::None | HelperState::Ready => Ok(HelperState::Ready),
+            _ => self.ctx.blocking(|p| p.charge.install_helper()).await,
+        };
+        self.tick_charge(true).await;
+        match r.map_err(CommandError::from)? {
+            HelperState::Ready => Ok(Done::ok()),
+            _ => Ok(Done::ok()
+                .feedback(Feedback::info("icon.lock", LocalizedText::new("power.charge.helper_approve")))),
+        }
     }
 
     /// 80% 미만 상한 동의 (§7.3).

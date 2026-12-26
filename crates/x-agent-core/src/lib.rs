@@ -73,6 +73,8 @@ pub struct AgentOptions {
     pub watchdog: bool,
     /// 로그 수준 바꾸기 (`settings.diagnostics.log_level`). 로그 구독자는 셸 경계가 가진다.
     pub log_level: Option<LogLevelFn>,
+    /// 라이선스로 기능을 나눈다. 제품은 모든 기능이 열려 있어 `false`다 (ADR-014).
+    pub paid_tiers: bool,
 }
 
 pub type LogLevelFn = Arc<dyn Fn(&str) + Send + Sync>;
@@ -442,7 +444,7 @@ impl Agent {
             setup: Default::default(),
             keys: Default::default(),
             data: Default::default(),
-            cloud: Default::default(),
+            cloud: cloud::Cloud::new(opts.paid_tiers),
             had_config,
             started_at: unix_now(),
             pause: Default::default(),

@@ -1,4 +1,5 @@
 //! 충전 제어 (specs/06, ADR-012). OS가 제공하는 충전 상한을 조정할 뿐이며 SMC를 쓰지 않는다.
+//! 충전 전류와 온도 보호는 언제나 펌웨어가 맡는다.
 
 use serde::{Deserialize, Serialize};
 
@@ -10,14 +11,41 @@ use crate::unsupported::Unsupported;
 pub struct ChargeCaps {
     /// 설정할 수 있는 값(%). 오름차순이며 공식 범위(80–100) 안이다.
     pub limits: Vec<u8>,
-    /// 80% 미만 값 (FR-PWR-042). 문서화되지 않은 경로를 쓰는 백엔드만 채운다.
+    /// 공식 목록에 없는 값 (FR-PWR-042). 80% 미만과, 열 보호가 지금 잔량에 멈추는 데 쓰는 1% 단위 값이다.
+    /// 문서화되지 않은 경로를 쓰는 백엔드만 채운다.
     pub extended: Vec<u8>,
+}
+
+impl ChargeCaps {
+    /// 화면에서 고르게 할 값. 1% 단위를 모두 늘어놓지 않는다.
+    pub fn choices(&self, extended: bool) -> Vec<u8> {
+        let mut v = self.limits.clone();
+        if extended {
+            v.extend(self.extended.iter().filter(|p| **p % 5 == 0));
+        }
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ChargeState {
     /// OS가 지금 적용 중인 상한. 읽을 수 없으면 `None`.
     pub limit: Option<u8>,
+}
+
+/// 80% 미만 상한에 필요한 특권 헬퍼의 상태.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HelperState {
+    /// 이 OS에는 헬퍼로 하는 일이 없다.
+    #[default]
+    None,
+    Missing,
+    /// 등록했고 사용자가 시스템 설정에서 허용하기를 기다린다.
+    NeedsApproval,
+    Ready,
 }
 
 pub trait ChargeControl: Send + Sync {
@@ -29,6 +57,13 @@ pub trait ChargeControl: Send + Sync {
     /// 덮개 닫힘 모드 (FR-PWR-011).
     fn lid_capabilities(&self) -> Capability;
     fn set_lid_awake(&self, on: bool) -> PalResult<()>;
+    fn helper(&self) -> HelperState {
+        HelperState::None
+    }
+    /// 헬퍼를 등록한다. 승인이 필요하면 그 설정 화면을 연다. 승인은 사용자만 할 수 있다.
+    fn install_helper(&self) -> PalResult<HelperState> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
     /// OS의 배터리 설정 화면 URL.
     fn settings_url(&self) -> Option<String> {
         None

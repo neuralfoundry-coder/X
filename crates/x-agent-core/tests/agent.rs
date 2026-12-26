@@ -60,6 +60,7 @@ async fn start(fake: &Fake, name: &str) -> (Arc<Agent>, Arc<Recorder>) {
 async fn start_with(fake: &Fake, dirs: Dirs) -> (Arc<Agent>, Arc<Recorder>) {
     let rec = Arc::new(Recorder::default());
     let a = Agent::start_in(AgentOptions {
+        paid_tiers: true,
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),
@@ -836,7 +837,8 @@ async fn fr_pwr_036_battery_commands_are_not_listed_without_a_battery() {
         assert_eq!(listed("power.battery.show"), present);
         assert_eq!(listed("power.charge.set-limit"), present);
         assert!(listed("power.awake.toggle"));
-        assert!(!listed("power.charge.discharge"), "macOS 등급 X");
+        assert_eq!(listed("power.charge.discharge"), present);
+        assert!(!listed("power.charge.calibrate"), "macOS 등급 X");
         a.shutdown();
     }
 }

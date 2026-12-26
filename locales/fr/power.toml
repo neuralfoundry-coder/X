@@ -61,6 +61,7 @@ start = "Annuler le démarrage du maintien en éveil"
 extend = "Annuler la prolongation du maintien en éveil"
 limit = "Annuler la limite de charge"
 top_up = "Annuler la charge complète"
+discharge = "Annuler la décharge"
 
 [power.battery]
 none = "Cet appareil n’a pas de batterie"
@@ -72,6 +73,7 @@ ac = "Batterie {percent} % · sur adaptateur"
 discharging = "Batterie {percent} % · sur batterie"
 unknown = "Batterie {percent} %"
 holding = "Batterie {percent} % · maintenue à la limite de {limit} %"
+lowering = "Batterie {percent} % · décharge jusqu’à {limit} %"
 
 [power.cond]
 battery = "se termine sous {percent} % de batterie"
@@ -106,6 +108,8 @@ limit = "Limite par défaut"
 schedule = "Charge complète programmée"
 heat = "Protection thermique"
 tools = "Autres outils de charge"
+below-80 = "Limites sous 80 % et décharge"
+below-80_hint = "Jusqu’à 50 %. Apple ne propose pas ces valeurs ; le Mac gère toujours le courant de charge et la protection thermique"
 
 [power.condition]
 normal = "Normal"
@@ -120,6 +124,7 @@ base = "Réglage par défaut"
 heat = "Protection thermique"
 top_up = "Charger complètement maintenant"
 schedule = "Charge complète programmée"
+discharge = "Décharge jusqu’au niveau choisi"
 
 [power.action]
 take_over = "Quitter {tools} et utiliser X"
@@ -129,6 +134,8 @@ resume = "Appliquer la limite"
 restore = "Rétablir la valeur du système"
 consent = "Autoriser moins de 80 %"
 os_settings = "Réglages de batterie du système"
+approve = "Autoriser dans Réglages Système"
+discharge = "Décharger jusqu’à {limit} %"
 
 [power.charge]
 tool_running = "{tools} est ouvert : X ne modifie pas la charge. Quittez cette app pour régler la limite ici"
@@ -139,7 +146,7 @@ disabled = "La gestion de la charge est désactivée : rien n’est modifié"
 enable_howto = "Activez la gestion de la charge dans les réglages d’énergie pour fixer une limite"
 unavailable = "La limite de charge ne peut pas être modifiée"
 upgrade = "Nécessite le système {min} ou ultérieur"
-no_discharge = "Décharge et étalonnage non pris en charge par ce système"
+no_discharge = "L’étalonnage automatique n’est pas pris en charge sur ce système"
 no_full = "Limite de 100 % indisponible ici : charge complète non lancée"
 no_way_back = "Non modifié : la limite d’origine de {limit} % n’aurait pas pu être rétablie"
 no_ledger = "Non modifié : la valeur d’origine n’a pas pu être consignée"
@@ -172,6 +179,13 @@ conflict = "Conflit — un autre outil modifie la limite, elle n’est plus appl
 tool_body = "{tools} est ouvert. Deux outils qui modifient la limite s’écrasent mutuellement"
 tools_hint = "N’en utilisez qu’un seul"
 consent_text = "Une limite sous 80 % peut recourir à une méthode non prise en charge officiellement par le fabricant ou le système. Elle peut cesser sans préavis après une mise à jour ; la limite revient alors à 80 % ou plus. Les charges complètes périodiques du système continuent"
+helper_waiting = "L’assistant de charge de X doit être autorisé. Activez X dans Réglages Système > Général > Ouverture et extensions"
+helper_approve = "Activez X dans Réglages Système pour utiliser des limites sous 80 %"
+heat_hint = "À partir de {temp} °C, la charge et la décharge s’arrêtent et le Mac utilise l’adaptateur"
+discharge_on = "Décharge jusqu’à {limit} % en restant branché, puis maintien. Débrancher rétablit la limite habituelle"
+discharge_below = "Le niveau est déjà à {limit} % ou moins"
+starving_title = "Limite de charge levée"
+starving_body = "Branché, le niveau est tombé bien en dessous de la limite de {limit} %. Par sécurité, les réglages d’origine ont été rétablis. Vérifiez l’adaptateur et le câble"
 
 [arg]
 "until-limit" = "Jusqu’à la limite de charge"

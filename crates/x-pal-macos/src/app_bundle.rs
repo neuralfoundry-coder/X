@@ -7,9 +7,9 @@ use std::process::{Command, Stdio};
 use objc2::rc::Retained;
 use objc2::runtime::{AnyClass, AnyObject};
 use objc2::{class, msg_send};
-use objc2_foundation::NSError;
+use objc2_foundation::{NSError, NSString};
 use x_i18n::LocalizedText;
-use x_pal::{PalError, PalResult};
+use x_pal::{HelperState, PalError, PalResult};
 
 #[link(name = "ServiceManagement", kind = "framework")]
 unsafe extern "C" {}
@@ -47,6 +47,65 @@ pub fn set_autostart(on: bool) -> PalResult<()> {
     let r: Result<(), Retained<NSError>> = unsafe {
         if on { msg_send![&*s, registerAndReturnError: _] } else { msg_send![&*s, unregisterAndReturnError: _] }
     };
+    r.map_err(|e| PalError::Os(format!("SMAppService {}", e.code())))
+}
+
+/// 특권 헬퍼 등록 (ADR-012 개정). 허용은 시스템 설정에서 사용자가 한다.
+fn helper_service() -> PalResult<Retained<AnyObject>> {
+    bundle()?;
+    let cls: &AnyClass = class!(SMAppService);
+    let plist = NSString::from_str(&format!("{}.plist", x_pal_helper::SERVICE));
+    // SAFETY: 문자열 하나를 받는 공개 클래스 메서드다.
+    let s: Option<Retained<AnyObject>> = unsafe { msg_send![cls, daemonServiceWithPlistName: &*plist] };
+    s.ok_or_else(|| PalError::Os("SMAppService".into()))
+}
+
+pub fn helper_state() -> HelperState {
+    let Ok(s) = helper_service() else { return HelperState::None };
+    // SAFETY: NSInteger를 돌려주는 공개 속성.
+    match unsafe { msg_send![&*s, status] } {
+        1isize => HelperState::Ready,
+        2 => HelperState::NeedsApproval,
+        _ => HelperState::Missing,
+    }
+}
+
+pub fn install_helper() -> PalResult<HelperState> {
+    let s = helper_service()?;
+    let mut st = helper_state();
+    if st == HelperState::Missing {
+        // SAFETY: `NSError **`를 받는 공개 메서드.
+        let r: Result<(), Retained<NSError>> = unsafe { msg_send![&*s, registerAndReturnError: _] };
+        st = helper_state();
+        // 승인을 기다리는 동안에도 오류를 준다. 그것은 실패가 아니다.
+        if let (Err(e), HelperState::Missing) = (r, st) {
+            return Err(PalError::Os(format!("SMAppService {}", e.code())));
+        }
+    }
+    if st == HelperState::NeedsApproval {
+        // SAFETY: 인자 없는 공개 클래스 메서드. 시스템 설정의 로그인 항목을 연다.
+        unsafe {
+            let _: () = msg_send![class!(SMAppService), openSystemSettingsLoginItems];
+        }
+    }
+    Ok(st)
+}
+
+/// 되돌린 뒤에 부른다. 헬퍼에게 남은 임대가 있으면 먼저 풀게 한다 (FR-PWR-053).
+fn remove_helper() -> PalResult<()> {
+    let s = helper_service()?;
+    match helper_state() {
+        HelperState::Ready => {
+            let r = x_pal_helper::mac::call(x_pal_helper::Request::RestoreDefault, std::time::Duration::from_secs(30));
+            if let Err(e) = r {
+                return Err(PalError::Os(format!("x-helper {e:?}")));
+            }
+        }
+        HelperState::NeedsApproval => {}
+        _ => return Ok(()),
+    }
+    // SAFETY: `NSError **`를 받는 공개 메서드.
+    let r: Result<(), Retained<NSError>> = unsafe { msg_send![&*s, unregisterAndReturnError: _] };
     r.map_err(|e| PalError::Os(format!("SMAppService {}", e.code())))
 }
 
@@ -157,6 +216,7 @@ pub fn unregister() -> Vec<(LocalizedText, PalResult<()>)> {
     });
     vec![
         ("settings.uninstall.part.autostart".into(), set_autostart(false)),
+        ("settings.uninstall.part.helper".into(), remove_helper()),
         // URL 스킴과 Finder 확장은 앱 등록에 딸려 있다.
         ("settings.uninstall.part.url".into(), url),
     ]

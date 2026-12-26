@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use x_core::{ArgValue, CmdResult, CommandError, Done, Invocation, Origin};
 use x_i18n::LocalizedText;
-use x_pal::{BatteryCondition, Capability, Remedy};
+use x_pal::{BatteryCondition, Capability, HelperState, Remedy};
 use x_viewmodel::sheet::{
     ACTIONS_KIND, ActionVm, ActionsVm, ChartSeriesVm, ChartVm, SHEET_KIND, SheetButtonVm, SheetRowVm, SheetSectionVm,
     SheetTabVm, SheetVm,
@@ -289,16 +289,24 @@ impl Inner {
             manage.subtitle = self.tr("power.row.manage_hint");
             rows.push(manage);
             let mut base = row("limit", String::new());
-            let mut options = caps.limits.clone();
-            if cfg.allow_below_80 && !c.consent_needed {
-                options.extend(&caps.extended);
-                options.sort_unstable();
-            }
+            let options = caps.choices(cfg.allow_below_80 && !c.consent_needed);
             base.control = Some(ControlVm::Choice {
                 value: c.base.to_string(),
                 options: options.iter().map(|l| (l.to_string(), format!("{l}%"))).collect(),
             });
             rows.push(base);
+            // 80% 미만과 방전 (FR-PWR-042, 061). 켜면 필요한 헬퍼를 등록하고 시스템 설정의 승인 자리를 연다.
+            if c.helper != HelperState::None || !caps.extended.is_empty() {
+                let mut below = toggle("below-80", cfg.allow_below_80 && !c.consent_needed);
+                let waiting = cfg.allow_below_80 && caps.extended.is_empty();
+                below.subtitle =
+                    self.tr(if waiting { "power.charge.helper_waiting" } else { "power.row.below-80_hint" });
+                if waiting {
+                    below.level = Level::Warning;
+                    vm.buttons.push(SheetButtonVm::new("approve", self.tr("power.action.approve")));
+                }
+                rows.push(below);
+            }
         }
         match &c.cap {
             _ if held => {
@@ -336,7 +344,10 @@ impl Inner {
                 {
                     let mut heat =
                         if pro { toggle("heat", cfg.heat.enabled) } else { row("heat", self.tr("power.pro_only")) };
-                    if caps.limits.iter().min().is_some_and(|m| *m >= 80) {
+                    heat.subtitle = self.render(
+                        &LocalizedText::new("power.charge.heat_hint").arg("temp", cfg.heat.pause_above.round() as i64),
+                    );
+                    if caps.extended.is_empty() || !cfg.allow_below_80 {
                         heat.subtitle = self.tr("power.charge.heat_limit");
                     }
                     if b.temperature_c.is_none() {
@@ -344,10 +355,16 @@ impl Inner {
                     }
                     rows.push(heat);
                 }
-                if c.full_run() || c.conflict || c.failure.is_some() || c.released {
+                let lowering = matches!(c.effective, Some((_, Source::Discharge)));
+                if c.full_run() || lowering || c.conflict || c.failure.is_some() || c.released {
                     vm.buttons.push(SheetButtonVm::new("resume", self.tr("power.action.resume")));
                 } else if v.on_ac() {
                     vm.buttons.push(SheetButtonVm::new("top-up", self.tr("cmd.power.charge.top-up.title")));
+                    let lowest = caps.choices(cfg.allow_below_80 && !c.consent_needed).first().copied();
+                    if let Some(to) = lowest.filter(|l| *l < c.base && b.percent.is_some_and(|p| p > f32::from(*l) + 1.0)) {
+                        let text = LocalizedText::new("power.action.discharge").arg("limit", to);
+                        vm.buttons.push(SheetButtonVm::new(format!("discharge:{to}"), self.render(&text)));
+                    }
                 }
                 if !c.released {
                     vm.buttons.push(SheetButtonVm::new("restore", self.tr("power.action.restore")));
@@ -575,6 +592,12 @@ impl Inner {
                 self.cfg.write().charge.heat.enabled = on;
                 self.tick_charge(true).await;
             }
+            "below-80" => return self.set_below_80(value == "true").await,
+            "approve" => return self.set_below_80(true).await,
+            "discharge" => {
+                let to: i64 = rest.parse().map_err(|_| bad("id"))?;
+                return self.dispatch(call("power.charge.discharge").with_arg("to", ArgValue::Int(to)));
+            }
             "take-over" => return self.take_over().await,
             "top-up" => return self.dispatch(call("power.charge.top-up")),
             "resume" => return self.dispatch(call("power.charge.resume-limit")),
@@ -655,6 +678,7 @@ fn source_text(s: &Source) -> LocalizedText {
         Source::Heat => LocalizedText::new("power.source.heat"),
         Source::TopUp => LocalizedText::new("power.source.top_up"),
         Source::Schedule => LocalizedText::new("power.source.schedule"),
+        Source::Discharge => LocalizedText::new("power.source.discharge"),
         Source::Rule(r) => LocalizedText::new("power.desc.rule").arg("rule", r),
         Source::Base => LocalizedText::new("power.source.base"),
     }

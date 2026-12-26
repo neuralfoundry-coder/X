@@ -393,3 +393,19 @@ async fn fr_set_056_force_unverified_backend() {
         r.a.shutdown();
     }
 }
+
+/// ADR-014: 제품은 라이선스 없이 모든 기능이 열려 있고, 라이선스 화면과 커맨드가 보이지 않는다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_061_product_has_no_paid_tier() {
+    let r = start_with(Fake::new(Profile::Macos), dirs("open"), |o| o.paid_tiers = false).await;
+    assert!(r.a.is_pro() && r.a.dispatcher().is_pro());
+    let mine = |id: &str| id.starts_with("settings.license");
+    let shown = r.a.dispatcher().registry().visible(x_pal::OsKind::Macos).any(|e| mine(e.spec.id.as_str()));
+    assert!(!shown);
+    r.run("settings.window.open", json!({ "path": "power" }), Origin::Palette).await.unwrap();
+    let vm = r.rec.settings.lock().last().cloned().unwrap();
+    assert!(vm.nav.iter().all(|n| n.id != "license"));
+    let rows: Vec<_> = vm.page.sections.iter().flat_map(|s| &s.rows).collect();
+    assert!(rows.iter().any(|r| r.key == "power.charge.heat.enabled"));
+    assert!(rows.iter().all(|r| !r.pro && r.disabled_reason.is_none()));
+}

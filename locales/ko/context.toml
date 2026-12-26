@@ -194,6 +194,7 @@ syncing = "동기화 중"
 pending = "보낼 것이 있음"
 conflict = "충돌"
 error = "오류"
+lowering = "상한까지 방전 중"
 
 [context.block]
 loop = "규칙이 서로를 계속 실행시켜 멈췄습니다: {rules}"

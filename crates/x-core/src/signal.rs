@@ -75,7 +75,7 @@ pub const MODULE_SIGNALS: &[SignalSpec] = &[
     s("power.awake.display", Bool),
     s("power.awake.closed-lid", Bool),
     s("power.charge.limit", Int).unit("%"),
-    s("power.charge.status", Enum(&["charging", "holding", "discharging", "full", "unknown"])).settle(5_000),
+    s("power.charge.status", Enum(&["charging", "holding", "lowering", "discharging", "full", "unknown"])).settle(5_000),
     s("power.charge.top-up", Bool),
     s("power.charge.overshoot", Bool),
     s("power.battery.temperature", Float).unit("°C").hysteresis(1.0),

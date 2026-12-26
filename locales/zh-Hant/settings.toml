@@ -600,6 +600,7 @@ open = "打開"
 "option.h264" = "H.264"
 "option.hevc" = "HEVC"
 "option.1x" = "1x"
+"uninstall.part.helper" = "充電輔助程式"
 
 [setup]
 "welcome.title" = "歡迎使用 X"
@@ -757,6 +758,7 @@ ok = "完成"
 failed = "失敗"
 not_restored = "無法還原"
 data = "設定和資料"
+"manual.helper" = "請在電池設定中檢查充電上限，並在登入項目中關閉 X"
 
 [update]
 current = "當前版本"

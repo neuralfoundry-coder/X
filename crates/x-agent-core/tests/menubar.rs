@@ -55,6 +55,7 @@ fn dirs(name: &str) -> Dirs {
 async fn start(fake: &Fake, d: &Dirs) -> (Arc<Agent>, Arc<Rec>) {
     let rec = Arc::new(Rec::default());
     let a = Agent::start_in(AgentOptions {
+        paid_tiers: true,
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),

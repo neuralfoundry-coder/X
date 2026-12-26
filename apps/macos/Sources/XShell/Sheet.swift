@@ -203,6 +203,18 @@ struct SheetRowView: View {
     }
 }
 
+/// 스크롤 영역의 위아래 끝을 흐린다.
+private struct EdgeFade: View {
+    let height: CGFloat
+    var body: some View {
+        VStack(spacing: 0) {
+            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: height)
+            Color.black
+            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: height)
+        }
+    }
+}
+
 struct SheetView: View {
     @ObservedObject var model: SheetModel
     let embedded: Bool
@@ -264,7 +276,11 @@ struct SheetView: View {
                     .onChange(of: search.text) { _, v in act(s.id, v) }
             }
             if vm.sections.reduce(0, { $0 + $1.rows.count }) > 9 {
-                ScrollView { sections }.frame(height: 380)
+                // 넘치는 줄이 위아래의 카드와 단추에 닿기 전에 흐려져 사라진다. 스크롤 막대는 카드 밖에 둔다.
+                ScrollView { sections.padding(.vertical, Tokens.space3).padding(.horizontal, 2) }
+                    .frame(height: 380)
+                    .mask(EdgeFade(height: Tokens.space3))
+                    .padding(.vertical, -Tokens.space2).padding(.horizontal, -2)
             } else {
                 sections
             }

@@ -174,7 +174,7 @@ struct SettingRow: View {
                 }
             }
             Spacer()
-            control.disabled(row.disabledReason != nil || row.pro).accessibilityLabel(row.label)
+            control.disabled(row.disabledReason != nil).accessibilityLabel(row.label)
             if row.modified, let reset = actions.reset {
                 Button { reset(row.key) } label: { Image(systemName: "arrow.uturn.backward") }
                     .buttonStyle(.borderless).help(labels["reset"] ?? "").accessibilityLabel("\(row.label), \(labels["reset"] ?? "")")

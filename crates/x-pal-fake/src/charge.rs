@@ -12,6 +12,9 @@ pub struct FakeCharge {
     /// 쓰기를 받아들이는 척하고 값을 바꾸지 않는다.
     pub ignore_writes: bool,
     pub writes: Vec<u8>,
+    pub helper: HelperState,
+    /// `install_helper`가 불린 횟수.
+    pub installs: u32,
     /// 덮개 닫힘 모드를 지원하는 기기인가.
     pub lid: bool,
     pub lid_awake: bool,
@@ -23,6 +26,17 @@ impl Fake {
         let mut w = self.world.lock();
         w.charge.caps = Some(ChargeCaps { limits: vec![80, 85, 90, 95, 100], extended: Vec::new() });
         w.charge.limit = Some(current);
+    }
+}
+
+impl Fake {
+    /// 특권 헬퍼까지 허용한 기기. 50–100%를 1% 단위로 받는다.
+    pub fn enable_helper(&self) {
+        let mut w = self.world.lock();
+        w.charge.helper = HelperState::Ready;
+        if let Some(c) = &mut w.charge.caps {
+            c.extended = (50..=100).filter(|v| !c.limits.contains(v)).collect();
+        }
     }
 }
 
@@ -59,6 +73,18 @@ impl ChargeControl for Fake {
         ChargeControl::lid_capabilities(self).require()?;
         self.world.lock().charge.lid_awake = on;
         Ok(())
+    }
+    fn helper(&self) -> HelperState {
+        self.world.lock().charge.helper
+    }
+    fn install_helper(&self) -> PalResult<HelperState> {
+        self.check("helper")?;
+        let mut w = self.world.lock();
+        w.charge.installs += 1;
+        if w.charge.helper == HelperState::Missing {
+            w.charge.helper = HelperState::NeedsApproval;
+        }
+        Ok(w.charge.helper)
     }
     fn settings_url(&self) -> Option<String> {
         Some("x-test:battery".into())

@@ -63,6 +63,7 @@ start = "잠자기 방지 시작 되돌리기"
 extend = "잠자기 방지 연장 되돌리기"
 limit = "충전 상한 되돌리기"
 top_up = "지금 완충 되돌리기"
+discharge = "방전 되돌리기"
 
 
 [power.battery]
@@ -75,6 +76,7 @@ ac = "배터리 {percent}% · 전원 연결됨"
 discharging = "배터리 {percent}% · 배터리 사용 중"
 unknown = "배터리 {percent}%"
 holding = "배터리 {percent}% · 상한 {limit}%에서 보류 중"
+lowering = "배터리 {percent}% · 상한 {limit}%까지 배터리 사용 중"
 
 [power.cond]
 battery = "배터리 {percent}% 미만이면 종료"
@@ -109,6 +111,8 @@ limit = "기본 상한"
 schedule = "예약 완충"
 heat = "열 보호"
 tools = "다른 충전 도구"
+below-80 = "80% 미만 상한과 방전"
+below-80_hint = "50%까지 낮출 수 있습니다. Apple이 화면에 내놓지 않는 값이며, 충전 전류와 온도 보호는 계속 Mac이 맡습니다"
 
 [power.condition]
 normal = "정상"
@@ -123,6 +127,7 @@ base = "기본 설정"
 heat = "열 보호"
 top_up = "지금 완충"
 schedule = "예약 완충"
+discharge = "지정 잔량까지 방전"
 
 [power.action]
 take_over = "{tools} 종료하고 X로 관리"
@@ -132,6 +137,8 @@ resume = "상한 적용"
 restore = "OS 기본 상태로"
 consent = "80% 미만 허용"
 os_settings = "OS 배터리 설정"
+approve = "시스템 설정에서 허용"
+discharge = "{limit}%까지 방전"
 
 [power.charge]
 tool_running = "{tools}이(가) 실행 중이라 X는 충전 설정을 바꾸지 않습니다. 그 앱을 종료하면 X에서 정할 수 있습니다"
@@ -146,7 +153,7 @@ disabled = "충전 관리가 꺼져 있어 바꾸지 않습니다"
 enable_howto = "설정의 전원 화면에서 충전 관리를 켜면 상한을 정할 수 있습니다"
 unavailable = "충전 상한을 바꿀 수 없습니다"
 upgrade = "OS {min} 이상에서 쓸 수 있습니다"
-no_discharge = "이 OS에서는 배터리 방전과 보정을 지원하지 않습니다"
+no_discharge = "이 OS에서는 자동 보정을 지원하지 않습니다"
 no_full = "이 기기에서 100% 상한을 쓸 수 없어 완충을 시작하지 않았습니다"
 no_way_back = "원래 상한 {limit}%로 되돌릴 방법이 없어 바꾸지 않았습니다"
 no_ledger = "원래 값을 기록하지 못해 바꾸지 않았습니다"
@@ -179,6 +186,13 @@ conflict = "충돌 — 다른 도구가 상한을 바꾸고 있어 재적용을 
 tool_body = "{tools}이(가) 실행 중입니다. 두 도구가 함께 상한을 바꾸면 서로 덮어씁니다"
 tools_hint = "한 도구만 쓰세요"
 consent_text = "80% 미만 상한은 이 기기의 제조사나 OS가 공식으로 지원하지 않는 방식일 수 있습니다. OS 업데이트로 예고 없이 동작하지 않게 될 수 있고, 그 경우 상한을 80% 이상으로 되돌립니다. OS가 주기적으로 100%까지 충전하는 동작은 그대로 적용됩니다"
+helper_waiting = "X의 충전 도우미를 허용해야 합니다. 시스템 설정 > 일반 > 로그인 항목 및 확장 프로그램에서 X를 켜세요"
+helper_approve = "시스템 설정에서 X를 켜면 80% 미만 상한을 쓸 수 있습니다"
+heat_hint = "배터리가 {temp}°C 이상이면 충전과 방전을 모두 멈추고 어댑터로만 씁니다"
+discharge_on = "어댑터를 꽂은 채 {limit}%까지 배터리를 쓰고 그 잔량에 머뭅니다. 어댑터를 빼면 원래 상한으로 돌아갑니다"
+discharge_below = "잔량이 이미 {limit}% 이하입니다"
+starving_title = "충전 상한을 풀었습니다"
+starving_body = "어댑터를 꽂았는데도 잔량이 상한 {limit}%보다 크게 내려가 안전을 위해 원래 충전 설정으로 되돌렸습니다. 어댑터와 케이블을 확인하세요"
 
 [arg]
 "until-limit" = "충전 상한에 닿을 때까지"

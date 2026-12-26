@@ -7,12 +7,19 @@
 //!
 //! 지금 값은 `pmset -g battlimit`로 읽는다. 문서화되지 않은 출력이라 ADR-011의 조건을 따른다: 읽기 전용이고,
 //! 호환 표 밖의 OS에서는 읽지 않으며, 읽지 못하면 값 없음이다. SMC는 쓰지 않는다 (ADR-012).
+//!
+//! 공식 목록에 없는 값(80% 미만, 1% 단위)은 사용자가 허용한 특권 헬퍼가 같은 OS 설정에 쓴다. 헬퍼는 임대로 움직이므로
+//! [`MacCharge::read`]가 불리는 동안 소식을 보낸다. X가 사라지면 헬퍼가 원래 값으로 되돌린다.
 
 use std::process::{Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use parking_lot::Mutex;
-use x_pal::{Capability, ChargeCaps, ChargeControl, ChargeState, Companion, PalError, PalResult, Remedy};
+use x_pal::{
+    Capability, ChargeCaps, ChargeControl, ChargeState, Companion, HelperState, PalError, PalResult, Remedy,
+};
+use x_pal_helper::mac::{CallError, call, parse_battlimit};
+use x_pal_helper::{MAX, MIN, Request};
 
 use crate::thermal::os_version;
 
@@ -22,10 +29,16 @@ const OFFICIAL: [u8; 5] = [80, 85, 90, 95, 100];
 const MIN_OS: (u32, u32) = (26, 4);
 const LIST_TTL: Duration = Duration::from_secs(30);
 const TIMEOUT: Duration = Duration::from_secs(20);
+/// 헬퍼가 두 번 쓰고 되돌리기까지 걸리는 시간보다 길다.
+const HELPER_TIMEOUT: Duration = Duration::from_secs(30);
+/// 임대(24시간)보다 훨씬 자주 보낸다.
+const BEAT: Duration = Duration::from_secs(3600);
 
 #[derive(Default)]
 pub struct MacCharge {
     list: Mutex<Option<(Instant, Vec<u8>)>>,
+    /// 헬퍼에 마지막으로 소식을 보낸 시각. 잠든 시간도 센다.
+    beat: Mutex<Option<SystemTime>>,
 }
 
 /// 정해진 명령을 시간 제한을 두고 실행한다. 표준 출력을 돌려준다.
@@ -93,6 +106,17 @@ fn native() -> Vec<u8> {
     if crate::compat::allowed(crate::compat::POWERUI) { crate::powerui::limits() } else { Vec::new() }
 }
 
+fn asked(r: Result<x_pal_helper::Reply, CallError>) -> PalResult<x_pal_helper::Reply> {
+    r.map_err(|e| match e {
+        CallError::Unreachable => PalError::Blocked {
+            reason: "pal.charge.helper_unreachable".into(),
+            remedy: Remedy::InstallCompanion(Companion::PrivilegedHelper),
+        },
+        CallError::Timeout => PalError::Timeout,
+        CallError::Refused(code) => PalError::Os(format!("x-helper {code}")),
+    })
+}
+
 impl MacCharge {
     fn limits(&self) -> Vec<u8> {
         let mut c = self.list.lock();
@@ -120,7 +144,12 @@ impl ChargeControl for MacCharge {
                 Remedy::Manual("pal.charge.shortcuts_howto".into()),
             );
         }
-        Capability::Available(ChargeCaps { limits, extended: Vec::new() })
+        let extended = if !native().is_empty() && self.helper() == HelperState::Ready {
+            (MIN..=MAX).filter(|v| !limits.contains(v)).collect()
+        } else {
+            Vec::new()
+        };
+        Capability::Available(ChargeCaps { limits, extended })
     }
 
     fn read(&self) -> PalResult<ChargeState> {
@@ -128,7 +157,17 @@ impl ChargeControl for MacCharge {
             c.require()?;
         }
         if !native().is_empty() {
-            return Ok(ChargeState { limit: Some(crate::powerui::limit()?) });
+            let limit = crate::powerui::limit()?;
+            // 헬퍼가 정한 값이 걸려 있는 동안 임대를 이어 간다 (FR-PWR-052).
+            if !OFFICIAL.contains(&limit) && self.helper() == HelperState::Ready {
+                let mut at = self.beat.lock();
+                if at.is_none_or(|t| t.elapsed().map_or(true, |e| e >= BEAT))
+                    && call(Request::Heartbeat, HELPER_TIMEOUT).is_ok()
+                {
+                    *at = Some(SystemTime::now());
+                }
+            }
+            return Ok(ChargeState { limit: Some(limit) });
         }
         if !crate::compat::allowed(crate::compat::BATTLIMIT) {
             return Err(PalError::unsupported("pal.sensors.unverified_os"));
@@ -138,8 +177,27 @@ impl ChargeControl for MacCharge {
 
     fn set_limit(&self, percent: u8) -> PalResult<()> {
         self.capabilities().require()?;
-        if !native().is_empty() {
-            return crate::powerui::set(percent);
+        let own = native();
+        if own.contains(&percent) {
+            crate::powerui::set(percent)?;
+            if self.helper() == HelperState::Ready {
+                // 공식 값으로 돌아왔다. OS가 적용한 것을 본 뒤에 헬퍼의 임대를 끝낸다. 헬퍼는 공식 값을 덮어쓰지 않는다.
+                for _ in 0..20 {
+                    if run("/usr/bin/pmset", &["-g", "battlimit"]).ok().as_deref().and_then(parse_battlimit)
+                        == Some(percent)
+                    {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(250));
+                }
+                asked(call(Request::RestoreDefault, HELPER_TIMEOUT))?;
+            }
+            return Ok(());
+        }
+        if !own.is_empty() {
+            let r = asked(call(Request::SetLimit(percent.into()), HELPER_TIMEOUT));
+            *self.beat.lock() = r.is_ok().then(SystemTime::now);
+            return r.map(|_| ());
         }
         if !self.limits().contains(&percent) {
             return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.charge.value_not_supported") });
@@ -153,6 +211,15 @@ impl ChargeControl for MacCharge {
 
     fn set_lid_awake(&self, _: bool) -> PalResult<()> {
         self.lid_capabilities().require()
+    }
+
+    fn helper(&self) -> HelperState {
+        if supported().is_ok() { crate::app_bundle::helper_state() } else { HelperState::None }
+    }
+
+    fn install_helper(&self) -> PalResult<HelperState> {
+        supported().map_err(|c| c.require().err().unwrap_or(PalError::NotFound))?;
+        crate::app_bundle::install_helper()
     }
 
     fn settings_url(&self) -> Option<String> {

@@ -600,6 +600,7 @@ open = "Abrir"
 "option.h264" = "H.264"
 "option.hevc" = "HEVC"
 "option.1x" = "1x"
+"uninstall.part.helper" = "Asistente de carga"
 
 [setup]
 "welcome.title" = "Te damos la bienvenida a X"
@@ -757,6 +758,7 @@ ok = "Hecho"
 failed = "Fallida"
 not_restored = "No se pudo restaurar"
 data = "Ajustes y datos"
+"manual.helper" = "Comprueba el límite de carga en Batería y desactiva X en los ítems de inicio"
 
 [update]
 current = "Versión actual"

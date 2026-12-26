@@ -191,6 +191,7 @@ idle = "Inactivo"
 syncing = "Sincronizando"
 conflict = "Conflicto"
 error = "Error"
+lowering = "Descargando hasta el límite"
 
 [context.block]
 loop = "Se detuvieron porque las reglas se activaban entre sí sin parar: {rules}"

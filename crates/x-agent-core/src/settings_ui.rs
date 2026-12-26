@@ -269,6 +269,12 @@ pub(crate) fn shell_labels(a: &Agent, keys: &[&str]) -> std::collections::BTreeM
     keys.iter().map(|k| (k.to_string(), a.localizer.text(&format!("settings.ui.{k}")))).collect()
 }
 
+/// 이 빌드에 있는 화면. 라이선스를 나누지 않으면 그 화면은 없다 (ADR-014).
+fn nav(a: &Agent) -> impl Iterator<Item = &'static (&'static str, &'static str, bool)> + use<> {
+    let paid = a.cloud.paid_tiers;
+    NAV.iter().filter(move |n| paid || n.0 != "license")
+}
+
 impl SettingsUi {
     pub fn open(&self, a: &Arc<Agent>, path: Option<&str>) {
         let to = path.filter(|p| !p.is_empty()).map(|p| {
@@ -501,7 +507,7 @@ impl SettingsUi {
             let v = layers.rfind(|l| l.source == Source::File).map(|l| &l.value).or(default.as_ref());
             v.map(|v| v.to_string()).unwrap_or_default()
         });
-        let pro = is_pro_key(key);
+        let pro = a.cloud.paid_tiers && is_pro_key(key);
         SettingRowVm {
             key: key.to_string(),
             label: Self::label(a, key),
@@ -923,8 +929,7 @@ impl SettingsUi {
             let mut s = self.st.lock();
             (s.visible, s.page.clone(), s.search.clone(), s.highlight.take())
         };
-        let nav = NAV
-            .iter()
+        let nav = nav(a)
             .map(|(id, icon, group)| NavItemVm {
                 id: (*id).into(),
                 title: a.localizer.render(&LocalizedText::new(format!("module.{id}.title"))),
@@ -1003,7 +1008,7 @@ impl SettingsUi {
             let subtitle = if id.contains('.') { format!("{page} · {id}") } else { page };
             hits.push((rank, RowVm { id, title, subtitle, icon: "icon.settings".into(), ..Default::default() }));
         };
-        for (id, ..) in NAV {
+        for (id, ..) in nav(a) {
             let keys = [format!("module.{id}.title")];
             add(id.to_string(), a.localizer.text(&keys[0]), words(&keys), words(&[format!("settings.keywords.{id}")]));
         }

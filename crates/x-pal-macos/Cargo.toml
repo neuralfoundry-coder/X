@@ -12,6 +12,7 @@ x-i18n.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 parking_lot.workspace = true
+x-pal-helper.workspace = true
 libc.workspace = true
 notify.workspace = true
 tracing.workspace = true

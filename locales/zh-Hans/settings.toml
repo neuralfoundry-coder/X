@@ -600,6 +600,7 @@ open = "打开"
 "option.h264" = "H.264"
 "option.hevc" = "HEVC"
 "option.1x" = "1x"
+"uninstall.part.helper" = "充电助手"
 
 [setup]
 "welcome.title" = "欢迎使用 X"
@@ -757,6 +758,7 @@ ok = "完成"
 failed = "失败"
 not_restored = "无法还原"
 data = "设置和数据"
+"manual.helper" = "请在电池设置中检查充电上限，并在登录项中关闭 X"
 
 [update]
 current = "当前版本"

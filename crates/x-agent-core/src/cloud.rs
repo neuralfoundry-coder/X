@@ -43,6 +43,8 @@ pub struct Cloud {
     pub license: Arc<Verifier>,
     pub update: Arc<Verifier>,
     pub compat: Arc<Verifier>,
+    /// 꺼져 있으면 모든 기능이 열려 있고 라이선스 화면이 없다 (ADR-014).
+    pub(crate) paid_tiers: bool,
     st: Mutex<St>,
     /// 동기화는 한 번에 하나만.
     syncing: tokio::sync::Mutex<()>,
@@ -70,9 +72,10 @@ struct St {
     timer: Option<x_core::scheduler::TimerId>,
 }
 
-impl Default for Cloud {
-    fn default() -> Self {
+impl Cloud {
+    pub(crate) fn new(paid_tiers: bool) -> Self {
         Self {
+            paid_tiers,
             service: Default::default(),
             license: Arc::new(Verifier::license()),
             update: Arc::new(Verifier::update()),
@@ -178,7 +181,7 @@ impl Agent {
             }
         });
         let state = claims.as_ref().map(|c| c.state(self.license_now(), built_at()));
-        let pro = state.is_some_and(State::is_pro);
+        let pro = !self.cloud.paid_tiers || state.is_some_and(State::is_pro);
         {
             let mut s = self.cloud.st.lock();
             s.claims = claims;
@@ -206,7 +209,7 @@ impl Agent {
     }
 
     pub fn is_pro(&self) -> bool {
-        self.cloud.st.lock().state.is_some_and(State::is_pro)
+        !self.cloud.paid_tiers || self.cloud.st.lock().state.is_some_and(State::is_pro)
     }
 
     /// 시작할 때: 업데이트 뒤 첫 실행, 하루 한 번의 확인. 티어는 모듈보다 먼저 정해 두었다.
@@ -751,7 +754,7 @@ pub fn sync_sections(a: &Agent) -> Vec<SettingSectionVm> {
     ];
     let blocked = if !a.cloud.service.configured() {
         Some(t(a, "cloud.error.not_configured"))
-    } else if !st.state.is_some_and(State::is_pro) {
+    } else if a.cloud.paid_tiers && !st.state.is_some_and(State::is_pro) {
         Some(t(a, "sync.needs_pro"))
     } else {
         None

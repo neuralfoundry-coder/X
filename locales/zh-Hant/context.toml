@@ -191,6 +191,7 @@ idle = "空閒"
 syncing = "正在同步"
 conflict = "衝突"
 error = "錯誤"
+lowering = "正在放電至上限"
 
 [context.block]
 loop = "規則不斷互相觸發，已停止：{rules}"

@@ -641,7 +641,7 @@ pub fn show_uninstall(a: &Agent) {
     if !restore.is_empty() {
         sections.push(section(t(a, "uninstall.restore"), restore));
     }
-    let parts = ["autostart", "url"].map(|p| info(t(a, &format!("settings.uninstall.part.{p}")), ""));
+    let parts = ["autostart", "helper", "url"].map(|p| info(t(a, &format!("settings.uninstall.part.{p}")), ""));
     sections.push(section(t(a, "uninstall.parts"), parts.to_vec()));
     sections.push(section("", vec![toggle("erase", t(a, "uninstall.erase"), t(a, "uninstall.erase_desc"), erase)]));
     a.views.show_sheet(
