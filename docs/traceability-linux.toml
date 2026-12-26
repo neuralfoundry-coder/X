@@ -3914,7 +3914,7 @@ note = "모든 백엔드에 공통인 호환 상태 표시가 없다. 메뉴바 
 ["FR-SET-057"]
 status = "tested"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_057_summary_links_to_the_receipt"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language", "fr_set_057_summary_links_to_the_receipt"]
 
 ["FR-SET-058"]
 status = "tested"
@@ -4119,7 +4119,7 @@ note = "Linux에 특권 헬퍼가 없다"
 ["FR-SET-120"]
 status = "tested"
 device = false
-tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language", "builtin_dictionaries_have_same_keys"]
 
 ["FR-SET-121"]
 status = "partial"
@@ -4130,7 +4130,7 @@ note = "여섯 언어의 모든 문구를 번역했다. 원어민 검수가 없�
 ["FR-SET-122"]
 status = "tested"
 device = false
-tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language"]
 
 ["FR-PWR-080"]
 status = "n/a"

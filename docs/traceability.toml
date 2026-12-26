@@ -3562,7 +3562,7 @@ tests = ["fr_set_056_builtin_ranges", "fr_set_056_force_unverified_backend"]
 ["FR-SET-057"]
 status = "tested"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_057_summary_links_to_the_receipt"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language", "fr_set_057_summary_links_to_the_receipt"]
 
 ["FR-SET-058"]
 status = "tested"
@@ -3764,7 +3764,7 @@ note = "특권 헬퍼 선행 (FR-SET-037)"
 ["FR-SET-120"]
 status = "tested"
 device = false
-tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language", "builtin_dictionaries_have_same_keys"]
 
 ["FR-SET-121"]
 status = "tested"
@@ -3775,7 +3775,7 @@ note = "한국어·영어 말고 6개 언어도 모든 문구가 있다. 6개 �
 ["FR-SET-122"]
 status = "tested"
 device = false
-tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language"]
 
 ["FR-PWR-080"]
 status = "tested"

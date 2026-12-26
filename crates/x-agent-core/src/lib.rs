@@ -1112,7 +1112,16 @@ impl Agent {
                         .get("settings.language")
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_default();
-                    self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
+                    let (old, new) = (self.localizer.lang(), resolve_lang(&l, &self.system_lang));
+                    self.localizer.set_lang(new);
+                    if old != new {
+                        // 모듈이 미리 만들어 둔 문구(타일의 단추 등)도 새 언어로 다시 내보내게 한다.
+                        for m in self.manager.manifests() {
+                            if self.manager.loaded(m.id).is_some() {
+                                toggled |= self.manager.config_changed(m.id).await;
+                            }
+                        }
+                    }
                     self.apply_core_settings();
                     self.sync_autostart();
                     compat::on_settings(self).await;

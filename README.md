@@ -4,9 +4,10 @@ One menu bar app instead of eight: launcher, window management, system monitor, 
 
 메뉴바 앱 하나로 여덟 가지 일을 합니다: 런처, 창 관리, 시스템 모니터, 배터리·잠자기 방지, 스크롤 제어, 화면 캡처, 압축, 자동화.
 
-<p>
-<img src="docs/images/dashboard.png" width="300" alt="Dashboard: keep awake, window alignment, battery, CPU, memory, disk, network">
-<img src="docs/images/settings.png" width="420" alt="Settings: menu bar icon, commands">
+<p align="center"><img src="docs/images/hero.png" width="900" alt="X settings and the menu bar dashboard: keep awake, window alignment, battery, CPU, memory, disk, network, GPU, temperature, fan and power"></p>
+<p align="center">
+<img src="docs/images/launcher.png" width="446" alt="Launcher: typing half lists window commands with their shortcuts">
+<img src="docs/images/power.png" width="446" alt="Power settings: charge limit, limits below 80%, overheating protection">
 </p>
 
 ## Install · 설치

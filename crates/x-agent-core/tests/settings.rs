@@ -838,3 +838,24 @@ async fn fr_set_105_faulted_module_offers_retry() {
     assert!(r.page("monitor").await.availability.iter().all(|a| !a.reason.contains("센서를 읽지 못함")));
     r.a.shutdown();
 }
+
+/// FR-SET-120: 켜 둔 채 언어를 바꾸면 모듈이 미리 만들어 둔 문구(정렬 카드, 잠자기 방지 시간)도 바뀐다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_120_module_labels_follow_the_language() {
+    let r = rig_with("relabel", with_apps(&[]), Some("[window]\nenabled = true\n[power]\nenabled = true\n")).await;
+    let labels = || {
+        let views = r.rec.views.lock();
+        let last = |target: &str| {
+            let v = views.iter().rev().find(|(k, v)| k == "actions" && v["target"] == target);
+            v.map(|(_, v)| v.to_string()).unwrap_or_default()
+        };
+        (last("window.align"), last("power.awake"))
+    };
+    let (align, awake) = labels();
+    assert!(align.contains("앞의 앱") && awake.contains("더 보기"), "{align} {awake}");
+    r.set("settings.language", "\"en\"").await;
+    settle().await;
+    let (align, awake) = labels();
+    assert!(align.contains("Front app") && awake.contains("More"), "{align} {awake}");
+    r.a.shutdown();
+}
