@@ -140,6 +140,13 @@ pub struct Body {
 type Finish = Box<dyn FnOnce()>;
 type Build = Box<dyn FnOnce(&gtk::Box)>;
 
+/// 창은 기본 버튼을 약하게 가리킬 뿐이라, 지우기 전에 놓게 하지 않으면 지운 위젯을 건드려 죽는다.
+pub fn forget_default(w: &impl IsA<gtk::Widget>) {
+    if let Some(win) = w.root().and_downcast::<gtk::Window>() {
+        win.set_default_widget(None::<&gtk::Widget>);
+    }
+}
+
 impl Body {
     pub fn new(gap: f64) -> Self {
         Self { root: vbox(gap), editing: Rc::default(), pending: Rc::default(), unsent: Rc::default() }
@@ -157,6 +164,7 @@ impl Body {
         // 키보드로 고른 위젯은 다시 그린 뒤에도 고른 채로 둔다.
         let focus = self.root.root().and_then(|r| r.focus()).filter(|f| f.is_ancestor(&self.root));
         let name = focus.map(|f| f.widget_name()).filter(|n| !n.is_empty() && !n.starts_with("Gtk"));
+        forget_default(&self.root);
         clear(&self.root);
         build(&self.root);
         if let Some(w) = name.and_then(|n| find(self.root.upcast_ref(), &n)) {

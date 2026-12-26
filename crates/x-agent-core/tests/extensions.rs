@@ -489,7 +489,9 @@ async fn fr_cmd_044_huge_and_repeated_writes_do_not_hang() {
     assert_eq!(e.hud_text(), "과일: done");
     let files: Vec<_> = std::fs::read_dir(e.r.dirs.data.join("extension-data")).unwrap().flatten().collect();
     assert_eq!(files.len(), 1);
-    run("flood").await.expect("부탁을 되풀이해도 끝난다").unwrap_err();
+    // 부탁 횟수가 다할 때까지 돌아 느린 기기에서는 오래 걸린다. 끝나기만 하면 된다.
+    let flood = tokio::time::timeout(Duration::from_secs(60), e.run("flood"));
+    flood.await.expect("부탁을 되풀이해도 끝난다").unwrap_err();
     e.r.a.shutdown();
 }
 

@@ -316,7 +316,7 @@ internal sealed class RadialMenu
     {
         wheel += delta;
         for (; Math.Abs(wheel) >= 120; wheel -= Math.Sign(wheel) * 120)
-            bridge.Invoke(vm.SizeCommand, new() { ["generation"] = vm.Generation, ["delta"] = wheel < 0 ? 1 : -1 }, "hud");
+            bridge.Invoke(vm.SizeCommand, new Dictionary<string, object?> { ["generation"] = vm.Generation, ["delta"] = wheel < 0 ? 1 : -1 }, "hud");
     }
 
     private void Preview()
@@ -610,6 +610,6 @@ internal sealed class GridEditor(CoreBridge bridge)
             ["gap"] = gap, ["gap_outer"] = outer,
         });
         window!.Dismiss();
-        bridge.Invoke(vm.SaveCommand, new() { ["definition"] = def, ["display"] = vm.Display }, "hud");
+        bridge.Invoke(vm.SaveCommand, new Dictionary<string, object?> { ["definition"] = def, ["display"] = vm.Display }, "hud");
     }
 }

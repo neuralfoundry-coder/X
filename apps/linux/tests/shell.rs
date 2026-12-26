@@ -114,8 +114,8 @@ impl Session {
         let mut me = Self { conn, root, agent: None, tray, items, home, bus, x };
         me.agent = Some(spawn(&mut me.command(&[])));
         until("제어 소켓", || ControlClient::connect(me.socket()).ok());
-        // 처음 뜨면 온보딩이 뜬다. 기본 버튼으로 마친다 (FR-SET-001).
-        let w = until("온보딩 창", || {
+        // 처음 뜨면 이용약관이 뜬다. 동의 스위치를 켜고 기본 버튼을 누른다 (FR-SET-130).
+        let w = until("이용약관 창", || {
             // openbox는 시작하는 동안 읽어 둔 요청을 다음 이벤트가 올 때에야 처리한다. 창을 하나 만들어 깨운다.
             let (c, w) = (&me.conn, me.conn.generate_id().unwrap());
             c.create_window(0, w, me.root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &Default::default()).unwrap();
@@ -123,6 +123,17 @@ impl Session {
             c.flush().unwrap();
             me.managed()
         });
+        me.focused(w);
+        me.shot("terms");
+        let agreement = me.text(w, "_NET_WM_NAME");
+        let (x, y, width, height) = me.frame(w);
+        // 스위치는 단추 줄 위, 오른쪽 끝에 늘 보인다.
+        me.click(x + width - 50, y + height - 101);
+        std::thread::sleep(Duration::from_millis(600));
+        me.shot("terms-agreed");
+        me.key(ENTER);
+        // 동의하면 온보딩이 뜬다. 기본 버튼으로 마친다 (FR-SET-001).
+        let w = until("온보딩 창", || me.managed().filter(|w| me.text(*w, "_NET_WM_NAME") != agreement));
         me.focused(w);
         me.shot("onboarding");
         // 단계 수는 겹치는 단축키나 앱이 있는지에 따라 다르다. 단계마다 기본 버튼을 누른다.
@@ -318,6 +329,7 @@ impl Drop for Session {
 
 const ESC: u32 = 0xff1b;
 const ENTER: u32 = 0xff0d;
+const SPACE: u32 = 0x20;
 const DOWN: u32 = 0xff54;
 
 #[test]
@@ -579,7 +591,6 @@ impl Session {
     }
 }
 
-const SPACE: u32 = 0x20;
 const RIGHT: u32 = 0xff53;
 const CTRL: u32 = 0xffe3;
 const ALT: u32 = 0xffe9;
@@ -813,11 +824,11 @@ fn fr_ctx_057_070_072_automation_window_edits_simulates_and_adds_rules() {
     std::thread::sleep(Duration::from_millis(400));
     s.shot("context-editor");
     // 값을 고치고 칸을 떠나지 않은 채 바로 저장해도 마지막 글자까지 들어간다.
-    let (x, y, ..) = s.frame(w);
+    let (x, y, width, height) = s.frame(w);
     s.click(x + 510, y + 193);
     s.chord(CTRL, 'a' as u32);
     s.type_text("35");
-    s.click(x + 773, y + 547);
+    s.click(x + width - 60, y + height - 33);
     until("저장한 규칙", || rules().contains("env.battery.percent < 35 and").then_some(()));
     assert!(rules().contains("power.awake.start"));
     std::thread::sleep(Duration::from_millis(800));

@@ -157,12 +157,13 @@ struct SheetRowView: View {
                 }
                 Spacer(minLength: Tokens.space2)
                 if !row.value.isEmpty { Text(row.value).monospacedDigit().foregroundStyle(levelColor(row.level)).multilineTextAlignment(.trailing) }
-                if let c = row.control { control(c) }
+                if let c = row.control, !wide(c) { control(c) }
                 if !row.actions.isEmpty {
                     Menu { actions } label: { Image(systemName: "ellipsis.circle") }
                         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().accessibilityLabel(row.title)
                 }
             }
+            if let c = row.control, wide(c) { control(c).frame(maxWidth: .infinity).padding(.top, 2) }
             if let f = row.fraction {
                 ProgressView(value: Double(min(max(f, 0), 1))).progressViewStyle(.linear).tint(row.level == "normal" ? nil : levelColor(row.level))
             }
@@ -170,6 +171,9 @@ struct SheetRowView: View {
         .contentShape(Rectangle())
         .contextMenu { actions }
     }
+
+    /// 펼친 선택지 셋은 옆에 두면 제목이 잘린다. 아래 줄에 둔다.
+    private func wide(_ c: ControlVm) -> Bool { c.kind == "choice" && (c.options ?? []).count == 3 }
 
     private var actions: some View {
         ForEach(row.actions) { a in

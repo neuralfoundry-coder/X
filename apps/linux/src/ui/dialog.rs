@@ -147,7 +147,14 @@ impl Dialog {
             let l = label(c, if vm.prose { &[] } else { &["x-mono"] });
             l.set_selectable(true);
             l.set_focusable(false);
-            content.append(&l);
+            if vm.prose {
+                // 약관은 글만 스크롤한다. 아래의 동의 스위치가 늘 보여야 한다.
+                let max = (token::DIALOG_MAX_HEIGHT / 2.2) as i32;
+                let s = gtk::ScrolledWindow::builder().child(&l).hscrollbar_policy(gtk::PolicyType::Never);
+                root.append(&s.propagate_natural_height(true).max_content_height(max).build());
+            } else {
+                content.append(&l);
+            }
         }
         for s in &vm.sections {
             if !s.title.is_empty() {

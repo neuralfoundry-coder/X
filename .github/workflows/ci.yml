@@ -50,7 +50,7 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
       - name: check-deps
         run: cargo xtask check-deps && cargo xtask licenses --check
       - name: trace
@@ -72,7 +72,7 @@ jobs:
       - run: mkdir -p "$X_LINUX_CACHE" && chmod 777 "$X_LINUX_CACHE" && chmod -R a+rwX .
       - run: tools/linux/run.sh build-image
       - run: tools/linux/run.sh cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: tools/linux/run.sh cargo test --workspace --locked
+      - run: tools/linux/run.sh cargo test --workspace --locked --no-fail-fast
 
   windows-shell:
     name: windows shell

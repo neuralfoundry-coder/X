@@ -222,6 +222,14 @@ impl StateDb {
         self.path.as_deref()
     }
 
+    /// 파일을 놓고, 그 뒤의 기록은 메모리에만 둔다. Windows는 열린 파일을 지우지 못한다 (FR-SET-112).
+    pub fn detach(&self) -> Result<(), StoreError> {
+        let mut conn = Connection::open_in_memory()?;
+        Self::migrate(&mut conn, None, &mut OpenReport::default())?;
+        *self.conn.lock() = conn;
+        Ok(())
+    }
+
     /// 지금 무결성 검사를 한다.
     pub fn integrity_check(&self) -> bool {
         integrity_ok(&self.conn.lock())

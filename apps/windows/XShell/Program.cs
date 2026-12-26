@@ -18,7 +18,7 @@ public static class Program
             Task.Run(() => main.RedirectActivationToAsync(args).AsTask()).Wait(TimeSpan.FromSeconds(5));
             return;
         }
-        Application.Start(_ =>
+        Application.Start(p =>
         {
             SynchronizationContext.SetSynchronizationContext(
                 new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));

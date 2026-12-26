@@ -105,6 +105,8 @@ impl LinuxBattery {
                 }
                 _ => None,
             },
+            // 커널이 주는 값은 하나뿐이라 따로 알릴 것이 없다.
+            raw_percent: None,
         }
     }
 

@@ -125,7 +125,7 @@ public sealed class PanelView : PopupWindow
         if (vm.Automation.Length > 0)
         {
             var b = Plain(Ui.Row(Tokens.Get("space.1"), Icons.Element("icon.context", 14), Ui.Text(vm.Automation, "caption", wrap: false)), vm.Automation,
-                () => bridge.Invoke("settings.window.open", new() { ["path"] = "receipt" }, "panel"));
+                () => bridge.Invoke("settings.window.open", new Dictionary<string, object?> { ["path"] = "receipt" }, "panel"));
             col.Children.Add(b);
         }
         body.Content = col;
