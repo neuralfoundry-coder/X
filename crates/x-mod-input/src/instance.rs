@@ -518,7 +518,12 @@ impl Inner {
     }
 
     fn publish_state(&self) {
-        self.ctx.env.bus.set(SIGNAL_STATE, json!(label(&self.state.lock())));
+        let (state, transforming) = {
+            let s = self.state.lock();
+            (label(&s), s.transforming())
+        };
+        self.ctx.env.bus.set(SIGNAL_STATE, json!(state));
+        self.ctx.env.bus.set(crate::SIGNAL_TRANSFORMING, json!(transforming));
     }
 
     /// 본 장치를 저장소에 적고 마우스 연결 신호를 낸다 (FR-INP-012).
@@ -985,6 +990,13 @@ fn class_name(c: DeviceClass) -> &'static str {
     }
 }
 
+impl State {
+    /// 스크롤이나 포인터를 실제로 바꾸고 있다.
+    fn transforming(&self) -> bool {
+        self.any_transform && self.enabled && self.safety == SafetyState::Normal
+    }
+}
+
 fn label(s: &State) -> &'static str {
     match (s.safety, s.enabled, s.blocked) {
         (SafetyState::Tripped, _, _) => "tripped",
@@ -1040,6 +1052,7 @@ impl ModuleInstance for InputInstance {
         let _ = input.set_input_active(false);
         let _ = input.set_transform(None, Vec::new(), false);
         inner.ctx.env.bus.set(SIGNAL_STATE, json!("off"));
+        inner.ctx.env.bus.set(crate::SIGNAL_TRANSFORMING, json!(false));
     }
 
     fn status(&self) -> Value {
@@ -1048,7 +1061,7 @@ impl ModuleInstance for InputInstance {
         let s = inner.state.lock();
         json!({
             "state": label(&s),
-            "transforming": s.any_transform && s.enabled && s.safety == SafetyState::Normal,
+            "transforming": s.transforming(),
             "reinstalls_in_window": s.reinstalls.len(),
             "hook": inner.ctx.env.input.stats(),
             "devices": devices,

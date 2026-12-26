@@ -875,6 +875,12 @@ device = false
 tests = ["fr_mnb_006_a_host_that_appears_later_gets_the_items", "fr_mnb_006_hidden_icon_is_explained_once"]
 note = "가짜 트레이 호스트로 시험했다"
 
+["FR-MNB-007"]
+status = "partial"
+device = false
+tests = ["fr_mnb_007_icon_cycles_active_states"]
+note = "셸이 아직 차례로 보이지 않는다. 잠자기 방지만 표시한다"
+
 ["FR-MNB-010"]
 status = "tested"
 device = false

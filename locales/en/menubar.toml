@@ -162,6 +162,12 @@
 "collapsed" = "Collapse widgets"
 "icon" = "X icon"
 "order" = "Widget order"
+cycle = "Rotate status"
+cycle_seconds = "Status interval (seconds)"
+
+[settings.desc.menubar.own]
+cycle = "Shows the features that are on, one after another, in the X icon. Warnings stay put"
+cycle_seconds = "How long each status is shown"
 
 [settings.key.menubar.reveal]
 "on_click" = "Reveal when clicking an empty area"
@@ -275,3 +281,7 @@ desc = "Used by modules to create presets"
 
 [error.command]
 internal_only = "This command is for internal use only"
+
+[menubar.cycle]
+drag_snap = "Drag snapping on"
+hotkeys_paused = "Shortcuts paused"

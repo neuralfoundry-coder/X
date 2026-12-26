@@ -160,6 +160,12 @@ pin_order = "Gesicherte Reihenfolge beibehalten"
 collapsed = "Widgets einklappen"
 icon = "X-Symbol"
 order = "Widget-Reihenfolge"
+cycle = "Status abwechselnd anzeigen"
+cycle_seconds = "Wechselintervall (Sekunden)"
+
+[settings.desc.menubar.own]
+cycle = "Zeigt aktive Funktionen nacheinander im X-Symbol. Warnungen bleiben stehen"
+cycle_seconds = "Anzeigedauer je Status"
 
 [settings.key.menubar.reveal]
 on_click = "Bei Klick auf freie Fläche einblenden"
@@ -273,3 +279,7 @@ desc = "Wird von Modulen zum Erstellen von Voreinstellungen genutzt"
 
 [error.command]
 internal_only = "Dieser Befehl ist nur für interne Zwecke"
+
+[menubar.cycle]
+drag_snap = "Einrasten beim Ziehen aktiv"
+hotkeys_paused = "Kurzbefehle angehalten"

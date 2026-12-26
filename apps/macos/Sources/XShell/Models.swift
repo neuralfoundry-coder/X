@@ -79,7 +79,7 @@ struct StatusItemVm: Codable, Hashable {
     var argsJson: String
 }
 
-struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainVisible: Bool; var labels: [String: String]? }
+struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainCycle: [String]?; var mainCycleMs: Int?; var mainVisible: Bool; var labels: [String: String]? }
 
 struct TileVm: Codable, Hashable, Identifiable {
     var id: String

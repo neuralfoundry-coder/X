@@ -160,6 +160,12 @@ pin_order = "保持已儲存的順序"
 collapsed = "折疊小工具"
 icon = "X 圖像"
 order = "小工具順序"
+cycle = "輪流顯示狀態"
+cycle_seconds = "切換間隔（秒）"
+
+[settings.desc.menubar.own]
+cycle = "在 X 圖像中依序顯示已開啟的功能。警告會持續顯示，不參與輪換"
+cycle_seconds = "每個狀態的顯示時間"
 
 [settings.key.menubar.reveal]
 on_click = "按一下空白處時顯示"
@@ -273,3 +279,7 @@ desc = "供模塊製作預設組時使用"
 
 [error.command]
 internal_only = "此指令僅供內部使用"
+
+[menubar.cycle]
+drag_snap = "拖移貼齊已開啟"
+hotkeys_paused = "快速鍵已暫停"

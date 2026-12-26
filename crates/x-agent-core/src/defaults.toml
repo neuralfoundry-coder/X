@@ -447,6 +447,8 @@ pin_order = false             # 저장한 순서를 고정한다 (FR-MNB-057)
 [menubar.own]                 # 모듈이 꺼져 있어도 적용된다
 collapsed = false
 icon = "default"              # "default" | "none"
+cycle = true                  # 켜져 있는 상태를 X 아이콘에 차례로 보인다 (FR-MNB-007)
+cycle_seconds = 0.5           # 한 상태에 머무는 시간. 0.2–10
 order = ["monitor.cpu", "monitor.network", "power.battery"]
 
 [menubar.reveal]

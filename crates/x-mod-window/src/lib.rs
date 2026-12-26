@@ -56,6 +56,8 @@ pub const PAL_TIMEOUT: Duration = Duration::from_millis(500);
 
 /// 실제 호출로 본 앱별 제어 허용 `{app, ok}`.
 pub const CONTROL_OBSERVED: &str = "window.control.observed";
+/// 사용자가 고른 X의 드래그 스냅이 켜져 있는가. X 아이콘의 상태 표시가 쓴다 (FR-MNB-007).
+pub const SIGNAL_DRAG_SNAP: &str = "ui.window.drag-snap";
 
 /// 권한 전체가 아니라 이 앱만 허용되지 않은 실패.
 fn app_blocked(e: &CommandError) -> bool {

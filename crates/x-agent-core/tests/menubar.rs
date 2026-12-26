@@ -361,3 +361,36 @@ async fn settings_can_only_be_written_from_inside() {
     }
     a.shutdown();
 }
+
+/// 켜진 상태를 X 아이콘에 차례로 보인다. 경고는 고정하고, 설정으로 끄고 간격을 바꾼다 (FR-MNB-007).
+#[tokio::test(flavor = "multi_thread")]
+async fn fr_mnb_007_icon_cycles_active_states() {
+    let d = dirs("cycle");
+    let (a, rec) = start(&fake(), &d).await;
+    let last = || rec.status.lock().last().cloned().unwrap();
+    let settle = || tokio::time::sleep(Duration::from_millis(300));
+    settle().await;
+    assert!(last().main_cycle.is_empty(), "켜진 것이 없으면 돌지 않는다");
+
+    a.invoke_async("power.awake.start", json!({}), Origin::Hotkey, true).await.unwrap();
+    settle().await;
+    let vm = last();
+    assert_eq!((vm.main_cycle.clone(), vm.main_cycle_ms), (vec!["icon.x".to_string(), "icon.power.awake".into()], 500));
+    assert!(vm.items.iter().all(|i| i.id != "power.awake"), "항목 수는 늘지 않는다");
+
+    a.invoke_async("command.hotkeys.pause", json!({}), Origin::Panel, true).await.unwrap();
+    settle().await;
+    let vm = last();
+    assert_eq!(vm.main_cycle, ["icon.x", "icon.power.awake", "icon.command"]);
+    assert_eq!(vm.main_badge, "깨어 있음 · 단축키 멈춤");
+    a.invoke_async("command.hotkeys.pause", json!({}), Origin::Panel, true).await.unwrap();
+
+    a.settings_intent(json!({ "intent": "set_value", "key": "menubar.own.cycle_seconds", "toml_value": "2.0" }));
+    settle().await;
+    assert_eq!(last().main_cycle_ms, 2000);
+    a.settings_intent(json!({ "intent": "set_value", "key": "menubar.own.cycle", "toml_value": "false" }));
+    settle().await;
+    let vm = last();
+    assert!(vm.main_cycle.is_empty() && vm.main_icon == "icon.power.awake");
+    a.shutdown();
+}

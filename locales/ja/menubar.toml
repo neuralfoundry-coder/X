@@ -160,6 +160,12 @@ pin_order = "保存した順番を維持"
 collapsed = "ウィジェットを折りたたむ"
 icon = "Xのアイコン"
 order = "ウィジェットの順番"
+cycle = "状態を順番に表示"
+cycle_seconds = "切り替え間隔（秒）"
+
+[settings.desc.menubar.own]
+cycle = "オンになっている機能をXのアイコンに順番に表示します。警告は切り替えずに表示し続けます"
+cycle_seconds = "1つの状態を表示する時間"
 
 [settings.key.menubar.reveal]
 on_click = "空いている場所をクリックしたら表示"
@@ -273,3 +279,7 @@ desc = "モジュールがプリセットを作るときに使います"
 
 [error.command]
 internal_only = "このコマンドは内部専用です"
+
+[menubar.cycle]
+drag_snap = "ドラッグスナップ オン"
+hotkeys_paused = "ショートカット停止中"

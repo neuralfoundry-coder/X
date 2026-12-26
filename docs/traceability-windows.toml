@@ -853,6 +853,12 @@ device = false
 tests = ["fr_mnb_006_hidden_icon_is_explained_once"]
 note = "코어의 안내는 있다. Windows 셸은 X 아이콘이 넘침 창에 숨었는지 감지해 알리지 않는다"
 
+["FR-MNB-007"]
+status = "partial"
+device = false
+tests = ["fr_mnb_007_icon_cycles_active_states"]
+note = "셸이 아직 차례로 보이지 않는다. 잠자기 방지만 표시한다"
+
 ["FR-MNB-010"]
 status = "implemented"
 device = false

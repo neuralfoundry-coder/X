@@ -1302,6 +1302,16 @@
               "default": false,
               "type": "boolean"
             },
+            "cycle": {
+              "default": true,
+              "type": "boolean"
+            },
+            "cycle_seconds": {
+              "default": 0.5,
+              "maximum": 10.0,
+              "minimum": 0.2,
+              "type": "number"
+            },
             "icon": {
               "default": "default",
               "enum": [

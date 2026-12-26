@@ -160,6 +160,12 @@ pin_order = "Conserver l’ordre enregistré"
 collapsed = "Réduire les widgets"
 icon = "Icône X"
 order = "Ordre des widgets"
+cycle = "Alterner les états"
+cycle_seconds = "Intervalle (secondes)"
+
+[settings.desc.menubar.own]
+cycle = "Affiche tour à tour les fonctions actives dans l’icône X. Les avertissements restent affichés"
+cycle_seconds = "Durée d’affichage de chaque état"
 
 [settings.key.menubar.reveal]
 on_click = "Afficher en cliquant sur une zone vide"
@@ -273,3 +279,7 @@ desc = "Utilisé par les modules pour créer des préréglages"
 
 [error.command]
 internal_only = "Cette commande est réservée à un usage interne"
+
+[menubar.cycle]
+drag_snap = "Ancrage par glissement activé"
+hotkeys_paused = "Raccourcis en pause"

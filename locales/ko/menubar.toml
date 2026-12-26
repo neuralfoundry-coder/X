@@ -162,6 +162,12 @@
 "collapsed" = "위젯 접기"
 "icon" = "X 아이콘"
 "order" = "위젯 순서"
+cycle = "상태 번갈아 보기"
+cycle_seconds = "상태 전환 간격(초)"
+
+[settings.desc.menubar.own]
+cycle = "켜져 있는 기능을 X 아이콘에 차례로 보여 줍니다. 경고는 돌리지 않고 그대로 둡니다"
+cycle_seconds = "한 상태를 보여 주는 시간"
 
 [settings.key.menubar.reveal]
 "on_click" = "메뉴바 빈 곳을 클릭하면 드러내기"
@@ -275,3 +281,7 @@ desc = "모듈이 프리셋을 만들 때 씁니다"
 
 [error.command]
 internal_only = "코어 내부에서만 쓰는 커맨드입니다"
+
+[menubar.cycle]
+drag_snap = "드래그 스냅 켜짐"
+hotkeys_paused = "단축키 멈춤"

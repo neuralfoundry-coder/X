@@ -252,6 +252,7 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("monitor.runner.max_fps", (4.0, 20.0)),
         ("context.log_retention_days", (1.0, 365.0)),
         ("context.limits.chain_depth", (2.0, 8.0)),
+        ("menubar.own.cycle_seconds", crate::menubar_host::CYCLE_SECONDS),
         ("menubar.reveal.hover_delay_ms", (0.0, 2000.0)),
         ("menubar.appearance.opacity", (0.0, 1.0)),
         ("menubar.appearance.border.width", (0.0, 3.0)),
@@ -661,6 +662,7 @@ impl Agent {
             p.0 = paused;
             p.0 || p.1 || p.2
         };
+        self.manager.env().bus.set(crate::menubar_host::HOTKEYS_PAUSED, paused.into());
         self.input.set_hotkeys_paused(v)
     }
 
@@ -995,7 +997,7 @@ impl Agent {
                         a.extensions.on_signal(&a, value)
                     }
                     CoreEvent::Signal { id, .. } if id.starts_with("ui.args.") || id.starts_with("ui.ext.") => {}
-                    CoreEvent::Signal { id, .. } if id.starts_with("ui.") || id.starts_with("power.awake") => {
+                    CoreEvent::Signal { id, .. } if id.starts_with("ui.") || crate::menubar_host::shows_state(&id) => {
                         a.status.publish(&a)
                     }
                     CoreEvent::Signal { id, value } if id == x_mod_window::CONTROL_OBSERVED => {

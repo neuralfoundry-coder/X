@@ -253,6 +253,12 @@ pub struct StatusItemsVm {
     /// X 아이콘의 상태 표시 (깨어 있음, 비상 해제 등).
     pub main_icon: String,
     pub main_badge: String,
+    /// X 아이콘이 차례로 보일 그림 (FR-MNB-007). 비었으면 `main_icon`에 머문다.
+    #[serde(default)]
+    pub main_cycle: Vec<String>,
+    /// 한 그림에 머무는 시간.
+    #[serde(default)]
+    pub main_cycle_ms: u32,
     /// X 아이콘을 메뉴바에 두는가 (FR-MNB-004).
     pub main_visible: bool,
     /// 셸이 그리는 고정 문구 (번역된 것).

@@ -25,6 +25,8 @@ const TOLD_HIDDEN: &str = "told_icon_hidden";
 pub struct Own {
     pub collapsed: bool,
     pub icon: bool,
+    /// 켜진 상태를 차례로 보일 때 한 상태에 머무는 시간. 끄면 `None` (FR-MNB-007).
+    pub cycle_ms: Option<u32>,
     pub order: Vec<String>,
 }
 
@@ -36,8 +38,58 @@ pub fn own(a: &Agent) -> Own {
     Own {
         collapsed: get("collapsed").and_then(|v| v.as_bool()).unwrap_or(false),
         icon: get("icon").and_then(|v| v.as_str().map(|s| s != "none")).unwrap_or(true),
+        cycle_ms: get("cycle").and_then(|v| v.as_bool()).unwrap_or(true).then(|| {
+            let s = get("cycle_seconds").and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(0.5);
+            (s.clamp(CYCLE_SECONDS.0, CYCLE_SECONDS.1) * 1000.0).round() as u32
+        }),
         order: get("order").map(strings).unwrap_or_default(),
     }
+}
+
+/// `menubar.own.cycle_seconds`의 범위. 더 빠르면 읽을 수 없고 깜빡임이 된다.
+pub const CYCLE_SECONDS: (f64, f64) = (0.2, 10.0);
+pub const HOTKEYS_PAUSED: &str = "ui.command.hotkeys-paused";
+
+/// X 아이콘에 차례로 보일 상태: 신호, 아이콘, 이름. 사용자가 켜거나 멈춘 것과 지금 진행 중인 것만 둔다.
+/// 평소에도 켜져 있는 것은 정보가 없어 넣지 않고, 녹화는 자기 상태 항목이 따로 있다 (FR-CAP-095).
+const STATES: [(&str, &str, &str); 11] = [
+    ("power.awake.active", "icon.power.awake", "power.awake.badge"),
+    ("power.charge.top-up", "icon.power.charge-full", "context.signal.name.power_charge_top-up"),
+    (x_mod_input::SIGNAL_TRANSFORMING, "icon.input.scroll", "input.tile.title"),
+    (x_mod_window::SIGNAL_DRAG_SNAP, "icon.window.snap-left", "menubar.cycle.drag_snap"),
+    ("context.profile.active", "icon.context.profile", "context.signal.name.context_profile_active"),
+    ("archive.job.active", "icon.archive", "context.signal.name.archive_job_active"),
+    ("capture.pin.count", "icon.capture.pin", "context.signal.name.capture_pin_count"),
+    (HOTKEYS_PAUSED, "icon.command", "menubar.cycle.hotkeys_paused"),
+    ("launcher.clipboard.paused", "icon.launcher.clipboard", "context.signal.name.launcher_clipboard_paused"),
+    ("launcher.snippets.paused", "icon.launcher.snippet", "context.signal.name.launcher_snippets_paused"),
+    ("context.engine.paused", "icon.context", "context.signal.name.context_engine_paused"),
+];
+
+pub fn shows_state(signal: &str) -> bool {
+    STATES.iter().any(|s| s.0 == signal)
+}
+
+/// 지금 켜져 있는 상태의 (아이콘, 이름).
+pub fn active_states(a: &Agent) -> Vec<(&'static str, String)> {
+    let bus = &a.manager.env().bus;
+    let on = |v: serde_json::Value| match v {
+        serde_json::Value::Bool(b) => b,
+        serde_json::Value::Number(n) => n.as_f64().is_some_and(|n| n > 0.0),
+        serde_json::Value::Array(l) => !l.is_empty(),
+        serde_json::Value::String(s) => !s.is_empty(),
+        _ => false,
+    };
+    STATES
+        .iter()
+        .filter(|(id, ..)| {
+            // 꺼진 모듈이 남긴 값은 보지 않는다.
+            let module = id.trim_start_matches("ui.").split('.').next().unwrap_or_default();
+            let live = matches!(module, "command" | "context") || a.manager.is_available(module);
+            live && bus.get(id).is_some_and(on)
+        })
+        .map(|(_, icon, name)| (*icon, a.localizer.text(name)))
+        .collect()
 }
 
 /// 위젯을 정한 순서로 놓고, 접혀 있으면 모두 뺀다 (FR-MNB-002, 003).
@@ -265,7 +317,12 @@ mod tests {
 
     #[test]
     fn fr_mnb_002_order_and_unknown_items() {
-        let own = Own { collapsed: false, icon: true, order: vec!["power.battery".into(), "monitor.network".into()] };
+        let own = Own {
+            collapsed: false,
+            icon: true,
+            cycle_ms: None,
+            order: vec!["power.battery".into(), "monitor.network".into()],
+        };
         let out = arrange(&own, ["x.y", "monitor.combined", "monitor.network", "power.awake"].map(item).to_vec());
         let ids: Vec<_> = out.iter().map(|i| i.id.as_str()).collect();
         assert_eq!(ids, ["power.awake", "monitor.combined", "monitor.network", "x.y"]);

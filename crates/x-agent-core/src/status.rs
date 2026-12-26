@@ -53,14 +53,29 @@ impl StatusComposer {
             ("icon.x".to_string(), String::new())
         };
         let own = crate::menubar_host::own(a);
+        // 켜진 상태를 X 마크와 번갈아 보인다 (FR-MNB-007). 경고는 놓치면 안 되므로 그 자리에 머문다.
+        let (mut main_cycle, mut main_cycle_ms, mut badge) = (Vec::new(), 0, badge);
+        if let Some(ms) = own.cycle_ms.filter(|_| main_icon != "icon.warning") {
+            let states = crate::menubar_host::active_states(a);
+            if !states.is_empty() {
+                main_cycle.push("icon.x".to_string());
+                main_cycle.extend(states.iter().map(|s| s.0.to_string()));
+                main_cycle_ms = ms;
+                let secure = Some(badge).filter(|b| !b.is_empty() && !states.iter().any(|s| s.1 == *b));
+                badge = states.into_iter().map(|s| s.1).chain(secure).collect::<Vec<_>>().join(" · ");
+            }
+        }
         bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));
         // 아이콘을 감춰도 비상 해제와 안전 모드는 보여야 한다.
         let main_visible = own.icon || bypassed || a.safe_mode.load(Ordering::SeqCst);
         // 부하 애니메이션은 기본 아이콘이 보일 때만 그려진다 (FR-MNB-004, FR-MON-084).
-        bus.set("ui.icon.idle", serde_json::Value::Bool(main_visible && main_icon == "icon.x"));
+        bus.set(
+            "ui.icon.idle",
+            serde_json::Value::Bool(main_visible && (main_icon == "icon.x" || !main_cycle.is_empty())),
+        );
         let items = crate::menubar_host::arrange(&own, items);
         let labels = crate::settings_ui::shell_labels(a, &["palette", "settings", "resume_input", "quit"]);
-        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_visible, labels };
+        let vm = StatusItemsVm { items, main_icon, main_badge: badge, main_cycle, main_cycle_ms, main_visible, labels };
         {
             let mut last = self.last_status.lock();
             if last.as_ref() == Some(&vm) {

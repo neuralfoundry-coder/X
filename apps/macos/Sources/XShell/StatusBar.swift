@@ -88,6 +88,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var menus: [String: MenuVm] = [:]
     private lazy var runner = RunnerHost(button: main.button)
     private var mainIcon = "icon.x"
+    /// 켜진 상태를 차례로 보인다 (FR-MNB-007).
+    private lazy var cycle = CycleHost(button: main.button, runner: runner)
     /// 지금 놓인 위젯 순서 (왼쪽 → 오른쪽).
     private var order: [String] = []
     private var fallbackAnchor: NSWindow?
@@ -131,6 +133,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
             let away = CGDisplayIsAsleep(CGMainDisplayID()) != 0 || session?["CGSSessionScreenIsLocked"] as? Bool == true
             self.bridge.settings(["intent": "status_icon", "visible": away || !self.main.isVisible || w.occlusionState.contains(.visible)])
         }
+        cycle.changed = { [weak self] in self?.drawMain() }
     }
 
     @objc private func mainClicked(_ sender: NSStatusBarButton) {
@@ -158,7 +161,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     func apply(_ vm: StatusItemsVm) {
         labels = vm.labels ?? [:]
         mainIcon = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
-        drawMain()
+        cycle.set(vm.mainCycle ?? [], every: Double(vm.mainCycleMs ?? 0) / 1000)
         main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"
         if main.isVisible != vm.mainVisible { main.isVisible = vm.mainVisible }
         // 새 항목은 언제나 왼쪽 끝에 생긴다. 그래서 오른쪽부터 만들고, 남은 것의 순서가 다르면 모두 다시 만든다.
@@ -230,13 +233,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     /// 애니메이션은 평소 아이콘 자리에만 나온다. 경고나 "깨어 있음" 표시가 먼저다.
     func apply(_ vm: RunnerVm) {
         runner.vm = vm
-        drawMain()
+        cycle.update()
     }
 
     private func drawMain() {
-        let run = runner.vm.active && mainIcon == "icon.x"
+        let run = runner.vm.active && (cycle.active || mainIcon == "icon.x")
         runner.shown = run
-        main.button?.image = run ? nil : Icons.image(mainIcon, size: 18)
+        main.button?.image = run || cycle.active ? nil : Icons.image(mainIcon, size: 18)
         main.button?.image?.isTemplate = true
     }
 }

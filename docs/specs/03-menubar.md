@@ -56,6 +56,7 @@ Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공
 | FR-MNB-004 | X 아이콘의 표시 형태를 고른다: 기본 아이콘, 표시 안 함(팔레트로만 접근). `monitor`의 부하 애니메이션([05-monitor.md](05-monitor.md) §4.8)이 켜져 있으면 기본 아이콘 자리에 그것이 그려지며 항목 수는 늘지 않는다. | P1 | Free | A | A | A | B |
 | FR-MNB-005 | X가 만드는 구분선 등 보조 항목은 ③이 켜져 있을 때만 존재한다. ③을 끄면 즉시 제거한다. | P0 | Free | A | A | A | B |
 | FR-MNB-006 | 트레이 호스트가 없거나 X 아이콘이 OS에 의해 가려진 상태를 감지해 해결 방법을 안내한다. 그동안 X 패널은 팔레트에서 열 수 있다. | P0 | Free | A | A | A | B |
+| FR-MNB-007 | 켜져 있는 상태(잠자기 방지, 지금 완충, 입력 변환, 드래그 스냅, 프로필, 압축 작업, 고정한 캡처, 멈춘 단축키·클립보드 기록·스니펫·자동화)가 있으면 X 아이콘이 기본 그림과 그 상태들을 차례로 보인다. 간격은 `menubar.own.cycle_seconds`(기본 0.5초, 0.2–10초)이고 `menubar.own.cycle`로 끈다. 항목 수는 늘지 않는다. 비상 해제와 안전 모드 경고는 돌리지 않고 고정한다. 도구 설명에는 켜진 상태를 모두 적는다. 아이콘이 보이지 않거나 OS의 "동작 줄이기"가 켜져 있으면 돌리지 않는다. | P1 | Free | A | A | B | B |
 
 Linux의 `B`: GNOME에는 트레이 호스트가 내장돼 있지 않아 AppIndicator 확장이 있어야 X 아이콘이 보인다. Sway·Hyprland는 사용하는 바에 따라 다르다(08 §5.3). 호스트가 없으면 `Blocked { remedy: InstallCompanion }`으로 보고하고 설치 방법을 안내한다. 트레이 항목은 고정 크기 아이콘이라 위젯 표현이 제한된다([05-monitor.md](05-monitor.md) §4.3).
 
@@ -210,6 +211,8 @@ allow_unverified_os = false  # 호환 표 범위 밖에서 강제 사용
 [menubar.own]
 collapsed = false            # true면 X 위젯을 접고 아이콘만 표시
 icon = "default"             # "default" | "none"(아이콘 숨김)
+cycle = true                 # 켜져 있는 상태를 X 아이콘에 차례로 보인다
+cycle_seconds = 0.5          # 한 상태에 머무는 시간. 0.2–10
 order = ["monitor.cpu", "monitor.network", "power.battery"]
 
 [menubar.reveal]
