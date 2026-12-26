@@ -1,24 +1,17 @@
 #!/bin/bash
 # X — 서명, 공증, DMG 만들기 (직접 배포용)
 #
-# 자격 증명은 환경 변수에서, 없으면 ~/.zshrc의 같은 이름 변수에서 읽는다. 값은 출력하지 않는다.
-#   APP_STORE_CONNECT_API_KEY_ID, APP_STORE_CONNECT_ISSUER_ID, APP_STORE_CONNECT_KEY_PATH(.p8 경로)
+# 공증 자격 증명은 키체인에 저장한 프로필을 쓴다. 저장소나 환경 변수에 적지 않는다.
+#   xcrun notarytool store-credentials x-notary      (한 번만)
+# 다른 이름이면 X_NOTARY_PROFILE로 정한다.
 #
 # 결과물: dist/X-<버전>.dmg (앱과 DMG 모두 공증하고 티켓을 붙인다)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-zshrc_var() {
-  [ -f ~/.zshrc ] || return 0
-  sed -nE "s/^(export[[:space:]]+)?$1=['\"]?([^'\"]*)['\"]?[[:space:]]*$/\2/p" ~/.zshrc | tail -1
-}
-for v in APP_STORE_CONNECT_API_KEY_ID APP_STORE_CONNECT_ISSUER_ID APP_STORE_CONNECT_KEY_PATH; do
-  [ -n "${!v:-}" ] || export "$v=$(zshrc_var "$v")"
-  [ -n "${!v}" ] || { echo "오류: $v 를 찾을 수 없다"; exit 1; }
-done
-export APP_STORE_CONNECT_KEY_PATH="${APP_STORE_CONNECT_KEY_PATH/#\~/$HOME}"
-[ -f "$APP_STORE_CONNECT_KEY_PATH" ] || { echo "오류: API 키 파일이 없다"; exit 1; }
-NOTARY=(--key "$APP_STORE_CONNECT_KEY_PATH" --key-id "$APP_STORE_CONNECT_API_KEY_ID" --issuer "$APP_STORE_CONNECT_ISSUER_ID")
+export X_NOTARY_PROFILE="${X_NOTARY_PROFILE:-x-notary}"
+NOTARY=(--keychain-profile "$X_NOTARY_PROFILE")
+xcrun notarytool history "${NOTARY[@]}" >/dev/null 2>&1 || { echo "오류: 공증 프로필 $X_NOTARY_PROFILE 을 쓸 수 없다"; exit 1; }
 
 VERSION=$(sed -nE 's/^version = "([0-9.]+)"/\1/p' Cargo.toml | head -1)
 DMG="dist/X-${VERSION}.dmg"
