@@ -1,0 +1,126 @@
+[module.input]
+title = "Input"
+
+[cmd."input.transform.toggle"]
+title = "Toggle Input Transforms"
+desc = "Turn all scroll and pointer transforms on or off. Does not change the config file"
+
+[cmd."input.transform.resume"]
+title = "Resume Input Transforms"
+desc = "Turn input transforms back on after an emergency release or automatic stop"
+
+[cmd."input.smooth.toggle"]
+title = "Toggle Smooth Scrolling"
+desc = "Interpolate wheel mouse scrolling smoothly"
+
+[cmd."input.direction.set"]
+title = "Set Scroll Direction"
+desc = "Choose system, natural, or standard direction"
+
+[cmd."input.pointer.set"]
+title = "Set Pointer Speed and Acceleration"
+desc = "Change pointer speed and acceleration. The original values are kept and restored"
+
+[cmd."input.scheme.toggle"]
+title = "Toggle Input Scheme"
+desc = "Turn a scheme on or off by name"
+
+[cmd."input.scheme.show"]
+title = "Show Active Input Schemes"
+desc = "Show the matching schemes and where each value comes from"
+
+[cmd."input.exception.toggle"]
+title = "Toggle Scroll Exception"
+desc = "Turn scroll transforms off or back on for the current app"
+
+[cmd."input.device.list"]
+title = "List Input Devices"
+desc = "Show connected mice and trackpads"
+
+[cmd."input.device.alias"]
+title = "Set Input Device Alias"
+desc = "Give a device a name you recognize. Leave empty to remove it"
+
+[cmd."input.device.forget"]
+title = "Forget Input Device"
+desc = "Remove the record and alias of a device seen before"
+
+[cmd."input.button.set"]
+title = "Assign Mouse Button"
+desc = "Assign back, forward, keys, a command, or another button, or turn the button off"
+
+[input.arg]
+button = "Button"
+action = "Action"
+device = "Device"
+alias = "Alias"
+on = "On"
+scheme = "Scheme"
+direction = "Direction"
+speed = "Speed"
+acceleration = "Acceleration"
+name = "Name"
+app = "App"
+
+[input.feedback]
+transform_on = "Input transforms on"
+transform_off = "Input transforms off"
+resumed = "Input transforms resumed"
+smooth_on = "Smooth scrolling on"
+smooth_off = "Smooth scrolling off"
+direction_set = "Scroll direction changed"
+pointer_set = "Pointer settings changed"
+scheme_on = "Scheme {name} on"
+scheme_off = "Scheme {name} off"
+exception_added = "Scroll transforms off in {app}"
+exception_removed = "Scroll transforms back on in {app}"
+button_set = "Button assignment changed"
+alias_set = "Device alias changed"
+device_forgotten = "Device record removed"
+
+[input.undo]
+transform = "Undo input transform state"
+settings = "Undo input settings"
+
+[input.hud]
+bypassed = "Input transforms turned off"
+tripped = "The input hook kept disconnecting, so input transforms were stopped"
+resume = "Turn Back On"
+tripped_again = "The input hook disconnected again. Collect diagnostics to find the cause"
+invalid = "Skipped input setting \"{scheme}\": {field} — {reason}"
+other_tool = "{app} is also running, so scrolling may be changed twice. Turn one of them off"
+
+[input.error]
+unknown_scheme = "No scheme with that name"
+no_app = "Unknown target app. Specify an app"
+nothing_to_set = "Specify at least one value to change"
+unknown_device = "No such device"
+
+[input.invalid]
+primary_click = "The left button must stay the primary click"
+button = "Only the middle button and buttons 4–16 can be assigned"
+cycle = "Buttons point at each other"
+action = "Unknown action"
+keys = "Cannot read the key combination"
+command = "Not a command ID"
+range = "Value out of range"
+curve = "Use 2–16 points in order of speed"
+condition = "Cannot read the condition"
+name = "Name is empty or already used"
+value = "Cannot read the value"
+
+[input.page]
+devices = "Devices"
+applied = "Schemes Applied Now"
+connected = "Connected"
+disconnected = "Not connected"
+ambiguous = "Two or more of the same model without serial numbers cannot be set separately"
+origin = "{key}: {scheme}"
+imported = "Imported"
+emergency = "Emergency release"
+both-shift-esc = "Hold both Shift keys and press Esc"
+esc-x5 = "Press Esc five times within 2 seconds"
+
+[input.class]
+mouse = "Mouse"
+trackpad = "Trackpad"

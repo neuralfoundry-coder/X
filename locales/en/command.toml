@@ -1,0 +1,94 @@
+# Command system (specs/10)
+
+[cmd."command.run.cancel"]
+title = "Cancel Running Command"
+desc = "Stops a command that is still running"
+
+[arg]
+run = "Run number"
+menu = "Menu"
+
+[command.run]
+cancel = "Cancel"
+finished = "That command has already finished"
+[command.confirm]
+paths = "File: {paths}"
+more = "and {n} more"
+client = "The program {source} wants to run “{command}”"
+[command.trust.kind]
+client = "Program: {source}"
+ext = "Extension: {source}"
+[command.cheatsheet]
+search = "Search shortcuts"
+[command.radial]
+none = "There is no radial menu to show. Add one to command.radial in settings"
+bad_name = "A radial menu name is empty or used twice ({name})"
+bad_direction = "Radial menu {menu}: {item} is not a direction"
+unknown_command = "Radial menu {menu}: the command for {item} was not found"
+bad_args = "Radial menu {menu}: the arguments for {item} are not valid"
+[command.secure_input]
+badge = "Shortcuts do not work while a password is being entered"
+[command.panel]
+automation_now = "A rule just ran “{command}”"
+automation_minutes = "A rule ran “{command}” {n} min ago"
+automation_hours = "A rule ran “{command}” {n} h ago"
+automation_days = "A rule ran “{command}” {n} d ago"
+[command.system_shortcut]
+next_window = "Move focus to next window"
+screenshot = "Screenshot"
+mission_control = "Mission Control"
+app_windows = "Application windows"
+dock = "Turn Dock hiding on/off"
+input_source = "Select input source"
+spotlight = "Spotlight search"
+finder_search = "Finder search"
+space = "Move between Spaces"
+accessibility = "Accessibility Shortcut"
+app_switcher = "Switch apps"
+force_quit = "Force Quit"
+lock = "Lock Screen"
+[command.script]
+desc = "Script command"
+bad_header = "The x: declaration on line {line} could not be read"
+bad_name = "The file name needs at least one letter or digit"
+not_text = "This is not a text script of 1 MB or less that starts with #!"
+duplicate = "Another script already uses this name"
+missing = "The script file could not be read. Reload script commands"
+failed_start = "The script could not start. Check the interpreter path on its first line"
+timeout = "The script ran past its time limit and was stopped"
+failed = "The script failed (exit code {code}) {detail}"
+needs_trust = "This script is new or has changed. Review it and allow it first"
+trust_title = "Run the script “{name}”?"
+trust_text = "This script runs with your account’s permissions. Review it before you allow it. You will be asked again if the file changes."
+trust_changed = "The file has changed since you last allowed it. Review the new content before you allow it."
+trust_truncated = "The file is long, so only the beginning is shown. Review the rest in an editor."
+output_truncated = "The output is long, so only the beginning is shown"
+copied = "Copied to the clipboard"
+reloaded = "Loaded {count} script commands ({skipped} files could not be used)"
+
+[sheet.button]
+cancel = "Cancel"
+close = "Close"
+copy = "Copy"
+trust = "Trust and Run"
+
+[command.activity.from]
+internal = "X"
+extension = "Extension"
+url = "Link"
+cli = "Command line"
+rule = "Rule"
+hud = "Notification"
+settings = "Settings"
+panel = "Panel"
+palette = "Palette"
+hotkey = "Shortcut"
+
+[command.activity.status]
+cancelled = "Cancelled"
+failed = "Failed"
+done = "Done"
+
+[command.activity]
+empty = "Nothing recorded yet"
+text = "Arguments and content are not recorded"

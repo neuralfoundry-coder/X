@@ -1,0 +1,38 @@
+[pal.macos]
+paste_accessibility = "ペーストにはアクセシビリティの権限が必要です"
+screen_recording = "画面のキャプチャには画面収録の権限が必要です"
+microphone = "マイクの録音にはマイクの権限が必要です"
+camera = "Webカメラにはカメラの権限が必要です"
+no_media_device = "デバイスが接続されていません"
+menubar_accessibility = "メニューバー項目の読み取りとクリックには、アクセシビリティの権限が必要です"
+menubar_hide = "macOS 27には、ほかのアプリのメニューバー項目を隠す公開手段がありません。検索とクリックは使えます"
+menubar_reorder = "macOSには、ほかのアプリのメニューバー項目を移動する公開手段がありません。自分で⌘ドラッグすれば移動できます"
+menubar_spacing = "macOSには項目の間隔を変える公開設定がありません"
+menubar_image = "このバージョンでは項目の画像の代わりにアプリのアイコンを表示します"
+menubar_pointer = "このバージョンでは何も隠さないため、ポインタで表示するものがありません"
+menubar_locked = "macOSがこの項目を固定しているため、代わりにクリックできません"
+menubar_offscreen_click = "見えていない項目には通常のクリックだけが使えます"
+
+[pal.sensors]
+no_hardware = "このデバイスにはそのハードウェアがありません"
+unverified_os = "このOSバージョンではまだ検証されていません"
+
+[pal.processes]
+not_permitted = "このプロセスを終了する権限がありません"
+
+[pal.power]
+nudge_accessibility = "ポインタの移動にはアクセシビリティの権限が必要です"
+
+[pal.notifications]
+not_bundled = "システム通知はアプリとして実行しているときだけ使えます"
+denied = "システム設定でXの通知がオフになっています"
+
+[pal.charge]
+no_battery = "このデバイスにはバッテリーがありません"
+intel = "Intel Macでは充電上限を変更できません"
+os_too_old = "充電上限には新しいmacOSが必要です"
+shortcuts_missing = "充電上限を設定するショートカットがありません"
+shortcuts_howto = "ショートカットアプリで、充電上限を設定するアクションを使ってX Charge 80、85、90、95、100という名前のショートカットを作成してください"
+value_not_supported = "このデバイスはその上限に対応していません"
+lid_helper = "蓋を閉じたままスリープを防ぐには特権ヘルパーが必要です"
+helper_unreachable = "充電ヘルパーが応答しません。システム設定のログイン項目でXがオンか確認してください"

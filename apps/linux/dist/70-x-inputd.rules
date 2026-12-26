@@ -1,0 +1,8 @@
+# x-inputd에만 입력 장치를 연다 (specs/07 §12).
+# 사용자를 `input` 그룹에 넣지 않는다. 그러면 사용자의 모든 프로그램이 키 입력을 읽을 수 있다.
+# 대신 전용 그룹 `x-inputd`에 ACL을 주고, setgid 실행 파일 하나만 그 그룹으로 돈다.
+ACTION=="remove", GOTO="x_inputd_end"
+KERNEL=="uinput", SUBSYSTEM=="misc", OPTIONS+="static_node=uinput", RUN+="/usr/bin/setfacl -m g:x-inputd:rw /dev/uinput"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_MOUSE}=="1", RUN+="/usr/bin/setfacl -m g:x-inputd:rw $devnode"
+SUBSYSTEM=="input", KERNEL=="event*", ENV{ID_INPUT_KEYBOARD}=="1", RUN+="/usr/bin/setfacl -m g:x-inputd:r $devnode"
+LABEL="x_inputd_end"

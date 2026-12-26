@@ -1,0 +1,433 @@
+[module.capture]
+title = "Captura"
+
+[cmd."capture.screenshot.area"]
+title = "Capturar área"
+desc = "Captura el área que arrastres"
+
+[cmd."capture.screenshot.window"]
+title = "Capturar ventana"
+desc = "Captura una ventana, incluidas las partes tapadas"
+
+[cmd."capture.screenshot.screen"]
+title = "Capturar pantalla"
+desc = "Captura la pantalla donde está el puntero"
+
+[cmd."capture.screenshot.repeat"]
+title = "Capturar de nuevo la última área"
+desc = "Captura el área anterior sin seleccionar"
+
+[cmd."capture.screenshot.scroll"]
+title = "Captura con desplazamiento"
+desc = "Desplaza un área y la une en una sola imagen"
+
+[cmd."capture.record.toggle"]
+title = "Iniciar/detener grabación"
+desc = "Graba la pantalla, una ventana o un área"
+
+[cmd."capture.record.pause"]
+title = "Pausar/reanudar grabación"
+desc = "Pausa o reanuda la grabación"
+
+[cmd."capture.record.discard"]
+title = "Descartar grabación"
+desc = "Detiene la grabación y descarta el archivo"
+
+[cmd."capture.text.recognize"]
+title = "Reconocer texto"
+desc = "Lee texto y códigos QR de una imagen"
+
+[cmd."capture.color.pick"]
+title = "Tomar color"
+desc = "Copia el color de un píxel de la pantalla"
+
+[cmd."capture.ruler.show"]
+title = "Regla de pantalla"
+desc = "Mide la distancia entre dos puntos en píxeles"
+
+[cmd."capture.pin.area"]
+title = "Fijar área en pantalla"
+desc = "Mantiene el área capturada sobre otras ventanas"
+
+[cmd."capture.pin.clipboard"]
+title = "Fijar imagen del portapapeles"
+desc = "Mantiene la imagen del portapapeles sobre otras ventanas"
+
+[cmd."capture.pin.close-all"]
+title = "Cerrar todas las imágenes fijadas"
+desc = "Cierra todas las imágenes fijadas"
+
+[cmd."capture.pin.click-through"]
+title = "Activar/desactivar clic a través de imágenes fijadas"
+desc = "Deja pasar los clics a través de las imágenes fijadas, o no"
+
+[cmd."capture.last.copy"]
+title = "Copiar última captura"
+desc = "Copia la última captura al portapapeles"
+
+[cmd."capture.last.annotate"]
+title = "Anotar última captura"
+desc = "Abre la última captura en el editor"
+
+[cmd."capture.last.pin"]
+title = "Fijar última captura"
+desc = "Fija la última captura en la pantalla"
+
+[cmd."capture.last.save"]
+title = "Guardar última captura"
+desc = "Guarda la última captura en un archivo"
+
+[cmd."capture.last.reveal"]
+title = "Mostrar última captura"
+desc = "Muestra dónde está guardada la última captura"
+
+[cmd."capture.last.upload"]
+title = "Subir última captura"
+desc = "Sube a tu destino y copia el enlace"
+
+[cmd."capture.editor.open"]
+title = "Abrir imagen en el editor"
+desc = "Anota una imagen de un archivo o del portapapeles"
+
+[cmd."capture.history.show"]
+title = "Mostrar historial de capturas"
+desc = "Explora y busca capturas anteriores"
+
+[cmd."capture.history.clear"]
+title = "Borrar historial de capturas"
+desc = "Elimina el historial salvo los elementos conservados"
+
+[cmd."capture.upload.file"]
+title = "Subir archivo"
+desc = "Sube un archivo a tu destino"
+
+[cmd."capture.upload.cancel"]
+title = "Cancelar subida"
+desc = "Detiene la subida en curso"
+
+[cmd."capture.upload.retry"]
+title = "Reintentar subida"
+desc = "Vuelve a intentar la subida fallida"
+
+[arg]
+capture-delay = "Retraso"
+capture-after = "Después de capturar"
+capture-display = "Pantalla (número o todas)"
+scroll-mode = "Modo de desplazamiento"
+record-target = "Objetivo de grabación"
+record-format = "Formato de grabación"
+ocr-source = "Origen de la imagen"
+color-format = "Formato de color"
+upload-target = "Destino de subida"
+capture-path = "Ruta del archivo"
+history-query = "Texto de búsqueda"
+history-age = "Solo anteriores a"
+
+[pal.capture]
+unsupported = "No compatible con este entorno"
+
+[capture.mode]
+area = "Área"
+window = "Ventana"
+screen = "Pantalla"
+scroll = "Desplazamiento"
+record = "Grabación"
+import = "Importado"
+picker = "Selector"
+
+[capture.action]
+copy = "Copiar"
+save = "Guardar"
+annotate = "Anotar"
+pin = "Fijar"
+ocr = "Reconocer texto"
+record = "Grabar"
+upload = "Subir"
+reveal = "Mostrar archivo"
+open = "Abrir"
+close = "Cerrar"
+delete = "Eliminar"
+keep = "Conservar"
+undo = "Deshacer"
+redo = "Rehacer"
+original-size = "Tamaño original"
+click-through = "Clic a través"
+
+[capture.ask]
+allow = "Permitir"
+cancel = "Cancelar"
+approve = "Usar este destino"
+open-settings = "Abrir Ajustes del Sistema"
+use-picker = "Usar el selector del sistema"
+open-capture-settings = "Abrir ajustes"
+
+[capture.external]
+title = "¿Permitir la captura de pantalla?"
+body = "{who} quiere capturar o grabar la pantalla con {product}. Si lo permites, no se volverá a preguntar. Aparece un aviso en cada captura y nunca se entregan las imágenes ni el texto reconocido."
+denied = "No se permitió la captura de pantalla"
+cli = "La herramienta de línea de comandos"
+url = "Un enlace de otra app"
+
+[capture.permission]
+title = "Se necesita permiso para leer la pantalla"
+body = "{product} necesita el permiso Grabación de pantalla para capturar áreas y ventanas directamente. Actívalo en Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla. Por ahora también puedes elegir una ventana o pantalla con el selector del sistema."
+
+[capture.hint]
+area = "Arrastra para seleccionar · Espacio: ventana · C: copiar color · R: proporción · Esc: cancelar"
+color = "Clic para copiar el color · F: cambiar formato · Esc: cancelar"
+ruler = "Arrastra para medir · Esc: terminar"
+
+[capture.ratio]
+free = "Libre"
+
+[capture.done]
+copied = "Copiado al portapapeles"
+saved = "Guardado en un archivo"
+copied_saved = "Copiado y guardado"
+recorded = "Añadido al historial de capturas"
+text = "{line} · {n} caracteres copiados"
+color = "Copiado: {value}"
+cleared = "Se eliminaron {n} capturas del historial"
+unpinned = "Se cerraron {n} imágenes fijadas"
+uploaded = "Subido. El enlace está en el portapapeles"
+click_through_on = "Las imágenes fijadas dejan pasar los clics"
+click_through_off = "Las imágenes fijadas vuelven a recibir clics"
+
+[capture.undo]
+pins = "Reabrir imágenes fijadas"
+
+[capture.pin]
+label = "Imagen fijada"
+turn_off = "Desactivar"
+
+[capture.thumb]
+label = "Captura {w} × {h}"
+
+[capture.error]
+after = "Usa copy, save, editor, thumbnail o pin"
+delay = "El retraso debe estar entre 1 y 60 segundos"
+no_display = "No se encontró la pantalla"
+no_area = "No hay un área anterior. Captura primero un área"
+area_gone = "La pantalla de la última área ya no está o ha cambiado. Selecciona el área de nuevo"
+empty = "No se capturó nada. Selecciona un área mayor"
+copy = "No se pudo escribir en el portapapeles. Inténtalo de nuevo"
+save = "No se pudo escribir en la carpeta de guardado. Revísala en Ajustes"
+history = "El historial de capturas no está disponible. Comprueba que el llavero esté desbloqueado"
+gone = "Esta captura ya no existe"
+no_last = "Todavía no se ha capturado nada"
+no_file = "No hay ningún archivo guardado"
+not_image = "Las grabaciones no se pueden anotar"
+no_clipboard_image = "No hay ninguna imagen en el portapapeles"
+open_image = "No se pudo abrir la imagen. Comprueba que el archivo exista y sea una imagen"
+no_text = "No se encontró texto"
+needs_permission = "Esta función necesita el permiso Grabación de pantalla"
+too_many_pins = "Puedes fijar hasta 20 imágenes. Cierra una e inténtalo de nuevo"
+no_pins = "No hay imágenes fijadas"
+not_recording = "No se está grabando nada"
+no_space = "Hay menos de 500 MB libres en disco, así que no se puede empezar a grabar"
+record_unsaved = "Guarda o descarta primero la grabación que acabas de terminar"
+record_empty = "No se grabó nada"
+no_target = "No hay destino de subida. Añade uno en capture.upload.targets del archivo de configuración"
+read_file = "No se pudo leer el archivo"
+upload = "La subida falló. Tu captura sigue aquí"
+upload_busy = "Hay otra subida en curso"
+no_upload = "No existe esa subida"
+
+[capture.warn]
+black = "La mayor parte de la captura está en negro. El sistema oculta el contenido protegido"
+auto_paused = "La grabación se pausó porque el Mac entró en reposo o se bloqueó"
+target_gone = "La grabación se detuvo porque su ventana o pantalla desapareció"
+record_failed = "La grabación se interrumpió. Se conserva el vídeo hasta ese punto"
+space_stopped = "La grabación se detuvo porque quedan menos de 500 MB en disco"
+rescued = "Se recuperó y guardó una grabación sin terminar"
+rescue_failed = "No se pudo recuperar una grabación sin terminar"
+gif_failed = "No se pudo convertir a GIF, así que se guardó como MP4"
+no_effects = "No se muestran los clics ni las teclas porque falta el permiso de entrada"
+bad_pattern = "Patrón de ocultación no válido: {pattern}"
+
+[capture.scroll]
+stop = "Terminar"
+auto = "Desplazando y capturando"
+manual = "Desplázate despacio. Haz clic en Terminar cuando acabes"
+progress = "{h} px de alto"
+slow = "No se encontró solapamiento. Retrocede un poco y ve más despacio"
+lost = "No se pudo seguir uniendo, así que se detuvo en {h} px"
+full = "Se detuvo en la altura máxima (32 000 px)"
+
+[capture.record]
+start = "Iniciar grabación"
+stop = "Detener"
+resume = "Reanudar"
+pause_short = "Pausar"
+paused = "En pausa"
+recording = "Grabación"
+discard = "Descartar"
+range = "Intervalo que conservar"
+converting = "Convirtiendo a GIF"
+
+[capture.record.option]
+system-audio = "Audio del sistema"
+microphone = "Micrófono"
+gif = "Guardar como GIF"
+webcam = "Cámara web"
+clicks = "Mostrar clics"
+keys = "Mostrar teclas"
+
+[capture.upload]
+approve_title = "¿Subir a este destino?"
+approve_body = "El destino de subida «{id}» es nuevo en este dispositivo o ha cambiado. Las capturas se enviarán a {host}."
+progress = "Subiendo"
+cancelled = "Subida cancelada"
+retry = "Reintentar"
+bad_target = "El valor {field} del destino de subida no es válido. Las direcciones deben usar https"
+no_secret = "Falta la credencial de subida en el almacén de secretos"
+network = "No se pudo conectar con el servidor. Revisa la red"
+status = "El servidor rechazó la subida ({code}) {body}"
+no_link = "Subido, pero no se encontró ningún enlace en la respuesta: {body}"
+
+[capture.tool]
+select = "Seleccionar"
+arrow = "Flecha"
+line = "Línea"
+rect = "Rectángulo"
+ellipse = "Elipse"
+text = "Texto"
+bubble = "Bocadillo"
+step = "Número de paso"
+redact = "Difuminar y ocultar"
+pen = "Lápiz"
+highlighter = "Resaltador"
+crop = "Recortar"
+
+[capture.editor]
+title = "Editar captura"
+width = "Grosor"
+size = "Tamaño"
+strength = "Intensidad"
+
+[capture.editor.option]
+fill = "Rellenar"
+bold = "Negrita"
+redact-fill = "Sólido"
+redact-pixelate = "Pixelar"
+redact-blur = "Difuminar"
+step-less = "Bajar número inicial"
+step-more = "Subir número inicial"
+step-alpha = "Usar letras"
+crop-apply = "Aplicar recorte"
+crop-reset = "Restablecer recorte"
+front = "Traer hacia delante"
+back = "Enviar hacia atrás"
+duplicate = "Duplicar"
+delete = "Eliminar"
+
+[capture.redact]
+found = "Se encontraron {n} partes que parecen sensibles"
+accept_all = "Ocultar todo"
+
+[capture.redact.kind]
+email = "Correo"
+card = "Número de tarjeta"
+phone = "Número de teléfono"
+api-key = "Clave de API"
+custom = "Patrón personalizado"
+
+[capture.history]
+title = "Historial de capturas"
+search = "Buscar en texto reconocido, títulos y apps"
+all_apps = "Todas las apps"
+all_modes = "Todos los tipos"
+all_dates = "Cualquier fecha"
+today = "Hoy"
+week = "Últimos 7 días"
+month = "Últimos 30 días"
+empty = "Aún no hay capturas"
+no_match = "No hay capturas que coincidan"
+off = "El historial de capturas está desactivado. Puedes activarlo en Ajustes"
+
+[settings.key.capture]
+after_capture = "Después de capturar"
+save_dir = "Carpeta de guardado"
+name_template = "Plantilla de nombre de archivo"
+format = "Formato de imagen"
+quality = "Calidad (JPEG y WebP)"
+scale = "Resolución"
+shutter_sound = "Sonido de obturador"
+
+[settings.key.capture.area]
+confirm = "Finalizar selección"
+freeze = "Congelar la pantalla al seleccionar"
+magnifier = "Lupa"
+snap = "Ajustar a"
+color_format = "Formato de color"
+ratios = "Proporciones y tamaños fijos"
+
+[settings.key.capture.include]
+cursor = "Puntero"
+window_shadow = "Sombra de la ventana"
+desktop_icons = "Iconos del escritorio"
+pins = "Imágenes fijadas"
+
+[settings.key.capture.thumbnail]
+corner = "Esquina de la miniatura"
+timeout = "Cerrar miniatura tras"
+
+[settings.key.capture.record]
+format = "Formato de grabación"
+codec = "Códec de vídeo"
+fps = "Fotogramas por segundo"
+gif_fps = "Fotogramas por segundo del GIF"
+gif_max_width = "Anchura máxima del GIF"
+system_audio = "Audio del sistema"
+microphone = "Micrófono"
+cursor = "Puntero"
+countdown = "Cuenta atrás"
+show_clicks = "Mostrar clics (Pro)"
+show_keys = "Mostrar teclas (Pro)"
+webcam = "Cámara web (Pro)"
+scale = "Resolución de grabación"
+webcam_shape = "Forma de la cámara web"
+webcam_corner = "Esquina de la cámara web"
+webcam_size = "Tamaño de la cámara web (%)"
+webcam_mirror = "Reflejar cámara web"
+
+[settings.key.capture.ocr]
+languages = "Idiomas"
+merge_lines = "Unir líneas"
+
+[settings.key.capture.history]
+enabled = "Conservar historial de capturas"
+retention_days = "Días que conservar (0 sin límite)"
+max_size_mb = "Tamaño máximo (MB)"
+
+[settings.key.capture.redact]
+suggest = "Sugerir contenido sensible (Pro)"
+patterns = "Tipos que buscar"
+style = "Estilo de ocultación"
+discard_original = "Descartar el original tras exportar"
+custom = "Patrones personalizados (regex)"
+
+[settings.section.capture]
+area = "Selección de área"
+include = "Incluir en las capturas"
+thumbnail = "Miniatura"
+record = "Grabación"
+ocr = "Reconocimiento de texto"
+history = "Historial"
+redact = "Ocultación"
+
+[settings.option]
+release = "Al soltar"
+adjust = "Después de ajustar"
+window = "Ventana"
+element = "Elemento de la interfaz"
+native = "Nativa"
+bottom-right = "Abajo a la derecha"
+bottom-left = "Abajo a la izquierda"
+top-right = "Arriba a la derecha"
+top-left = "Arriba a la izquierda"
+circle = "Círculo"
+rounded = "Redondeado"
+fill = "Sólido"
+pixelate = "Pixelar"
+blur = "Difuminar"

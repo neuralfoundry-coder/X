@@ -1,0 +1,28 @@
+[package]
+name = "x-inputd"
+description = "Linux 입력 변환 프로세스: evdev 그랩과 uinput 재주입 (specs/07 §8.6)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-ipc.workspace = true
+x-pal.workspace = true
+rtrb.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev = "0.13"
+listenfd = "1"
+nix = { version = "0.31", features = ["poll", "socket", "process", "user", "inotify", "fs", "signal", "uio"] }
+
+[dev-dependencies]
+proptest.workspace = true
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+tempfile = "3"
+x-pal-linux.workspace = true
+parking_lot.workspace = true
+
+[lints]
+workspace = true

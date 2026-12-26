@@ -1,0 +1,4110 @@
+# Windows 요구사항 추적표. 형식은 traceability.toml과 같다. `cargo xtask trace`는 아직 이 파일을 읽지 않는다.
+#
+# 판정 기준 (기준 커밋: df1908d를 병합한 fr/windows)
+# - 이 표를 만든 환경에 Windows 기기와 .NET SDK가 없다. Rust는 x86_64-pc-windows-msvc 타입 검사와 clippy까지,
+#   C# 셸은 문법 검사까지만 했다. 실행하거나 링크한 것은 없고 device는 모두 false다.
+# - tested: OS 호출과 셸이 결과를 바꾸지 않는 공통 로직이고, 연결된 테스트가 통과한다. 테스트는 macOS에서 돌렸다.
+# - implemented: 코드는 있으나 Windows에서만 확인할 수 있는 부분이 있다. tests는 그 가운데 공통 로직만 확인한다.
+# - 압축(ARC)과 캡처(CAP)의 종단 시험은 유닉스에서만 돈다. Windows용 격리 시험(bins/x-worker/tests/windows.rs)은 타입 검사만 했다.
+# - n/a: 명세의 Windows 등급이 X 또는 —
+
+["FR-LAU-001"]
+status = "implemented"
+device = false
+tests = ["launcher_reads_user_files_and_toggles_fr_lau_090_001", "palette_toggle_and_query_fr_lau_001_020"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-002"]
+status = "implemented"
+device = false
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-003"]
+status = "implemented"
+device = false
+tests = ["focus_is_handed_over_only_when_opening_something_fr_lau_003"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-004"]
+status = "tested"
+device = false
+tests = ["esc_steps_back_one_level_fr_lau_004"]
+
+["FR-LAU-005"]
+status = "implemented"
+device = false
+tests = ["tab_completes_or_enters_args_fr_lau_005", "nine_rows_for_number_keys_fr_lau_005"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-006"]
+status = "implemented"
+device = false
+tests = ["unavailable_commands_carry_a_badge_fr_lau_040_006"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-007"]
+status = "tested"
+device = false
+tests = ["argument_candidates_come_from_signal_fr_lau_007", "command_with_required_arg_enters_args_mode_fr_lau_007", "inline_args_invoke_directly_fr_lau_007", "inline_args_parse_fr_lau_007"]
+
+["FR-LAU-008"]
+status = "implemented"
+device = false
+tests = ["snippet_view_searches_previews_and_pastes_fr_lau_090_008_009", "fr_lau_008_every_sub_view_opens_by_command"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-009"]
+status = "implemented"
+device = false
+tests = ["file_view_filters_and_previews_fr_lau_042_009", "snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-010"]
+status = "implemented"
+device = false
+tests = ["reopening_restores_recent_state_fr_lau_010"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-011"]
+status = "implemented"
+device = false
+tests = ["providers_are_sources_fr_lau_047_011"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-012"]
+status = "tested"
+device = false
+tests = ["fr_lau_012_generation_never_goes_back"]
+
+["FR-LAU-020"]
+status = "implemented"
+device = false
+tests = ["palette_toggle_and_query_fr_lau_001_020", "search_continues_in_slices_fr_lau_021_020"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-021"]
+status = "implemented"
+device = false
+tests = ["palette_vm_holds_at_most_12_rows_fr_lau_021", "search_continues_in_slices_fr_lau_021_020"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-022"]
+status = "tested"
+device = false
+tests = ["late_results_do_not_jump_above_selection_fr_lau_022"]
+
+["FR-LAU-023"]
+status = "tested"
+device = false
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024"]
+
+["FR-LAU-024"]
+status = "tested"
+device = false
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "ranking_is_deterministic_and_prefix_beats_substring_fr_lau_023_024", "tiers_fr_lau_024"]
+
+["FR-LAU-025"]
+status = "tested"
+device = false
+tests = ["frecency_and_learning_fr_lau_025_026", "learning_fr_lau_025"]
+
+["FR-LAU-026"]
+status = "tested"
+device = false
+tests = ["english_ranking_is_pinned_fr_lau_023_024_026", "frecency_and_learning_fr_lau_025_026", "frecency_decays_with_half_life_fr_lau_026"]
+
+["FR-LAU-027"]
+status = "implemented"
+device = false
+tests = ["hidden_results_can_be_restored_fr_lau_027", "records_of_missing_targets_expire_fr_lau_027"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-028"]
+status = "implemented"
+device = false
+tests = ["sources_follow_settings_fr_lau_028"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-030"]
+status = "tested"
+device = false
+tests = ["korean_forms_fr_lau_030_033", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "korean_search_fr_lau_030_034"]
+
+["FR-LAU-031"]
+status = "implemented"
+device = false
+tests = ["fr_lau_031_intents_keep_order", "target_never_disappears_while_composing_fr_lau_031_032"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-032"]
+status = "tested"
+device = false
+tests = ["target_never_disappears_while_composing_fr_lau_031_032"]
+
+["FR-LAU-033"]
+status = "tested"
+device = false
+tests = ["korean_forms_fr_lau_030_033", "korean_ranking_is_pinned_fr_lau_023_030_033_034", "shifted_keys_survive_correction_fr_lau_033"]
+
+["FR-LAU-034"]
+status = "partial"
+device = false
+tests = ["korean_ranking_is_pinned_fr_lau_023_030_033_034", "korean_search_fr_lau_030_034"]
+note = "앱 목록이 현재 표시 언어의 이름만 준다. 다른 언어의 이름은 색인하지 못한다"
+
+["FR-LAU-035"]
+status = "tested"
+device = false
+tests = ["commands_found_in_both_languages_fr_lau_035", "settings_are_searchable_from_palette_fr_lau_049_035"]
+
+["FR-LAU-036"]
+status = "implemented"
+device = false
+tests = ["enter_while_composing_runs_once_fr_lau_036"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-037"]
+status = "implemented"
+device = false
+tests = ["transliteration_and_user_aliases_fr_lau_037", "word_and_full_forms_fr_lau_037"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-040"]
+status = "implemented"
+device = false
+tests = ["disabled_command_shows_reason_fr_lau_040", "unavailable_commands_carry_a_badge_fr_lau_040_006"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-041"]
+status = "implemented"
+device = false
+tests = ["activate_app_launches_and_records_usage_fr_lau_041", "removed_app_leaves_the_index_fr_lau_041", "fr_lau_041_start_menu_noise_is_filtered"]
+note = "시작 메뉴와 AppsFolder를 색인한다. 거르기만 시험했고 실제 목록과 5초 반영은 실기 확인이 필요하다"
+
+["FR-LAU-042"]
+status = "implemented"
+device = false
+tests = ["file_view_filters_and_previews_fr_lau_042_009", "files_in_root_after_three_chars_fr_lau_042", "filters_fr_lau_042", "never_panics_fr_lau_042", "fr_lau_042_search_query_is_escaped"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-044"]
+status = "implemented"
+device = false
+tests = ["system_actions_fr_lau_044"]
+note = "잠금·절전·전원·휴지통·음소거 백엔드다. 타입 검사만 했고 실제로 부르지 않았다"
+
+["FR-LAU-045"]
+status = "implemented"
+device = false
+tests = ["window_switch_focuses_fr_lau_045"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-046"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-LAU-047"]
+status = "implemented"
+device = false
+tests = ["providers_are_sources_fr_lau_047_011", "silent_provider_is_dropped_and_warned_fr_lau_047"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-048"]
+status = "implemented"
+device = false
+tests = ["slow_extension_results_go_to_the_bottom_fr_lau_048", "fr_lau_048_extension_list_view_in_the_palette", "fr_lau_048_extension_results_in_root_search", "fr_lau_048_live_extension_view_forwards_queries", "fr_lau_048_abandoned_searches_leave_no_orphans", "fr_lau_048_hidden_characters_never_reach_the_screen"]
+note = "직접 넣은 확장의 커맨드, 검색 소스, 목록·상세 화면이 된다. 폼·격자 화면과 네트워크 등 나머지 능력, 스토어는 docs/10 §1.1대로 아직 없다. Windows에서 실행하지 못했다"
+
+["FR-LAU-049"]
+status = "implemented"
+device = false
+tests = ["settings_are_searchable_from_palette_fr_lau_049_035"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-050"]
+status = "implemented"
+device = false
+tests = ["fallback_opens_web_search_fr_lau_050", "fallbacks_are_configurable_fr_lau_050_051"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-051"]
+status = "implemented"
+device = false
+tests = ["fallbacks_are_configurable_fr_lau_050_051"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-060"]
+status = "implemented"
+device = false
+tests = ["action_panel_and_secondary_fr_lau_060", "fr_lau_060_action_panel_select_filter_click"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-062"]
+status = "implemented"
+device = false
+tests = ["selection_actions_by_kind_fr_lau_062_063_064", "selection_failure_is_explained_fr_lau_062_066"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-063"]
+status = "implemented"
+device = false
+tests = ["classification_fr_lau_063", "selection_actions_by_kind_fr_lau_062_063_064"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-064"]
+status = "implemented"
+device = false
+tests = ["accepting_commands_get_args_fr_lau_064", "selection_actions_by_kind_fr_lau_062_063_064"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-065"]
+status = "implemented"
+device = false
+tests = ["results_offer_universal_actions_fr_lau_065"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-066"]
+status = "implemented"
+device = false
+tests = ["copy_fallback_restores_clipboard_fr_lau_066", "selection_failure_is_explained_fr_lau_062_066", "fr_lau_066_snapshot_skips_handles_and_synthesized_formats"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-070"]
+status = "implemented"
+device = false
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "dedupe_moves_to_top_fr_lau_070", "rich_text_is_kept_encrypted_fr_lau_070", "rich_text_pastes_with_or_without_format_fr_lau_070_072", "fr_lau_070_html_from_browsers_is_read", "fr_lau_070_html_round_trips"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-071"]
+status = "implemented"
+device = false
+tests = ["clipboard_off_is_explained_fr_lau_071", "clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "full_history_search_filter_and_pin_fr_lau_071_073", "old_store_is_upgraded_fr_lau_071", "searches_whole_body_beyond_cache_fr_lau_071"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-072"]
+status = "implemented"
+device = false
+tests = ["clipboard_sub_view_pastes_after_hide_fr_lau_071_072", "rich_text_pastes_with_or_without_format_fr_lau_070_072"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-073"]
+status = "implemented"
+device = false
+tests = ["full_history_search_filter_and_pin_fr_lau_071_073"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-074"]
+status = "implemented"
+device = false
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "concealed_content_is_never_read_fr_lau_074", "keyword_expands_and_restores_clipboard_fr_lau_091_074", "new_copy_during_paste_is_kept_fr_lau_074", "skip_rules_fr_lau_074_075", "fr_lau_074_history_exclusion_formats_are_concealed"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-075"]
+status = "implemented"
+device = false
+tests = ["clipboard_watcher_skips_concealed_and_dedupes_fr_lau_070_074_075", "skip_rules_fr_lau_074_075"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-076"]
+status = "implemented"
+device = false
+tests = ["encryption_round_trip_fr_lau_076", "lost_key_locks_history_until_user_starts_over_fr_lau_076"]
+note = "키는 DPAPI로 보호해 저장한다. 타입 검사만 했다"
+
+["FR-LAU-077"]
+status = "tested"
+device = false
+tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+
+["FR-LAU-078"]
+status = "implemented"
+device = false
+tests = ["retention_and_grace_fr_lau_078", "unlimited_retention_is_pro_fr_lau_078"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-080"]
+status = "tested"
+device = false
+tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+
+["FR-LAU-081"]
+status = "tested"
+device = false
+tests = ["caps_retention_and_clear_fr_lau_077_080_081"]
+
+["FR-LAU-083"]
+status = "implemented"
+device = false
+tests = ["color_items_show_swatch_and_copy_notations_fr_lau_083", "never_panics_fr_lau_083", "notations_fr_lau_083", "round_trips_fr_lau_083"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-084"]
+status = "partial"
+device = false
+tests = ["clipboard_is_hidden_while_sharing_fr_lau_084"]
+note = "공통 부분이 끝나지 않았다. X의 녹화 신호(capture.record.active)에는 가린다. 다른 앱의 화면 공유를 알리는 신호가 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-LAU-090"]
+status = "implemented"
+device = false
+tests = ["create_snippet_asks_step_by_step_fr_lau_090_099", "launcher_reads_user_files_and_toggles_fr_lau_090_001", "snippet_view_searches_previews_and_pastes_fr_lau_090_008_009"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-091"]
+status = "implemented"
+device = false
+tests = ["immediate_and_delimiter_fr_lau_091_094", "keyword_expands_and_restores_clipboard_fr_lau_091_074"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-092"]
+status = "implemented"
+device = false
+tests = ["cursor_placeholder_and_undo_fr_lau_092_097", "escaped_text_is_verbatim_fr_lau_092", "parser_never_panics_fr_lau_092", "placeholders_fr_lau_092", "unknown_placeholders_are_errors_fr_lau_092"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-093"]
+status = "implemented"
+device = false
+tests = ["hangul_keyword_waits_for_delimiter_fr_lau_093_094", "never_during_composition_fr_lau_093", "replacement_never_corrupts_text_fr_lau_093", "typing_on_cancels_expansion_fr_lau_093", "unknown_layout_only_with_delimiter_fr_lau_093"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-094"]
+status = "implemented"
+device = false
+tests = ["hangul_keyword_needs_delimiter_fr_lau_094", "hangul_keyword_waits_for_delimiter_fr_lau_093_094", "immediate_and_delimiter_fr_lau_091_094"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-095"]
+status = "implemented"
+device = false
+tests = ["matches_across_layouts_fr_lau_095"]
+note = "자판 매칭은 시험했다. 같은 창 안에서 한/영을 바꾼 것을 알아채는지는 실기 확인이 필요하다"
+
+["FR-LAU-096"]
+status = "implemented"
+device = false
+tests = ["buffer_is_bounded_and_cleared_fr_lau_096", "fr_lau_096_key_copy_passes_and_respects_exclusion", "never_expands_where_forbidden_fr_lau_096", "turning_off_unsubscribes_fr_lau_096"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-097"]
+status = "implemented"
+device = false
+tests = ["backspace_right_after_undoes_once_fr_lau_097", "cursor_placeholder_and_undo_fr_lau_092_097"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-099"]
+status = "implemented"
+device = false
+tests = ["create_snippet_asks_step_by_step_fr_lau_090_099", "edited_file_is_reloaded_fr_lau_099", "file_round_trip_keeps_comments_fr_lau_099", "save_warnings_fr_lau_099"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-100"]
+status = "implemented"
+device = false
+tests = ["arithmetic_fr_lau_100", "calculator_row_on_top_fr_lau_100", "decimal_addition_matches_integers_fr_lau_100", "decimal_is_exact_fr_lau_100", "never_panics_fr_lau_100"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-101"]
+status = "tested"
+device = false
+tests = ["units_fr_lau_101"]
+
+["FR-LAU-102"]
+status = "tested"
+device = false
+tests = ["dates_fr_lau_102"]
+
+["FR-LAU-103"]
+status = "external"
+device = false
+note = "환율 제공처 미정. 클라이언트, 캐시, 표시는 로컬 모의 서버로 테스트함. launcher.calculator.rates_url만 정하면 된다"
+
+["FR-LAU-105"]
+status = "tested"
+device = false
+tests = ["korean_numbers_fr_lau_105", "korean_round_trip_fr_lau_105"]
+
+["FR-LAU-106"]
+status = "implemented"
+device = false
+tests = ["create_edit_and_remove_links_fr_lau_106_107", "filled_value_cannot_escape_query_fr_lau_106", "kinds_and_validation_fr_lau_106", "non_web_links_need_first_confirmation_fr_lau_106", "quicklink_kinds_and_placeholders_fr_lau_106", "templates_fr_lau_106"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-107"]
+status = "implemented"
+device = false
+tests = ["create_edit_and_remove_links_fr_lau_106_107", "defaults_can_be_overridden_and_removed_fr_lau_107", "web_search_keywords_fr_lau_107_109"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-108"]
+status = "implemented"
+device = false
+tests = ["url_like_queries_fr_lau_108", "url_query_never_panics_fr_lau_108", "url_query_offers_browser_fr_lau_108"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-LAU-109"]
+status = "implemented"
+device = false
+tests = ["web_search_keywords_fr_lau_107_109"]
+note = "런처의 Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-001"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-002"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-003"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-004"]
+status = "tested"
+device = false
+tests = ["thirds_use_rows_on_portrait"]
+
+["FR-WIN-005"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-006"]
+status = "implemented"
+device = false
+tests = ["maximize_almost_and_center"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-007"]
+status = "implemented"
+device = false
+tests = ["restore_returns_to_free_frame"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-008"]
+status = "implemented"
+device = false
+tests = ["cycle_and_undo", "cycle_keeps_anchor_and_resets", "left_half_cycles_and_undo_restores"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-009"]
+status = "tested"
+device = false
+tests = ["empty_cycle_disables_cycling"]
+
+["FR-WIN-010"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps", "fr_win_063_zone_snap_uses_active_set", "fr_win_010_invisible_border_is_compensated"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-011"]
+status = "implemented"
+device = false
+tests = ["window_argument_selects_target"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-012"]
+status = "implemented"
+device = false
+tests = ["fr_win_012_ignored_app_has_no_drag_snap", "fr_win_012_ignored_app_receives_snap_keys", "fr_win_065_rule_places_new_window_once", "ignore_list_and_toggle"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-013"]
+status = "implemented"
+device = false
+tests = ["min_size_quirk_is_partial", "size_twice_retry_succeeds"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-014"]
+status = "implemented"
+device = false
+tests = ["left_half_cycles_and_undo_restores"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-015"]
+status = "implemented"
+device = false
+tests = ["refuses_unplaceable_windows", "fr_win_015_elevated_windows_are_not_controllable"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-016"]
+status = "implemented"
+device = false
+tests = ["fr_win_016_animation_is_optional"]
+note = "SetWindowPos를 프레임마다 부르는 경로다. 실기에서 돌리지 않았다. OS의 동작 줄이기는 셸 오버레이만 읽는다"
+
+["FR-WIN-020"]
+status = "implemented"
+device = false
+tests = ["display_next_previous_transfer", "display_next_single_display"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-021"]
+status = "implemented"
+device = false
+tests = ["display_next_previous_transfer", "fr_win_021_mixed_dpi_displays_stay_adjacent"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-023"]
+status = "implemented"
+device = false
+tests = ["fr_win_023_cycle_crosses_display"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-024"]
+status = "implemented"
+device = false
+tests = ["fr_win_024_display_change_rebuilds_table"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-025"]
+status = "missing"
+device = false
+note = "가상 데스크톱 이동은 PAL에도 모듈에도 없다. 문서화된 IVirtualDesktopManager는 자기 창만 옮길 수 있다"
+
+["FR-WIN-030"]
+status = "implemented"
+device = false
+tests = ["fr_win_030_drag_to_edge_snaps_and_undoes"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-031"]
+status = "implemented"
+device = false
+tests = ["fr_win_031_default_edges_and_overrides"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-032"]
+status = "tested"
+device = false
+tests = ["fr_win_030_drag_to_edge_snaps_and_undoes"]
+
+["FR-WIN-033"]
+status = "implemented"
+device = false
+tests = ["fr_win_033_candidate_once_per_press", "fr_win_033_only_real_window_moves_start_a_session"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-034"]
+status = "implemented"
+device = false
+note = "셸 오버레이는 진입·전환·이탈 모두 투명도로 처리하고 자리를 옮기는 모션은 없다. 빌드와 실행은 확인하지 못했다"
+
+["FR-WIN-035"]
+status = "implemented"
+device = false
+tests = ["fr_win_035_escape_and_outside_do_not_snap", "fr_win_035_escape_cancels_only_while_dragging"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-036"]
+status = "implemented"
+device = false
+tests = ["fr_win_036_dragging_away_restores_free_size"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-037"]
+status = "implemented"
+device = false
+tests = ["fr_win_037_shared_edge_is_thin_and_dwells"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-038"]
+status = "implemented"
+device = false
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on"]
+note = "SPI_GETWINARRANGING과 SPI_GETDOCKMOVING을 읽는다. 타입 검사만 했다"
+
+["FR-WIN-039"]
+status = "implemented"
+device = false
+tests = ["fr_win_038_asks_once_when_os_tiling_is_on", "fr_win_039_os_choice_keeps_shortcuts"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-040"]
+status = "implemented"
+device = false
+tests = ["fr_win_040_modifier_layer_drops_into_zone"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-045"]
+status = "implemented"
+device = false
+tests = ["fr_win_045_radial_hotkey_opens_menu", "fr_win_045_radial_menu_places_captured_window"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-046"]
+status = "implemented"
+device = false
+tests = ["fr_win_045_radial_menu_places_captured_window", "fr_win_046_radial_cancel_and_custom_items"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-047"]
+status = "implemented"
+device = false
+tests = ["fr_win_045_radial_menu_places_captured_window"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-048"]
+status = "implemented"
+device = false
+tests = ["fr_win_046_radial_cancel_and_custom_items", "fr_cmd_040_edit_user_commands"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-049"]
+status = "implemented"
+device = false
+tests = ["fr_win_046_radial_cancel_and_custom_items"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-050"]
+status = "implemented"
+device = false
+tests = ["fr_win_045_radial_menu_places_captured_window"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-055"]
+status = "implemented"
+device = false
+tests = ["fr_win_055_modifier_drag_blocks_and_throttles", "fr_win_055_modifier_drag_moves_and_snaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-056"]
+status = "implemented"
+device = false
+tests = ["fr_win_056_modifier_right_drag_resizes_nearest_corner"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-057"]
+status = "implemented"
+device = false
+tests = ["fr_win_055_modifier_drag_blocks_and_throttles", "fr_win_056_modifier_right_drag_resizes_nearest_corner"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-058"]
+status = "implemented"
+device = false
+tests = ["fr_win_055_modifier_drag_moves_and_snaps"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-060"]
+status = "tested"
+device = false
+tests = ["fr_win_060_zone_set_is_saved_to_config", "fr_win_061_editor_saves_zone_set"]
+
+["FR-WIN-061"]
+status = "implemented"
+device = false
+tests = ["fr_win_061_editor_saves_zone_set"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-062"]
+status = "implemented"
+device = false
+tests = ["fr_win_063_zone_snap_uses_active_set"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-063"]
+status = "implemented"
+device = false
+tests = ["fr_win_063_zone_snap_uses_active_set"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-064"]
+status = "implemented"
+device = false
+tests = ["fr_win_040_modifier_layer_drops_into_zone", "fr_win_064_boundary_merges_two_zones"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-065"]
+status = "implemented"
+device = false
+tests = ["fr_win_065_rule_places_new_window_once"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-066"]
+status = "implemented"
+device = false
+tests = ["fr_win_066_rule_apply_reapplies_and_undoes"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-070"]
+status = "implemented"
+device = false
+tests = ["fr_win_070_layout_lives_next_to_config", "fr_win_071_layout_save_apply_undo"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-071"]
+status = "implemented"
+device = false
+tests = ["fr_win_071_layout_save_apply_undo"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-072"]
+status = "tested"
+device = false
+tests = ["fr_win_072_matches_title_then_order"]
+
+["FR-WIN-073"]
+status = "tested"
+device = false
+tests = ["fr_win_073_display_lookup_order", "fr_win_073_layout_follows_missing_display"]
+
+["FR-WIN-074"]
+status = "implemented"
+device = false
+tests = ["fr_win_074_launches_missing_apps_and_reports_timeout"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-075"]
+status = "implemented"
+device = false
+tests = ["fr_win_071_layout_save_apply_undo"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-076"]
+status = "implemented"
+device = false
+tests = ["fr_win_076_auto_layout_per_display_configuration"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-077"]
+status = "implemented"
+device = false
+tests = ["fr_win_077_layout_list_rename_delete"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-080"]
+status = "partial"
+device = false
+tests = ["fr_win_080_quirk_table_merges_user_over_builtin", "fr_win_080_quirks_reach_executor"]
+note = "공통 부분이 끝나지 않았다. 내장 표와 사용자 덮어쓰기는 된다. 서명된 표를 앱 업데이트 없이 받는 배포 경로가 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-WIN-081"]
+status = "implemented"
+device = false
+tests = ["fr_win_001_every_fixed_position_with_and_without_gaps"]
+note = "DWM 확장 프레임으로 보이지 않는 테두리를 보정한다. 계산은 시험했고 실제 창의 값은 실기 확인이 필요하다"
+
+["FR-WIN-082"]
+status = "implemented"
+device = false
+tests = ["fr_win_082_blocked_window_reports_remedy"]
+note = "관리자 권한 창은 이유와 함께 Blocked로 끝난다. 판정식만 시험했고 uiAccess 설치 구성은 없다"
+
+["FR-WIN-083"]
+status = "implemented"
+device = false
+tests = ["fr_win_083_unsupported_environment_disables_placement", "wayland_is_unavailable"]
+note = "창·디스플레이 백엔드(SetWindowPos, DWM, WinEvent)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-WIN-084"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-WIN-085"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-001"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_001_002_only_the_x_icon_until_a_widget_is_turned_on"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-002"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_002_order_and_unknown_items"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-003"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_003_collapse_works_with_module_off", "fr_mnb_003_widgets_toggle_writes_setting"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-004"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_004_icon_can_be_hidden_but_not_during_emergency", "fr_mon_080_runner_follows_load"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-005"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_005_divider_exists_only_while_managing"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-006"]
+status = "partial"
+device = false
+tests = ["fr_mnb_006_hidden_icon_is_explained_once"]
+note = "코어의 안내는 있다. Windows 셸은 X 아이콘이 넘침 창에 숨었는지 감지해 알리지 않는다"
+
+["FR-MNB-007"]
+status = "partial"
+device = false
+tests = ["fr_mnb_007_icon_cycles_information"]
+note = "셸이 아직 차례로 보이지 않는다. 잠자기 방지만 표시한다"
+
+["FR-MNB-010"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_010_opens_os_settings", "fr_mnb_010_os_settings_open_with_module_off"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-011"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-012"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-013"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_013_asks_before_first_use"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-020"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_020_plan_is_consistent", "fr_mnb_020_sections_hide_assigned_items", "fr_mnb_020_tray_entries_become_items"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-021"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_021_simple_mode_uses_divider_position"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-022"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-023"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_023_editor_drag_moves_item_and_saves"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-024"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_024_new_item_stays_shown_unless_configured"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-025"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_025_assignments_round_trip", "fr_mnb_025_key_round_trips"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-026"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_026_locked_items_cannot_move"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-027"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_027_relaunched_item_is_hidden_again_within_500ms"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-030"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_030_toggle_reveals_and_hides"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-031"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-032"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-033"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-034"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-035"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-036"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-037"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-038"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-040"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-041"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-042"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-043"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-044"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-045"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-050"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-051"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-052"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-053"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-054"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-056"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-057"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-060"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-061"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-062"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-063"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-064"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-MNB-070"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_070_override_does_not_touch_config"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-071"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_071_override_ends_by_time_reset_or_restart", "fr_mnb_071_simple_mode_reset_returns_to_original_place"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-072"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_072_config_override_applies_without_restart", "fr_mnb_072_fr_ctx_048_profile_changes_the_menu_bar_with_pro"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-073"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_073_menu_bar_templates_are_in_the_gallery", "fr_mnb_073_templates_use_real_commands"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-080"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_080_no_ledger_no_change"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-081"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_081_crash_during_apply_restores_and_holds", "fr_mnb_081_disabling_module_restores", "fr_mnb_081_every_exit_restores", "fr_mnb_081_items_hidden_before_x_stay_as_they_were"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-082"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_082_show_all_with_module_disabled", "fr_mnb_082_show_all_works_everywhere_and_holds"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-083"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_083_bad_result_reverts_and_pauses", "fr_mnb_083_restore_retries_then_reports"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-084"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_084_only_listed_builds_are_verified", "fr_mnb_084_unverified_build_stays_off_until_confirmed"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-085"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_085_table_update_stops_a_running_backend"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-086"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_086_crash_restart_restores_even_when_disabled", "fr_mnb_086_leftover_journal_is_restored_before_anything"]
+note = "알림 영역 백엔드는 설정의 표시 여부(IsPromoted)를 쓰는 비공개 경로이고 기본 꺼짐이다. 타입 검사만 했고 실기에서 확인한 빌드가 없다"
+
+["FR-MNB-087"]
+status = "implemented"
+device = false
+tests = ["fr_mnb_011_012_087_settings_page_explains"]
+note = "알림 영역 백엔드와 셸이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MNB-088"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-ARC-001"]
+status = "tested"
+device = false
+tests = ["fr_arc_001_signature_beats_extension"]
+
+["FR-ARC-002"]
+status = "implemented"
+device = false
+tests = ["fr_arc_002_every_format_and_preset_round_trips", "fr_arc_002_other_tools_read_what_we_make", "fr_arc_002_reads_what_other_tools_make"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-003"]
+status = "partial"
+device = false
+tests = ["fr_arc_003_rar_stored_files", "fr_arc_003_alz"]
+note = "공통 부분이 끝나지 않았다. 암호화된 RAR, 일부 구형 압축 방식, RAR4 솔리드는 거절한다. unRAR 라이선스 코드는 개별 승인이 필요해 넣지 않았다(docs/14 §4.2). RAR 시험은 직접 만든 무압축 표본뿐이라 압축된 RAR은 실제 파일로 확인해야 한다. Windows 쪽은 타입 검사만 했다"
+
+["FR-ARC-004"]
+status = "partial"
+device = false
+tests = ["fr_arc_004_cab_folders_are_read_once_in_order", "fr_arc_004_005_iso_and_dmg_made_by_the_system", "fr_arc_004_lzh", "fr_arc_004_arj", "fr_arc_004_cpio_links_and_rpm", "fr_arc_004_deb_takes_the_data_member"]
+note = "공통 부분이 끝나지 않았다. EGG는 라이선스 확인(SP-12) 전이라 지원하지 않음으로 안내한다. ARJ 방식 4·암호·볼륨, CAB 분할·Quantum, UDF 전용 ISO도 거절한다. Windows 쪽은 타입 검사만 했다"
+
+["FR-ARC-005"]
+status = "partial"
+device = false
+tests = ["fr_arc_004_005_iso_and_dmg_made_by_the_system"]
+note = "공통 부분이 끝나지 않았다. APFS가 든 DMG와 2 GiB를 넘는 압축 DMG는 거절한다. Windows 쪽은 타입 검사만 했다"
+
+["FR-ARC-006"]
+status = "implemented"
+device = false
+tests = ["fr_arc_006_single_streams_use_the_original_name"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-007"]
+status = "implemented"
+device = false
+tests = ["fr_arc_007_any_part_finds_the_whole_set", "fr_arc_007_missing_part_is_named", "fr_arc_007_missing_part_is_named_before_starting", "fr_arc_007_parts_read_as_one_file", "fr_arc_007_standard_zip_split_is_read"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-010"]
+status = "implemented"
+device = false
+tests = ["fr_arc_010_smart_extract_makes_a_folder_only_when_needed", "fr_arc_010_folder_names", "fr_arc_010_top_level_ignores_macos_metadata"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-011"]
+status = "implemented"
+device = false
+tests = ["fr_arc_011_extract_here_makes_no_folder"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-012"]
+status = "implemented"
+device = false
+tests = ["fr_arc_012_extract_to_asks_and_remembers_places", "fr_arc_012_five_recent_folders"]
+note = "최근 위치는 시스템 폴더 창에 붙일 수 없어 앞에 따로 묻는다. C# 셸은 문법 검사만 했다"
+
+["FR-ARC-013"]
+status = "implemented"
+device = false
+tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-014"]
+status = "implemented"
+device = false
+tests = ["fr_arc_014_delete_source_only_after_a_clean_run"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-015"]
+status = "implemented"
+device = false
+tests = ["fr_arc_015_asks_once_when_applied_to_all", "fr_arc_015_policies_when_names_collide", "fr_arc_015_conflict_policy_per_surface", "fr_arc_015_collisions_inside_the_archive", "fr_arc_015_numbering"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-016"]
+status = "implemented"
+device = false
+tests = ["fr_arc_016_one_failure_does_not_stop_the_rest"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-017"]
+status = "implemented"
+device = false
+tests = ["fr_arc_017_times_and_exec_bits_come_back_but_not_owners"]
+note = "수정 시각은 핸들로 되돌린다. Unix 실행 권한은 Windows에 없다. 타입 검사만 했다"
+
+["FR-ARC-018"]
+status = "implemented"
+device = false
+tests = ["fr_arc_018_verify_writes_nothing", "fr_arc_018_checksum_errors_are_reported_per_entry"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-019"]
+status = "implemented"
+device = false
+tests = ["fr_arc_019_names_follow_the_target_filesystem"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-020"]
+status = "tested"
+device = false
+tests = ["fr_arc_020_022_declared_names_are_kept"]
+
+["FR-ARC-021"]
+status = "tested"
+device = false
+tests = ["fr_arc_021_accuracy_on_generated_corpus", "fr_arc_021_locale_is_a_prior_not_a_rule", "fr_arc_021_ascii_utf8_and_cp437"]
+
+["FR-ARC-022"]
+status = "tested"
+device = false
+tests = ["fr_arc_020_022_declared_names_are_kept", "fr_arc_022_names_are_one_sample"]
+
+["FR-ARC-023"]
+status = "implemented"
+device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_023_short_samples_are_ambiguous"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-024"]
+status = "implemented"
+device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_023_024_encoding_can_be_changed_before_writing", "fr_arc_024_every_listed_encoding_resolves"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-025"]
+status = "implemented"
+device = false
+tests = ["fr_arc_023_024_025_encoding_preview_then_remembered", "fr_arc_025_fingerprint_follows_content_not_path", "fr_arc_025_memory_is_kept_and_pruned"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-026"]
+status = "tested"
+device = false
+tests = ["fr_arc_026_zip_comments_use_the_same_encoding", "fr_arc_004_lzh", "fr_arc_003_alz"]
+
+["FR-ARC-027"]
+status = "implemented"
+device = false
+tests = ["fr_arc_027_normalization_forms"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-028"]
+status = "tested"
+device = false
+tests = ["fr_arc_028_names_are_nfc_with_utf8_flag"]
+
+["FR-ARC-029"]
+status = "implemented"
+device = false
+tests = ["fr_arc_029_exclude_patterns", "fr_arc_040_048_quick_and_each_names"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-030"]
+status = "implemented"
+device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts", "fr_arc_030_tree_folders_and_sorting", "fr_arc_030_035_listing_streams_in_batches"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-031"]
+status = "implemented"
+device = false
+tests = ["fr_arc_031_search_is_a_flat_list", "fr_arc_030_033_browser_lists_searches_and_extracts"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-032"]
+status = "implemented"
+device = false
+tests = ["fr_arc_032_078_previews", "fr_arc_030_033_browser_lists_searches_and_extracts"]
+note = "이미지는 워커가 해독한다. HEIC는 해독하지 못한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-033"]
+status = "implemented"
+device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts", "fr_arc_033_selection_takes_folders_whole", "fr_arc_033_only_selected_entries_are_written"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-034"]
+status = "partial"
+device = false
+tests = ["fr_arc_030_033_browser_lists_searches_and_extracts"]
+note = "놓은 위치에 바로 풀지 않는다. 받는 앱이 파일을 요청하면 임시 폴더에 풀어 건네고 창을 닫을 때 지운다. C# 문법 검사만 했다"
+
+["FR-ARC-035"]
+status = "implemented"
+device = false
+tests = ["fr_arc_030_035_listing_streams_in_batches", "fr_arc_041_045_046_options_dialog"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-036"]
+status = "implemented"
+device = false
+tests = ["fr_arc_036_nested_archives_open_in_a_new_window"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-040"]
+status = "implemented"
+device = false
+tests = ["fr_arc_040_048_quick_and_each_names"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-041"]
+status = "implemented"
+device = false
+tests = ["fr_arc_041_045_046_options_dialog"]
+note = "Windows의 고르기 창은 파일과 폴더를 함께 고르지 못해 팔레트에서 시작하면 파일만 고른다. C# 셸은 문법 검사만 했다"
+
+["FR-ARC-042"]
+status = "tested"
+device = false
+tests = ["fr_arc_042_presets_change_the_ratio", "fr_arc_002_every_format_and_preset_round_trips"]
+
+["FR-ARC-043"]
+status = "partial"
+device = false
+tests = ["fr_arc_043_thread_count_does_not_change_the_contents", "fr_arc_043_low_power_halves_threads"]
+note = "공통 부분이 끝나지 않았다. gzip·bzip2 조합의 생성은 단일 스레드다. Windows 쪽은 타입 검사만 했다"
+
+["FR-ARC-044"]
+status = "tested"
+device = false
+tests = ["fr_arc_044_compressed_kinds_are_stored"]
+
+["FR-ARC-045"]
+status = "implemented"
+device = false
+tests = ["fr_arc_045_split_volumes_round_trip", "fr_arc_041_045_046_options_dialog"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-046"]
+status = "implemented"
+device = false
+tests = ["fr_arc_046_aes_password_round_trips", "fr_arc_046_zipcrypto_is_read_only", "fr_arc_041_045_046_options_dialog"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-047"]
+status = "implemented"
+device = false
+tests = ["fr_arc_047_solid_can_be_turned_off"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-048"]
+status = "implemented"
+device = false
+tests = ["fr_arc_040_048_quick_and_each_names"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-049"]
+status = "partial"
+device = false
+tests = ["fr_arc_049_symlinks_are_kept_or_followed"]
+note = "압축할 때는 링크로 저장한다. 풀 때는 심볼릭 링크를 만들지 않고 거부 목록에 적는다"
+
+["FR-ARC-050"]
+status = "implemented"
+device = false
+tests = ["fr_arc_050_unreadable_sources_are_skipped"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-055"]
+status = "implemented"
+device = false
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-056"]
+status = "implemented"
+device = false
+tests = ["fr_arc_055_056_password_is_asked_again_in_place_and_saved"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-057"]
+status = "implemented"
+device = false
+tests = ["fr_arc_057_saved_passwords_are_tried_most_recent_first", "fr_arc_057_password_manager_adds_and_deletes", "fr_arc_057_saved_passwords_are_tried_in_order"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-058"]
+status = "implemented"
+device = false
+tests = ["fr_arc_058_results_and_errors_never_carry_the_password", "fr_arc_058_nothing_shows_in_the_process_list", "fr_arc_058_secret_is_not_printed", "fr_arc_058_sensitive_args_are_not_kept"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-060"]
+status = "implemented"
+device = false
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-061"]
+status = "implemented"
+device = false
+tests = ["fr_arc_061_pause_stops_writes_and_cancel_ends_the_job", "fr_arc_061_pause_blocks_and_cancel_wakes", "fr_arc_060_061_062_progress_pause_and_cancel"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-062"]
+status = "implemented"
+device = false
+tests = ["fr_arc_060_061_062_progress_pause_and_cancel", "fr_arc_061_pause_stops_writes_and_cancel_ends_the_job"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-063"]
+status = "implemented"
+device = false
+tests = ["fr_arc_063_a_failure_at_any_point_restores_everything", "fr_arc_060_061_062_progress_pause_and_cancel"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-064"]
+status = "implemented"
+device = false
+tests = ["fr_arc_064_only_two_jobs_run_at_once"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-065"]
+status = "implemented"
+device = false
+tests = ["fr_arc_065_orphans_are_removed_and_reported_at_start", "fr_arc_065_journal"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-066"]
+status = "implemented"
+device = false
+tests = ["fr_arc_066_done_hud_reveals_and_undo_moves_to_trash", "fr_arc_066_long_jobs_post_a_notification_that_opens_their_result", "fr_arc_066_result_button_and_undo_are_both_offered"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-070"]
+status = "implemented"
+device = false
+tests = ["fr_arc_070_jobs_run_inside_the_sandbox", "fr_arc_070_malformed_frames_are_errors", "fr_arc_070_malformed_requests_end_the_worker", "fr_arc_070_random_bytes_never_panic"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-071"]
+status = "partial"
+device = false
+tests = ["fr_arc_071_sandbox_denies_everything_else", "fr_arc_071_handles_are_passed_open", "fr_arc_071_no_sandbox_no_work", "fr_arc_071_profile_denies_by_default_and_escapes_paths"]
+note = "푸는 작업은 권한 없는 AppContainer, 압축 작업은 쓰기를 막은 제한 토큰과 Job으로 띄운다. 압축 작업은 다른 파일 읽기와 네트워크를 막지 못한다. 종단 시험은 썼으나 Windows에서 돌리지 못했다"
+
+["FR-ARC-072"]
+status = "implemented"
+device = false
+tests = ["fr_arc_072_hostile_names_never_escape", "fr_arc_072_output_is_always_inside_root", "fr_arc_072_path_traversal_never_leaves_the_root", "fr_arc_072_checks_run_after_decoding", "fr_arc_072_traversal_is_rejected"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-073"]
+status = "implemented"
+device = false
+tests = ["fr_arc_073_links_cannot_escape", "fr_arc_073_link_targets", "fr_arc_073_zip_symlink_targets_are_checked", "fr_arc_073_escaping_links_fail_the_inspection"]
+note = "심볼릭 링크는 만들지 않고, 경로 중간의 재분석 지점을 따라가지 않게 연다. 타입 검사만 했다"
+
+["FR-ARC-074"]
+status = "implemented"
+device = false
+tests = ["fr_arc_074_bombs_stop_at_the_limit", "fr_arc_074_lying_sizes_are_caught", "fr_arc_074_entry_count_limit", "fr_arc_074_listing_a_compressed_tar_is_limited_too", "fr_arc_074_limits_ask_people_and_fail_elsewhere"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-075"]
+status = "implemented"
+device = false
+tests = ["fr_arc_075_not_enough_space_is_reported_before_starting"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-076"]
+status = "implemented"
+device = false
+tests = ["fr_arc_076_special_files_and_mode_bits"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-077"]
+status = "implemented"
+device = false
+tests = ["fr_arc_077_download_mark_reaches_the_output_or_nothing_is_published", "fr_arc_077_mark_paths_keep_their_target"]
+note = "Zone.Identifier 스트림을 옮긴다. 스트림을 못 쓰는 볼륨(exFAT 등)으로 풀면 실패로 끝낸다. 타입 검사만 했다"
+
+["FR-ARC-078"]
+status = "implemented"
+device = false
+tests = ["fr_arc_013_078_open_shows_folders_and_never_opens_files", "fr_arc_032_078_previews"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-079"]
+status = "implemented"
+device = false
+tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-080"]
+status = "partial"
+device = false
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands"]
+note = "설치 프로그램이 압축 파일에 X로 풀기와 X로 내용 보기를 등록한다. 여기에 풀기, 다음 위치에 풀기, 일반 파일 압축, Windows 11 첫 메뉴는 셸 확장 DLL과 희소 패키지가 필요하다. 설치 프로그램은 만들어 보지 못했다"
+
+["FR-ARC-081"]
+status = "implemented"
+device = false
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_081_only_chosen_formats_are_claimed", "fr_arc_081_settings_page_has_an_association_button"]
+note = "기본 앱은 앱이 정할 수 없어 설정의 기본 앱 화면을 연다. 후보 등록은 설치 프로그램이 한다. 실행하지 못했다"
+
+["FR-ARC-082"]
+status = "partial"
+device = false
+tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_082_drop_on_disabled_module_offers_to_enable"]
+note = "패널의 압축 타일이 받는다. 알림 영역 아이콘은 끌어다 놓기를 받을 수 없다. C# 문법 검사만 했다"
+
+["FR-ARC-083"]
+status = "missing"
+device = false
+note = "탐색기 미리 보기 창 처리기(COM DLL)가 없다"
+
+["FR-ARC-084"]
+status = "implemented"
+device = false
+tests = ["fr_arc_084_repeated_args_become_a_list_and_paths_absolute", "fr_arc_079_refused_items_are_listed_and_strict_fails"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-085"]
+status = "implemented"
+device = false
+tests = ["fr_arc_085_commands_use_the_file_manager_selection"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-ARC-086"]
+status = "implemented"
+device = false
+tests = ["fr_arc_086_repair_rebuilds_the_directory"]
+note = "격리된 워커의 Windows 경로나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-001"]
+status = "implemented"
+device = false
+tests = ["cpu_from_ticks", "cpu_percent_from_two_samples", "fr_mon_001_kernel_time_excludes_idle"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-002"]
+status = "implemented"
+device = false
+tests = ["fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-003"]
+status = "implemented"
+device = false
+tests = ["fr_mon_003_core_clusters", "fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
+note = "EfficiencyClass로 묶는다. 하이브리드 CPU에서 확인하지 않았다"
+
+["FR-MON-004"]
+status = "partial"
+device = false
+tests = ["cpu_and_memory_non_empty", "fr_mon_004_009_memory_volumes_and_rates"]
+note = "메모리 분류는 있으나 페이지 파일 사용량을 주지 않는다. 값 없음으로 보인다"
+
+["FR-MON-005"]
+status = "implemented"
+device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "memory_pressure_derived_when_missing"]
+note = "GlobalMemoryStatusEx의 사용률에서 세 단계를 도출한다. 타입 검사만 했다"
+
+["FR-MON-007"]
+status = "implemented"
+device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "snapshot_one_shot", "volumes_network_disk"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-008"]
+status = "implemented"
+device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "volumes_network_disk"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-009"]
+status = "implemented"
+device = false
+tests = ["fr_mon_004_009_memory_volumes_and_rates", "network_exclude_glob"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-010"]
+status = "implemented"
+device = false
+tests = ["fr_mon_010_interface_rows", "network_exclude_glob"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-011"]
+status = "implemented"
+device = false
+tests = ["fr_mon_013_sensors_and_signals"]
+note = "PDH의 GPU 엔진 카운터를 쓴다. 집계는 시험했고 실제 카운터는 실기 확인이 필요하다"
+
+["FR-MON-012"]
+status = "implemented"
+device = false
+tests = ["fr_mon_012_battery_detail", "fr_pwr_034_battery_demand_follows_need", "fr_mon_012_gpu_uses_the_busiest_engine_per_adapter"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-013"]
+status = "external"
+device = false
+note = "온도와 팬은 커널 드라이버 없이 읽는 공개 API가 없다. 센서 그룹이 이유와 함께 Unsupported를 돌려준다"
+
+["FR-MON-014"]
+status = "external"
+device = false
+note = "온도와 팬은 커널 드라이버 없이 읽는 공개 API가 없다. 센서 그룹이 이유와 함께 Unsupported를 돌려준다"
+
+["FR-MON-015"]
+status = "implemented"
+device = false
+tests = ["fr_mon_013_sensors_and_signals", "live_sensors_are_plausible"]
+note = "배터리 방전 전력만 준다. 어댑터 입력과 시스템 전체 값은 공개 API가 없다. 타입 검사만 했다"
+
+["FR-MON-016"]
+status = "implemented"
+device = false
+tests = ["process_cpu_and_grouping", "processes_include_self", "processes_show_and_quit"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-017"]
+status = "external"
+device = false
+note = "온도와 팬은 커널 드라이버 없이 읽는 공개 API가 없다. 센서 그룹이 이유와 함께 Unsupported를 돌려준다"
+
+["FR-MON-018"]
+status = "tested"
+device = false
+tests = ["cpu_percent_from_two_samples", "fr_mon_018_missing_value_is_false_and_restarts", "fr_mon_051_peaks_survive_and_gaps_break_the_line", "snapshot_one_shot"]
+
+["FR-MON-020"]
+status = "tested"
+device = false
+tests = ["fr_mon_020_shared_group_is_read_once_per_period"]
+
+["FR-MON-021"]
+status = "tested"
+device = false
+tests = ["fr_mon_021_no_demand_no_timer", "no_wakeups_without_demand"]
+
+["FR-MON-022"]
+status = "tested"
+device = false
+tests = ["fr_mon_053_always_record_intervals", "panel_toggle_publishes_tiles", "style_interval_and_pause"]
+
+["FR-MON-023"]
+status = "tested"
+device = false
+tests = ["battery_factor_stretches_interval", "fr_mon_053_always_record_intervals", "panel_toggle_publishes_tiles"]
+
+["FR-MON-024"]
+status = "implemented"
+device = false
+tests = ["battery_factor_stretches_interval", "fr_mon_053_always_record_intervals"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-025"]
+status = "implemented"
+device = false
+tests = ["fr_mon_025_expensive_groups_have_floors"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-026"]
+status = "tested"
+device = false
+tests = ["counter_drops_first_and_backwards", "counter_reset_is_dropped", "cpu_percent_from_two_samples", "wake_drops_next_rate_sample"]
+
+["FR-MON-027"]
+status = "tested"
+device = false
+tests = ["style_interval_and_pause"]
+
+["FR-MON-030"]
+status = "implemented"
+device = false
+tests = ["fr_mon_034_widget_menu", "style_interval_and_pause"]
+note = "알림 영역은 글자를 둘 수 없어 작은 그림으로 그린다. 셸은 빌드하지 못했다"
+
+["FR-MON-031"]
+status = "implemented"
+device = false
+tests = ["fr_mon_031_033_combined_widget_keeps_its_width"]
+note = "두 줄을 아이콘 한 칸에 그린다. 읽을 수 있는 크기인지 실기 확인이 필요하다"
+
+["FR-MON-032"]
+status = "implemented"
+device = false
+tests = ["widget_publishes_only_on_change"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-033"]
+status = "tested"
+device = false
+tests = ["fr_mon_031_033_combined_widget_keeps_its_width"]
+
+["FR-MON-034"]
+status = "implemented"
+device = false
+tests = ["fr_mon_034_sheet_anchor", "fr_mon_034_widget_menu"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-035"]
+status = "implemented"
+device = false
+tests = ["fr_mon_035_levels"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-036"]
+status = "tested"
+device = false
+tests = ["fr_mon_036_units"]
+
+["FR-MON-037"]
+status = "implemented"
+device = false
+tests = ["fr_mon_037_collapsed_widgets_do_not_sample", "fr_mon_037_collapsing_widgets_stops_sampling"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-040"]
+status = "implemented"
+device = false
+tests = ["fr_mon_040_detail_sheet_has_value_chart_breakdown_and_top"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-041"]
+status = "implemented"
+device = false
+tests = ["fr_mon_041_panel_tiles_follow_module", "panel_toggle_publishes_tiles"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-042"]
+status = "implemented"
+device = false
+tests = ["fr_mon_042_tile_order_and_visibility", "unsupported_metrics_explain_why"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-043"]
+status = "implemented"
+device = false
+tests = ["fr_mon_043_long_ranges_are_pro"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-044"]
+status = "implemented"
+device = false
+tests = ["fr_mon_034_sheet_anchor", "panel_toggle_publishes_tiles"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-050"]
+status = "tested"
+device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_056_history_is_written_exported_and_cleared"]
+
+["FR-MON-051"]
+status = "tested"
+device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_051_peaks_survive_and_gaps_break_the_line"]
+
+["FR-MON-052"]
+status = "tested"
+device = false
+tests = ["fr_mon_052_free_keeps_raw_only"]
+
+["FR-MON-053"]
+status = "tested"
+device = false
+tests = ["fr_mon_050_051_layers_keep_their_windows_and_peaks", "fr_mon_053_always_record_intervals"]
+
+["FR-MON-054"]
+status = "tested"
+device = false
+tests = ["fr_mon_053_always_record_intervals", "fr_mon_056_history_is_written_exported_and_cleared"]
+
+["FR-MON-055"]
+status = "implemented"
+device = false
+tests = ["export_does_not_overwrite_unless_asked", "fr_mon_055_export_formats", "fr_mon_056_history_is_written_exported_and_cleared"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-056"]
+status = "tested"
+device = false
+tests = ["fr_mon_056_batches_once_a_minute", "fr_mon_056_history_is_written_exported_and_cleared"]
+
+["FR-MON-057"]
+status = "tested"
+device = false
+tests = ["fr_mon_057_clear_and_rebuild", "fr_mon_057_history_off_and_flush_on_stop"]
+
+["FR-MON-058"]
+status = "tested"
+device = false
+tests = ["fr_mon_056_history_is_written_exported_and_cleared"]
+
+["FR-MON-060"]
+status = "implemented"
+device = false
+tests = ["fr_mon_060_blocked_notifications_fall_back_to_hud", "fr_mon_060_fires_only_after_holding", "fr_mon_062_alert_posts_with_top_processes"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-061"]
+status = "tested"
+device = false
+tests = ["fr_mon_061_editor_keeps_clear_inside", "fr_mon_061_never_twice_within_cooldown"]
+
+["FR-MON-062"]
+status = "implemented"
+device = false
+tests = ["fr_mon_062_alert_posts_with_top_processes", "fr_mon_062_notification_click_runs_its_command"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-063"]
+status = "tested"
+device = false
+tests = ["fr_mon_013_sensors_and_signals", "fr_mon_062_alert_posts_with_top_processes"]
+
+["FR-MON-064"]
+status = "tested"
+device = false
+tests = ["fr_mon_062_alert_posts_with_top_processes"]
+
+["FR-MON-065"]
+status = "tested"
+device = false
+tests = ["fr_mon_065_pause_for_a_while"]
+
+["FR-MON-066"]
+status = "tested"
+device = false
+tests = ["fr_mon_066_edit_alerts_in_the_sheet", "fr_mon_066_templates_are_off_and_valid"]
+
+["FR-MON-070"]
+status = "implemented"
+device = false
+tests = ["fr_mon_070_search_and_choose", "process_cpu_and_grouping", "fr_mon_070_parses_process_records"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-071"]
+status = "implemented"
+device = false
+tests = ["fr_mon_071_offers_force_quit_when_ignored", "processes_show_and_quit"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-072"]
+status = "implemented"
+device = false
+tests = ["fr_mon_072_confirm_and_pid_reuse", "fr_mon_072_confirmation_names_the_process"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-073"]
+status = "implemented"
+device = false
+tests = ["fr_mon_073_protected_processes", "fr_mon_073_what_can_be_ended"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-074"]
+status = "partial"
+device = false
+tests = ["fr_mon_070_search_and_choose", "fr_mon_074_system_processes_are_essential"]
+note = "공통 부분이 끝나지 않았다. 이름이 여럿이면 목록에서 고른다. 팔레트의 인자 후보는 런처가 `monitor.process.quit`에 프로세스 목록을 붙여야 한다.. Windows 쪽은 타입 검사만 했다"
+
+["FR-MON-080"]
+status = "implemented"
+device = false
+tests = ["fr_mon_080_runner_follows_load"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-081"]
+status = "tested"
+device = false
+tests = ["fr_mon_080_runner_follows_load", "fr_mon_081_five_steps_with_hysteresis"]
+
+["FR-MON-082"]
+status = "implemented"
+device = false
+tests = ["fr_mon_082_three_characters"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-083"]
+status = "implemented"
+device = false
+note = "프레임은 미리 그려 캐시한다. 알림 영역은 합성기 애니메이션이 없어 셸 타이머로 아이콘을 바꾼다. 스케줄러에 맡기지는 못했다"
+
+["FR-MON-084"]
+status = "partial"
+device = false
+tests = ["fr_mon_080_runner_follows_load", "fr_mon_084_stops_and_slows"]
+note = "화면 꺼짐·잠금·절전·동작 줄이기는 코어가 처리한다. 작업 표시줄이 숨었거나 아이콘이 넘침 창에 있을 때 멈추지 않는다"
+
+["FR-MON-085"]
+status = "tested"
+device = false
+tests = ["fr_mon_085_runner_source_memory"]
+
+["FR-MON-090"]
+status = "implemented"
+device = false
+tests = ["fr_mon_090_meter_counts_busy_time_and_allocations", "fr_mon_090_receipt_lists_modules_and_processes"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-091"]
+status = "implemented"
+device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes", "fr_mon_091_last_hour_is_a_difference"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-092"]
+status = "implemented"
+device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes", "fr_mon_092_budget_state"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-MON-093"]
+status = "implemented"
+device = false
+tests = ["fr_mon_090_receipt_lists_modules_and_processes"]
+note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-001"]
+status = "implemented"
+device = false
+tests = ["toggle_acquires_and_releases"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-002"]
+status = "tested"
+device = false
+tests = ["duration_session_expires"]
+
+["FR-PWR-003"]
+status = "tested"
+device = false
+tests = ["until_session_deadline_within_a_day"]
+
+["FR-PWR-004"]
+status = "implemented"
+device = false
+tests = ["while_app_session"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-005"]
+status = "implemented"
+device = false
+tests = ["power_source_and_lid_end_sessions"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-006"]
+status = "tested"
+device = false
+tests = ["battery_threshold_ends_user_and_holds_rule", "min_battery_argument"]
+
+["FR-PWR-007"]
+status = "tested"
+device = false
+tests = ["end_on_battery", "power_source_and_lid_end_sessions"]
+
+["FR-PWR-008"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_008_lid_close_ends_for_good", "power_source_and_lid_end_sessions"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-009"]
+status = "implemented"
+device = false
+tests = ["allow_display_sleep_and_default_duration"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-010"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_010_screensaver_follows_display_and_setting"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-011"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_011_closed_lid_mode", "fr_pwr_011_recover_turns_lid_mode_off"]
+note = "AC 전원의 덮개 동작 전원 설정을 바꾸고 원래 값을 먼저 파일에 적어 되돌린다. 타입 검사만 했고 실제로 바꿔 보지 않았다"
+
+["FR-PWR-012"]
+status = "implemented"
+device = false
+tests = ["toggle_acquires_and_releases"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-013"]
+status = "tested"
+device = false
+tests = ["rule_and_user_union"]
+
+["FR-PWR-014"]
+status = "tested"
+device = false
+tests = ["extend_and_shorten"]
+
+["FR-PWR-015"]
+status = "partial"
+device = false
+tests = ["fr_pwr_015_presets_on_tile_and_sheet"]
+note = "공통 부분이 끝나지 않았다. 패널과 화면에는 나온다. 팔레트의 기간 후보는 런처가 `power.awake.presets` 신호를 써야 한다.. Windows 쪽은 타입 검사만 했다"
+
+["FR-PWR-016"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_016_remaining_refreshes_while_panel_open", "toggle_acquires_and_releases"]
+note = "X 아이콘과 타일에 보인다. 아이콘 옆 글자는 알림 영역에 둘 수 없어 도구 설명으로 보인다. 셸은 빌드하지 못했다"
+
+["FR-PWR-017"]
+status = "implemented"
+device = false
+tests = ["battery_threshold_ends_user_and_holds_rule", "duration_session_expires", "fr_pwr_017_notification_when_display_was_off"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-018"]
+status = "implemented"
+device = false
+tests = ["session_restored_after_restart"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-019"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_019_keep_active_nudges_only_when_idle"]
+note = "SendInput으로 1픽셀 움직였다 되돌린다. 실기에서 돌리지 않았다"
+
+["FR-PWR-020"]
+status = "tested"
+device = false
+tests = ["fr_pwr_020_awake_until_the_charge_limit"]
+
+["FR-PWR-030"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_030_time_is_to_the_effective_limit", "fr_pwr_030_time_to_limit_uses_observed_rate", "fr_pwr_032_battery_sheet_shows_missing_values_as_dash", "fr_pwr_030_battery_status_without_driver_detail"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-031"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_032_battery_sheet_shows_missing_values_as_dash", "fr_pwr_031_battery_health_power_and_time_to_full"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-032"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_032_battery_sheet_shows_missing_values_as_dash"]
+note = "배터리 IOCTL로 온도와 전력을 읽고 없으면 값 없음이다. 어댑터 정격은 공개 API가 없어 항상 값 없음이다. 타입 검사만 했다"
+
+["FR-PWR-033"]
+status = "tested"
+device = false
+tests = ["fr_pwr_034_battery_demand_follows_need"]
+
+["FR-PWR-034"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_034_battery_demand_follows_need", "fr_pwr_034_charge_watch_period"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-035"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_035_health_is_daily_and_kept_two_years", "fr_pwr_035_health_is_recorded_daily"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-036"]
+status = "implemented"
+device = false
+tests = ["fr_pwr_036_battery_commands_are_not_listed_without_a_battery", "fr_pwr_036_no_battery_hides_battery_parts"]
+note = "전원 백엔드(전원 요청, 배터리)와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-040"]
+status = "tested"
+device = false
+tests = ["fr_pwr_040_off_means_read_only"]
+
+["FR-PWR-041"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-042"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-043"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-044"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-045"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-046"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-047"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-048"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-050"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-051"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-052"]
+status = "external"
+device = false
+note = "특권 헬퍼(Windows 서비스)와 제조사 충전 어댑터가 필요하다"
+
+["FR-PWR-053"]
+status = "external"
+device = false
+note = "특권 헬퍼(Windows 서비스)와 제조사 충전 어댑터가 필요하다"
+
+["FR-PWR-054"]
+status = "external"
+device = false
+note = "특권 헬퍼(Windows 서비스)와 제조사 충전 어댑터가 필요하다"
+
+["FR-PWR-055"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-056"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-057"]
+status = "missing"
+device = false
+note = "충전 상한을 바꾸는 백엔드가 없다"
+
+["FR-PWR-060"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-061"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-PWR-062"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-PWR-063"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-PWR-070"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 —"
+
+["FR-PWR-071"]
+status = "external"
+device = false
+note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
+
+["FR-PWR-072"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 —"
+
+["FR-PWR-073"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 —"
+
+["FR-INP-001"]
+status = "tested"
+device = false
+tests = ["fr_inp_001_config_file_reaches_the_hook", "fr_inp_001_empty_config_is_identity"]
+
+["FR-INP-002"]
+status = "partial"
+device = false
+tests = ["fr_inp_002_021_per_device_class_direction", "fr_inp_002_unknown_device_is_guessed_from_the_step"]
+note = "훅은 장치를 알려 주지 않아 Raw Input의 마지막 장치로 추정하고, 모르면 휠 단위로 트랙패드를 가려낸다. 정확도는 실기(SP-06)로 확인해야 한다"
+
+["FR-INP-003"]
+status = "partial"
+device = false
+tests = ["fr_inp_003_005_device_and_display_conditions", "fr_inp_003_specific_device", "fr_inp_003_device_paths"]
+note = "훅은 장치를 알려 주지 않아 Raw Input의 마지막 장치로 추정한다. 두 장치를 동시에 쓰면 틀릴 수 있다"
+
+["FR-INP-004"]
+status = "implemented"
+device = false
+tests = ["fr_inp_004_043_app_condition"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-005"]
+status = "implemented"
+device = false
+tests = ["fr_inp_003_005_device_and_display_conditions", "fr_inp_005_display_condition"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-006"]
+status = "tested"
+device = false
+tests = ["fr_inp_006_007_resolve_properties", "fr_inp_006_tie_later_wins", "fr_inp_006_weights_are_summed"]
+
+["FR-INP-007"]
+status = "tested"
+device = false
+tests = ["fr_inp_006_007_resolve_properties", "specificity_and_inheritance"]
+
+["FR-INP-008"]
+status = "tested"
+device = false
+tests = ["fr_inp_008_table_stays_small"]
+
+["FR-INP-009"]
+status = "implemented"
+device = false
+tests = ["fr_inp_009_012_065_settings_page", "scheme_toggle_and_show"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-010"]
+status = "implemented"
+device = false
+tests = ["fr_inp_010_disabled_scheme_ignored", "fr_inp_010_invalid_scheme_is_skipped_and_reported", "fr_inp_010_profile_switches_a_scheme", "scheme_toggle_and_show"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-011"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-012"]
+status = "implemented"
+device = false
+tests = ["fr_inp_009_012_065_settings_page", "fr_inp_012_device_alias_and_ambiguity", "fr_inp_012_device_alias_survives_reopen"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-020"]
+status = "implemented"
+device = false
+tests = ["direction_inversion_is_final_direction", "fr_inp_020_wheel_signs_match_the_pal_convention"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-021"]
+status = "partial"
+device = false
+tests = ["fr_inp_002_021_per_device_class_direction", "fr_inp_003_specific_device"]
+note = "FR-INP-002·003과 같은 추정에 기댄다"
+
+["FR-INP-022"]
+status = "implemented"
+device = false
+tests = ["fr_inp_002_021_per_device_class_direction"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-023"]
+status = "implemented"
+device = false
+tests = ["direction_inversion_is_final_direction", "direction_is_final_not_relative", "fr_inp_023_follows_os_direction_change", "fr_inp_023_reads_os_direction"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-024"]
+status = "implemented"
+device = false
+tests = ["smoothing_emits_synth_scroll_summing_to_request"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-025"]
+status = "tested"
+device = false
+tests = ["fr_inp_025_026_step_duration_and_easing"]
+
+["FR-INP-026"]
+status = "tested"
+device = false
+tests = ["fr_inp_025_026_step_duration_and_easing"]
+
+["FR-INP-027"]
+status = "implemented"
+device = false
+tests = ["smoothing_emits_synth_scroll_summing_to_request"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-028"]
+status = "implemented"
+device = false
+tests = ["fr_inp_028_first_frame_always_moves", "fr_inp_028_paced_by_display_refresh"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-029"]
+status = "implemented"
+device = false
+tests = ["fr_inp_029_smoothing_is_cancelled", "opposite_input_discards_remaining"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-030"]
+status = "tested"
+device = false
+tests = ["single_tick_emits_exact_step", "smoothing_emits_synth_scroll_summing_to_request", "fr_inp_030_wheel_carry_keeps_the_sum"]
+
+["FR-INP-031"]
+status = "implemented"
+device = false
+tests = ["fr_inp_031_modifier_scroll", "fr_inp_031_lifts_only_held_modifiers"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-032"]
+status = "implemented"
+device = false
+tests = ["fr_inp_004_043_app_condition"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-033"]
+status = "implemented"
+device = false
+tests = ["exception_is_identity_rule", "per_app_exception"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-034"]
+status = "implemented"
+device = false
+tests = ["fr_inp_034_fullscreen_off", "fr_inp_034_suspended_passes", "per_app_exception"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-040"]
+status = "implemented"
+device = false
+tests = ["fr_inp_040_pointer_speed_from_config", "fr_inp_045_restores_absent_pointer_value", "fr_inp_040_pointer_speed_round_trips"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-041"]
+status = "implemented"
+device = false
+tests = ["pointer_recover_restores_original"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-042"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-043"]
+status = "implemented"
+device = false
+tests = ["fr_inp_004_043_app_condition", "fr_inp_043_display_change_is_reported_once"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-044"]
+status = "partial"
+device = false
+tests = ["fr_inp_042_044_unsupported_is_reported", "fr_inp_044_curve_applied_and_cleared"]
+note = "설정·검증·복원은 있으나 Windows에 곡선을 넣을 공개 경로가 없어 Unsupported를 보고한다"
+
+["FR-INP-045"]
+status = "implemented"
+device = false
+tests = ["emergency_bypass_then_resume", "fr_inp_042_per_device_pointer", "fr_inp_045_restores_absent_pointer_value", "pointer_recover_restores_original"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-050"]
+status = "implemented"
+device = false
+tests = ["fr_inp_050_051_back_and_custom_keys"]
+note = "SendInput으로 낸다. 타입 검사만 했다"
+
+["FR-INP-051"]
+status = "implemented"
+device = false
+tests = ["fr_inp_050_051_back_and_custom_keys", "fr_inp_051_chord_releases_in_reverse"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-052"]
+status = "implemented"
+device = false
+tests = ["fr_inp_052_command_press_and_hold"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-053"]
+status = "implemented"
+device = false
+tests = ["fr_inp_053_cycle_is_rejected", "fr_inp_053_disable_and_remap"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-054"]
+status = "tested"
+device = false
+tests = ["fr_inp_054_button_set_command", "fr_inp_054_primary_buttons_always_pass", "fr_inp_054_primary_click_cannot_be_reassigned"]
+
+["FR-INP-055"]
+status = "implemented"
+device = false
+tests = ["fr_inp_055_056_gesture", "fr_inp_055_gesture_compiles_and_ids_are_stable"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-056"]
+status = "implemented"
+device = false
+tests = ["fr_inp_055_056_gesture"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-057"]
+status = "implemented"
+device = false
+tests = ["fr_inp_057_mouse_hotkey", "fr_cmd_019_mouse_button_binding_and_hold"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-060"]
+status = "implemented"
+device = false
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-061"]
+status = "tested"
+device = false
+tests = ["fr_inp_061_release_matches_press_across_table_swap"]
+
+["FR-INP-062"]
+status = "implemented"
+device = false
+tests = ["fr_inp_062_dead_hook_is_replaced_after_wake", "three_reinstalls_trip", "fr_inp_062_hook_loss_is_suspected_only_when_input_could_arrive"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-063"]
+status = "implemented"
+device = false
+tests = ["fr_inp_063_resume_survives_restart_and_disabled_module", "fr_inp_063_second_trip_suggests_diagnosis", "three_reinstalls_trip"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-064"]
+status = "implemented"
+device = false
+tests = ["emergency_bypass_then_resume"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-065"]
+status = "implemented"
+device = false
+tests = ["fr_inp_009_012_065_settings_page", "fr_set_001_onboarding_walks_through"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-066"]
+status = "implemented"
+device = false
+tests = ["fr_inp_066_stalled_synth_passes_through", "stalled_consumer_passes_through"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-067"]
+status = "implemented"
+device = false
+tests = ["fr_inp_067_068_synthetic_input_passes", "synthetic_events_are_not_transformed"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-068"]
+status = "implemented"
+device = false
+tests = ["fr_inp_067_068_synthetic_input_passes"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-069"]
+status = "implemented"
+device = false
+tests = ["fr_inp_069_held_keys_are_released", "fr_inp_069_lost_release_requests_release_all", "fr_inp_069_remapped_button_is_not_released_twice"]
+note = "입력 훅·합성 백엔드(WH_*_LL, SendInput, Raw Input)이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-INP-075"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-076"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-077"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-078"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-079"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-080"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-INP-081"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-CAP-001"]
+status = "implemented"
+device = false
+tests = ["fr_cap_001_area_capture_reaches_clipboard_and_thumbnail", "fr_cap_001_drag_stays_on_starting_display", "fr_cap_001_random_drags_stay_inside", "fr_cap_001_region_is_cut_from_padded_rows"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-002"]
+status = "implemented"
+device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-003"]
+status = "partial"
+device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option", "fr_cap_003_webp_keeps_transparency"]
+note = "둥근 모서리 바깥은 투명하게 저장하도록 했다. Windows.Graphics.Capture는 창 그림자를 주지 않아 그림자를 넣을 수 없다"
+
+["FR-CAP-004"]
+status = "implemented"
+device = false
+tests = ["fr_cap_004_screen_under_pointer_by_id_and_all"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-005"]
+status = "implemented"
+device = false
+tests = ["fr_cap_005_repeat_survives_restart"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-006"]
+status = "implemented"
+device = false
+tests = ["fr_cap_006_countdown_then_capture_or_cancel"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-007"]
+status = "implemented"
+device = false
+tests = ["fr_cap_007_any_scroll_amounts", "fr_cap_007_auto_scroll_until_the_end", "fr_cap_007_fixed_header_and_footer_appear_once", "fr_cap_007_height_is_capped", "fr_cap_007_lost_overlap_keeps_what_was_stitched", "fr_cap_007_stitches_to_the_original", "fr_cap_007_unrelated_frame_stops_without_garbage"]
+note = "이어 붙이기는 시험했다. 자동 스크롤은 SendInput으로 넣고 실기에서 돌리지 않았다"
+
+["FR-CAP-008"]
+status = "implemented"
+device = false
+tests = ["fr_cap_008_freeze_crops_the_first_image"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-010"]
+status = "implemented"
+device = false
+tests = ["fr_cap_010_loupe_reads_exact_pixel_and_formats"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-011"]
+status = "implemented"
+device = false
+tests = ["fr_cap_011_click_selects_window_and_edges_snap"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-012"]
+status = "implemented"
+device = false
+tests = ["fr_cap_012_elements_are_offered_and_optional", "fr_cap_012_smallest_element_wins_and_falls_back_to_window"]
+note = "UI Automation으로 요소 사각형을 읽는다. 타입 검사만 했다"
+
+["FR-CAP-013"]
+status = "implemented"
+device = false
+tests = ["fr_cap_013_size_is_in_physical_pixels"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-014"]
+status = "implemented"
+device = false
+tests = ["fr_cap_014_arrows_move_and_resize_by_exact_pixels", "fr_cap_014_keyboard_only_selection"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-015"]
+status = "implemented"
+device = false
+tests = ["fr_cap_015_ratio_locks"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-016"]
+status = "implemented"
+device = false
+tests = ["fr_cap_016_release_adjust_space_and_cancel"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-017"]
+status = "implemented"
+device = false
+tests = ["fr_cap_017_toolbar_action_travels_with_the_selection", "fr_cap_017_toolbar_actions"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-020"]
+status = "implemented"
+device = false
+tests = ["fr_cap_020_after_argument_overrides_config"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-021"]
+status = "implemented"
+device = false
+tests = ["fr_cap_021_thumbnails_time_out_hover_and_stack"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-022"]
+status = "implemented"
+device = false
+tests = ["fr_cap_022_thumbnail_actions"]
+note = "썸네일은 입력을 가로채지 않는 창이라 키보드로 닿기 어렵다. C# 셸은 문법 검사만 했다"
+
+["FR-CAP-023"]
+status = "tested"
+device = false
+tests = ["fr_cap_023_any_title_makes_a_safe_name", "fr_cap_023_names_are_nfc_and_portable", "fr_cap_023_tokens"]
+
+["FR-CAP-024"]
+status = "implemented"
+device = false
+tests = ["fr_cap_024_save_dir_failure_keeps_the_rest"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-025"]
+status = "implemented"
+device = false
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_025_formats_roundtrip"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-026"]
+status = "implemented"
+device = false
+tests = ["fr_cap_025_026_format_and_scale_from_config", "fr_cap_026_scale_and_dpi"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-027"]
+status = "implemented"
+device = false
+tests = ["fr_cap_027_clipboard_has_image_and_file_reference"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-030"]
+status = "implemented"
+device = false
+tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_030_every_tool_leaves_its_mark"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-031"]
+status = "implemented"
+device = false
+tests = ["fr_cap_031_style_is_remembered_per_tool", "fr_cap_031_tool_values_survive_restart"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-032"]
+status = "tested"
+device = false
+tests = ["fr_cap_032_undo_at_least_100_steps"]
+
+["FR-CAP-033"]
+status = "implemented"
+device = false
+tests = ["fr_cap_033_annotations_reopen_from_history", "fr_cap_033_document_roundtrips_as_json"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-034"]
+status = "implemented"
+device = false
+tests = ["fr_cap_030_034_single_letter_keys_pick_every_tool", "fr_cap_034_select_move_resize_restyle_duplicate_delete_reorder"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-035"]
+status = "tested"
+device = false
+tests = ["fr_cap_035_steps_count_up_and_format", "fr_cap_035_steps_renumber_after_delete"]
+
+["FR-CAP-036"]
+status = "implemented"
+device = false
+tests = ["fr_cap_036_export_has_no_original_pixels", "fr_cap_036_pixelate_keeps_only_block_average", "fr_cap_036_redact_patches_are_cached_and_released"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-037"]
+status = "implemented"
+device = false
+tests = ["fr_cap_037_text_commits_once_and_can_be_reopened"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-038"]
+status = "implemented"
+device = false
+tests = ["fr_cap_038_crop_applies_only_on_export", "fr_cap_038_crop_is_recorded_not_applied", "fr_cap_038_images_are_decoded_in_the_worker", "fr_cap_038_open_file_or_clipboard_image"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-040"]
+status = "implemented"
+device = false
+tests = ["fr_cap_040_pin_appears_where_it_was_taken"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-041"]
+status = "implemented"
+device = false
+tests = ["fr_cap_041_043_pin_resize_opacity_click_through"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-042"]
+status = "implemented"
+device = false
+tests = ["fr_cap_042_capture_loads_on_demand_and_takes_intents", "fr_cap_042_pins_restore_undo_and_limit"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-043"]
+status = "implemented"
+device = false
+tests = ["fr_cap_041_043_pin_resize_opacity_click_through"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-050"]
+status = "implemented"
+device = false
+tests = ["fr_cap_050_053_054_record_with_options"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-051"]
+status = "partial"
+device = false
+tests = ["fr_cap_051_sizes_are_even_capped_and_keep_ratio"]
+note = "공통 부분이 끝나지 않았다. 인코딩·조각 MP4·하드웨어 인코더는 되지만 에이전트의 블로킹 풀에서 한다. 실험에서는 격리 전에 한 번 준비하고 videoencoder 서비스를 허용하면 샌드박스 안에서도 하드웨어 인코딩이 됐다. 남은 것은 프레임 전달이다. x-ipc의 Unix 소켓으로는 IOSurface를 넘길 수 없고, 프레임마다 픽셀을 복사하면 CPU 예산에 맞지 않는다. Windows 쪽은 타입 검사만 했다"
+
+["FR-CAP-052"]
+status = "implemented"
+device = false
+tests = ["fr_cap_052_frames_timing_and_repeats", "fr_cap_052_gif_is_written_by_the_worker", "fr_cap_052_pixel_stream_rejects_bad_headers", "fr_cap_052_record_to_gif"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-053"]
+status = "implemented"
+device = false
+tests = ["fr_cap_050_053_054_record_with_options", "fr_cap_053_two_sources_become_one_track"]
+note = "WASAPI 루프백과 마이크를 섞는다. 시스템 소리에 X가 내는 소리도 들어간다. 타입 검사만 했다"
+
+["FR-CAP-054"]
+status = "implemented"
+device = false
+tests = ["fr_cap_050_053_054_record_with_options"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-055"]
+status = "implemented"
+device = false
+tests = ["fr_cap_055_stops_when_disk_is_low"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-056"]
+status = "implemented"
+device = false
+tests = ["fr_cap_056_countdown_pause_and_elapsed_time", "fr_cap_056_paused_time_is_cut_out"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-057"]
+status = "implemented"
+device = false
+note = "Media Foundation으로 다시 인코딩해 자른다. 타입 검사만 했다"
+
+["FR-CAP-058"]
+status = "implemented"
+device = false
+tests = ["fr_cap_058_interrupted_recording_is_rescued"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-059"]
+status = "implemented"
+device = false
+tests = ["fr_cap_059_webcam_position_from_config", "fr_cap_059_webcam_is_masked_and_mirrored"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-060"]
+status = "implemented"
+device = false
+tests = ["fr_cap_060_clicks_and_keys_only_while_recording", "fr_cap_060_observes_clicks_taken_by_window_drag", "fr_cap_060_observes_only_while_recording", "fr_cap_060_ripples_and_keys_are_drawn_then_expire"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-065"]
+status = "implemented"
+device = false
+tests = ["fr_cap_065_068_text_to_clipboard"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-066"]
+status = "partial"
+device = false
+tests = ["fr_cap_066_korean_engine_is_preferred_over_english", "fr_cap_066_words_join_into_a_line_with_character_ranges"]
+note = "Windows OCR은 한 번에 한 언어만 읽는다. 설치된 언어 가운데 하나를 고르므로 섞인 글자는 정확도가 떨어진다"
+
+["FR-CAP-067"]
+status = "partial"
+device = false
+tests = ["fr_cap_067_code_url_is_never_opened_by_itself", "fr_cap_067_qr_is_decoded_with_its_place"]
+note = "QR 코드만 해독한다. 막대 바코드는 해독하지 못한다"
+
+["FR-CAP-068"]
+status = "implemented"
+device = false
+tests = ["fr_cap_065_068_text_to_clipboard", "fr_cap_068_keep_lines_or_merge_paragraphs"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-069"]
+status = "implemented"
+device = false
+tests = ["fr_cap_069_color_mode_returns_value", "fr_cap_069_colors_are_copied_and_ten_remembered"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-070"]
+status = "implemented"
+device = false
+tests = ["fr_cap_070_ruler_measures_points_and_edges"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-075"]
+status = "implemented"
+device = false
+tests = ["fr_cap_075_rows_roundtrip_and_filter", "fr_cap_075_stored_encrypted_and_reopened"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-076"]
+status = "implemented"
+device = false
+tests = ["fr_cap_076_077_history_grid_filters_and_actions"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-077"]
+status = "implemented"
+device = false
+tests = ["fr_cap_076_077_history_grid_filters_and_actions", "fr_cap_077_search_recognized_text", "fr_cap_077_text_is_indexed_later"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-078"]
+status = "tested"
+device = false
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files", "fr_cap_078_history_off_writes_nothing", "fr_cap_078_oldest_go_first_and_kept_stay"]
+
+["FR-CAP-079"]
+status = "implemented"
+device = false
+tests = ["fr_cap_078_079_retention_deletes_blobs_not_user_files"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-080"]
+status = "implemented"
+device = false
+tests = ["fr_cap_080_s3_put_is_signed", "fr_cap_080_webdav_put"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-081"]
+status = "tested"
+device = false
+tests = ["fr_cap_081_binary_put_with_header_link", "fr_cap_081_link_rules", "fr_cap_081_multipart_post_and_json_link", "fr_cap_081_targets_are_declarative"]
+
+["FR-CAP-082"]
+status = "implemented"
+device = false
+tests = ["fr_cap_082_083_upload_approves_then_copies_link", "fr_cap_082_failure_offers_retry", "fr_cap_082_failures_keep_the_reason"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-083"]
+status = "implemented"
+device = false
+tests = ["fr_cap_082_083_upload_approves_then_copies_link"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-084"]
+status = "implemented"
+device = false
+tests = ["fr_cap_084_finds_each_kind", "fr_cap_084_suggestion_covers_only_matching_words", "fr_cap_084_suggestions_change_nothing_until_accepted", "fr_cap_084_suggestions_only_for_pro_and_only_on_approval"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-085"]
+status = "implemented"
+device = false
+tests = ["fr_cap_085_discard_original_after_export", "fr_cap_085_original_is_replaced_and_strays_are_swept"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-086"]
+status = "tested"
+device = false
+tests = ["fr_cap_086_custom_patterns_and_bad_ones"]
+
+["FR-CAP-090"]
+status = "implemented"
+device = false
+tests = ["fr_cap_090_091_093_own_windows_excluded_except_pins"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-091"]
+status = "implemented"
+device = false
+tests = ["fr_cap_090_091_093_own_windows_excluded_except_pins"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-092"]
+status = "implemented"
+device = false
+tests = ["fr_cap_002_003_092_window_capture_passes_shadow_option"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-093"]
+status = "missing"
+device = false
+note = "바탕화면 아이콘을 빼는 캡처는 백엔드가 Unsupported와 이유를 돌려준다"
+
+["FR-CAP-094"]
+status = "implemented"
+device = false
+tests = ["fr_cap_094_no_permission_explains_then_uses_picker", "fr_cap_094_open_settings_path"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CAP-095"]
+status = "implemented"
+device = false
+tests = ["fr_cap_095_cli_area_waits_for_the_result", "fr_cap_095_external_calls_ask_once_and_always_show"]
+note = "캡처 백엔드(Windows.Graphics.Capture, Media Foundation)나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-001"]
+status = "tested"
+device = false
+tests = ["fr_ctx_001_entry_keeps_value_time_and_capability"]
+
+["FR-CTX-002"]
+status = "partial"
+device = false
+tests = ["fr_ctx_002_all_env_signals_are_readable_on_a_full_device", "fr_ctx_002_every_env_signal_has_a_source_group"]
+note = "공통 부분이 끝나지 않았다. 집중 모드(env.focus.active)는 별도 자격이 필요해 지원하지 않음으로 돌려준다. 블루투스는 권한 없이 보이는 입력·소리 장치만 나온다. Windows 쪽은 타입 검사만 했다"
+
+["FR-CTX-003"]
+status = "tested"
+device = false
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries"]
+
+["FR-CTX-004"]
+status = "tested"
+device = false
+tests = ["fr_ctx_004_only_referenced_groups_are_watched_and_permission_is_asked_once"]
+
+["FR-CTX-005"]
+status = "tested"
+device = false
+tests = ["fr_ctx_003_005_module_signal_and_registered_boundaries", "fr_ctx_005_boundaries_include_the_margin", "fr_ctx_005_changes_inside_bounds_keep_the_result", "fr_ctx_005_engine_sleeps_when_nothing_changes", "fr_ctx_005_idle_wakes_at_threshold_and_on_next_input", "fr_ctx_005_numeric_change_inside_bounds_is_silent"]
+
+["FR-CTX-006"]
+status = "tested"
+device = false
+tests = ["fr_ctx_006_060_value_must_hold_for_the_settle_time", "fr_ctx_006_settle_can_be_overridden"]
+
+["FR-CTX-007"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_007_same_setup_has_same_fingerprint"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-008"]
+status = "tested"
+device = false
+tests = ["fr_ctx_008_alias_edit_changes_only_this_os", "fr_ctx_008_alias_value_depends_on_os"]
+
+["FR-CTX-009"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals", "fr_ctx_009_control_api_streams_env_changes", "fr_ctx_009_signals_can_be_read_without_rules"]
+note = "제어 API는 명명된 파이프로 열린다. 유닉스 소켓으로 시험했고 파이프는 타입 검사만 했다"
+
+["FR-CTX-020"]
+status = "tested"
+device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_020_on_change_fires_for_each_change"]
+
+["FR-CTX-021"]
+status = "tested"
+device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts", "fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user"]
+
+["FR-CTX-022"]
+status = "tested"
+device = false
+tests = ["fr_ctx_022_continuous_signals_need_constants", "fr_ctx_022_parser_never_panics", "fr_ctx_022_parser_survives_token_soup", "fr_ctx_022_size_limits", "fr_ctx_022_spec_examples_compile_and_roundtrip", "fr_ctx_022_syntax_and_type_errors_have_position", "fr_ctx_025_022_editor_marks_irreversible_actions_and_bad_expressions"]
+
+["FR-CTX-023"]
+status = "tested"
+device = false
+tests = ["fr_ctx_023_actions_run_in_order_and_stop_or_continue"]
+
+["FR-CTX-024"]
+status = "tested"
+device = false
+tests = ["fr_ctx_024_approval_is_bound_to_the_arguments", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args"]
+
+["FR-CTX-025"]
+status = "tested"
+device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts", "fr_ctx_025_022_editor_marks_irreversible_actions_and_bad_expressions", "fr_ctx_025_exit_actions_run_after_revert", "fr_ctx_025_plain_undo_is_skipped_after_another_run_on_the_target"]
+
+["FR-CTX-026"]
+status = "tested"
+device = false
+tests = ["fr_ctx_026_higher_priority_wins_and_next_value_returns", "fr_ctx_026_same_priority_latest_wins_in_any_exit_order", "fr_ctx_026_travel_example_uses_default_operator_and_priority"]
+
+["FR-CTX-027"]
+status = "tested"
+device = false
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_027_disable_exits_and_returns_after_duration"]
+
+["FR-CTX-028"]
+status = "tested"
+device = false
+tests = ["fr_ctx_028_settle_requires_condition_to_hold"]
+
+["FR-CTX-029"]
+status = "tested"
+device = false
+tests = ["fr_ctx_029_030_blocked_rules_show_state_reason_and_fix", "fr_ctx_029_056_rows_show_state_reason_and_fix_button"]
+
+["FR-CTX-030"]
+status = "tested"
+device = false
+tests = ["fr_ctx_029_030_blocked_rules_show_state_reason_and_fix", "fr_ctx_030_permission_revoked_exits_then_blocks"]
+
+["FR-CTX-031"]
+status = "tested"
+device = false
+tests = ["fr_ctx_031_unsupported_rule_is_left_untouched"]
+
+["FR-CTX-032"]
+status = "tested"
+device = false
+tests = ["fr_ctx_032_default_keeps_rule_alive_when_signal_is_unavailable", "fr_ctx_032_default_operator_replaces_missing_value"]
+
+["FR-CTX-033"]
+status = "tested"
+device = false
+tests = ["fr_ctx_033_manual_run_ignores_condition_and_does_not_hold"]
+
+["FR-CTX-034"]
+status = "tested"
+device = false
+tests = ["fr_ctx_034_clock_jump_and_weekday_are_reevaluated", "fr_ctx_034_time_ranges_include_start_exclude_end_and_wrap_midnight", "fr_ctx_034_time_rules_wake_only_at_boundaries"]
+
+["FR-CTX-035"]
+status = "tested"
+device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice"]
+
+["FR-CTX-036"]
+status = "tested"
+device = false
+tests = ["fr_ctx_027_036_enable_disable_and_free_limit", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order"]
+
+["FR-CTX-037"]
+status = "tested"
+device = false
+tests = ["fr_ctx_037_rule_runs_a_macro_only_with_pro"]
+
+["FR-CTX-038"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_038_every_template_fills_into_a_valid_rule", "fr_ctx_059_038_copy_paste_and_gallery"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-040"]
+status = "tested"
+device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_040_profile_values_are_written_at_the_setting_path", "fr_ctx_040_profiles_parse_with_isolated_errors"]
+
+["FR-CTX-041"]
+status = "tested"
+device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules", "fr_ctx_041_manual_profile_expires_and_is_saved"]
+
+["FR-CTX-042"]
+status = "tested"
+device = false
+tests = ["fr_ctx_021_025_042_desk_example_enters_and_reverts"]
+
+["FR-CTX-043"]
+status = "tested"
+device = false
+tests = ["fr_ctx_043_045_profiles_override_files_and_are_explained", "fr_ctx_043_order_is_manual_then_priority_then_recent"]
+
+["FR-CTX-044"]
+status = "tested"
+device = false
+tests = ["fr_ctx_044_exclusive_group_applies_only_the_first"]
+
+["FR-CTX-045"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_043_045_profiles_override_files_and_are_explained"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-046"]
+status = "tested"
+device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown", "fr_ctx_046_protected_bad_and_unknown_profile_keys_are_skipped"]
+
+["FR-CTX-047"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-048"]
+status = "tested"
+device = false
+tests = ["fr_ctx_048_menubar_and_pro_commands_need_pro", "fr_mnb_072_fr_ctx_048_profile_changes_the_menu_bar_with_pro"]
+
+["FR-CTX-049"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_040_041_045_046_049_profile_changes_settings_and_is_shown"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-050"]
+status = "tested"
+device = false
+tests = ["fr_ctx_050_profile_replaces_shortcuts", "fr_ctx_050_profile_shortcuts_reach_the_input_hook"]
+
+["FR-CTX-055"]
+status = "tested"
+device = false
+tests = ["fr_ctx_055_057_editor_and_file_edit_the_same_rules", "fr_ctx_055_broken_rules_file_keeps_the_last_good_one", "fr_ctx_055_edit_keeps_comments_order_and_unknown_keys", "fr_ctx_055_editing_an_applied_rule_exits_then_reenters_and_leaves_others", "fr_ctx_055_saving_without_changes_keeps_every_byte"]
+
+["FR-CTX-056"]
+status = "tested"
+device = false
+tests = ["fr_ctx_029_056_rows_show_state_reason_and_fix_button", "fr_ctx_056_field_errors_say_where", "fr_ctx_056_one_bad_rule_does_not_affect_others"]
+
+["FR-CTX-057"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_055_057_editor_and_file_edit_the_same_rules", "fr_ctx_057_cards_and_text_save_the_same", "fr_ctx_057_cards_and_text_save_the_same_expression", "fr_ctx_057_nested_expressions_stay_text", "fr_ctx_057_printed_expression_means_the_same"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-058"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_058_editor_shows_current_values_schema_inputs_and_reasons", "fr_ctx_058_suggested_cards_are_valid_for_every_signal"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-059"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_059_038_copy_paste_and_gallery", "fr_ctx_059_export_then_import_adds_disabled_copies_with_aliases"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-060"]
+status = "tested"
+device = false
+tests = ["fr_ctx_006_060_value_must_hold_for_the_settle_time", "fr_ctx_060_200_rules_stay_in_budget", "fr_ctx_060_changes_due_together_are_one_batch", "fr_ctx_060_display_flapping_faster_than_settle_does_nothing", "fr_ctx_060_simultaneous_changes_are_evaluated_once"]
+
+["FR-CTX-061"]
+status = "tested"
+device = false
+tests = ["fr_ctx_061_hysteresis_keeps_true_until_margin_is_left", "fr_ctx_061_low_battery_enters_once_while_flapping"]
+
+["FR-CTX-062"]
+status = "tested"
+device = false
+tests = ["fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both"]
+
+["FR-CTX-063"]
+status = "tested"
+device = false
+tests = ["fr_ctx_063_too_many_runs_in_a_window_pause_the_rule"]
+
+["FR-CTX-064"]
+status = "tested"
+device = false
+tests = ["fr_ctx_064_cycle_is_warned_but_can_be_saved", "fr_ctx_064_cycles_are_found_through_declared_signals"]
+
+["FR-CTX-065"]
+status = "tested"
+device = false
+tests = ["fr_ctx_041_065_restart_keeps_manual_profile_and_reenters_rules", "fr_ctx_065_startup_enters_state_rules_but_not_events"]
+
+["FR-CTX-066"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_066_wake_waits_and_keeps_state_rules"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-067"]
+status = "tested"
+device = false
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_067_yielded_value_is_not_reverted"]
+
+["FR-CTX-068"]
+status = "tested"
+device = false
+tests = ["fr_ctx_068_engine_pause_and_safe_mode", "fr_ctx_068_paused_engine_and_safe_mode_run_nothing"]
+
+["FR-CTX-069"]
+status = "tested"
+device = false
+tests = ["fr_ctx_069_condition_ending_during_entry_exits_after_entry_completes", "fr_ctx_069_slow_action_times_out_without_blocking_others"]
+
+["FR-CTX-070"]
+status = "tested"
+device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals", "fr_ctx_070_every_run_has_cause_values_and_results", "fr_ctx_070_rule_activity_filters_and_purges"]
+
+["FR-CTX-071"]
+status = "tested"
+device = false
+tests = ["fr_ctx_020_event_example_fires_once_with_guard_cooldown_and_notice", "fr_ctx_024_privileged_action_waits_for_approval_bound_to_args", "fr_ctx_036_free_limit_blocks_later_rules_in_file_order", "fr_ctx_062_mutual_trigger_stops_at_depth_and_pauses_both", "fr_ctx_067_user_change_makes_the_rule_yield_until_next_entry", "fr_ctx_068_engine_pause_and_safe_mode"]
+
+["FR-CTX-072"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_072_073_simulator_window_never_runs_commands", "fr_ctx_072_explain_marks_each_part", "fr_ctx_072_simulator_explains_each_part_with_current_values"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-073"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_072_073_simulator_window_never_runs_commands", "fr_ctx_073_virtual_values_never_run_anything"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-074"]
+status = "tested"
+device = false
+tests = ["fr_ctx_074_dry_run_records_without_running"]
+
+["FR-CTX-075"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_075_repeated_failures_notify_once_until_success", "fr_ctx_075_failure_goes_to_the_notification_center"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CTX-076"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_009_070_076_control_api_lists_rules_log_and_signals"]
+note = "신호를 읽는 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-001"]
+status = "tested"
+device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared", "all_commands_have_strings"]
+
+["FR-CMD-002"]
+status = "tested"
+device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared", "all_commands_have_strings"]
+
+["FR-CMD-003"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_003_unavailable_commands_do_not_take_hotkeys", "fr_set_103_safe_mode_palette_and_module_switch"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-004"]
+status = "implemented"
+device = false
+tests = ["wayland_reports_unavailable", "fr_pwr_036_battery_commands_are_not_listed_without_a_battery"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-005"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_005_alias_comes_first"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-006"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_006_007_parse", "fr_cmd_006_preset_hotkey_search_reload", "fr_cmd_040_edit_user_commands"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-007"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_006_007_parse", "fr_cmd_007_macro_runs_undoes_and_stops", "fr_cmd_007_rejects_bad_items", "fr_cmd_040_edit_user_commands"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-046"]
+status = "tested"
+device = false
+tests = ["fr_cmd_046_tier_depends_on_surface"]
+
+["FR-CMD-047"]
+status = "tested"
+device = false
+tests = ["fr_cmd_001_002_047_every_command_is_declared"]
+
+["FR-CMD-010"]
+status = "implemented"
+device = false
+tests = ["left_half_via_three_surfaces", "fr_cmd_hotkey_release_is_reported_once", "fr_cmd_010_hotkeys_follow_physical_position"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-011"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_011_063_required_arguments_are_asked", "fr_set_103_safe_mode_palette_and_module_switch", "fr_lau_012_generation_never_goes_back"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-012"]
+status = "implemented"
+device = false
+tests = ["fr_mon_041_panel_tiles_follow_module", "fr_cmd_062_063_064_066_panel"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-013"]
+status = "implemented"
+device = false
+tests = ["run_passes_args_and_exit_codes", "not_running_exits_69", "fr_cmd_037_activity_has_no_argument_values"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-014"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-015"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user", "fr_cmd_046_tier_depends_on_surface"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-016"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_016_parses_menus", "fr_cmd_016_radial_menu", "fr_cmd_040_edit_user_commands"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-017"]
+status = "partial"
+device = false
+note = "설치 프로그램이 압축 파일용 메뉴 두 개만 등록한다. 다른 커맨드는 내놓지 않는다"
+
+["FR-CMD-018"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_018_sequence", "fr_cmd_018_sequence_shows_hint_and_runs", "fr_cmd_018_sequences_parse_and_conflict"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-019"]
+status = "partial"
+device = false
+tests = ["fr_cmd_019_mouse_button_binding_and_hold", "fr_cmd_019_mouse_chords", "fr_cmd_019_hotkey_release_event"]
+note = "공통 부분이 끝나지 않았다. 마우스 버튼과 수식키 조합은 실행까지 된다. 트랙패드 제스처를 단축키로 쓰는 표기와 훅 메시지가 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-CMD-020"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_020_keymap_page", "fr_cmd_020_find_by_key"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-021"]
+status = "tested"
+device = false
+tests = ["duplicate_detected", "fr_cmd_020_keymap_page"]
+
+["FR-CMD-022"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_022_system_conflicts", "fr_cmd_022_windows_shortcuts_follow_the_user_setting"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-023"]
+status = "implemented"
+device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-024"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_024_exceptions_pass_through", "fr_cmd_020_keymap_page"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-025"]
+status = "implemented"
+device = false
+tests = ["fr_ctx_050_profile_shortcuts_reach_the_input_hook"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-026"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_026_cheatsheet"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-027"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-CMD-030"]
+status = "tested"
+device = false
+tests = ["fr_cmd_030_reports_which_argument"]
+
+["FR-CMD-031"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_051_script_outputs", "fr_cmd_034_progress_and_cancel", "fr_cmd_041_palette_confirmation_keeps_button"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-032"]
+status = "tested"
+device = false
+tests = ["cycle_and_undo"]
+
+["FR-CMD-033"]
+status = "tested"
+device = false
+tests = ["fr_cmd_033_stack_keeps_fifty"]
+
+["FR-CMD-038"]
+status = "tested"
+device = false
+tests = ["fr_cmd_038_rule_undo_belongs_to_the_rule", "fr_ctx_021_067_rule_holds_a_request_and_yields_to_the_user"]
+
+["FR-CMD-039"]
+status = "tested"
+device = false
+tests = ["fr_cmd_039_user_change_beats_rule_undo", "fr_cmd_039_macro_undo_tracks_its_steps"]
+
+["FR-CMD-034"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_034_progress_and_cancel", "fr_cmd_034_unresponsive_handler_is_dropped", "fr_cmd_034_progress_notifications_and_peer", "fr_cmd_034_045_control_api"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-035"]
+status = "tested"
+device = false
+tests = ["fr_cmd_035_ignore_policy"]
+
+["FR-CMD-036"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_036_repeat_last", "fr_cmd_041_repeat_asks_again"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-037"]
+status = "tested"
+device = false
+tests = ["fr_cmd_037_activity_has_no_argument_values"]
+
+["FR-CMD-040"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_040_argument_risk_is_enforced", "fr_cmd_040_risk_depends_on_args"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-041"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_041_palette_confirmation_keeps_button", "fr_cmd_041_repeat_asks_again", "fr_cmd_041_url_cannot_forge_confirmation", "fr_cmd_042_trust_by_source_and_revoke", "fr_ctx_024_approval_is_bound_to_the_arguments"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-042"]
+status = "tested"
+device = false
+tests = ["fr_cmd_042_trust_by_source_and_revoke", "fr_cmd_041_url_cannot_forge_confirmation"]
+
+["FR-CMD-043"]
+status = "implemented"
+device = false
+tests = ["round_trip_and_permissions"]
+note = "명명된 파이프의 보안 설명자를 현재 사용자 SID로 한정한다. 타입 검사만 했다"
+
+["FR-CMD-045"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_045_other_clients_need_approval", "fr_cmd_034_045_control_api"]
+note = "X의 CLI인지는 실행 파일 경로로만 확인하고 서명은 보지 않는다. 타입 검사만 했다"
+
+["FR-CMD-044"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_044_extensions_declare_then_ask", "fr_cmd_044_extension_trust_never_covers_paths_urls_or_risk", "fr_cmd_044_extension_calls_only_what_was_allowed", "fr_cmd_044_risky_commands_ask_and_core_commands_are_closed", "fr_cmd_044_covered_or_stale_prompts_never_allow", "fr_cmd_044_extensions_wait_their_turn_without_blocking_others", "fr_cmd_044_commands_that_touch_files_always_ask", "fr_cmd_044_consent_is_bound_to_the_exact_files", "fr_cmd_044_old_consent_records_need_a_new_consent", "fr_cmd_044_idle_shutdown_never_drops_a_new_call", "fr_cmd_044_huge_and_repeated_writes_do_not_hang", "fr_cmd_044_only_the_agreed_bytes_run", "fr_cmd_044_memory_limit_covers_every_memory", "fr_cmd_044_a_request_too_large_to_send_fails_at_once", "fr_cmd_044_endless_requests_are_cut_off", "fr_cmd_044_closed_and_failed_instances_free_their_slots", "fr_cmd_044_extensions_run_in_a_sandboxed_process"]
+note = "확장 호스트와 확인 절차는 세 OS가 함께 쓴다. 격리는 이 OS의 수단으로 하고, 격리되지 않으면 확장을 받지 않는다. Windows에서 실행하지 못했다"
+
+["FR-CMD-050"]
+status = "partial"
+device = false
+tests = ["fr_cmd_050_header_and_scan", "fr_cmd_051_script_outputs"]
+note = "등록과 머리 주석 해석은 되지만 #!로 시작하는 파일만 받고, Windows는 그런 파일을 바로 실행하지 못한다. 지금은 스크립트 커맨드를 쓸 수 없다"
+
+["FR-CMD-051"]
+status = "partial"
+device = false
+tests = ["fr_cmd_051_script_outputs"]
+note = "등록과 머리 주석 해석은 되지만 #!로 시작하는 파일만 받고, Windows는 그런 파일을 바로 실행하지 못한다. 지금은 스크립트 커맨드를 쓸 수 없다"
+
+["FR-CMD-052"]
+status = "partial"
+device = false
+tests = ["fr_cmd_052_script_trust_follows_content", "fr_cmd_052_confirm_is_not_trust", "fr_cmd_052_timeout_kills_children", "fr_cmd_052_runs_the_trusted_content"]
+note = "등록과 머리 주석 해석은 되지만 #!로 시작하는 파일만 받고, Windows는 그런 파일을 바로 실행하지 못한다. 지금은 스크립트 커맨드를 쓸 수 없다"
+
+["FR-CMD-060"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-061"]
+status = "partial"
+device = false
+tests = ["fr_cmd_061_065_tiles_and_automation_line", "fr_mon_041_panel_tiles_follow_module"]
+note = "공통 부분이 끝나지 않았다. 크기·커맨드·상태를 가진 타일과 꺼진 모듈의 타일 빼기는 된다. 타일은 매니페스트가 아니라 실행 중 신호로 선언하고, 상세 화면 유무는 선언하지 않는다. Windows 쪽은 타입 검사만 했다"
+
+["FR-CMD-062"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-063"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_062_063_064_066_panel", "fr_cmd_011_063_required_arguments_are_asked"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-064"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-065"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_061_065_tiles_and_automation_line"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-CMD-066"]
+status = "implemented"
+device = false
+tests = ["fr_cmd_062_063_064_066_panel"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-001"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-002"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-003"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-004"]
+status = "implemented"
+device = false
+tests = ["fr_set_004_onboarding_resumes"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-005"]
+status = "implemented"
+device = false
+tests = ["fr_set_004_onboarding_resumes"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-006"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-007"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through", "fr_set_007_startup_values"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-008"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-009"]
+status = "implemented"
+device = false
+tests = ["fr_set_001_onboarding_walks_through", "fr_set_016_import_preview_apply_undo"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-015"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-016"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-017"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-018"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-019"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-020"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-021"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-022"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-023"]
+status = "implemented"
+device = false
+tests = ["fr_set_019_shortcut_clashes_and_sets"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-030"]
+status = "implemented"
+device = false
+tests = ["fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-031"]
+status = "implemented"
+device = false
+tests = ["fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-032"]
+status = "implemented"
+device = false
+tests = ["fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-033"]
+status = "implemented"
+device = false
+tests = ["fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-034"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-035"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-036"]
+status = "implemented"
+device = false
+tests = ["fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-037"]
+status = "external"
+device = false
+note = "특권 헬퍼: 서명한 데몬과 사용자 승인이 필요"
+
+["FR-SET-038"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-045"]
+status = "implemented"
+device = false
+tests = ["fr_set_045_conflicts_with_running_apps"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-046"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-047"]
+status = "n/a"
+device = false
+note = "명세의 Windows 등급이 X"
+
+["FR-SET-050"]
+status = "partial"
+device = false
+tests = ["fr_set_051_search_and_links"]
+note = "공통 부분이 끝나지 않았다. 사이드바와 화면 이동, 자동화 화면은 된다. 확장 화면은 확장 호스트가 없어 아직 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-SET-051"]
+status = "implemented"
+device = false
+tests = ["fr_set_051_search_and_links"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-052"]
+status = "implemented"
+device = false
+tests = ["fr_set_051_search_and_links"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-053"]
+status = "partial"
+device = false
+tests = ["fr_set_051_search_and_links", "fr_set_053_section_reset"]
+note = "설정 파일은 열지만 해당 줄로 옮겨 가지 못한다"
+
+["FR-SET-054"]
+status = "implemented"
+device = false
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_051_search_and_links"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-055"]
+status = "implemented"
+device = false
+tests = ["wayland_reports_unavailable", "fr_set_032_permission_revoked_once"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-056"]
+status = "partial"
+device = false
+note = "공통 부분이 끝나지 않았다. 메뉴바는 호환 표 밖이면 이유를 보이고 설명을 확인한 뒤 강제로 켠다. 모든 백엔드에 공통인 표시는 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-SET-057"]
+status = "implemented"
+device = false
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-058"]
+status = "implemented"
+device = false
+tests = ["fr_set_058_disable_shows_impact"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-059"]
+status = "implemented"
+device = false
+tests = ["fr_set_059_core_settings_take_effect", "fr_set_077_local_layer_and_errors"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-060"]
+status = "implemented"
+device = false
+tests = ["fr_set_077_local_layer_and_errors", "precedence_and_explain", "fr_ctx_047_three_ways_to_change_a_value_set_by_a_profile"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-061"]
+status = "implemented"
+device = false
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_061_no_key_means_no_pro"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-062"]
+status = "implemented"
+device = false
+note = "표준 WinUI 컨트롤을 쓴다. 화면 낭독기로 확인하지 못했다"
+
+["FR-SET-065"]
+status = "tested"
+device = false
+tests = ["fr_set_065_enabled_key_applies_live", "set_preserves_comments_and_is_deterministic", "watch_reloads_and_ignores_own_writes"]
+
+["FR-SET-066"]
+status = "partial"
+device = false
+tests = ["fr_set_077_local_layer_and_errors", "syntax_error_uses_last_good", "type_and_range_errors_fall_back_to_default"]
+note = "공통 부분이 끝나지 않았다. 파일·키·이유를 위쪽과 항목에 보이고 값은 기본값으로 동작한다. 편집기에서 해당 줄로 바로 가지는 못하고 파일만 연다. Windows 쪽은 타입 검사만 했다"
+
+["FR-SET-067"]
+status = "implemented"
+device = false
+tests = ["fr_set_067_points_survive_count_limit", "fr_set_068_backup_compare_and_restore", "backup_rotation"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-068"]
+status = "implemented"
+device = false
+tests = ["fr_set_068_backup_compare_and_restore", "fr_set_021_068_restore_is_byte_identical"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-069"]
+status = "implemented"
+device = false
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_069_round_trip_without_local"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-070"]
+status = "implemented"
+device = false
+tests = ["fr_set_069_070_bundle_round_trip", "fr_set_070_hostile_bundles", "fr_set_070_plan_marks_overwrites", "fr_set_070_partial_share_file", "fr_set_070_control_api_bundles"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-071"]
+status = "implemented"
+device = false
+tests = ["fr_set_053_section_reset"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-072"]
+status = "implemented"
+device = false
+tests = ["fr_set_095_storage_is_cleared_after_confirm"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-075"]
+status = "implemented"
+device = false
+tests = ["fr_set_075_move_config_folder"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-076"]
+status = "tested"
+device = false
+tests = ["set_preserves_comments_and_is_deterministic"]
+
+["FR-SET-077"]
+status = "implemented"
+device = false
+tests = ["fr_set_077_local_layer_and_errors"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-078"]
+status = "implemented"
+device = false
+tests = ["fr_set_078_conflict_copies", "fr_set_078_conflict_copy_is_resolved", "fr_set_078_conflict_names"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-079"]
+status = "external"
+device = false
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
+
+["FR-SET-081"]
+status = "external"
+device = false
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
+
+["FR-SET-082"]
+status = "external"
+device = false
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
+
+["FR-SET-083"]
+status = "external"
+device = false
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
+
+["FR-SET-084"]
+status = "external"
+device = false
+note = "클라이언트는 로컬 모의 서버로 시험했다. 실제 동기화 서버와 공개 키가 있어야 켤 수 있다"
+
+["FR-SET-090"]
+status = "external"
+device = false
+note = "받기와 검증은 로컬 모의 서버로 시험했다. 배포 서버와 서명 키가 없고, Windows의 교체·되돌리기는 Unsupported다"
+
+["FR-SET-091"]
+status = "external"
+device = false
+note = "받기와 검증은 로컬 모의 서버로 시험했다. 배포 서버와 서명 키가 없고, Windows의 교체·되돌리기는 Unsupported다"
+
+["FR-SET-093"]
+status = "external"
+device = false
+note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실제 발급 서버와 공개 키가 필요하다"
+
+["FR-SET-094"]
+status = "external"
+device = false
+note = "오프라인 서명 검증과 화면은 시험 키로 확인했다. 실제 발급 서버와 공개 키가 필요하다"
+
+["FR-SET-095"]
+status = "implemented"
+device = false
+tests = ["fr_set_061_license_opens_pro_commands", "fr_set_094_refresh_grace_and_expiry", "unlimited_retention_is_pro_fr_lau_078"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-100"]
+status = "implemented"
+device = false
+tests = ["fr_set_101_diagnostics_preview_and_redaction"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-101"]
+status = "implemented"
+device = false
+tests = ["fr_set_101_diagnostics_preview_and_redaction", "fr_set_101_home_and_user_name_are_hidden", "fr_set_101_user_content_is_hidden"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-103"]
+status = "implemented"
+device = false
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_103_blamed_module_is_turned_off"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-104"]
+status = "partial"
+device = false
+tests = ["safe_mode_writes_marker_and_recover_without_agent", "fr_set_092_update_rejects_tampering_and_rolls_back", "fr_set_103_blamed_module_is_turned_off"]
+note = "안전 모드 시작은 있다. 이전 버전으로 되돌리기는 설치 프로그램 교체가 없어 Unsupported다"
+
+["FR-SET-105"]
+status = "implemented"
+device = false
+tests = ["fr_set_105_faulted_module_offers_retry"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-110"]
+status = "implemented"
+device = false
+tests = ["fr_set_111_uninstall_reports_each_item"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-111"]
+status = "implemented"
+device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-112"]
+status = "partial"
+device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_112_uninstall_failure_is_reported"]
+note = "공통 부분이 끝나지 않았다. 로그인 시 실행과 URL 등록을 지운다. 특권 헬퍼와 파일 관리자 확장은 아직 없어 지울 것이 없다. Windows 쪽은 타입 검사만 했다"
+
+["FR-SET-113"]
+status = "implemented"
+device = false
+tests = ["fr_set_111_uninstall_reports_each_item", "fr_set_103_safe_mode_palette_and_module_switch"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-115"]
+status = "external"
+device = false
+note = "특권 헬퍼 선행 (FR-SET-037)"
+
+["FR-SET-120"]
+status = "implemented"
+device = false
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-SET-121"]
+status = "partial"
+device = false
+tests = ["fr_set_122_missing_string_falls_back_to_english"]
+note = "공통 부분이 끝나지 않았다. 여섯 언어의 모든 문구를 번역했다. 원어민 검수가 없었다. Windows 쪽은 타입 검사만 했다"
+
+["FR-SET-122"]
+status = "implemented"
+device = false
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-080"]
+status = "n/a"
+device = false
+
+["FR-PWR-081"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
+
+["FR-PWR-082"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
+
+["FR-INP-035"]
+status = "implemented"
+device = false
+tests = ["fr_inp_035_reverse_is_per_device_class"]
+note = "공용 로직 시험이다. 실제 마우스 휠은 사람이 돌려 확인해야 한다"
+
+["FR-WIN-090"]
+status = "implemented"
+device = false
+tests = ["fr_win_090_grid_shapes", "fr_win_090_cells_never_overlap", "fr_win_090_aligns_the_front_app", "fr_win_090_skips_what_it_must"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-WIN-091"]
+status = "implemented"
+device = false
+tests = ["fr_win_091_recent_windows_grouped_by_app", "fr_win_091_all_apps_and_the_limit"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-WIN-092"]
+status = "implemented"
+device = false
+tests = ["fr_win_092_last_layout_and_restore_toggle", "fr_win_092_next_display"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-WIN-093"]
+status = "implemented"
+device = false
+tests = ["fr_win_093_slots_and_stacks"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-WIN-094"]
+status = "implemented"
+device = false
+tests = ["fr_win_094_reads_titles_of_the_front_app"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-WIN-095"]
+status = "implemented"
+device = false
+tests = ["fr_win_095_new_positions"]
+note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"

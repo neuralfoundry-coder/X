@@ -31,7 +31,7 @@
 | Bartender | 조건부 표시, 프로필, 항목별 단축키 | 전용 트리거 체계를 따로 두지 않고 컨텍스트 엔진으로 일반화한다. 읽는 데이터를 화면에 밝히고 기기 밖으로 보내지 않는다(§12). 클릭 대행 시 포인터를 빼앗지 않는다. |
 | 세 앱 공통 | — | 앱이 죽거나 OS가 바뀌면 항목이 숨은 채 남을 수 있다. 복구 장부과 비상 커맨드를 둔다(§4.10). |
 
-Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공개된 동작만 기술한다([../14-business-licensing.md](../14-business-licensing.md)).
+Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공개된 동작만 기술한다(../14-business-licensing).
 
 ## 3. 사용자 시나리오
 
@@ -56,6 +56,7 @@ Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공
 | FR-MNB-004 | X 아이콘의 표시 형태를 고른다: 기본 아이콘, 표시 안 함(팔레트로만 접근). `monitor`의 부하 애니메이션([05-monitor.md](05-monitor.md) §4.8)이 켜져 있으면 기본 아이콘 자리에 그것이 그려지며 항목 수는 늘지 않는다. | P1 | Free | A | A | A | B |
 | FR-MNB-005 | X가 만드는 구분선 등 보조 항목은 ③이 켜져 있을 때만 존재한다. ③을 끄면 즉시 제거한다. | P0 | Free | A | A | A | B |
 | FR-MNB-006 | 트레이 호스트가 없거나 X 아이콘이 OS에 의해 가려진 상태를 감지해 해결 방법을 안내한다. 그동안 X 패널은 팔레트에서 열 수 있다. | P0 | Free | A | A | A | B |
+| FR-MNB-007 | X 아이콘이 정보를 아이콘과 값으로 차례로 보인다: 배터리 잔량, CPU, 메모리, 잠자기 방지가 끝나는 시각, 멈췄거나 진행 중인 상태. 무엇을 어떤 순서로 보일지는 `menubar.own.cycle_items`, 간격은 `menubar.own.cycle_seconds`(기본 0.5초, 0.5–30초)이고 `menubar.own.cycle`로 끈다. 폭은 가장 긴 것에 맞춰 흔들리지 않는다. 항목 수는 늘지 않는다. 아이콘은 항목마다 고유한 색이고 주의는 주황, 위험은 빨강이며 이때는 값도 같은 색이다. 비상 해제와 안전 모드 경고는 돌리지 않고 고정한다. 도구 설명에는 모두 적는다. 아이콘이 보이지 않거나 OS의 "동작 줄이기"가 켜져 있으면 돌리지 않는다. | P1 | Free | A | A | B | B |
 
 Linux의 `B`: GNOME에는 트레이 호스트가 내장돼 있지 않아 AppIndicator 확장이 있어야 X 아이콘이 보인다. Sway·Hyprland는 사용하는 바에 따라 다르다(08 §5.3). 호스트가 없으면 `Blocked { remedy: InstallCompanion }`으로 보고하고 설치 방법을 안내한다. 트레이 항목은 고정 크기 아이콘이라 위젯 표현이 제한된다([05-monitor.md](05-monitor.md) §4.3).
 
@@ -194,7 +195,7 @@ FR-MNB-032–034는 입력 허브의 포인터 이벤트를 쓴다. 전역 입�
 | `menubar.system.open-settings` | OS 메뉴바·트레이 설정 열기 | — | — | — |
 
 - 기본 단축키는 [10-command-system.md](10-command-system.md) §6의 배정표를 따른다.
-- 티어: `menubar.item.show`·`hide`·`reset`은 어느 표면에서든 Pro다. `menubar.item.set-section`, `menubar.hidden.*`, `menubar.always-hidden.toggle`은 직접 실행하면 Free, 규칙이 호출하면 Pro다(FR-CMD-046). 나머지는 Free다. 원본은 [../14-business-licensing.md](../14-business-licensing.md) §1.3. 위험도는 모두 `safe`다.
+- 티어: `menubar.item.show`·`hide`·`reset`은 어느 표면에서든 Pro다. `menubar.item.set-section`, `menubar.hidden.*`, `menubar.always-hidden.toggle`은 직접 실행하면 Free, 규칙이 호출하면 Pro다(FR-CMD-046). 나머지는 Free다. 원본은 ../14-business-licensing §1.3. 위험도는 모두 `safe`다.
 - `item` 인자는 FR-MNB-025의 항목 식별자다. 팔레트와 규칙 편집기는 현재 항목 목록에서 고르게 한다.
 - Linux에서는 `menubar.widgets.toggle`과 `menubar.system.open-settings`만 검색된다(FR-CMD-004).
 
@@ -210,6 +211,9 @@ allow_unverified_os = false  # 호환 표 범위 밖에서 강제 사용
 [menubar.own]
 collapsed = false            # true면 X 위젯을 접고 아이콘만 표시
 icon = "default"             # "default" | "none"(아이콘 숨김)
+cycle = true                 # 정보를 X 아이콘에 차례로 보인다
+cycle_items = ["battery", "cpu", "memory", "awake", "states"]   # 모니터 지표 이름, "awake"(끝나는 시각), "states"(멈춤·진행 중)
+cycle_seconds = 0.5          # 한 상태에 머무는 시간. 0.2–10
 order = ["monitor.cpu", "monitor.network", "power.battery"]
 
 [menubar.reveal]
@@ -332,7 +336,7 @@ flowchart TB
 |---|---|---|---|---|
 | X 자신의 항목 | 공식 상태 항목 API | 같음 | 공식 알림 영역 아이콘 API | StatusNotifierItem. GNOME은 AppIndicator 확장 필요 |
 | 항목 조회 | 접근성 트리(08 §5.1). 구조가 문서화돼 있지 않아 호환 표 대상 | 항목별 창이 없다. 방법은 SP-02에서 정한다 (확인 필요) | 문서화되지 않은 레지스트리 값 열거(08 §5.2) | — |
-| 숨김·표시 | X 구분선 항목의 폭을 늘려 왼쪽 항목을 화면 밖으로 미는 방식을 1순위로 검토 (확인 필요) | 비공개 API 필요(08 §5.1). ADR-011 적용 | 레지스트리 값 변경. 즉시 반영되는지는 (확인 필요) | — |
+| 숨김·표시 | X 구분선 항목의 폭을 늘려 왼쪽 항목을 화면 밖으로 미는 방식. 구역 전체만 숨길 수 있다. 26에서만 고르며 호환 표에는 실기 확인 뒤에 넣는다 (확인 필요) | 비공개 API 필요(08 §5.1). ADR-011 적용 | 레지스트리 값 변경. 즉시 반영되는지는 (확인 필요) | — |
 | 재배치·클릭 대행 | 방법은 스파이크로 정한다 (확인 필요). 포인터 이동 없는 방식을 우선한다 | SP-02 | — | — |
 | 항목 이미지 | 메뉴바 영역만 화면 캡처 | 같음 | — | — |
 | 꾸미기 | 메뉴바 영역에 겹치는 클릭 통과 창 (확인 필요) | 같음 (확인 필요) | — | — |
@@ -429,7 +433,7 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 
 ## 12. 보안·프라이버시 고려
 
-메뉴바 관리 앱은 화면과 다른 앱의 상태를 볼 수 있는 권한을 갖는다. Bartender의 2024년 소유권 이전 사례([../02-competitive-analysis.md](../02-competitive-analysis.md) §5)는 이 분류에서 신뢰가 기능보다 먼저임을 보였다. 이 모듈이 읽는 것은 아래가 전부이며 FR-MNB-087에 따라 설정 화면에도 같은 표를 보인다.
+메뉴바 관리 앱은 화면과 다른 앱의 상태를 볼 수 있는 권한을 갖는다. Bartender의 2024년 소유권 이전 사례(../02-competitive-analysis §5)는 이 분류에서 신뢰가 기능보다 먼저임을 보였다. 이 모듈이 읽는 것은 아래가 전부이며 FR-MNB-087에 따라 설정 화면에도 같은 표를 보인다.
 
 | 읽는 데이터 | 용도 | 필요 권한 (macOS) | 저장 | 기기 밖 전송 |
 |---|---|---|---|---|
@@ -469,13 +473,13 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 - 영구 상태를 바꾸는 백엔드(Windows 레지스트리, macOS 27의 가능한 방식)를 쓸 때, 앱 번들 삭제나 전원 차단 뒤에는 복원 기회가 없다. 이런 백엔드의 채택 조건(예: 다시 로그인하면 OS가 초기화하는 방식만 허용)을 ADR-011에 넣을지 정해야 한다.
 - Windows에서 종료할 때마다 레지스트리 값을 되돌리면 로그인·로그아웃 때 트레이가 한 번씩 바뀐다. 원칙(FR-MNB-081)을 그대로 적용할지, Windows만 "제거와 모듈 끔에서만 복원"으로 완화할지 사용성 테스트로 정한다.
 - Windows에서 넘침 창을 프로그램으로 여닫는 방법, 레지스트리 변경이 즉시 반영되는지, 새 아이콘의 기본 위치 (확인 필요).
-- 클릭 대행을 포인터 이동 없이 할 수 있는지, 항목 간격 조절이 쓰는 설정 경로와 반영 시점 (확인 필요). 간격이 문서화되지 않은 경로라면 호환 표 대상에 추가한다.
+- 클릭 대행을 포인터 이동 없이 할 수 있는지, 항목 간격 조절이 쓰는 설정 경로와 반영 시점 (확인 필요). macOS의 간격은 문서화되지 않은 전역 기본값뿐이고 재부팅 뒤에도 남는다. X가 지워진 뒤 되돌릴 수단이 없어 ADR-011 조건 4를 채우지 못하므로 넣지 않는다.
 - macOS 27.3 권한 분리에서 메뉴바 항목 제어의 분류(SP-01과 함께 확인).
-- 티어: `menubar.item.set-section`은 Free이고 규칙에서도 부를 수 있어, Free 규칙 5개 안에서 조건부 표시를 흉내 낼 수 있다. 호출 표면에 따라 티어를 달리할지 [../14-business-licensing.md](../14-business-licensing.md)에서 정한다. 항목별 단축키와 항목 간격의 티어는 02 §3에 없어 Free로 두었다.
+- 티어: `menubar.item.set-section`은 Free이고 규칙에서도 부를 수 있어, Free 규칙 5개 안에서 조건부 표시를 흉내 낼 수 있다. 호출 표면에 따라 티어를 달리할지 ../14-business-licensing에서 정한다. 항목별 단축키와 항목 간격의 티어는 02 §3에 없어 Free로 두었다.
 - 복원 가드를 모듈 로드 전·안전 모드·Faulted 전이에서 호출하는 훅이 07의 모듈 계약에 없다. 07에 추가를 요청한다.
 - `MenuBarItems` 트레이트 설명(08 §2.3)은 조회·숨김·재배치만 적고 있다. 클릭 대행, 이미지, 꾸미기, 복원을 트레이트에 넣을지 08에서 정한다.
 
-(확인 필요) 항목은 [../17-risks-open-issues.md](../17-risks-open-issues.md)의 미결 목록에 올린다.
+(확인 필요) 항목은 ../17-risks-open-issues의 미결 목록에 올린다.
 
 ### 기반 문서 반영 결과 (2026-11-19)
 
@@ -484,4 +488,4 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 - 복원 훅: 모듈 계약에 로드 없이 호출되는 `recover()`를 추가했다. 재시작 직후, 안전 모드, Faulted 전이, 모듈 끔, 제거에서 호출된다([../07-architecture.md](../07-architecture.md) §5.1).
 - `MenuBarItems` 트레이트: 조회(제목, 이미지), 클릭 대행, 모양 변경, 원상 복구를 포함하도록 넓혔다([../08-platform-abstraction.md](../08-platform-abstraction.md) §2.3).
 - 영구 상태를 바꾸는 백엔드의 채택 조건: [../adr/ADR-011-private-api-policy.md](../adr/ADR-011-private-api-policy.md) 조건 4에 추가했다.
-- 티어: 항목별 단축키와 항목 간격은 `Free`로 확정했다. `menubar.item.*`을 규칙이 호출하는 것은 조건부 표시와 같으므로 `Pro`다([../14-business-licensing.md](../14-business-licensing.md) §1.3, FR-CMD-046).
+- 티어: 항목별 단축키와 항목 간격은 `Free`로 확정했다. `menubar.item.*`을 규칙이 호출하는 것은 조건부 표시와 같으므로 `Pro`다(../14-business-licensing §1.3, FR-CMD-046).

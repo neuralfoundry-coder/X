@@ -1,0 +1,38 @@
+[pal.macos]
+paste_accessibility = "Pegar necesita el permiso Accesibilidad"
+screen_recording = "Capturar la pantalla necesita el permiso Grabación de pantalla"
+microphone = "Grabar el micrófono necesita el permiso Micrófono"
+camera = "La cámara web necesita el permiso Cámara"
+no_media_device = "No hay ningún dispositivo conectado"
+menubar_accessibility = "Leer y hacer clic en elementos de la barra de menús necesita el permiso Accesibilidad"
+menubar_hide = "macOS 27 no ofrece un modo público de ocultar elementos de otras apps. Buscar y hacer clic sí funcionan"
+menubar_reorder = "macOS no ofrece un modo público de mover elementos de otras apps. Puedes moverlos tú con ⌘-arrastrar"
+menubar_spacing = "macOS no tiene un ajuste público para el espaciado"
+menubar_image = "Esta versión muestra iconos de app en lugar de imágenes"
+menubar_pointer = "En esta versión no se oculta nada, así que no hay nada que mostrar con el puntero"
+menubar_locked = "macOS bloquea este elemento, así que no se puede hacer clic por ti"
+menubar_offscreen_click = "En los elementos que no se ven solo funciona el clic normal"
+
+[pal.sensors]
+no_hardware = "Este dispositivo no tiene ese hardware"
+unverified_os = "Aún no verificado en esta versión del sistema"
+
+[pal.processes]
+not_permitted = "No tienes permiso para terminar este proceso"
+
+[pal.power]
+nudge_accessibility = "Mover el puntero necesita el permiso Accesibilidad"
+
+[pal.notifications]
+not_bundled = "Las notificaciones del sistema solo funcionan al ejecutarse como app"
+denied = "Las notificaciones de X están desactivadas en Ajustes del Sistema"
+
+[pal.charge]
+no_battery = "Este dispositivo no tiene batería"
+intel = "El límite de carga no se puede cambiar en Mac con Intel"
+os_too_old = "El límite de carga requiere un macOS más reciente"
+shortcuts_missing = "Faltan los atajos que definen el límite de carga"
+shortcuts_howto = "En la app Atajos, crea con la acción de límite de carga atajos llamados X Charge 80, 85, 90, 95 y 100"
+value_not_supported = "Este dispositivo no admite ese límite"
+lid_helper = "Mantener activo con la tapa cerrada requiere un asistente con privilegios"
+helper_unreachable = "El asistente de carga no responde. Comprueba que X esté activado en los ítems de inicio"

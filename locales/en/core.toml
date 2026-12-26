@@ -1,0 +1,284 @@
+[module.command]
+title = "Commands"
+[module.settings]
+title = "Settings"
+[module.keymap]
+title = "Shortcuts"
+[module.permissions]
+title = "Permissions"
+[module.general]
+title = "General"
+[module.menubar]
+title = "Menu Bar"
+[module.archive]
+title = "Archive"
+[module.capture]
+title = "Capture"
+[module.automation]
+title = "Automation"
+[module.extensions]
+title = "Extensions"
+
+[cmd."command.history.undo"]
+title = "Undo Last Action"
+desc = "Undo the most recent undoable action"
+[cmd."command.history.repeat"]
+title = "Repeat Last Command"
+desc = "Run the last command again"
+[cmd."command.history.show"]
+title = "Show Activity"
+desc = "Recently run commands"
+[cmd."command.keymap.show"]
+title = "Keyboard Cheatsheet"
+desc = "See all current shortcuts"
+[cmd."command.keymap.edit"]
+title = "Edit Shortcuts"
+desc = "Change shortcuts"
+[cmd."command.hotkeys.pause"]
+title = "Pause / Resume Shortcuts"
+desc = "Temporarily stop X's shortcuts"
+[cmd."command.palette.toggle"]
+title = "Command Palette"
+desc = "Minimal palette that searches commands only"
+[cmd."command.panel.toggle"]
+title = "Toggle X Panel"
+desc = "Frequently used features as tiles"
+[cmd."command.radial.show"]
+title = "Show Radial Menu"
+desc = "Pick a command with the mouse"
+[cmd."command.macro.run"]
+title = "Run Macro"
+desc = "Run several commands in order"
+[cmd."command.script.reload"]
+title = "Reload Script Commands"
+desc = "Re-read the scripts directory"
+
+[cmd."settings.window.open"]
+title = "Open Settings"
+desc = "Open the X settings window"
+[cmd."settings.onboarding.start"]
+title = "Getting Started"
+desc = "Run the first-time setup again"
+[cmd."settings.permissions.show"]
+title = "Check Permissions"
+desc = "Review and grant the macOS permissions X needs"
+[cmd."settings.module.enable"]
+title = "Turn On Module"
+desc = "Turn on a feature module"
+[cmd."settings.module.disable"]
+title = "Turn Off Module"
+desc = "Turn off a feature module and restore system settings it changed"
+[cmd."settings.config.reveal"]
+title = "Show Config File"
+desc = "Reveal config.toml in Finder"
+[cmd."settings.config.edit"]
+title = "Edit Config File"
+desc = "Open the config file"
+[cmd."settings.config.reload"]
+title = "Reload Settings"
+desc = "Re-read the config files"
+[cmd."settings.config.set"]
+confirm = "{key} = {value}"
+title = "Save Setting"
+desc = "Write a value to the config file"
+[cmd."settings.config.reset"]
+title = "Reset Settings"
+desc = "Restore settings to defaults"
+[cmd."settings.notices.show"]
+title = "Open source notices"
+desc = "See the open source software in X and its licenses"
+[cmd."settings.diagnostics.export"]
+title = "Create Diagnostics File"
+desc = "Create a diagnostics file for troubleshooting (no personal data)"
+[cmd."settings.safe-mode.enter"]
+title = "Restart in Safe Mode"
+desc = "Restart with only system modules"
+[cmd."settings.safe-mode.exit"]
+title = "Start Normally"
+desc = "Leave safe mode and restart"
+[cmd."settings.app.restart"]
+title = "Restart X"
+desc = "Restart X"
+[cmd."settings.app.quit"]
+title = "Quit X"
+desc = "Quit X"
+[cmd."settings.update.check"]
+title = "Check for Updates"
+desc = "Check whether a new version is available"
+[cmd."settings.license.activate"]
+title = "Activate License"
+desc = "Enter a Pro license key"
+
+[arg]
+value = "Value"
+command = "Command"
+duration = "Duration"
+tile = "Tile"
+menu = "Menu"
+path = "Path"
+step = "Step"
+permission = "Permission"
+module = "Module"
+key = "Key"
+section = "Section"
+
+[command]
+not_in_this_version = "Not available in this version yet"
+[command.history]
+nothing_to_undo = "Nothing to undo"
+undone = "Undone"
+undo_action = "Undo"
+[command.hotkeys]
+paused = "Shortcuts paused"
+resumed = "Shortcuts resumed"
+[command.confirm]
+action = "Run"
+url = "A link from {source} wants to run “{command}”"
+[command.trust]
+always = "Always allow"
+allow = "Allow"
+granted = "Allowed. Run the command again"
+cli = "The command line wants to run “{command}”"
+section = "Allowed in advance"
+[command.trust.kind]
+url = "Link: {source}"
+cli = "Command line"
+rule = "Rule: {source}"
+script = "Script"
+[command.macro]
+unknown = "There is no macro with that name"
+done = "Macro finished"
+partial = "{failed} of {total} steps failed"
+step_failed = "Stopped at step {step}: {reason}"
+[command.user]
+nested = "{command} can't be used inside a macro or preset"
+unknown_target = "commands.toml: unknown command ({command})"
+bad_arg = "commands.toml: argument {arg} of {command} is not valid"
+bad_name = "commands.toml: names may use only lowercase letters, digits and hyphens ({name})"
+duplicate = "commands.toml: duplicate name ({name})"
+no_steps = "commands.toml: the macro has no steps"
+macro_desc = "Macro with {count} steps"
+
+[error.command]
+by_hand = "This can only be done by hand in the app"
+extension = "Extensions can't run this command"
+internal_only = "This command can only be called from within the app"
+rule_not_allowed = "Allow this command for the rule first"
+cli_not_allowed = "Allow this command first to run it from the command line"
+not_ready = "X isn't ready yet"
+
+[input.bypass]
+hud = "Input transforms and shortcuts are off"
+resume = "Turn Back On"
+badge = "Input transforms off"
+[input.tile]
+title = "Input Transforms"
+
+[power.awake]
+badge = "Awake"
+
+[palette]
+empty = "No matching commands"
+[palette.placeholder]
+commands = "Search commands"
+[palette.source]
+command = "Command"
+[palette.hint]
+run = "Run"
+
+[safe_mode]
+reverted = "System changes undone"
+suspect = "Suspect"
+blamed = "X stopped again after you turned on ‘{module}’, so that module was turned off"
+enable_all = "Turn all back on"
+start = "Start normally"
+title = "X is running in safe mode"
+badge = "Safe mode"
+recovered = "Restored system settings changed before the last unexpected exit"
+[safe_mode.reason]
+crashes = "X quit unexpectedly three times in five minutes, so it started in safe mode. Only system modules are on."
+requested = "Started in safe mode as requested. Only system modules are on."
+
+[settings]
+usage_unknown = "unknown"
+usage = "{state} · CPU {cpu} ms · memory {memory} · {calls} runs · {wakeups} wakeups/min"
+[settings.state]
+disabled = "Off"
+enabled = "On (idle)"
+loading = "Loading"
+active = "Running"
+throttled = "Power saving"
+faulted = "Stopped by an error"
+[settings.source]
+default = "Default"
+file = "config.toml"
+os = "config.toml (per OS)"
+local = "local.toml"
+session = "This session only"
+profile = "Profile"
+profile_named = "Profile '{profile}' · base setting: {value}"
+pinned = "Changed for now (profile '{profile}') · base setting: {value}"
+keymap = "keymap.toml"
+[settings.status]
+available = "Available"
+permission = "Permission needed"
+unsupported = "Not supported on this OS"
+later = "Coming soon"
+later_reason = "This module will arrive in a later version"
+[settings.badge]
+later = "Soon"
+[settings.permissions]
+open = "Open Permission Settings"
+[settings.permission]
+accessibility = "Accessibility"
+input-monitoring = "Input Monitoring"
+location = "Location"
+granted = "Allowed"
+denied = "Not allowed — turn on X in System Settings"
+not_determined = "Not requested yet"
+unknown = "Unknown"
+[settings.module]
+enabled = "Turned on {module}"
+disabled = "Turned off {module}"
+enable_action = "Turn On"
+[settings.config]
+reloaded = "Reloaded settings ({errors} errors)"
+reset_done = "Restored default settings"
+[settings.diagnostics]
+failed = "Couldn't create the diagnostics file"
+[settings.keymap]
+conflict = "Already assigned to {command}"
+duplicate = "{chord} is assigned to several commands, so none of them run: {commands}"
+unparsable = "Can't read shortcut \"{value}\" for {command}"
+reserved = "\"{value}\" for {command} is reserved for emergency release"
+emergency = "Emergency release: hold both Shift keys and press Esc — turns off all input transforms and shortcuts at once"
+[settings.option]
+expo-out = "Fast start (expo-out)"
+cubic-out = "Smooth (cubic-out)"
+quad-out = "Gentle (quad-out)"
+linear = "Constant (linear)"
+none = "None"
+horizontal = "Horizontal scroll"
+zoom = "Zoom"
+curve = "Custom curve"
+system = "Follow system"
+ko = "한국어"
+en = "English"
+light = "Light"
+dark = "Dark"
+natural = "Natural"
+standard = "Standard"
+paste = "Paste"
+copy = "Copy"
+keep = "Keep"
+off = "Off"
+on = "On"
+text = "Number"
+bar = "Bar"
+sparkline = "Graph"
+separate = "Separate"
+combined = "Combined"
+
+[settings.notices]
+open = "Open"
+missing = "The notices file was not found. Try again in an installed copy of X"

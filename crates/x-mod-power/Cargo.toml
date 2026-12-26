@@ -1,0 +1,30 @@
+[package]
+name = "x-mod-power"
+description = "전원 모듈: 잠자기 방지 세션, 배터리 정보, 충전 정책 (specs/06)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-core.workspace = true
+x-pal.workspace = true
+x-i18n.workspace = true
+x-viewmodel.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+tokio.workspace = true
+async-trait.workspace = true
+parking_lot.workspace = true
+tracing.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+
+[dev-dependencies]
+x-pal-fake.workspace = true
+x-store.workspace = true
+proptest.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

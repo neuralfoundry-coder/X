@@ -6,7 +6,7 @@
 
 | 용어 | 식별자 | 정의 |
 |---|---|---|
-| X | — | 제품 코드명. 정식 이름은 [01-product-vision.md](01-product-vision.md)의 후보 중에서 정한다. |
+| X | — | 제품 코드명. 정식 이름은 01-product-vision의 후보 중에서 정한다. |
 | 코어 (Core) | `x-core` 외 | Rust로 작성한 공통 로직 전체. 모든 OS에서 같은 코드가 돈다. |
 | 셸 (Shell) | `apps/macos` 등 | OS별 네이티브 UI 계층. macOS는 Swift(SwiftUI/AppKit), Windows는 C#(WinUI 3), Linux는 Rust(GTK4/libadwaita). 화면을 그리고 입력을 받을 뿐, 기능 로직은 갖지 않는다. |
 | PAL | `x-pal-*` | 플랫폼 추상화 계층(Platform Abstraction Layer). 코어가 OS 기능을 쓰는 유일한 통로인 트레이트 집합과 그 OS별 구현. |
@@ -157,4 +157,4 @@ monitor.cpu.percent      CPU 사용률
 
 ### 5.8 확인 필요 표시
 
-검증하지 못한 플랫폼 사실에는 문장 끝에 `(확인 필요)`를 붙이고 [17-risks-open-issues.md](17-risks-open-issues.md)의 미결 사항 목록에 올린다.
+검증하지 못한 플랫폼 사실에는 문장 끝에 `(확인 필요)`를 붙이고 17-risks-open-issues의 미결 사항 목록에 올린다.

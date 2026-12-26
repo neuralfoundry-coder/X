@@ -1,0 +1,16 @@
+[package]
+name = "x-hangul"
+description = "한글 처리: 초성 추출, 한/영 자판 변환, 자모 정규화 (런처·설정 검색 공유)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

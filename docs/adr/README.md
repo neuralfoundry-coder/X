@@ -24,10 +24,10 @@
 | [ADR-007](ADR-007-linux-wayland.md) | Wayland는 컴포지터별 백엔드와 동반 구성 요소로 지원한다 | 스파이크 대기 |
 | [ADR-008](ADR-008-distribution.md) | 앱 스토어 밖에서 직접 배포한다 | 확정 |
 | [ADR-009](ADR-009-licensing.md) | Pro 라이선스는 오프라인 검증 가능한 서명 토큰으로 한다 | 확정 |
-| [ADR-010](ADR-010-source-availability.md) | 특권 헬퍼, PAL, 확장 SDK의 소스를 공개한다 | 제안 |
 | [ADR-011](ADR-011-private-api-policy.md) | 비공개 API는 격리된 백엔드에서만, 꺼질 수 있게 쓴다 | 확정 (적용 대상 사실은 SP-02로 확인) |
 | [ADR-012](ADR-012-charge-control.md) | macOS 충전 제어는 OS 충전 상한 위의 정책 계층으로 만든다 | 확정 (전제 사실과 구현 경로는 SP-03으로 확인) |
 | [ADR-013](ADR-013-os-support.md) | 최소 지원 OS 범위 | 제안 |
+| [ADR-014](ADR-014-no-paid-tier.md) | 기능을 유료로 나누지 않는다 | 확정 |
 
 ## 양식
 

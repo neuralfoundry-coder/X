@@ -1,0 +1,288 @@
+[menubar.state]
+active = "Activo"
+limited = "Limitado"
+unverified = "Sin verificar"
+paused = "En pausa"
+off = "Desactivado"
+
+[menubar.detail]
+active = "Gestionando elementos de otras apps"
+limited = "En este sistema solo están disponibles algunas funciones"
+unverified = "Aún no verificado en esta versión del sistema"
+
+[menubar.paused]
+user = "Se muestran todos los elementos"
+failed = "El resultado no fue el esperado, así que se revirtieron los cambios. Se muestran todos los elementos"
+crash = "X se cerró al aplicar cambios la última vez. Se muestran todos los elementos"
+
+[menubar.off]
+disabled = "La gestión de elementos de otras apps está desactivada"
+consent = "Lee la explicación antes de activarlo"
+read_failed = "No se pudieron leer los elementos de la barra de menús"
+
+[menubar.error]
+button = "Este tipo de clic no es compatible"
+duration = "La duración debe ser mayor que cero"
+gone = "Ese elemento ya no está en la barra de menús"
+item_format = "Un elemento debe tener la forma «app#item»"
+locked = "El sistema fija este elemento y no se puede cambiar"
+section = "Sección desconocida"
+simple_mode = "Siempre ocultos solo está disponible en modo secciones"
+
+[menubar.hud]
+applied = "Secciones aplicadas de nuevo"
+shown_all = "Se muestran todos los elementos. No se ocultará nada hasta que vuelvas a aplicar"
+clipped = "Algunos elementos no caben. Puedes verlos en la barra secundaria"
+divider = "Se volvió a añadir el separador. Para desactivarlo, usa Ajustes"
+restore_failed = "No se pudieron restaurar todos los elementos. Cierra la sesión y vuelve a entrar para restaurarlos"
+verify_failed = "Los cambios de la barra de menús no funcionaron como se esperaba, así que se revirtieron y pausaron"
+spacing = "El espaciado puede aplicarse al volver a iniciar sesión"
+spacing_failed = "No se pudo cambiar el espaciado"
+
+[menubar.action]
+bar = "Abrir barra secundaria"
+resume = "Aplicar de nuevo"
+edit = "Editar secciones"
+os_settings = "Abrir ajustes del sistema"
+
+[menubar.zone]
+shown = "Visibles"
+hidden = "Ocultos"
+always-hidden = "Siempre ocultos"
+
+[menubar.item]
+unknown = "Elemento desconocido"
+
+[menubar.bar]
+empty = "No hay elementos ocultos"
+
+[menubar.tile]
+hidden = "{count} ocultos"
+
+[menubar.search]
+placeholder = "Buscar elementos de la barra de menús"
+empty = "No hay elementos que coincidan"
+hint = "↵ Clic   ⌘↵ Clic derecho   ⌥↵ Opción-clic"
+
+[menubar.preset]
+title = "Elemento de la barra de menús: {app}"
+
+[menubar.undo]
+section = "Definir sección del elemento"
+
+[menubar.editor]
+title = "Editar secciones de la barra de menús"
+empty = "Sin elementos"
+shortcut = "Atajo"
+locked = "Fijado por el sistema"
+unstable = "Esta app no da identificador, así que los elementos se distinguen por orden. Si cambia, las secciones pueden intercambiarse"
+note_drag = "Arrastra elementos para cambiar su sección y orden"
+note_cmd_drag = "Mueve los elementos de la barra de menús con ⌘-arrastrar"
+note_read_only = "En este sistema no se pueden ocultar ni mover elementos. Buscar, hacer clic y los atajos sí funcionan"
+
+[menubar.consent]
+decline = "No activar"
+private_api = "Usa un método que Apple no admite. Puede dejar de funcionar tras una actualización del sistema"
+other_manager = "Se está ejecutando otro gestor de la barra de menús. Usar ambos puede ocultar los elementos del otro"
+
+[menubar.consent.manage]
+title = "¿Gestionar elementos de la barra de menús de otras apps?"
+body = "X lee los nombres y las posiciones de los elementos de otras apps. Esto nunca sale de tu dispositivo"
+os_first = "Para quitar un elemento por completo, es más seguro el ajuste del sistema"
+accept = "Activar"
+
+[menubar.consent.unverified]
+title = "¿Activar en una versión del sistema sin verificar?"
+body = "Esta compilación del sistema no se ha probado. Los elementos pueden verse mal o desaparecer. Si ocurre, ejecuta «Mostrar todos los elementos»"
+accept = "Activar de todos modos"
+
+[menubar.template]
+battery-low = "Mostrar solo con la batería al {percent} % o menos"
+app-running = "Mostrar solo mientras se ejecuta una app"
+external-display = "Mostrar todo con una pantalla externa"
+
+[menubar.own]
+icon_hidden = "El icono de X está oculto en la barra de menús. Permítelo en los ajustes del sistema. Aún puedes abrir el panel de X desde la paleta"
+
+[menubar.os]
+title = "Lo que ya hace el sistema"
+macos = "Ajustes del Sistema > Barra de menús permite desactivar elementos por app, y macOS 27 agrupa los que no caben bajo el botón «. X añade elegir qué ocultar, una barra secundaria y la búsqueda"
+windows = "Windows agrupa los iconos en la ventana de desbordamiento. X añade elegir qué ocultar"
+linux = "Tu entorno de escritorio gestiona la bandeja. Cámbiala en sus ajustes"
+
+[menubar.pointer]
+title = "Hacer clic por ti"
+body = "En este sistema el puntero se mueve un instante (clic derecho y ⌥-clic)"
+
+[menubar.data]
+heading = "Datos que lee este módulo (nunca salen de tu dispositivo)"
+
+[menubar.data.identity]
+what = "App, posición y tamaño del elemento"
+why = "Asignar secciones y comprobar resultados. Permiso Accesibilidad"
+kept = "Solo el identificador de la app, en el archivo de configuración"
+
+[menubar.data.title]
+what = "Títulos de los elementos"
+why = "Búsqueda y editor. Permiso Accesibilidad"
+kept = "Memoria"
+
+[menubar.data.image]
+what = "Imágenes de los elementos"
+why = "Imágenes de la barra secundaria y el editor. Permiso Grabación de pantalla"
+kept = "Memoria"
+
+[menubar.data.pointer]
+what = "Movimientos del puntero y clics en la barra de menús"
+why = "Mostrar elementos ocultos"
+kept = "No se guarda"
+
+[settings.preset]
+failed = "No se pudo guardar el preajuste"
+bad_chord = "No se puede usar ese atajo"
+
+[settings.section.menubar]
+own = "Elementos de X"
+reveal = "Elementos de otras apps · Mostrar"
+bar = "Elementos de otras apps · Barra secundaria"
+appearance = "Apariencia"
+"appearance.border" = "Apariencia · Borde"
+others = "Elementos de otras apps"
+cycle = "Icono de la barra de menús"
+
+[settings.key.menubar]
+manage_others = "Gestionar elementos de otras apps"
+mode = "Modo"
+new_item_section = "Elementos nuevos"
+allow_unverified_os = "Usar en versiones del sistema sin verificar"
+pin_order = "Mantener el orden guardado"
+
+[settings.key.menubar.own]
+collapsed = "Contraer widgets"
+icon = "Icono de X"
+order = "Orden de los widgets"
+cycle = "Alternar estados"
+cycle_items = "Información mostrada"
+cycle_seconds = "Cambiar cada"
+
+[settings.desc.menubar.own]
+cycle = "Muestra por turnos la batería, la CPU y otros valores en el icono de X. Los avisos se quedan fijos"
+cycle_items = "Se muestran en el orden elegido"
+cycle_seconds = "De 0,5 a 30 segundos"
+
+[settings.key.menubar.reveal]
+on_click = "Mostrar al hacer clic en una zona vacía"
+on_hover = "Mostrar al pasar el puntero"
+hover_delay_ms = "Retraso al pasar el puntero (ms)"
+on_scroll = "Mostrar al desplazarse"
+rehide_after = "Volver a ocultar tras"
+rehide_on_app_switch = "Volver a ocultar al cambiar de app"
+always_hidden_modifier = "Tecla para mostrar Siempre ocultos"
+
+[settings.key.menubar.bar]
+use = "Usar barra secundaria"
+show_images = "Mostrar imágenes de los elementos"
+
+[settings.key.menubar.appearance]
+enabled = "Decorar la barra de menús"
+tint = "Color"
+opacity = "Opacidad"
+shape = "Forma"
+shadow = "Sombra"
+item_spacing = "Espaciado de los elementos"
+
+[settings.key.menubar.appearance.border]
+color = "Color del borde"
+width = "Grosor del borde"
+
+[settings.desc.menubar.bar]
+show_images = "Pide el permiso Grabación de pantalla al activarse"
+
+[arg]
+value = "Valor"
+name = "Nombre"
+title = "Título"
+args = "Argumentos"
+chord = "Atajo"
+item = "Elemento"
+button = "Clic"
+query = "Búsqueda"
+
+[cmd."menubar.hidden.toggle"]
+title = "Mostrar/ocultar elementos ocultos"
+desc = "Muestra los elementos ocultos o los vuelve a ocultar"
+
+[cmd."menubar.hidden.show"]
+title = "Mostrar elementos ocultos"
+desc = "Muestra los elementos ocultos de la barra de menús"
+
+[cmd."menubar.hidden.hide"]
+title = "Volver a ocultar elementos"
+desc = "Vuelve a ocultar los elementos mostrados"
+
+[cmd."menubar.always-hidden.toggle"]
+title = "Mostrar/ocultar la sección Siempre ocultos"
+desc = "Muestra u oculta la sección Siempre ocultos"
+
+[cmd."menubar.bar.toggle"]
+title = "Abrir/cerrar barra secundaria"
+desc = "Muestra los elementos ocultos o cortados debajo de la barra de menús"
+
+[cmd."menubar.items.search"]
+title = "Buscar elementos de la barra de menús"
+desc = "Busca un elemento por nombre o app y hace clic en él"
+
+[cmd."menubar.item.activate"]
+title = "Hacer clic en elemento de la barra de menús"
+desc = "Hace clic por ti en un elemento de la barra de menús"
+
+[cmd."menubar.item.set-section"]
+title = "Definir sección de elemento"
+desc = "Coloca un elemento en Visibles, Ocultos o Siempre ocultos"
+
+[cmd."menubar.item.show"]
+title = "Mostrar elemento temporalmente"
+desc = "Muestra un elemento sin cambiar su sección"
+
+[cmd."menubar.item.hide"]
+title = "Ocultar elemento temporalmente"
+desc = "Oculta un elemento sin cambiar su sección"
+
+[cmd."menubar.item.reset"]
+title = "Quitar mostrar/ocultar temporal"
+desc = "Devuelve los elementos a su sección asignada"
+
+[cmd."menubar.items.show-all"]
+title = "Mostrar todos los elementos (emergencia)"
+desc = "Muestra todos los elementos y deja de ocultar"
+
+[cmd."menubar.items.apply"]
+title = "Aplicar secciones de nuevo"
+desc = "Reanuda la gestión en pausa de la barra de menús"
+
+[cmd."menubar.layout.edit"]
+title = "Abrir editor de secciones"
+desc = "Edita secciones y atajos de los elementos de la barra de menús"
+
+[cmd."menubar.appearance.toggle"]
+title = "Activar/desactivar decoración de la barra de menús"
+desc = "Activa o desactiva el tinte y la forma de la barra de menús"
+
+[cmd."menubar.widgets.toggle"]
+title = "Contraer/expandir widgets de X"
+desc = "Contrae los widgets adicionales al icono de X, o los expande"
+
+[cmd."menubar.system.open-settings"]
+title = "Abrir ajustes de la barra de menús del sistema"
+desc = "Abre los ajustes del sistema de la barra de menús o la bandeja"
+
+[cmd."settings.preset.bind"]
+title = "Asignar atajo de preajuste"
+desc = "Lo usan los módulos para crear preajustes"
+
+[error.command]
+internal_only = "Este comando es solo de uso interno"
+
+[menubar.cycle]
+hotkeys_paused = "Atajos en pausa"
+states = "Funciones activas"

@@ -10,7 +10,7 @@
 
 ## 1. 목적
 
-단축키 한 번, 드래그 한 번, 방사형 메뉴 한 번으로 창을 원하는 자리에 놓는다. Rectangle의 스냅 위치 체계, Magnet의 드래그 스냅, Loop의 방사형 메뉴를 한 모듈에 담고, 저장한 창 배치를 컨텍스트 엔진이 상황에 맞춰 적용할 수 있게 한다. 사용자가 요청할 때만 배치하며 OS 창 관리자를 대체하지 않는다([../01-product-vision.md](../01-product-vision.md) §7.2).
+단축키 한 번, 드래그 한 번, 방사형 메뉴 한 번으로 창을 원하는 자리에 놓는다. Rectangle의 스냅 위치 체계, Magnet의 드래그 스냅, Loop의 방사형 메뉴를 한 모듈에 담고, 저장한 창 배치를 컨텍스트 엔진이 상황에 맞춰 적용할 수 있게 한다. 사용자가 요청할 때만 배치하며 OS 창 관리자를 대체하지 않는다(../01-product-vision §7.2).
 
 ## 2. 흡수하는 장점과 고치는 약점
 
@@ -163,6 +163,19 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 - FR-WIN-084: macOS 27.3의 권한 분리가 창 제어를 어느 쪽으로 분류하는지 확인하지 못했다(확인 필요, SP-01).
 - FR-WIN-085: 컴포지터 IPC가 타일 창의 임의 위치 지정을 거부한다는 가정이다(확인 필요).
 
+### 4.9 여러 창 정렬
+
+AutoAlignPanels(같은 소유자의 앱)의 기능과 단축키를 옮겨 왔다.
+
+| ID | 요구사항 | 우선순위 | 티어 | macOS | Windows | Linux |
+|---|---|---|---|---|---|---|
+| FR-WIN-090 | 앞의 앱이 연 창을 한 번에 격자, 나란히, 위아래, 크게 겹치기로 놓는다. 격자의 덜 찬 마지막 줄은 남은 창이 폭을 나눠 가진다. 전체 화면·대화상자·제외 앱은 건드리지 않는다. 한 번에 되돌린다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-091 | 지금 디스플레이의 모든 앱을 같은 방식으로 놓거나, 같은 앱의 창을 한 칸에 겹쳐 앱끼리 격자로 놓는다. 한 번에 `window.align.max_windows`개까지 앞의 것부터 놓고 남긴 수를 알린다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-092 | 앱마다 마지막에 쓴 정렬을 기억해 다시 쓴다. 정렬 전 자리와 정렬한 자리를 맞바꾼다. 앱의 창을 모두 다음 디스플레이로 옮겨 정렬한다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-093 | 정렬한 창을 번호(1–4)로 활성화한다. 겹친 창은 같은 번호를 다시 부르거나 방향 포커스로 차례로 넘긴다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-094 | 앞의 앱이 연 창의 제목과, 지금 창이 정렬의 몇 행 몇 열인지 알린다. 제목은 저장하거나 기록하지 않는다. | P2 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-095 | 가운데 2/3와 가로 띠 4분할 자리에 놓는다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+
 ## 5. 커맨드
 
 모든 `window.snap.*`, `window.display.*`, `window.zone.snap`은 선택 인자 `window`(창 ID 또는 `app:<앱 식별자>`)를 받는다. 표에서는 생략한다. 위험도는 따로 적지 않으면 `safe`다.
@@ -174,6 +187,14 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 | `window.snap.first-third` `center-third` `last-third` | 3분할 | — | `Mod+D` `F` `G` | 지원 |
 | `window.snap.first-two-thirds` `last-two-thirds` | 2/3 | — | `Mod+E` `T` | 지원 |
 | `window.snap.top-left-sixth` `top-center-sixth` `top-right-sixth` `bottom-left-sixth` `bottom-center-sixth` `bottom-right-sixth` | 6분할 | — | — | 지원 |
+| `window.snap.center-two-thirds` | 가운데 2/3 | — | `⌃⌥R` (macOS) | 지원 |
+| `window.snap.row-1` … `row-4` | 가로 띠 4분할 | — | `⌃⌥⌘1`–`4` (macOS) | 지원 |
+| `window.align.grid` `columns` `rows` `stack` | 앞의 앱 정렬 | — | `⌃⇧P` `H` `V` `F` (macOS) | 지원 |
+| `window.align.all-grid` `all-columns` `all-rows` | 모든 앱 정렬 | — | `⌃⇧⌘P` `H` `V` (macOS) | 지원 |
+| `window.align.by-app` | 앱별로 모아 정렬 | — | `⌃⇧S` (macOS) | 지원 |
+| `window.align.last` `restore` `next-display` | 마지막 방식 / 정렬 전 자리 / 다음 디스플레이 | — | `⌃⇧L` `Z` `D` (macOS) | 지원 |
+| `window.focus.slot-1` … `slot-4` | 정렬한 창으로 이동 | — | `⌃⌥1`–`4` (macOS) | — |
+| `window.focus.read` `where` | 창 제목 / 위치 알리기 | — | `⌃⇧R` `W` (macOS) | — |
 | `window.snap.maximize` | 최대화 | — | `Mod+Enter` | 지원 |
 | `window.snap.almost-maximize` | 거의 최대화 | — | — | 지원 |
 | `window.snap.center` | 가운데로 | — | `Mod+C` | 지원 |
@@ -199,7 +220,10 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 [window]
 gap = 0                          # 창 사이 간격. 정수 0–64 (논리 픽셀)
 gap_outer = 0                    # 화면 가장자리 간격. 0–64. 생략하면 gap과 같다
-ignore = ["com.example.game"]    # 제외할 앱 식별자 목록
+ignore = []                   # 제외할 앱 식별자 목록. 예: ["com.example.game"]
+
+[window.align]
+max_windows = 9                    # 한 번에 정렬할 창 수. 0–50, 0이면 모두
 
 [window.snap]
 cycle = ["1/2", "2/3", "1/3"]    # 순환할 크기. 1/4–3/4 사이 분수, 최대 5개. 빈 배열이면 순환 안 함
@@ -481,7 +505,7 @@ pub struct Zone {
 ## 14. 미결 사항
 
 - **로드 방식**: [../07-architecture.md](../07-architecture.md) §5.3은 `window`를 "첫 호출 시"로만 적었다. 드래그 스냅이 기본으로 켜져 있으므로 실제로는 대부분 시작 시 로드된다. §5.3에 조건을 추가해야 한다.
-- **배치 저장·복원의 티어**: [../02-competitive-analysis.md](../02-competitive-analysis.md) §3에 해당 행이 없다. §2.2의 "기본 흐름에 넣는다"를 근거로 `Free`로 적었다. 최종 판단은 [../14-business-licensing.md](../14-business-licensing.md).
+- **배치 저장·복원의 티어**: ../02-competitive-analysis §3에 해당 행이 없다. §2.2의 "기본 흐름에 넣는다"를 근거로 `Free`로 적었다. 최종 판단은 ../14-business-licensing.
 - **구역 세트의 티어(Windows)**: Windows에서는 무료인 PowerToys FancyZones가 같은 기능을 준다. Windows에서만 `Free`로 둘지 검토한다.
 - **이름 혼동**: `window.layout.*`는 배치(작업공간)를 가리키는데, 다른 문서는 구역 세트를 "사용자 레이아웃"이라 부른다. 용어집에 두 용어를 구분해 올려야 한다.
 - **macOS 27.3 권한 분리**(SP-01): 대상 앱별 허용이 창 제어에 적용되면 FR-WIN-084의 안내 흐름이 온보딩의 중심이 된다.
@@ -489,18 +513,18 @@ pub struct Zone {
 - **08과 맞지 않는 곳**: niri는 [../08-platform-abstraction.md](../08-platform-abstraction.md) §1에서 2급 지원인데 §5.3의 백엔드 표에 없다(스크롤형 타일링이라 이 모듈은 `Unsupported`로 가정했다). macOS 가상 데스크톱 이동은 §3.2가 `C`로 적었으나 충족 조건이 없다.
 - **보정 표의 배포**: 앱 업데이트 없이 갱신하려면 08 §6의 서명된 호환 표와 같은 경로를 써야 하는데, 그 경로는 "끄고 켜는 범위"만 바꾸도록 제한돼 있다.
 
-미결 사항은 [../17-risks-open-issues.md](../17-risks-open-issues.md)에 함께 올린다.
+미결 사항은 ../17-risks-open-issues에 함께 올린다.
 
 ### 기반 문서 반영 결과 (2026-11-19)
 
 위 항목 중 다음은 기반 문서에 반영해 해결했다.
 
 - 로드 방식: [../07-architecture.md](../07-architecture.md) §5.3에 "드래그 스냅이나 앱별 배치가 켜져 있으면 시작 시 로드"를 추가했다.
-- 배치 저장·복원의 티어: `Free`로 확정했다([../14-business-licensing.md](../14-business-licensing.md) §1.2).
+- 배치 저장·복원의 티어: `Free`로 확정했다(../14-business-licensing §1.2).
 - 이름 혼동: [../glossary.md](../glossary.md)에 "구역"(`window.zone.*`)과 "레이아웃"(`window.layout.*`)을 구분해 올렸다. 이 명세의 "배치"는 레이아웃, 구역 세트 안의 "영역"은 구역이다(§4 앞의 용어 표).
 - macOS 가상 데스크톱 이동: 08 §3.2와 FR-WIN-025를 `X`로 내렸다. 공개 API가 없다.
 - niri: 08 §5.3에 "자체 IPC, 범위 확인 필요"로 적었다.
 - 보정 표의 배포: 호환 표와 같은 서명·배포 경로로 갱신하되 미리 정의된 보정 종류만 담는다(08 §6).
 - 예약 이름: 조건식 별칭 표기(`@이름`)와 겹치지 않도록 디스플레이 구성별 자동 배치의 예약 이름을 `auto`로 바꿨다.
 
-구역 세트의 Windows 티어는 미결로 남아 있다([../17-risks-open-issues.md](../17-risks-open-issues.md)).
+구역 세트의 Windows 티어는 미결로 남아 있다(../17-risks-open-issues).

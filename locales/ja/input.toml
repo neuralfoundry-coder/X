@@ -1,0 +1,126 @@
+[module.input]
+title = "入力"
+
+[cmd."input.transform.toggle"]
+title = "入力変換のオン/オフ"
+desc = "スクロールとポインタの変換をまとめてオン/オフにします。設定ファイルは変更しません"
+
+[cmd."input.transform.resume"]
+title = "入力変換を再開"
+desc = "緊急解除や自動停止の後に入力変換を再びオンにします"
+
+[cmd."input.smooth.toggle"]
+title = "スムーズスクロールのオン/オフ"
+desc = "ホイールマウスのスクロールをなめらかに補間します"
+
+[cmd."input.direction.set"]
+title = "スクロール方向を設定"
+desc = "システム、ナチュラル、標準から方向を選びます"
+
+[cmd."input.pointer.set"]
+title = "ポインタの速度と加速を設定"
+desc = "ポインタの速度と加速を変更します。元の値は保存され、元に戻せます"
+
+[cmd."input.scheme.toggle"]
+title = "入力スキームのオン/オフ"
+desc = "名前を指定してスキームをオンまたはオフにします"
+
+[cmd."input.scheme.show"]
+title = "有効な入力スキームを表示"
+desc = "一致したスキームと各値の出どころを表示します"
+
+[cmd."input.exception.toggle"]
+title = "スクロールの例外を切り替え"
+desc = "現在のアプリのスクロール変換をオフにする、または元に戻します"
+
+[cmd."input.device.list"]
+title = "入力デバイスを一覧表示"
+desc = "接続中のマウスとトラックパッドを表示します"
+
+[cmd."input.device.alias"]
+title = "入力デバイスのエイリアスを設定"
+desc = "デバイスに分かりやすい名前を付けます。空にすると削除します"
+
+[cmd."input.device.forget"]
+title = "入力デバイスの記録を削除"
+desc = "以前に接続したデバイスの記録とエイリアスを削除します"
+
+[cmd."input.button.set"]
+title = "マウスボタンを割り当て"
+desc = "戻る、進む、キー、コマンド、別のボタンを割り当てるか、ボタンをオフにします"
+
+[input.arg]
+button = "ボタン"
+action = "アクション"
+device = "デバイス"
+alias = "エイリアス"
+on = "オン"
+scheme = "スキーム"
+direction = "方向"
+speed = "速度"
+acceleration = "加速"
+name = "名前"
+app = "アプリ"
+
+[input.feedback]
+transform_on = "入力変換をオンにしました"
+transform_off = "入力変換オフ"
+resumed = "入力変換を再開しました"
+smooth_on = "スムーズスクロールをオンにしました"
+smooth_off = "スムーズスクロールをオフにしました"
+direction_set = "スクロール方向を変更しました"
+pointer_set = "ポインタの設定を変更しました"
+scheme_on = "スキーム{name}をオンにしました"
+scheme_off = "スキーム{name}をオフにしました"
+exception_added = "{app}でスクロール変換をオフにしました"
+exception_removed = "{app}でスクロール変換を再びオンにしました"
+button_set = "ボタンの割り当てを変更しました"
+alias_set = "デバイスのエイリアスを変更しました"
+device_forgotten = "デバイスの記録を削除しました"
+
+[input.undo]
+transform = "入力変換の状態を元に戻す"
+settings = "入力設定を元に戻す"
+
+[input.hud]
+bypassed = "入力変換をオフにしました"
+tripped = "入力フックが何度も切断されたため、入力変換を停止しました"
+resume = "再びオンにする"
+tripped_again = "入力フックがまた切断されました。原因を調べるには診断を収集してください"
+invalid = "入力設定「{scheme}」を無視しました: {field} — {reason}"
+other_tool = "{app}も実行中のため、スクロールが二重に変換される可能性があります。どちらかをオフにしてください"
+
+[input.error]
+unknown_scheme = "その名前のスキームはありません"
+no_app = "対象のアプリが分かりません。アプリを指定してください"
+nothing_to_set = "変更する値を1つ以上指定してください"
+unknown_device = "そのデバイスはありません"
+
+[input.invalid]
+primary_click = "左ボタンは主クリックのままにする必要があります"
+button = "割り当てられるのは中央ボタンとボタン4〜16だけです"
+cycle = "ボタンが互いを指しています"
+action = "不明なアクションです"
+keys = "キーの組み合わせを読み取れません"
+command = "コマンドIDではありません"
+range = "値が範囲外です"
+curve = "速度の順に2〜16個の点を指定してください"
+condition = "条件を読み取れません"
+name = "名前が空か、すでに使われています"
+value = "値を読み取れません"
+
+[input.page]
+devices = "デバイス"
+applied = "現在適用中のスキーム"
+connected = "接続中"
+disconnected = "未接続"
+ambiguous = "シリアル番号のない同じ機種が2台以上あると、別々に設定できません"
+origin = "{key}: {scheme}"
+imported = "読み込み済み"
+emergency = "緊急解除"
+both-shift-esc = "両方のShiftキーを押しながらEscを押す"
+esc-x5 = "2秒以内にEscを5回押す"
+
+[input.class]
+mouse = "マウス"
+trackpad = "トラックパッド"

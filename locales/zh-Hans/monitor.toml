@@ -1,0 +1,363 @@
+[module.monitor]
+title = "监视器"
+
+[monitor.arg]
+sheet = "视图"
+id = "项目"
+value = "值"
+metric = "指标"
+style = "样式"
+interval = "间隔"
+duration = "时长"
+metrics = "指标"
+sort = "排序"
+process = "进程"
+range = "范围"
+format = "格式"
+path = "路径"
+
+[monitor.metric]
+cpu = "CPU"
+memory = "内存"
+disk = "磁盘"
+network = "网络"
+gpu = "GPU"
+battery = "电池"
+temperature = "温度"
+fan = "风扇"
+power = "功率"
+
+[monitor.widget]
+missing = "—"
+fan_stopped = "已停止"
+
+[monitor.widget.value]
+percent = "{value}%"
+down = "↓{value}"
+up = "↑{value}"
+
+[monitor.widget.short]
+gpu = "G {value}"
+temperature = "T {value}"
+fan = "F {value}"
+power = "P {value}"
+cpu = "C {value}"
+memory = "M {value}"
+disk = "D {value}"
+battery = "B {value}"
+
+[monitor.widget.tooltip]
+gpu = "GPU {value}"
+temperature = "温度 {value}"
+fan = "风扇 {value} rpm"
+power = "功率 {value}"
+cpu = "CPU {value}"
+memory = "内存 {value}"
+disk = "磁盘已用 {value}"
+battery = "电池 {value}"
+network = "下载 {down} · 上传 {up}"
+
+[monitor.feedback]
+runner_on = "负载动画已打开"
+runner_off = "负载动画已关闭"
+alerts_paused = "警报已暂停"
+alerts_resumed = "警报已恢复"
+exported = "历史已导出"
+cleared = "历史已清除"
+widget_on = "{metric}小组件已打开"
+widget_off = "{metric}小组件已关闭"
+style_set = "小组件样式已更改"
+interval_set = "更新间隔已更改"
+paused = "监视器采样已暂停"
+resumed = "监视器采样已恢复"
+quit = "已请求 {name} 退出"
+force_quit = "已强制退出 {name}"
+
+[monitor.undo]
+settings = "撤销监视器设置"
+
+[monitor.process]
+title = "进程"
+search = "按名称、应用或 PID 搜索"
+count = "{n} 项"
+grouped = "{n} 个进程"
+loading = "正在读取进程"
+no_match = "没有匹配的进程"
+choose = "多个进程匹配，请从列表中选择"
+still_running = "{name} 仍在运行"
+not_found = "进程已退出"
+ambiguous = "有多个同名进程，请按 PID 选择"
+protected = "无法退出此进程"
+
+[monitor.sensor]
+cpu = "CPU（芯片）"
+cpu_n = "CPU（芯片）{n}"
+gpu = "GPU"
+gpu_n = "GPU {n}"
+battery = "电池"
+battery_n = "电池 {n}"
+storage = "储存空间"
+storage_n = "储存空间 {n}"
+other = "其他"
+
+[monitor.series]
+cpu_total = "CPU"
+memory_used = "内存"
+disk_read = "读取"
+disk_write = "写入"
+network_total_down = "下载"
+network_total_up = "上传"
+gpu_total = "GPU"
+battery_percent = "电量"
+temperature_cpu = "CPU（芯片）"
+temperature_gpu = "GPU"
+temperature_battery = "电池"
+temperature_storage = "储存空间"
+fan_n = "风扇 {n}"
+power_system = "整个系统"
+power_battery = "电池放电"
+power_adapter = "适配器输入"
+
+[monitor.chart]
+peak = "{name} 峰值 {value}"
+empty = "暂无历史"
+
+[monitor.range]
+5m = "5 分钟"
+1h = "1 小时"
+24h = "24 小时"
+30d = "30 天"
+ago_5m = "5 分钟前"
+ago_1h = "1 小时前"
+ago_24h = "24 小时前"
+ago_30d = "30 天前"
+now = "现在"
+
+[monitor.detail]
+top = "占用最高的进程"
+breakdown = "明细"
+cores = "核心"
+volumes = "宗卷"
+interfaces = "接口"
+
+[monitor.cpu]
+user = "用户"
+system = "系统"
+idle = "空闲"
+performance = "性能核心"
+efficiency = "能效核心"
+core = "核心 {n}"
+
+[monitor.memory]
+app = "应用"
+wired = "联动"
+compressed = "已压缩"
+cached = "已缓存"
+swap = "交换"
+pressure = "内存压力"
+total = "总计"
+
+[monitor.pressure]
+normal = "正常"
+warning = "警告"
+critical = "严重"
+
+[monitor.disk]
+free = "可用 {size}"
+
+[monitor.network]
+total = "总计 ↓{down} ↑{up}"
+excluded = "不计入总计"
+
+[monitor.gpu]
+memory = "GPU 内存"
+
+[monitor.battery]
+state = "状态"
+charging = "正在充电"
+plugged = "已接通电源"
+discharging = "使用电池"
+unknown = "未知"
+duration = "{h}:{m}"
+to_empty = "剩余时间"
+to_full = "充满所需时间"
+cycles = "循环计数"
+health = "最大容量"
+condition = "状况"
+condition_normal = "正常"
+condition_service = "建议维修"
+
+[monitor.confirm]
+quit = "退出 {name} 吗？"
+force = "强制退出 {name} 吗？"
+unsaved = "未存储的内容可能丢失"
+clear = "清除所有历史吗？"
+clear_detail = "将删除所有指标的图表历史，此操作无法撤销"
+disable = "关闭{name}吗？"
+disable_detail = "可在设置中重新打开"
+
+[monitor.action]
+quit = "退出"
+force = "强制退出"
+cancel = "取消"
+clear_history = "清除历史"
+export = "导出…"
+disable = "关闭"
+edit = "编辑"
+remove = "删除"
+add_alert = "添加警报"
+pause_alerts = "暂停警报"
+resume_alerts = "恢复警报"
+
+[monitor.history]
+failed = "无法存储历史，已停止记录"
+clear_failed = "无法清除历史"
+path = "请输入完整路径"
+exists = "已存在同名文件"
+write_failed = "无法写入文件"
+
+[monitor.alert]
+title = "警报"
+hint = "条件持续达到设定时间时会通知你"
+is_paused = "警报已暂停"
+firing = "活跃"
+undecidable = "无可用值"
+above = "{metric}不低于 {value}"
+below = "{metric}不高于 {value}"
+
+[monitor.alert.name]
+cpu-high = "CPU 使用率过高"
+memory-critical = "内存严重不足"
+disk-low = "磁盘空间不足"
+cpu-hot = "CPU 过热"
+
+[monitor.alert.when]
+above = "不低于"
+below = "不高于"
+
+[monitor.alert.field]
+name = "名称"
+metric = "指标"
+when = "比较"
+threshold = "阈值"
+clear = "解除阈值"
+for = "持续时间"
+cooldown = "重复通知间隔"
+
+[monitor.alert.metric]
+cpu = "CPU"
+memory = "内存"
+memory_pressure = "内存压力"
+disk_free = "磁盘可用空间"
+network_down = "网络下载"
+network_up = "网络上传"
+gpu = "GPU"
+battery = "电池电量"
+temperature_cpu = "CPU 温度"
+temperature_gpu = "GPU 温度"
+temperature_battery = "电池温度"
+temperature_storage = "储存设备温度"
+fan = "风扇转速"
+power = "功率"
+
+[monitor.duration]
+minutes = "{n} 分钟"
+seconds = "{n} 秒"
+unit = "秒"
+
+[monitor.receipt]
+title = "资源账单"
+no_power = "功耗并非直接测量"
+session = "此会话"
+hour = "最近一小时"
+line = "内存 {memory} · 唤醒 {wakeups} 次"
+over = "超出预算"
+within = "预算之内"
+modules = "模块"
+processes = "进程（由操作系统报告）"
+os = "{cpu} · {share} · {memory}"
+sum = "模块合计 {cpu} · {memory}"
+note = "CPU 时间和唤醒次数可反映耗电情况。模块内存为近似值。此视图每 5 秒更新一次"
+
+[monitor.menu]
+hide = "隐藏小组件"
+hide_metric = "隐藏{metric}"
+settings = "小组件设置…"
+style_text = "文字"
+style_bar = "条形"
+style_sparkline = "迷你图"
+
+[cmd."monitor.panel.toggle"]
+title = "显示/隐藏监视器面板"
+desc = "在 X 面板中显示系统指标磁贴"
+
+[cmd."monitor.detail.show"]
+title = "显示指标详情"
+desc = "显示指标的当前值、明细和占用最高的进程"
+
+[cmd."monitor.widget.toggle"]
+title = "显示/隐藏监视器小组件"
+desc = "在菜单栏中显示或隐藏指标小组件"
+
+[cmd."monitor.widget.set-style"]
+title = "设置监视器小组件样式"
+desc = "选择文字、条形或迷你图"
+
+[cmd."monitor.sampling.set-interval"]
+title = "设置监视器更新间隔"
+desc = "更改读取小组件数值的频率"
+
+[cmd."monitor.sampling.pause"]
+title = "暂停或恢复监视器采样"
+desc = "停止或重新开始读取指标"
+
+[cmd."monitor.snapshot.get"]
+title = "获取当前指标"
+desc = "读取一次指标并返回 JSON"
+
+[cmd."monitor.process.show"]
+title = "显示进程"
+desc = "按 CPU 或内存显示占用最高的进程"
+
+[cmd."monitor.process.quit"]
+confirm = "退出 {process} 吗？未存储的内容可能丢失"
+title = "退出进程"
+desc = "请求进程退出，未存储的内容可能丢失"
+
+[cmd."monitor.process.force-quit"]
+confirm = "强制退出 {process} 吗？未存储的内容可能丢失"
+title = "强制退出进程"
+desc = "立即结束进程，未存储的内容可能丢失"
+
+[cmd."monitor.history.show"]
+title = "显示历史图表"
+desc = "以图表显示指标历史"
+
+[cmd."monitor.history.export"]
+title = "导出历史"
+desc = "将历史存为 CSV 或 JSON"
+
+[cmd."monitor.history.clear"]
+confirm = "删除所有已记录的指标吗？此操作无法撤销"
+title = "清除历史"
+desc = "删除所有已存储的指标历史"
+
+[cmd."monitor.alert.edit"]
+title = "编辑警报"
+desc = "创建和编辑指标警报"
+
+[cmd."monitor.alert.pause"]
+title = "暂停或恢复警报"
+desc = "暂时停用指标警报"
+
+[cmd."monitor.runner.toggle"]
+title = "开关负载动画图标"
+desc = "让 X 图标随系统负载变化"
+
+[cmd."monitor.receipt.show"]
+title = "显示资源账单"
+desc = "显示 X 各模块的 CPU 时间、内存和唤醒次数"
+
+[cmd."monitor.view.intent"]
+title = "监视器视图操作"
+desc = "处理来自监视器视图的操作"

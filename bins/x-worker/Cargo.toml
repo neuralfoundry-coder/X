@@ -1,0 +1,21 @@
+[package]
+name = "x-worker"
+description = "작업 프로세스: 신뢰할 수 없는 압축 파일을 샌드박스 안에서 다룬다 (ADR-003)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-ipc.workspace = true
+x-archive.workspace = true
+x-import.workspace = true
+x-pal-image.workspace = true
+x-pal-sandbox.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+serde_json.workspace = true
+
+[lints]
+workspace = true

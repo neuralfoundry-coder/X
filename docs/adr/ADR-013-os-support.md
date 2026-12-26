@@ -14,7 +14,7 @@
 - Windows 10은 지원이 끝났다.
 - Linux: 주요 배포판의 기본 세션이 Wayland다.
 
-macOS 1.0 출시는 약 1년 뒤로 예상한다([16-roadmap.md](../16-roadmap.md)). 그때는 macOS 28이 나와 있을 가능성이 높다.
+macOS 1.0 출시는 약 1년 뒤로 예상한다(16-roadmap). 그때는 macOS 28이 나와 있을 가능성이 높다.
 
 ## 제안
 

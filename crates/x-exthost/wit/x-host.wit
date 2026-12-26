@@ -1,0 +1,79 @@
+package x:host@1.0.0;
+
+/// 화면 기술. 호스트가 네이티브 위젯으로 그린다 (docs/10 §5.1).
+interface types {
+  record item {
+    id: string,
+    title: string,
+    subtitle: string,
+  }
+
+  record list-view {
+    title: string,
+    placeholder: string,
+    items: list<item>,
+    /// 참이면 검색어가 바뀔 때마다 `on-event(query)`를 부른다. 거짓이면 호스트가 제목으로 거른다.
+    live: bool,
+  }
+
+  record detail-view {
+    title: string,
+    body: string,
+  }
+
+  variant view {
+    %list(list-view),
+    detail(detail-view),
+  }
+
+  variant ui-event {
+    query(string),
+    select(string),
+  }
+}
+
+interface ui {
+  use types.{view};
+  /// 현재 화면을 바꾼다.
+  render: func(v: view);
+  show-hud: func(message: string);
+  close: func();
+}
+
+/// 확장 전용 키–값 저장소. 한도는 매니페스트의 `storage`다.
+interface storage {
+  get: func(key: string) -> option<list<u8>>;
+  set: func(key: string, value: list<u8>) -> result<_, string>;
+  remove: func(key: string);
+}
+
+/// 매니페스트의 `commands`에 적고 사용자가 허용한 X 커맨드만 부를 수 있다.
+interface commands {
+  run: func(id: string, args: list<tuple<string, string>>) -> result<string, string>;
+}
+
+/// 매니페스트의 `signals`에 적고 사용자가 허용한 신호만 읽을 수 있다. 값은 JSON이다.
+interface signals {
+  get: func(id: string) -> option<string>;
+}
+
+interface log {
+  write: func(message: string);
+}
+
+world extension {
+  use types.{item, ui-event};
+
+  import ui;
+  import storage;
+  import commands;
+  import signals;
+  import log;
+
+  /// 사용자가 커맨드를 실행했다.
+  export run: func(command-id: string, args: list<tuple<string, string>>);
+  /// 사용자가 화면에서 무언가를 했다.
+  export on-event: func(event: ui-event);
+  /// 통합 검색의 후보. 검색 소스를 선언한 확장만 불린다.
+  export search: func(query: string, limit: u32) -> list<item>;
+}

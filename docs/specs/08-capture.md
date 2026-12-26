@@ -223,6 +223,7 @@ freeze = false                 # 화면 멈춤 방식. Wayland에서는 값과 �
 magnifier = true
 snap = "window"                # "off" | "window" | "element"
 color_format = "hex"           # "hex" | "rgb" | "hsl"
+ratios = ["1:1", "4:3", "16:9", "1280x720"]   # R 키로 차례로 고른다. "가로:세로" 또는 픽셀 크기
 
 [capture.include]
 cursor = false                 # 스크린샷에 포인터 포함
@@ -247,6 +248,11 @@ countdown = "3s"               # "0s"–"10s"
 show_clicks = false            # Pro
 show_keys = false              # Pro
 webcam = false                 # Pro
+scale = "native"               # "native" | "1x"
+webcam_shape = "circle"        # "circle" | "rounded"
+webcam_corner = "bottom-right"
+webcam_size = 25               # 짧은 변에 대한 백분율. 10–50
+webcam_mirror = true
 
 [capture.ocr]
 languages = ["ko", "en"]
@@ -262,6 +268,7 @@ suggest = true
 patterns = ["email", "card", "phone", "api-key"]
 style = "fill"                 # "fill" | "pixelate" | "blur"
 discard_original = false
+custom = []                    # 정규식 목록
 
 [[capture.upload.targets]]     # Pro. 사용자 정의 HTTP 엔드포인트의 예
 id = "my-endpoint"
@@ -339,7 +346,7 @@ flowchart LR
 | 권한이 없을 때 | 시스템 선택기(`SCContentSharingPicker`)로 창이나 디스플레이를 고르게 한 뒤 그 안에서 영역을 고른다. | 해당 없음 | 포털의 대화형 선택 |
 | 캡처 테두리 | — | OS가 그리는 테두리를 없애려면 사용자 동의와 매니페스트 권한이 필요하다. 동의가 없으면 테두리가 녹화에 찍힌다고 알린다. | — |
 | X 표면 제외 | 캡처 대상에서 X의 창을 뺀다 `(확인 필요)` | X의 창에 캡처 제외 표시를 한다 `(확인 필요)` | X11: 찍기 전에 숨긴다 / Wayland: 요청 전에 숨긴다 |
-| 인코더 | OS 하드웨어 인코더 | OS 하드웨어 인코더 | 드라이버가 주면 하드웨어, 아니면 소프트웨어 `(확인 필요)` |
+| 인코더 | OS 하드웨어 인코더 | OS 하드웨어 인코더 | 시스템에 설치된 GStreamer의 인코더. 하드웨어가 있으면 먼저 쓰고 없으면 소프트웨어 H.264. HEVC는 하드웨어만 |
 | OCR | Vision | `Windows.Media.Ocr`. NPU가 있으면 AI 인식기를 먼저 쓴다. | 내장 엔진 (`x-worker`) |
 | 고정 창·썸네일 | 항상 위 창 | 항상 위 창 | X11: 일반 창 / layer-shell 컴포지터 / GNOME은 X Bridge |
 | 요소 경계 | AX | UIA | 접근성 버스 `(확인 필요)` |
@@ -474,7 +481,8 @@ Wayland에서 X는 다른 창의 화면을 직접 읽지 못하고, 포털을 �
 
 ## 14. 미결 사항
 
-- **워커의 인코더 접근**: 샌드박스 `x-worker`가 OS 하드웨어 인코더와 GPU 표면 핸들을 쓸 수 있는지. 안 되면 인코딩만 에이전트에서 하고 워커는 먹싱과 GIF 변환을 맡는다. 소프트웨어 인코더 후보와 H.264·HEVC 특허 의무는 [../14-business-licensing.md](../14-business-licensing.md)에서 다룬다.
+- **워커의 인코더 접근**: 샌드박스 `x-worker`가 OS 하드웨어 인코더와 GPU 표면 핸들을 쓸 수 있는지. 안 되면 인코딩만 에이전트에서 하고 워커는 먹싱과 GIF 변환을 맡는다. 소프트웨어 인코더 후보와 H.264·HEVC 특허 의무는 ../14-business-licensing에서 다룬다.
+  - 구현 결과(2026-12-26, macOS 27.2): 사용자가 연 이미지와 클립보드 이미지의 해독, GIF 변환은 `x-worker`에서 한다. MP4 인코딩은 에이전트에 남아 있다. 실험에서 `AVAssetWriter`는 격리 전에 한 번 준비하고 `com.apple.coremedia.videoencoder` 서비스를 허용하면 샌드박스 안에서도 하드웨어로 인코딩했다. 그러나 IOSurface는 mach 포트로만 안전하게 넘길 수 있고 `x-ipc`의 Unix 소켓은 파일 핸들만 넘긴다. XPC 통로를 만들면 옮길 수 있다. 녹화 프레임은 OS가 준 것이라 신뢰할 수 없는 입력은 아니다.
 - **포털의 세부 동작**: 동의를 다시 묻는 조건, 여러 디스플레이일 때의 이미지 형태, 녹화 대상 기억, 포인터·창 제외 선택지. 데스크톱 환경별로 확인한다 `(확인 필요)`.
 - **X 표면 제외 방법**: macOS와 Windows에서 X의 창만 캡처에서 빼는 방법과 고정 창의 선택적 제외.
 - **스크롤 캡처**: 이어 붙이기 정확도(SP-11)와 자동 스크롤을 넣는 방법. 결과에 따라 등급을 조정한다.

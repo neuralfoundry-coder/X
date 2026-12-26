@@ -1,0 +1,33 @@
+# x-config, xctl (09-data-config, specs/10 §8.8)
+
+[config.issue]
+syntax = "Syntax error in {file} at line {line}: {detail}"
+syntax_last_good = "Syntax error in {file} at line {line}; using the last good copy: {detail}"
+type = "{key} has the wrong type; using the default (expected {expected}, found {found})"
+range = "{key} is out of range ({min}–{max}); using the default"
+unknown = "Unknown setting: {key}"
+unknown_suggest = "Unknown setting: {key}. Did you mean {suggestion}?"
+protected = "Ignored {key} in profile '{profile}': a profile cannot change this setting"
+newer_schema = "{file} was written by a newer version of {product}; opening it read-only"
+
+[config.error]
+edit = "Can't edit {file}"
+io = "Couldn't read or write the settings file"
+watch = "Couldn't watch the settings files for changes"
+
+[xctl]
+not_running = "{product} is not running"
+starting = "Starting {product}…"
+start_failed = "Couldn't start {product}"
+safe_mode_set = "The next launch will be in safe mode"
+check_ok = "No problems found in your settings"
+stdin_failed = "Couldn't read standard input"
+bad_arg = "Arguments use the form name=value: {arg}"
+io_error = "Couldn't talk to the control socket: {detail}"
+rpc_error = "Request failed: {message}"
+store_error = "Couldn't open the state database: {detail}"
+
+[xctl.recover]
+none = "Nothing to recover"
+listed = "The recovery ledger has {count} entries. Start {product} with --recover to restore them"
+done = "Restored the original settings"

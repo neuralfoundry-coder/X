@@ -1,0 +1,51 @@
+[package]
+name = "x-shell-linux"
+description = "Linux 셸 (gtk4-rs). 뷰 모델을 그리고 의도를 돌려보낸다 (ADR-004, ADR-007)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "x_shell_linux"
+
+[[bin]]
+name = "x-agent"
+path = "src/main.rs"
+
+[dependencies]
+x-viewmodel.workspace = true
+serde_json.workspace = true
+
+[build-dependencies]
+serde_json.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+x-agent-core.workspace = true
+x-core.workspace = true
+x-i18n.workspace = true
+x-pal.workspace = true
+x-pal-linux.workspace = true
+serde.workspace = true
+futures.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+gtk = { package = "gtk4", version = "0.11", features = ["v4_16"] }
+gdk4-x11 = "0.11"
+pangocairo = "0.22"
+gio-unix = "0.22"
+glib-unix = "0.22"
+gtk4-layer-shell = "0.9"
+x11rb = { version = "0.13", features = ["shape"] }
+zbus = "5"
+
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+x-control.workspace = true
+tempfile = "3"
+x11rb = { version = "0.13", features = ["xtest"] }
+serde.workspace = true
+serde_json.workspace = true
+zbus = "5"
+
+[lints]
+workspace = true

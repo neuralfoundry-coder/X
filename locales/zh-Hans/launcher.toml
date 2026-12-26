@@ -1,0 +1,460 @@
+[module.launcher]
+title = "启动器"
+
+[cmd."launcher.palette.toggle"]
+title = "打开/关闭面板"
+desc = "随时随地查找并运行应用、文件和命令"
+
+[cmd."launcher.palette.open"]
+title = "带搜索词打开面板"
+desc = "打开面板并预先填入搜索词"
+
+[cmd."launcher.clipboard.show"]
+title = "剪贴板历史"
+desc = "查找拷贝过的内容并粘贴"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "粘贴为纯文本"
+desc = "将当前剪贴板粘贴为纯文本"
+
+[cmd."launcher.clipboard.pause"]
+title = "暂停/恢复剪贴板历史"
+desc = "暂时停止记录剪贴板"
+
+[cmd."launcher.clipboard.clear"]
+title = "清除剪贴板历史"
+desc = "清除最近一小时、今天或全部内容"
+
+[cmd."launcher.snippets.show"]
+title = "搜索文本片段"
+desc = "查找已存储的文本片段并粘贴"
+
+[cmd."launcher.snippets.create"]
+title = "创建文本片段"
+desc = "创建新的文本片段"
+
+[cmd."launcher.snippets.pause"]
+title = "暂停/恢复片段展开"
+desc = "暂停自动展开文本片段"
+
+[cmd."launcher.files.search"]
+title = "搜索文件"
+desc = "按名称查找文件和文件夹"
+
+[cmd."launcher.window.switch"]
+title = "切换窗口"
+desc = "按标题或应用查找打开的窗口并置于最前"
+
+[cmd."launcher.selection.actions"]
+title = "对所选内容的操作"
+desc = "显示针对当前应用中所选文字或文件的操作"
+
+[cmd."launcher.quicklink.open"]
+title = "打开快速链接"
+desc = "打开已存储的快速链接"
+
+[cmd."launcher.quicklink.create"]
+title = "创建快速链接"
+desc = "创建新的快速链接"
+
+[cmd."launcher.calculator.update-rates"]
+title = "立即更新汇率"
+desc = "重新下载汇率表"
+
+[cmd."launcher.index.rebuild"]
+title = "重建索引"
+desc = "重建应用和命令索引"
+
+[cmd."launcher.history.clear"]
+title = "重置搜索学习"
+desc = "清除常用项目和学习到的选择"
+
+[cmd."launcher.history.hidden"]
+title = "恢复隐藏的结果"
+desc = "查看并恢复从搜索中隐藏的结果"
+
+[cmd."launcher.system.lock"]
+title = "锁定屏幕"
+desc = "锁定屏幕"
+
+[cmd."launcher.system.sleep"]
+title = "睡眠"
+desc = "让电脑进入睡眠"
+
+[cmd."launcher.system.mute"]
+title = "静音/取消静音"
+desc = "关闭或重新打开声音"
+
+[cmd."launcher.system.restart"]
+title = "重新启动"
+desc = "重新启动电脑"
+
+[cmd."launcher.system.shutdown"]
+title = "关机"
+desc = "关闭电脑"
+
+[cmd."launcher.system.logout"]
+title = "退出登录"
+desc = "退出当前用户的登录"
+
+[cmd."launcher.system.empty-trash"]
+title = "清倒废纸篓"
+desc = "永久删除废纸篓中的项目"
+
+[launcher.arg]
+query = "搜索词"
+duration = "时长"
+range = "范围"
+text = "文字"
+name = "名称"
+url = "URL"
+target = "目标"
+keyword = "关键词"
+expand = "展开"
+
+[launcher.source]
+calc = "计算器"
+command = "命令"
+app = "应用"
+window = "窗口"
+file = "文件"
+clipboard = "剪贴板"
+fallback = "网页搜索"
+arg = "参数"
+snippet = "文本片段"
+quicklink = "快速链接"
+provider = "功能"
+
+[launcher.section]
+calc = "计算器"
+recent = "最近"
+commands = "命令"
+apps = "应用"
+windows = "窗口"
+files = "文件"
+pinned = "已固定"
+clipboard = "历史"
+fallback = "搜索方式"
+args = "选择一个值"
+suggested = "建议"
+snippets = "文本片段"
+links = "链接"
+provider = "其他功能"
+actions = "操作"
+hidden = "隐藏的结果"
+
+[launcher.sub]
+clipboard = "剪贴板"
+files = "文件"
+windows = "窗口"
+snippets = "文本片段"
+selection = "所选内容"
+open_with = "打开方式"
+confirm_link = "确认链接"
+hidden = "隐藏的结果"
+
+[launcher.palette]
+placeholder = "搜索任何内容…"
+empty_hint = "搜索应用、命令和文件，或输入算式"
+hidden = "已从搜索中隐藏此结果"
+forgot = "已清除此结果的学习记录"
+
+[launcher.windows]
+placeholder = "搜索窗口…"
+empty = "没有打开的窗口"
+
+[launcher.files]
+placeholder = "搜索文件名…"
+prompt = "输入要搜索的文件名"
+searching = "正在搜索…"
+empty = "没有匹配的文件"
+
+[launcher.calc]
+date = "{y}-{m}-{d} {wd}"
+days_left = "还有 {n} 天"
+days_ago = "{n} 天前"
+days_between = "相差 {n} 天"
+currency_off = "货币换算已关闭"
+currency_off_hint = "在“设置”›“启动器”›“计算器”中打开后，每天下载一次汇率"
+rates_as_of = "截至 {time}"
+rates_as_of_stale = "截至 {time}，已过时"
+rates_failed = "无法获取汇率"
+rates_failed_hint = "请用“立即更新汇率”重试"
+rates_updated = "汇率已更新"
+rates_no_provider = "未设置汇率来源"
+rates_insecure = "汇率来源必须使用 https"
+
+[launcher.calc.weekday]
+0 = "周一"
+1 = "周二"
+2 = "周三"
+3 = "周四"
+4 = "周五"
+5 = "周六"
+6 = "周日"
+
+[launcher.fallback]
+web = "在 {site} 搜索“{query}”"
+files = "查找名为“{query}”的文件"
+
+[launcher.clipboard]
+placeholder = "搜索…"
+locked = "无法读取加密密钥，剪贴板历史已锁定。要重新开始，请清除剪贴板历史并选择全部"
+started_over = "已开始新的剪贴板历史，锁定的历史已保留为文件"
+disabled = "剪贴板历史已关闭"
+oversize = "过大，未存储"
+image = "图片"
+empty = "暂无记录"
+copied = "已拷贝"
+paste_manually = "已拷贝，请自行粘贴"
+no_text = "剪贴板中没有文字"
+paused = "剪贴板历史已暂停"
+resumed = "剪贴板历史已恢复"
+cleared = "剪贴板历史已清除"
+concealed = "共享屏幕时隐藏"
+concealed_hint = "共享或录制结束后会重新显示内容"
+grace = "已隐藏 {n} 个超过 90 天的项目，将在 {date} 之后删除"
+
+[launcher.clipboard.kind]
+text = "文字"
+image = "图片"
+files = "文件"
+color = "颜色"
+
+[launcher.args]
+no_match = "没有匹配的项目"
+invalid = "无法使用此值"
+on = "开"
+off = "关"
+prompt = "输入{arg}"
+skip = "跳过"
+
+[launcher.action]
+right_click = "右键点按"
+run = "运行"
+copy_id = "拷贝命令 ID"
+hide = "从搜索中隐藏"
+forget = "清除学习记录"
+open = "打开"
+reveal = "在文件夹中显示"
+copy_path = "拷贝路径"
+quit = "退出"
+force_quit = "强制退出"
+focus = "激活"
+paste = "粘贴"
+paste_plain = "粘贴为纯文本"
+copy = "拷贝"
+pin = "钉住"
+unpin = "取消固定"
+delete = "删除"
+copy_with_expr = "连同算式拷贝"
+copy_url = "拷贝 URL"
+choose = "选取"
+open_with = "打开方式…"
+universal = "更多操作…"
+save_snippet = "存为文本片段"
+edit = "在文件中编辑"
+unhide = "重新显示"
+copy_hex = "拷贝为 HEX"
+copy_rgb = "拷贝为 RGB"
+copy_hsl = "拷贝为 HSL"
+assign_shortcut = "分配快捷键"
+cancel = "取消"
+
+[launcher.hint]
+actions = "操作"
+actions_placeholder = "搜索操作"
+close = "关闭"
+back = "返回"
+
+[launcher.preview]
+kind = "种类"
+time = "时间"
+source = "来源"
+chars = "字符数"
+tags = "标签"
+size = "大小"
+modified = "修改时间"
+path = "定位"
+folder = "文件夹"
+
+[launcher.error]
+launch = "无法启动应用"
+open = "无法打开文件"
+focus = "无法激活窗口"
+clipboard = "无法写入剪贴板"
+
+[launcher.index]
+rebuilt = "索引已重建"
+
+[launcher.history]
+cleared = "搜索学习已清除"
+
+[launcher.system]
+muted = "已切换静音"
+trash_emptied = "废纸篓已清倒"
+
+[launcher.badge]
+off = "关"
+pro = "Pro"
+permission = "需要权限"
+unavailable = "不可用"
+
+[launcher.url]
+open = "打开 {url}"
+
+[launcher.provider]
+no_response = "{name} 没有响应"
+
+[launcher.hidden]
+placeholder = "搜索隐藏的结果…"
+empty = "没有隐藏的结果"
+
+[launcher.selection]
+unavailable = "无法从此应用获取所选内容"
+no_action = "没有可用操作"
+no_app = "没有匹配的应用"
+app_placeholder = "搜索应用…"
+link = "在 {site} 搜索"
+save_link = "存为快速链接"
+calculate = "拷贝结果："
+
+[launcher.snippets]
+placeholder = "搜索名称、关键词和文字…"
+empty = "暂无文本片段，请用“创建文本片段”添加"
+no_match = "没有匹配的文本片段"
+no_input = "自动展开需要“输入监控”权限，你仍可从此处粘贴"
+broken = "无法读取 snippets.toml 中的 {n} 个条目。{name}：{reason}"
+saved = "文本片段已存储"
+paused_hud = "片段展开已暂停"
+resumed = "片段展开已恢复"
+
+[launcher.snippets.expand]
+immediate = "立即"
+delimiter = "空格或标点之后"
+
+[launcher.snippets.error]
+name = "请输入文本片段名称"
+body = "请输入片段文字"
+duplicate_name = "已存在同名文本片段"
+duplicate_keyword = "关键词 {keyword} 已被使用"
+keyword = "无法使用关键词 {keyword}。请使用不含空格的韩文或英文字母，不能混用"
+hangul = "关键词 {keyword} 以韩文结尾，只能在空格或标点后展开"
+placeholder = "未知占位符：{name}。要作为文字使用，请在大括号前加 \\"
+unclosed = "占位符缺少右大括号"
+file = "无法读写 snippets.toml"
+
+[launcher.snippets.warn]
+prefix = "已存储。它与 {keyword} 重叠，其中一个可能先展开"
+common = "已存储。{keyword} 是常用词，可能意外展开，以 ; 等符号开头更安全"
+
+[launcher.quicklinks]
+saved = "快速链接已存储"
+confirm = "{name} 打开的不是网址，请确认一次"
+no_file = "尚未创建快速链接。要更改内置搜索，请创建同名链接"
+
+[launcher.quicklinks.error]
+name = "请输入快速链接名称"
+duplicate_name = "已存在同名快速链接"
+duplicate_keyword = "此关键词已被使用"
+keyword = "关键词不能包含空格"
+url = "无法打开此地址，请使用网址、应用链接或文件路径"
+placeholder = "可用占位符为 query、clipboard 和 selection"
+file = "无法读写 quicklinks.toml"
+missing = "找不到快速链接 {name}"
+unconfirmed = "此快速链接不是网址，请先从面板打开一次"
+query = "需要搜索词"
+
+[settings.key.launcher.palette]
+display = "面板显示位置"
+close_on_blur = "点按其他位置时关闭"
+restore_within = "恢复输入内容的时限"
+show_preview = "显示预览"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "排序半衰期（天）"
+layout_correction = "纠正错误的键盘布局"
+choseong = "按韩文首辅音搜索"
+transliteration_aliases = "按韩语发音搜索"
+fallbacks = "备选项目"
+app_aliases = "应用别名"
+
+[settings.key.launcher.files]
+include = "要搜索的文件夹"
+exclude = "要跳过的文件夹"
+hidden = "包括隐藏文件"
+
+[settings.key.launcher.clipboard]
+enabled = "剪贴板历史"
+retention_days = "保留天数"
+max_text_kb = "文字大小上限（KB）"
+max_image_mb = "图片大小上限（MB）"
+max_total_mb = "总大小上限（MB）"
+default_action = "选取项目时"
+exclude_apps = "要忽略的应用"
+hide_when_sharing = "共享屏幕时隐藏"
+
+[settings.key.launcher.snippets]
+auto_expand = "自动展开文本片段"
+match_across_layouts = "在任意键盘布局下展开"
+exclude_apps = "不展开片段的应用"
+
+[settings.key.launcher.calculator]
+currency = "货币换算"
+rates_url = "汇率来源"
+decimal_places = "小数位数"
+
+[settings.key.launcher.sources.apps]
+enabled = "搜索应用"
+in_root = "主结果中包含应用"
+max_in_root = "主搜索中的应用上限"
+
+[settings.key.launcher.sources.files]
+enabled = "搜索文件"
+in_root = "主结果中包含文件"
+max_in_root = "主结果中显示的文件数"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "搜索剪贴板"
+in_root = "主结果中包含剪贴板"
+max_in_root = "主搜索中的剪贴板上限"
+
+[settings.key.launcher.sources.windows]
+enabled = "搜索窗口"
+in_root = "主结果中包含窗口"
+max_in_root = "主结果中显示的窗口数"
+
+[settings.key.launcher.sources.snippets]
+enabled = "搜索文本片段"
+in_root = "主搜索中包含文本片段"
+max_in_root = "主搜索中的片段上限"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "搜索快速链接"
+in_root = "主搜索中包含快速链接"
+max_in_root = "主搜索中的快速链接上限"
+
+[settings.key.launcher.sources.providers]
+enabled = "搜索其他功能"
+in_root = "主搜索中包含其他功能"
+max_in_root = "主搜索中的其他功能上限"
+
+[settings.section.launcher]
+palette = "面板"
+search = "搜索"
+files = "文件"
+clipboard = "剪贴板"
+snippets = "文本片段"
+calculator = "计算器"
+
+[settings.section.launcher.sources]
+apps = "搜索来源 · 应用"
+files = "搜索来源 · 文件"
+clipboard = "搜索来源 · 剪贴板"
+windows = "搜索来源 · 窗口"
+snippets = "搜索来源 · 文本片段"
+quicklinks = "搜索来源 · 快速链接"
+providers = "搜索来源 · 其他功能"
+
+[settings.desc.launcher.calculator]
+currency = "每天下载一次完整汇率表，绝不发送你的金额和币种"

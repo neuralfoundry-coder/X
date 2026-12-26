@@ -1,0 +1,288 @@
+KakaoTalk	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk
+kakaotalk	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk
+Kaka	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk app:com.kakao.KakaoMap cmd:launcher.system.lock
+KAKAOTALK	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk
+kak	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk app:com.kakao.KakaoMap cmd:launcher.system.lock
+kakaotal	app:com.kakao.KakaoTalk	app:com.kakao.KakaoTalk
+KakaoMap	app:com.kakao.KakaoMap	app:com.kakao.KakaoMap
+kakaomap	app:com.kakao.KakaoMap	app:com.kakao.KakaoMap
+KAKAOMAP	app:com.kakao.KakaoMap	app:com.kakao.KakaoMap
+kakaoma	app:com.kakao.KakaoMap	app:com.kakao.KakaoMap
+Google Chrome	app:com.google.Chrome	app:com.google.Chrome
+googlechrome	app:com.google.Chrome	app:com.google.Chrome
+Goog	app:com.google.Chrome	app:com.google.Chrome
+GOOGLE CHROME	app:com.google.Chrome	app:com.google.Chrome
+gc	app:com.google.Chrome	app:com.google.Chrome cmd:launcher.history.clear
+chrome	app:com.google.Chrome	app:com.google.Chrome
+goo chr	app:com.google.Chrome	app:com.google.Chrome
+Calculator	app:com.apple.calculator	app:com.apple.calculator cmd:launcher.calculator.update-rates
+calculator	app:com.apple.calculator	app:com.apple.calculator cmd:launcher.calculator.update-rates
+Calc	app:com.apple.calculator	app:com.apple.calculator cmd:launcher.calculator.update-rates
+CALCULATOR	app:com.apple.calculator	app:com.apple.calculator cmd:launcher.calculator.update-rates
+cal	app:com.apple.calculator	app:com.apple.iCal app:com.apple.calculator cmd:launcher.calculator.update-rates
+calculato	app:com.apple.calculator	app:com.apple.calculator cmd:launcher.calculator.update-rates
+Notes	app:com.apple.Notes	app:com.apple.Notes cmd:launcher.calculator.update-rates
+notes	app:com.apple.Notes	app:com.apple.Notes cmd:launcher.calculator.update-rates
+Note	app:com.apple.Notes	app:com.apple.Notes app:com.apple.Keynote cmd:launcher.palette.toggle
+NOTES	app:com.apple.Notes	app:com.apple.Notes cmd:launcher.calculator.update-rates
+not	app:com.apple.Notes	app:com.apple.Notes app:notion.id app:com.apple.Keynote
+note	app:com.apple.Notes	app:com.apple.Notes app:com.apple.Keynote cmd:launcher.palette.toggle
+Keynote	app:com.apple.Keynote	app:com.apple.Keynote
+keynote	app:com.apple.Keynote	app:com.apple.Keynote
+Keyn	app:com.apple.Keynote	app:com.apple.Keynote
+KEYNOTE	app:com.apple.Keynote	app:com.apple.Keynote
+key	app:com.apple.Keynote	app:com.apple.Keynote
+keynot	app:com.apple.Keynote	app:com.apple.Keynote
+Safari	app:com.apple.Safari	app:com.apple.Safari
+safari	app:com.apple.Safari	app:com.apple.Safari
+Safa	app:com.apple.Safari	app:com.apple.Safari
+SAFARI	app:com.apple.Safari	app:com.apple.Safari
+saf	app:com.apple.Safari	app:com.apple.Safari cmd:launcher.files.search cmd:launcher.snippets.create
+safar	app:com.apple.Safari	app:com.apple.Safari
+Slack	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap
+slack	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap
+Slac	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap cmd:launcher.selection.actions
+SLACK	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap
+sla	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap cmd:launcher.history.clear cmd:launcher.clipboard.paste-plain
+slac	app:com.tinyspeck.slackmacgap	app:com.tinyspeck.slackmacgap cmd:launcher.selection.actions
+Visual Studio Code	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+visualstudiocode	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+Visu	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+VISUAL STUDIO CODE	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+vsc	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+code	app:com.microsoft.VSCode	app:com.microsoft.VSCode cmd:launcher.clipboard.clear cmd:launcher.clipboard.paste-plain
+vis stu	app:com.microsoft.VSCode	app:com.microsoft.VSCode
+Music	app:com.apple.Music	app:com.apple.Music
+music	app:com.apple.Music	app:com.apple.Music
+Musi	app:com.apple.Music	app:com.apple.Music
+MUSIC	app:com.apple.Music	app:com.apple.Music
+mus	app:com.apple.Music	app:com.apple.Music app:us.zoom.xos app:com.apple.TextEdit
+musi	app:com.apple.Music	app:com.apple.Music
+Photos	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop
+photos	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop
+Phot	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop
+PHOTOS	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop
+pho	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop cmd:launcher.clipboard.pause
+photo	app:com.apple.Photos	app:com.apple.Photos app:com.adobe.Photoshop
+Mail	app:com.apple.mail	app:com.apple.mail
+mail	app:com.apple.mail	app:com.apple.mail
+MAIL	app:com.apple.mail	app:com.apple.mail
+mai	app:com.apple.mail	app:com.apple.mail cmd:launcher.clipboard.pause cmd:launcher.snippets.pause
+Calendar	app:com.apple.iCal	app:com.apple.iCal
+calendar	app:com.apple.iCal	app:com.apple.iCal
+Cale	app:com.apple.iCal	app:com.apple.iCal cmd:launcher.palette.toggle cmd:launcher.calculator.update-rates
+CALENDAR	app:com.apple.iCal	app:com.apple.iCal
+calenda	app:com.apple.iCal	app:com.apple.iCal
+Reminders	app:com.apple.reminders	app:com.apple.reminders
+reminders	app:com.apple.reminders	app:com.apple.reminders
+Remi	app:com.apple.reminders	app:com.apple.reminders cmd:launcher.snippets.pause cmd:launcher.clipboard.pause
+REMINDERS	app:com.apple.reminders	app:com.apple.reminders
+rem	app:com.apple.reminders	app:com.apple.reminders cmd:launcher.snippets.pause cmd:launcher.clipboard.pause
+reminder	app:com.apple.reminders	app:com.apple.reminders
+Maps	app:com.apple.Maps	app:com.apple.Maps
+maps	app:com.apple.Maps	app:com.apple.Maps
+MAPS	app:com.apple.Maps	app:com.apple.Maps
+map	app:com.apple.Maps	app:com.apple.Maps app:com.kakao.KakaoMap app:com.apple.VoiceMemos
+Weather	app:com.apple.weather	app:com.apple.weather
+weather	app:com.apple.weather	app:com.apple.weather
+Weat	app:com.apple.weather	app:com.apple.weather
+WEATHER	app:com.apple.weather	app:com.apple.weather
+wea	app:com.apple.weather	app:com.apple.weather
+weathe	app:com.apple.weather	app:com.apple.weather
+Stocks	app:com.apple.stocks	app:com.apple.stocks
+stocks	app:com.apple.stocks	app:com.apple.stocks
+Stoc	app:com.apple.stocks	app:com.apple.stocks app:com.microsoft.VSCode cmd:launcher.system.lock
+STOCKS	app:com.apple.stocks	app:com.apple.stocks
+sto	app:com.apple.stocks	app:com.apple.stocks app:com.apple.AppStore cmd:launcher.clipboard.show
+stock	app:com.apple.stocks	app:com.apple.stocks cmd:launcher.system.lock
+Podcasts	app:com.apple.podcasts	app:com.apple.podcasts
+podcasts	app:com.apple.podcasts	app:com.apple.podcasts
+Podc	app:com.apple.podcasts	app:com.apple.podcasts cmd:launcher.clipboard.clear
+PODCASTS	app:com.apple.podcasts	app:com.apple.podcasts
+pod	app:com.apple.podcasts	app:com.apple.podcasts cmd:launcher.clipboard.pause cmd:launcher.clipboard.show
+podcast	app:com.apple.podcasts	app:com.apple.podcasts
+TV	app:com.apple.TV	app:com.apple.TV app:com.apple.ActivityMonitor cmd:launcher.snippets.show
+tv	app:com.apple.TV	app:com.apple.TV app:com.apple.ActivityMonitor cmd:launcher.snippets.show
+t	app:com.apple.TV	app:com.apple.Terminal app:com.apple.TV app:com.toss.pc
+Books	app:com.apple.iBooks	app:com.apple.iBooks
+books	app:com.apple.iBooks	app:com.apple.iBooks
+Book	app:com.apple.iBooks	app:com.apple.iBooks
+BOOKS	app:com.apple.iBooks	app:com.apple.iBooks
+boo	app:com.apple.iBooks	app:com.apple.iBooks cmd:launcher.system.restart cmd:launcher.clipboard.pause
+book	app:com.apple.iBooks	app:com.apple.iBooks
+Preview	app:com.apple.Preview	app:com.apple.Preview
+preview	app:com.apple.Preview	app:com.apple.Preview
+Prev	app:com.apple.Preview	app:com.apple.Preview
+PREVIEW	app:com.apple.Preview	app:com.apple.Preview
+pre	app:com.apple.Preview	app:com.apple.Preview cmd:launcher.snippets.pause cmd:launcher.clipboard.pause
+previe	app:com.apple.Preview	app:com.apple.Preview
+TextEdit	app:com.apple.TextEdit	app:com.apple.TextEdit
+textedit	app:com.apple.TextEdit	app:com.apple.TextEdit
+Text	app:com.apple.TextEdit	app:com.apple.TextEdit cmd:launcher.clipboard.paste-plain cmd:launcher.calculator.update-rates
+TEXTEDIT	app:com.apple.TextEdit	app:com.apple.TextEdit
+tex	app:com.apple.TextEdit	app:com.apple.TextEdit cmd:launcher.clipboard.paste-plain app:com.microsoft.Excel
+textedi	app:com.apple.TextEdit	app:com.apple.TextEdit
+Terminal	app:com.apple.Terminal	app:com.apple.Terminal
+terminal	app:com.apple.Terminal	app:com.apple.Terminal
+Term	app:com.apple.Terminal	app:com.apple.Terminal
+TERMINAL	app:com.apple.Terminal	app:com.apple.Terminal
+ter	app:com.apple.Terminal	app:com.apple.Terminal cmd:launcher.calculator.update-rates app:com.apple.weather
+termina	app:com.apple.Terminal	app:com.apple.Terminal
+Activity Monitor	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor
+activitymonitor	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor
+Acti	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor cmd:launcher.selection.actions app:com.apple.FaceTime
+ACTIVITY MONITOR	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor
+am	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor app:com.kakao.KakaoMap app:com.hnc.office.hwp
+monitor	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor
+act mon	app:com.apple.ActivityMonitor	app:com.apple.ActivityMonitor cmd:launcher.system.shutdown
+Disk Utility	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+diskutility	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+Disk	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+DISK UTILITY	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+du	app:com.apple.DiskUtility	cmd:launcher.window.switch app:com.apple.DiskUtility cmd:launcher.quicklink.open
+utility	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+dis uti	app:com.apple.DiskUtility	app:com.apple.DiskUtility
+System Settings	app:com.apple.systempreferences	app:com.apple.systempreferences
+systemsettings	app:com.apple.systempreferences	app:com.apple.systempreferences
+Syst	app:com.apple.systempreferences	app:com.apple.systempreferences cmd:launcher.system.lock cmd:launcher.system.mute
+SYSTEM SETTINGS	app:com.apple.systempreferences	app:com.apple.systempreferences
+ss	app:com.apple.systempreferences	cmd:launcher.snippets.show app:com.apple.systempreferences app:com.toss.pc
+settings	app:com.apple.systempreferences	app:com.apple.systempreferences
+sys set	app:com.apple.systempreferences	app:com.apple.systempreferences
+App Store	app:com.apple.AppStore	app:com.apple.AppStore
+appstore	app:com.apple.AppStore	app:com.apple.AppStore
+App	app:com.apple.AppStore	app:com.apple.AppStore app:com.adobe.Photoshop cmd:launcher.snippets.create
+APP STORE	app:com.apple.AppStore	app:com.apple.AppStore
+as	app:com.apple.AppStore	cmd:launcher.clipboard.paste-plain app:com.apple.AppStore app:com.apple.podcasts
+store	app:com.apple.AppStore	app:com.apple.AppStore cmd:launcher.history.hidden cmd:launcher.history.clear
+app sto	app:com.apple.AppStore	app:com.apple.AppStore
+Finder	app:com.apple.finder	app:com.apple.finder
+finder	app:com.apple.finder	app:com.apple.finder
+Find	app:com.apple.finder	app:com.apple.finder cmd:launcher.files.search
+FINDER	app:com.apple.finder	app:com.apple.finder
+fin	app:com.apple.finder	app:com.apple.finder cmd:launcher.files.search cmd:launcher.selection.actions
+finde	app:com.apple.finder	app:com.apple.finder
+Messages	app:com.apple.MobileSMS	app:com.apple.MobileSMS
+messages	app:com.apple.MobileSMS	app:com.apple.MobileSMS
+Mess	app:com.apple.MobileSMS	app:com.apple.MobileSMS cmd:launcher.snippets.pause
+MESSAGES	app:com.apple.MobileSMS	app:com.apple.MobileSMS
+mes	app:com.apple.MobileSMS	app:com.apple.MobileSMS cmd:launcher.snippets.pause app:com.apple.VoiceMemos
+message	app:com.apple.MobileSMS	app:com.apple.MobileSMS
+FaceTime	app:com.apple.FaceTime	app:com.apple.FaceTime
+facetime	app:com.apple.FaceTime	app:com.apple.FaceTime
+Face	app:com.apple.FaceTime	app:com.apple.FaceTime
+FACETIME	app:com.apple.FaceTime	app:com.apple.FaceTime
+fac	app:com.apple.FaceTime	app:com.apple.FaceTime cmd:launcher.files.search
+facetim	app:com.apple.FaceTime	app:com.apple.FaceTime
+Dictionary	app:com.apple.Dictionary	app:com.apple.Dictionary
+dictionary	app:com.apple.Dictionary	app:com.apple.Dictionary
+Dict	app:com.apple.Dictionary	app:com.apple.Dictionary
+DICTIONARY	app:com.apple.Dictionary	app:com.apple.Dictionary
+dic	app:com.apple.Dictionary	app:com.apple.Dictionary app:com.microsoft.VSCode cmd:launcher.window.switch
+dictionar	app:com.apple.Dictionary	app:com.apple.Dictionary
+Voice Memos	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+voicememos	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+Voic	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+VOICE MEMOS	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+vm	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos app:com.microsoft.Excel app:com.microsoft.PowerPoint
+memos	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+voi mem	app:com.apple.VoiceMemos	app:com.apple.VoiceMemos
+Home	app:com.apple.Home	app:com.apple.Home app:com.google.Chrome app:com.hnc.office.hwp
+home	app:com.apple.Home	app:com.apple.Home app:com.google.Chrome app:com.hnc.office.hwp
+HOME	app:com.apple.Home	app:com.apple.Home app:com.google.Chrome app:com.hnc.office.hwp
+hom	app:com.apple.Home	app:com.apple.Home app:com.google.Chrome app:com.hnc.office.hwp
+Shortcuts	app:com.apple.shortcuts	app:com.apple.shortcuts
+shortcuts	app:com.apple.shortcuts	app:com.apple.shortcuts
+Shor	app:com.apple.shortcuts	app:com.apple.shortcuts cmd:launcher.clipboard.pause cmd:launcher.selection.actions
+SHORTCUTS	app:com.apple.shortcuts	app:com.apple.shortcuts
+sho	app:com.apple.shortcuts	app:com.apple.shortcuts cmd:launcher.snippets.show cmd:launcher.clipboard.show
+shortcut	app:com.apple.shortcuts	app:com.apple.shortcuts
+Figma	app:com.figma.Desktop	app:com.figma.Desktop
+figma	app:com.figma.Desktop	app:com.figma.Desktop
+Figm	app:com.figma.Desktop	app:com.figma.Desktop
+FIGMA	app:com.figma.Desktop	app:com.figma.Desktop
+fig	app:com.figma.Desktop	app:com.figma.Desktop
+figm	app:com.figma.Desktop	app:com.figma.Desktop
+Notion	app:notion.id	app:notion.id cmd:launcher.selection.actions
+notion	app:notion.id	app:notion.id cmd:launcher.selection.actions
+Noti	app:notion.id	app:notion.id cmd:launcher.selection.actions cmd:launcher.clipboard.paste-plain
+NOTION	app:notion.id	app:notion.id cmd:launcher.selection.actions
+notio	app:notion.id	app:notion.id cmd:launcher.selection.actions
+Spotify	app:com.spotify.client	app:com.spotify.client
+spotify	app:com.spotify.client	app:com.spotify.client
+Spot	app:com.spotify.client	app:com.spotify.client app:com.microsoft.PowerPoint cmd:launcher.clipboard.pause
+SPOTIFY	app:com.spotify.client	app:com.spotify.client
+spo	app:com.spotify.client	app:com.spotify.client app:com.microsoft.PowerPoint cmd:launcher.snippets.pause
+spotif	app:com.spotify.client	app:com.spotify.client
+zoom.us	app:us.zoom.xos	app:us.zoom.xos
+zoom	app:us.zoom.xos	app:us.zoom.xos
+ZOOM.US	app:us.zoom.xos	app:us.zoom.xos
+zoo	app:us.zoom.xos	app:us.zoom.xos cmd:launcher.clipboard.pause
+zoom.u	app:us.zoom.xos	app:us.zoom.xos
+Hancom Office	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+hancomoffice	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+Hanc	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+HANCOM OFFICE	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+ho	app:com.hnc.office.hwp	app:com.apple.Home app:com.google.Chrome app:com.hnc.office.hwp
+office	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+han off	app:com.hnc.office.hwp	app:com.hnc.office.hwp
+Whale	app:com.naver.whale	app:com.naver.whale
+whale	app:com.naver.whale	app:com.naver.whale
+Whal	app:com.naver.whale	app:com.naver.whale
+WHALE	app:com.naver.whale	app:com.naver.whale
+wha	app:com.naver.whale	app:com.naver.whale
+whal	app:com.naver.whale	app:com.naver.whale
+LINE	app:com.naver.line	app:com.naver.line cmd:launcher.index.rebuild cmd:launcher.clipboard.paste-plain
+line	app:com.naver.line	app:com.naver.line cmd:launcher.index.rebuild cmd:launcher.clipboard.paste-plain
+lin	app:com.naver.line	app:com.naver.line cmd:launcher.quicklink.open cmd:launcher.quicklink.create
+Toss	app:com.toss.pc	app:com.toss.pc cmd:launcher.selection.actions cmd:launcher.history.hidden
+toss	app:com.toss.pc	app:com.toss.pc cmd:launcher.selection.actions cmd:launcher.history.hidden
+TOSS	app:com.toss.pc	app:com.toss.pc cmd:launcher.selection.actions cmd:launcher.history.hidden
+tos	app:com.toss.pc	app:com.toss.pc app:com.apple.Photos app:com.adobe.Photoshop
+Microsoft Word	app:com.microsoft.Word	app:com.microsoft.Word
+microsoftword	app:com.microsoft.Word	app:com.microsoft.Word
+Micr	app:com.microsoft.Word	app:com.microsoft.Word app:com.microsoft.Excel app:com.microsoft.PowerPoint
+MICROSOFT WORD	app:com.microsoft.Word	app:com.microsoft.Word
+mw	app:com.microsoft.Word	app:com.microsoft.Word app:com.microsoft.PowerPoint cmd:launcher.system.shutdown
+word	app:com.microsoft.Word	app:com.microsoft.Word
+mic wor	app:com.microsoft.Word	app:com.microsoft.Word
+Microsoft Excel	app:com.microsoft.Excel	app:com.microsoft.Excel
+microsoftexcel	app:com.microsoft.Excel	app:com.microsoft.Excel
+MICROSOFT EXCEL	app:com.microsoft.Excel	app:com.microsoft.Excel
+me	app:com.apple.MobileSMS	app:com.google.Chrome app:com.apple.MobileSMS app:com.apple.VoiceMemos
+excel	app:com.microsoft.Excel	app:com.microsoft.Excel
+mic exc	app:com.microsoft.Excel	app:com.microsoft.Excel
+Microsoft PowerPoint	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
+microsoftpowerpoint	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
+MICROSOFT POWERPOINT	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
+mp	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint cmd:launcher.system.empty-trash app:com.apple.Maps
+powerpoint	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
+mic pow	app:com.microsoft.PowerPoint	app:com.microsoft.PowerPoint
+Adobe Photoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+adobephotoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+Adob	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+ADOBE PHOTOSHOP	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+ap	app:com.apple.AppStore	app:com.apple.AppStore app:com.apple.Notes app:com.apple.MobileSMS
+photoshop	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+ado pho	app:com.adobe.Photoshop	app:com.adobe.Photoshop
+Docker	app:com.docker.docker	app:com.docker.docker
+docker	app:com.docker.docker	app:com.docker.docker
+Dock	app:com.docker.docker	app:com.docker.docker
+DOCKER	app:com.docker.docker	app:com.docker.docker
+doc	app:com.docker.docker	app:com.docker.docker app:com.microsoft.VSCode cmd:launcher.window.switch
+docke	app:com.docker.docker	app:com.docker.docker
+Firefox	app:org.mozilla.firefox	app:org.mozilla.firefox
+firefox	app:org.mozilla.firefox	app:org.mozilla.firefox
+Fire	app:org.mozilla.firefox	app:org.mozilla.firefox
+FIREFOX	app:org.mozilla.firefox	app:org.mozilla.firefox
+fir	app:org.mozilla.firefox	app:org.mozilla.firefox app:com.apple.finder cmd:launcher.files.search
+firefo	app:org.mozilla.firefox	app:org.mozilla.firefox
+lock screen	cmd:launcher.system.lock	cmd:launcher.system.lock
+empty trash	cmd:launcher.system.empty-trash	cmd:launcher.system.empty-trash
+mute	cmd:launcher.system.mute	cmd:launcher.system.mute
+sleep	cmd:launcher.system.sleep	cmd:launcher.system.sleep
+log out	cmd:launcher.system.logout	cmd:launcher.system.logout
+clipboard history	cmd:launcher.clipboard.show	cmd:launcher.clipboard.show cmd:launcher.clipboard.clear cmd:launcher.clipboard.pause
+create snippet	cmd:launcher.snippets.create	cmd:launcher.snippets.create
+restart	cmd:launcher.system.restart	cmd:launcher.system.restart
+snippets	cmd:launcher.snippets.show	cmd:launcher.snippets.show cmd:launcher.snippets.pause cmd:launcher.snippets.create

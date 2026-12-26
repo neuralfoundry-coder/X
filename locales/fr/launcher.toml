@@ -1,0 +1,460 @@
+[module.launcher]
+title = "Lanceur"
+
+[cmd."launcher.palette.toggle"]
+title = "Ouvrir/fermer la palette"
+desc = "Trouve et lance apps, fichiers et commandes depuis n’importe où"
+
+[cmd."launcher.palette.open"]
+title = "Ouvrir la palette avec une recherche"
+desc = "Ouvre la palette avec une recherche déjà saisie"
+
+[cmd."launcher.clipboard.show"]
+title = "Historique du presse-papiers"
+desc = "Retrouve un élément copié et le colle"
+
+[cmd."launcher.clipboard.paste-plain"]
+title = "Coller en texte brut"
+desc = "Colle le presse-papiers actuel en texte brut"
+
+[cmd."launcher.clipboard.pause"]
+title = "Suspendre/reprendre l’historique du presse-papiers"
+desc = "Cesse un moment d’enregistrer le presse-papiers"
+
+[cmd."launcher.clipboard.clear"]
+title = "Effacer l’historique du presse-papiers"
+desc = "Efface la dernière heure, la journée ou tout"
+
+[cmd."launcher.snippets.show"]
+title = "Rechercher des extraits"
+desc = "Trouve un extrait enregistré et le colle"
+
+[cmd."launcher.snippets.create"]
+title = "Créer un extrait"
+desc = "Crée un nouvel extrait"
+
+[cmd."launcher.snippets.pause"]
+title = "Suspendre/reprendre l’expansion des extraits"
+desc = "Suspend l’expansion automatique des extraits"
+
+[cmd."launcher.files.search"]
+title = "Rechercher des fichiers"
+desc = "Trouve fichiers et dossiers par nom"
+
+[cmd."launcher.window.switch"]
+title = "Changer de fenêtre"
+desc = "Trouve une fenêtre ouverte par titre ou app et la met au premier plan"
+
+[cmd."launcher.selection.actions"]
+title = "Actions sur la sélection"
+desc = "Montre les actions pour le texte ou les fichiers sélectionnés dans l’app active"
+
+[cmd."launcher.quicklink.open"]
+title = "Ouvrir un lien rapide"
+desc = "Ouvre un lien rapide enregistré"
+
+[cmd."launcher.quicklink.create"]
+title = "Créer un lien rapide"
+desc = "Crée un nouveau lien rapide"
+
+[cmd."launcher.calculator.update-rates"]
+title = "Actualiser les taux de change"
+desc = "Télécharge à nouveau la table des taux de change"
+
+[cmd."launcher.index.rebuild"]
+title = "Reconstruire l’index"
+desc = "Reconstruit l’index des apps et des commandes"
+
+[cmd."launcher.history.clear"]
+title = "Réinitialiser l’apprentissage de la recherche"
+desc = "Efface les éléments fréquents et les choix appris"
+
+[cmd."launcher.history.hidden"]
+title = "Rétablir les résultats masqués"
+desc = "Montre les résultats masqués et les rétablit"
+
+[cmd."launcher.system.lock"]
+title = "Verrouiller l’écran"
+desc = "Verrouille l’écran"
+
+[cmd."launcher.system.sleep"]
+title = "Suspendre l’activité"
+desc = "Met l’ordinateur en veille"
+
+[cmd."launcher.system.mute"]
+title = "Couper/rétablir le son"
+desc = "Coupe ou rétablit le son"
+
+[cmd."launcher.system.restart"]
+title = "Redémarrer"
+desc = "Redémarre l’ordinateur"
+
+[cmd."launcher.system.shutdown"]
+title = "Éteindre"
+desc = "Éteint l’ordinateur"
+
+[cmd."launcher.system.logout"]
+title = "Fermer la session"
+desc = "Ferme la session de l’utilisateur actuel"
+
+[cmd."launcher.system.empty-trash"]
+title = "Vider la corbeille"
+desc = "Supprime définitivement les éléments de la corbeille"
+
+[launcher.arg]
+query = "Recherche"
+duration = "Durée"
+range = "Période"
+text = "Texte"
+name = "Nom"
+url = "URL"
+target = "Cible"
+keyword = "Mot-clé"
+expand = "Expansion"
+
+[launcher.source]
+calc = "Calculatrice"
+command = "Commande"
+app = "App"
+window = "Fenêtre"
+file = "Fichier"
+clipboard = "Presse-papiers"
+fallback = "Recherche web"
+arg = "Argument"
+snippet = "Extrait"
+quicklink = "Lien rapide"
+provider = "Fonction"
+
+[launcher.section]
+calc = "Calculatrice"
+recent = "Récents"
+commands = "Commandes"
+apps = "Apps"
+windows = "Fenêtres"
+files = "Fichiers"
+pinned = "Épinglés"
+clipboard = "Historique"
+fallback = "Rechercher avec"
+args = "Choisir une valeur"
+suggested = "Suggestions"
+snippets = "Extraits"
+links = "Liens"
+provider = "Autres fonctions"
+actions = "Actions"
+hidden = "Résultats masqués"
+
+[launcher.sub]
+clipboard = "Presse-papiers"
+files = "Fichiers"
+windows = "Fenêtres"
+snippets = "Extraits"
+selection = "Sélection"
+open_with = "Ouvrir avec"
+confirm_link = "Confirmer le lien"
+hidden = "Résultats masqués"
+
+[launcher.palette]
+placeholder = "Tout rechercher…"
+empty_hint = "Recherchez apps, commandes et fichiers, ou saisissez un calcul"
+hidden = "Résultat masqué de la recherche"
+forgot = "Apprentissage effacé pour ce résultat"
+
+[launcher.windows]
+placeholder = "Rechercher des fenêtres…"
+empty = "Aucune fenêtre ouverte"
+
+[launcher.files]
+placeholder = "Rechercher des noms de fichiers…"
+prompt = "Saisissez un nom de fichier"
+searching = "Recherche…"
+empty = "Aucun fichier correspondant"
+
+[launcher.calc]
+date = "{wd} {y}-{m}-{d}"
+days_left = "Dans {n} jours"
+days_ago = "Il y a {n} jours"
+days_between = "{n} jours d’écart"
+currency_off = "La conversion de devises est désactivée"
+currency_off_hint = "Activez-la dans Réglages › Lanceur › Calculatrice pour télécharger les taux une fois par jour"
+rates_as_of = "au {time}"
+rates_as_of_stale = "au {time}, périmé"
+rates_failed = "Impossible d’obtenir les taux de change"
+rates_failed_hint = "Réessayez avec Actualiser les taux de change"
+rates_updated = "Taux de change actualisés"
+rates_no_provider = "Aucune source de taux de change définie"
+rates_insecure = "La source des taux de change doit utiliser https"
+
+[launcher.calc.weekday]
+0 = "Lun"
+1 = "Mar"
+2 = "Mer"
+3 = "Jeu"
+4 = "Ven"
+5 = "Sam"
+6 = "Dim"
+
+[launcher.fallback]
+web = "Rechercher « {query} » sur {site}"
+files = "Trouver les fichiers nommés « {query} »"
+
+[launcher.clipboard]
+placeholder = "Rechercher…"
+locked = "L’historique du presse-papiers est verrouillé : sa clé de chiffrement est illisible. Pour repartir de zéro, effacez tout l’historique"
+started_over = "Nouvel historique du presse-papiers commencé. L’ancien, verrouillé, est conservé dans un fichier"
+disabled = "L’historique du presse-papiers est désactivé"
+oversize = "Non enregistré : trop volumineux"
+image = "Image"
+empty = "Rien d’enregistré"
+copied = "Copié"
+paste_manually = "Copié. Collez-le vous-même"
+no_text = "Aucun texte dans le presse-papiers"
+paused = "Historique du presse-papiers suspendu"
+resumed = "Historique du presse-papiers repris"
+cleared = "Historique du presse-papiers effacé"
+concealed = "Masqué pendant le partage d’écran"
+concealed_hint = "Le contenu réapparaît à la fin du partage ou de l’enregistrement"
+grace = "{n} éléments de plus de 90 jours masqués. Ils seront supprimés après le {date}"
+
+[launcher.clipboard.kind]
+text = "Texte"
+image = "Image"
+files = "Fichiers"
+color = "Couleur"
+
+[launcher.args]
+no_match = "Aucun élément correspondant"
+invalid = "Cette valeur est inutilisable"
+on = "Activé"
+off = "Désactivé"
+prompt = "Saisir : {arg}"
+skip = "Ignorer"
+
+[launcher.action]
+right_click = "Clic droit"
+run = "Exécuter"
+copy_id = "Copier l’identifiant de commande"
+hide = "Masquer de la recherche"
+forget = "Effacer l’apprentissage"
+open = "Ouvrir"
+reveal = "Afficher dans le dossier"
+copy_path = "Copier le chemin"
+quit = "Quitter"
+force_quit = "Forcer à quitter"
+focus = "Activer"
+paste = "Coller"
+paste_plain = "Coller en texte brut"
+copy = "Copier"
+pin = "Épingler"
+unpin = "Détacher"
+delete = "Supprimer"
+copy_with_expr = "Copier avec l’expression"
+copy_url = "Copier l’URL"
+choose = "Choisir"
+open_with = "Ouvrir avec…"
+universal = "Plus d’actions…"
+save_snippet = "Enregistrer comme extrait"
+edit = "Modifier dans le fichier"
+unhide = "Afficher à nouveau"
+copy_hex = "Copier en HEX"
+copy_rgb = "Copier en RGB"
+copy_hsl = "Copier en HSL"
+assign_shortcut = "Attribuer un raccourci"
+cancel = "Annuler"
+
+[launcher.hint]
+actions = "Actions"
+actions_placeholder = "Rechercher des actions"
+close = "Fermer"
+back = "Retour"
+
+[launcher.preview]
+kind = "Type"
+time = "Heure"
+source = "Source"
+chars = "Caractères"
+tags = "Tags"
+size = "Taille"
+modified = "Modifié"
+path = "Localisation"
+folder = "Dossier"
+
+[launcher.error]
+launch = "Impossible de lancer l’app"
+open = "Impossible d’ouvrir le fichier"
+focus = "Impossible d’activer la fenêtre"
+clipboard = "Impossible d’écrire dans le presse-papiers"
+
+[launcher.index]
+rebuilt = "Index reconstruit"
+
+[launcher.history]
+cleared = "Apprentissage de la recherche effacé"
+
+[launcher.system]
+muted = "Son coupé ou rétabli"
+trash_emptied = "Corbeille vidée"
+
+[launcher.badge]
+off = "Désactivé"
+pro = "Pro"
+permission = "Autorisation requise"
+unavailable = "Indisponible"
+
+[launcher.url]
+open = "Ouvrir {url}"
+
+[launcher.provider]
+no_response = "{name} ne répond pas"
+
+[launcher.hidden]
+placeholder = "Rechercher dans les résultats masqués…"
+empty = "Aucun résultat masqué"
+
+[launcher.selection]
+unavailable = "Impossible d’obtenir la sélection de cette app"
+no_action = "Aucune action disponible"
+no_app = "Aucune app correspondante"
+app_placeholder = "Rechercher des apps…"
+link = "Rechercher sur {site}"
+save_link = "Enregistrer comme lien rapide"
+calculate = "Copier le résultat :"
+
+[launcher.snippets]
+placeholder = "Rechercher noms, mots-clés et texte…"
+empty = "Aucun extrait. Ajoutez-en un avec Créer un extrait"
+no_match = "Aucun extrait correspondant"
+no_input = "L’expansion automatique nécessite l’autorisation Surveillance de l’entrée. Vous pouvez toujours coller d’ici"
+broken = "{n} entrées de snippets.toml illisibles. {name} : {reason}"
+saved = "Extrait enregistré"
+paused_hud = "Expansion des extraits suspendue"
+resumed = "Expansion des extraits reprise"
+
+[launcher.snippets.expand]
+immediate = "Immédiatement"
+delimiter = "Après une espace ou une ponctuation"
+
+[launcher.snippets.error]
+name = "Saisissez un nom d’extrait"
+body = "Saisissez le texte de l’extrait"
+duplicate_name = "Un extrait de ce nom existe déjà"
+duplicate_keyword = "Le mot-clé {keyword} est déjà utilisé"
+keyword = "Le mot-clé {keyword} est inutilisable. Employez des lettres coréennes ou latines sans espace, pas les deux"
+hangul = "Le mot-clé {keyword} finit en coréen : expansion possible seulement après une espace ou une ponctuation"
+placeholder = "Espace réservé inconnu : {name}. Mettez \\ avant l’accolade pour l’utiliser comme texte"
+unclosed = "Il manque l’accolade fermante d’un espace réservé"
+file = "Impossible de lire ou d’écrire snippets.toml"
+
+[launcher.snippets.warn]
+prefix = "Enregistré. Il chevauche {keyword} : l’un peut s’étendre avant l’autre"
+common = "Enregistré. {keyword} est un mot courant et peut s’étendre par accident. Commencer par un symbole comme ; est plus sûr"
+
+[launcher.quicklinks]
+saved = "Lien rapide enregistré"
+confirm = "{name} n’ouvre pas une adresse web. Confirmez-le une fois"
+no_file = "Aucun lien rapide créé. Pour modifier une recherche intégrée, créez-en un du même nom"
+
+[launcher.quicklinks.error]
+name = "Saisissez un nom de lien rapide"
+duplicate_name = "Un lien rapide de ce nom existe déjà"
+duplicate_keyword = "Ce mot-clé est déjà utilisé"
+keyword = "Les mots-clés ne peuvent pas contenir d’espace"
+url = "Impossible d’ouvrir cette adresse. Utilisez une adresse web, un lien d’app ou un chemin de fichier"
+placeholder = "Les espaces réservés disponibles sont query, clipboard et selection"
+file = "Impossible de lire ou d’écrire quicklinks.toml"
+missing = "Lien rapide {name} introuvable"
+unconfirmed = "Ouvrez d’abord ce lien rapide depuis la palette : ce n’est pas une adresse web"
+query = "Une recherche est requise"
+
+[settings.key.launcher.palette]
+display = "Afficher la palette sur"
+close_on_blur = "Fermer en cliquant ailleurs"
+restore_within = "Restaurer la saisie pendant"
+show_preview = "Afficher l’aperçu"
+
+[settings.key.launcher.search]
+frecency_half_life_days = "Demi-vie du classement (jours)"
+layout_correction = "Corriger une mauvaise disposition de clavier"
+choseong = "Rechercher par consonnes initiales coréennes"
+transliteration_aliases = "Rechercher par prononciation coréenne"
+fallbacks = "Éléments de repli"
+app_aliases = "Alias d’apps"
+
+[settings.key.launcher.files]
+include = "Dossiers à parcourir"
+exclude = "Dossiers à ignorer"
+hidden = "Inclure les fichiers masqués"
+
+[settings.key.launcher.clipboard]
+enabled = "Historique du presse-papiers"
+retention_days = "Jours de conservation"
+max_text_kb = "Texte le plus grand (Ko)"
+max_image_mb = "Image la plus grande (Mo)"
+max_total_mb = "Limite de taille totale (Mo)"
+default_action = "Quand vous choisissez un élément"
+exclude_apps = "Apps à ignorer"
+hide_when_sharing = "Masquer pendant le partage d’écran"
+
+[settings.key.launcher.snippets]
+auto_expand = "Étendre automatiquement les extraits"
+match_across_layouts = "Étendre avec toute disposition de clavier"
+exclude_apps = "Apps sans expansion d’extraits"
+
+[settings.key.launcher.calculator]
+currency = "Conversion de devises"
+rates_url = "Source des taux de change"
+decimal_places = "Décimales"
+
+[settings.key.launcher.sources.apps]
+enabled = "Rechercher les apps"
+in_root = "Apps dans les résultats principaux"
+max_in_root = "Apps max. dans la recherche principale"
+
+[settings.key.launcher.sources.files]
+enabled = "Rechercher les fichiers"
+in_root = "Fichiers dans les résultats principaux"
+max_in_root = "Nombre de fichiers dans les résultats principaux"
+
+[settings.key.launcher.sources.clipboard]
+enabled = "Rechercher dans le presse-papiers"
+in_root = "Presse-papiers dans les résultats principaux"
+max_in_root = "Presse-papiers max. dans la recherche principale"
+
+[settings.key.launcher.sources.windows]
+enabled = "Rechercher les fenêtres"
+in_root = "Fenêtres dans les résultats principaux"
+max_in_root = "Nombre de fenêtres dans les résultats principaux"
+
+[settings.key.launcher.sources.snippets]
+enabled = "Rechercher des extraits"
+in_root = "Inclure les extraits dans la recherche principale"
+max_in_root = "Extraits max. dans la recherche principale"
+
+[settings.key.launcher.sources.quicklinks]
+enabled = "Rechercher les liens rapides"
+in_root = "Inclure les liens rapides dans la recherche principale"
+max_in_root = "Liens rapides max. dans la recherche principale"
+
+[settings.key.launcher.sources.providers]
+enabled = "Rechercher les autres fonctions"
+in_root = "Inclure les autres fonctions dans la recherche principale"
+max_in_root = "Autres fonctions max. dans la recherche principale"
+
+[settings.section.launcher]
+palette = "Palette"
+search = "Recherche"
+files = "Fichiers"
+clipboard = "Presse-papiers"
+snippets = "Extraits"
+calculator = "Calculatrice"
+
+[settings.section.launcher.sources]
+apps = "Sources de recherche · Apps"
+files = "Sources de recherche · Fichiers"
+clipboard = "Sources de recherche · Presse-papiers"
+windows = "Sources de recherche · Fenêtres"
+snippets = "Sources de recherche · Extraits"
+quicklinks = "Sources de recherche · Liens rapides"
+providers = "Sources de recherche · Autres fonctions"
+
+[settings.desc.launcher.calculator]
+currency = "Télécharge la table complète une fois par jour. Vos montants et devises ne sont jamais envoyés"

@@ -1,0 +1,27 @@
+[package]
+name = "xctl"
+description = "X 제어 API 클라이언트 (specs/10 §8.8)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+x-i18n.workspace = true
+x-config.workspace = true
+x-store.workspace = true
+x-core.workspace = true
+x-control.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+x-pal-windows.workspace = true
+
+[dev-dependencies]
+tempfile = "3"
+tokio.workspace = true
+async-trait.workspace = true
+
+[lints]
+workspace = true

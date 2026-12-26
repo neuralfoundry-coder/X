@@ -1,0 +1,346 @@
+[archive]
+default_name = "アーカイブ"
+repaired_suffix = "修復済み"
+interrupted = "前回のアーカイブ処理が完了しませんでした。途中の出力は削除しました"
+
+[archive.arg]
+path = "ファイル"
+password = "パスワード"
+encoding = "ファイル名の文字コード"
+conflict = "名前が重なったとき"
+open = "完了したらフォルダを開く"
+delete_source = "成功したら元のファイルをゴミ箱に入れる"
+strict = "拒否された項目があれば失敗にする"
+dest = "保存先"
+entries = "項目"
+format = "形式"
+preset = "圧縮率"
+split_mb = "分割"
+each = "項目ごとに圧縮"
+id = "処理"
+ext = "機能拡張"
+
+[archive.button]
+cancel = "キャンセル"
+ok = "OK"
+close = "閉じる"
+delete = "削除"
+add = "追加"
+pause = "一時停止"
+resume = "再開"
+
+[archive.pick]
+folder = "展開する場所を選択"
+folder_button = "選択"
+files = "ファイルを選択"
+files_button = "選択"
+recent = "最近使った場所"
+
+[archive.password]
+title = "パスワードが必要です"
+message = "「{name}」のパスワードを入力してください"
+tried = "保存したパスワードを{n}個試しました"
+wrong = "パスワードが違います。もう一度お試しください"
+save = "キーチェーンに保存"
+manage = "保存したパスワード"
+manage_message = "暗号化されたアーカイブに、最近成功したものから順に試します。キーチェーンに最大{max}個保存します。"
+saved = "保存したパスワード"
+label = "ラベル"
+pick_one = "削除するパスワードを選んでください"
+full = "これ以上保存できません。使わないパスワードを削除してください"
+empty = "パスワードを入力してください"
+save_failed = "キーチェーンに保存できませんでした"
+
+[archive.limit]
+title = "展開後のサイズが異常に大きいアーカイブです"
+message = "アーカイブは{archive}ですが、これまでに{written}（{ratio}倍）、{entries}項目を展開しました。ディスクを埋めるために作られた可能性があります。"
+continue = "続ける"
+stop = "停止"
+
+[archive.conflict]
+title = "同じ名前があります"
+message = "「{name}」はすでにあります"
+all = "残りのすべての項目に適用"
+overwrite = "置き換える"
+skip = "スキップ"
+rename = "両方残す"
+
+[archive.encoding]
+title = "ファイル名の文字コードを確認"
+message = "このアーカイブにはファイル名の文字コードの情報がありません。正しく読めるものを選んでください。"
+other = "その他の文字コード"
+remember = "このアーカイブで記憶"
+extract = "この文字コードで展開"
+cp949 = "韓国語（CP949）"
+shift-jis = "日本語（Shift-JIS）"
+gbk = "中国語簡体字（GBK）"
+big5 = "中国語繁体字（Big5）"
+cp437 = "西欧DOS（CP437）"
+utf-8 = "Unicode（UTF-8）"
+
+[archive.create]
+title = "圧縮オプション"
+message = "「{name}」を圧縮"
+message_many = "{n}項目を圧縮"
+start = "圧縮"
+choose_dest = "場所を変更…"
+again = "パスワードを確認"
+mismatch = "パスワードが一致しません"
+encrypt_names = "ファイル名も暗号化"
+zip_names = "暗号化したZIPでもファイル名は見えます。隠すには7zを選んでください。"
+no_split = "分割しない"
+split_custom = "カスタム"
+split_size = "分割サイズ（MB）"
+bad_split = "分割サイズは1以上にしてください"
+exclude = "除外する名前（カンマ区切り）"
+follow = "シンボリックリンクの代わりにリンク先を保存"
+
+[archive.preset]
+store = "なし"
+fast = "高速"
+normal = "正常"
+max = "最小サイズ"
+
+[archive.jobs]
+title = "アーカイブ処理の数"
+empty = "実行中の処理はありません"
+
+[archive.job]
+entries = "{n}/{total}項目"
+left = "残り{time}"
+seconds = "{n}秒"
+minutes = "{n}分"
+
+[archive.phase]
+queued = "待機中"
+paused = "一時停止中"
+asking = "入力を待っています"
+publishing = "仕上げ中"
+cancelled = "キャンセルしました"
+
+[archive.tile]
+drop = "ファイルを右クリックして圧縮・展開"
+jobs = "処理{n}件"
+
+[archive.done]
+extract = "{n}項目を「{name}」に展開しました"
+many = "アーカイブ{ok}個を展開しました（失敗{failed}個、{n}項目）"
+rejected = "{summary}。{n}項目を拒否しました"
+verify = "「{name}」に問題はありません（{n}項目）"
+damaged = "「{name}」で破損した項目が{bad}個見つかりました"
+create = "「{name}」を作成しました"
+create_many = "アーカイブ{ok}個を作成しました（失敗{failed}個）"
+skipped = "{summary}。{n}項目をスキップしました"
+unterminated = "「{name}」に終端の印がありません。見つかった{n}項目に破損はありませんが、後ろが切れている可能性があります"
+cut = "{summary}。ファイルに終端の印がないため、後ろが切れている可能性があります"
+
+[archive.hud]
+reveal = "フォルダを開く"
+details = "詳細"
+
+[archive.undo]
+extract = "展開"
+create = "圧縮"
+
+[archive.note]
+skipped = "スキップ"
+unterminated = "ファイルに終端の印がありません。抜けている項目があるかもしれないため、元のファイルは削除しません"
+
+[archive.reason]
+path-traversal = "パスが展開先の外を指しています"
+link-escape = "リンクが展開先の外を指しています"
+special-file = "デバイスまたは特殊ファイル"
+name-invalid = "無効な名前"
+checksum = "破損（チェックサム不一致）"
+unsupported-method = "未対応の圧縮方式"
+unreadable = "読み取り不可"
+link-loop = "同じフォルダに戻るリンク"
+
+[archive.column]
+name = "名前"
+size = "サイズ"
+packed = "圧縮後"
+modified = "変更日"
+encrypted = "ロック"
+
+[archive.browser]
+search = "名前を検索"
+status = "{n}項目 · {size} · {format}"
+selected = "{n}個を選択 · {size}"
+solid = "先に前のデータを展開する必要があります（約{n}秒）"
+mismatch = "拡張子と内容が一致しません。{format}として開きました。"
+lost = "このアーカイブを読み取れなくなりました。ウインドウを閉じて開き直してください。"
+encoding = "ファイル名の文字コード"
+encoding_auto = "ファイル名の文字コード（自動判定）"
+extract_selected = "選択項目を展開…"
+extract_all = "すべて展開"
+
+[archive.preview]
+loading = "読み込み中"
+too_large = "大きすぎるためプレビューできません"
+executable = "プログラムやスクリプトはプレビューできません"
+none = "この種類のファイルはプレビューできません"
+unreadable = "内容を読み取れません"
+password = "パスワードが必要です"
+truncated = "先頭の部分だけを表示しています"
+
+[archive.association]
+choose = "形式を選択…"
+title = "アーカイブをXで開く"
+message = "ダブルクリックしたときにXで開く形式を選んでください。別のアプリに戻すには、Finderの「情報を見る」を使います。"
+done = "{n}個の形式をXで開くようにしました"
+
+[archive.error]
+not_found = "「{name}」が見つかりません"
+no_access = "「{name}」にアクセスできません。システム設定の「プライバシー」でフォルダへのアクセスを確認してください"
+no_space = "「{name}」: ディスクがいっぱいです。処理を止めて途中の出力を削除しました"
+space = "「{name}」には{need}必要ですが、空きは{free}しかありません"
+io = "「{name}」を読み書きできませんでした"
+crashed = "「{name}」の処理が予期せず終了しました"
+cannot_open = "「{name}」を開けません。処理が何度も予期せず終了しました"
+stalled = "「{name}」の処理が応答しなくなったため終了しました"
+worker = "アーカイブの処理を開始できませんでした。Xを再インストールしてください"
+sandbox = "アーカイブの処理を安全に隔離できなかったため、開始しませんでした"
+unsupported = "「{name}」: 未対応の形式または方式です（{what}）"
+unknown_format = "「{name}」は不明な形式です"
+memory = "「{name}」の展開には{mb} MBのメモリが必要なため、開きませんでした"
+strict = "「{name}」: {n}項目が拒否されたため、すべて取り消しました: {items}"
+rollback = "「{name}」: 移動に失敗し、一部を元に戻せませんでした。元のファイルは同じフォルダの「.x-backup-」フォルダにあります。Xを再起動すると、もう一度元に戻します"
+corrupt = "「{name}」は破損しています"
+password_required = "「{name}」にはパスワードが必要です"
+wrong_password = "「{name}」のパスワードが違います"
+limit = "「{name}」: 展開後のサイズが上限を超えたため停止しました"
+empty = "「{name}」に処理するものがありません"
+missing_part = "「{name}」には分割ファイル「{part}」も必要です"
+dest = "「{name}」に書き込めません。別の場所を選んでください"
+unsafe = "「{name}」の出力が安全確認に通らなかったため削除しました"
+mark = "「{name}」: ダウンロードしたファイルの印を付けられなかったため、出力を削除しました"
+exists = "「{name}」: 同じ名前のファイルがすでにあります"
+format_option = "{format}はパスワードと分割に対応していません"
+relative = "フルパスを指定してください"
+no_job = "その処理はありません"
+
+[cmd."archive.extract.smart"]
+title = "スマート展開"
+desc = "展開し、項目が複数あるときはフォルダを作ります"
+
+[cmd."archive.extract.here"]
+title = "ここに展開"
+desc = "アーカイブのあるフォルダにそのまま展開します"
+
+[cmd."archive.extract.to"]
+title = "場所を選んで展開"
+desc = "選んだ場所に展開します"
+
+[cmd."archive.extract.open"]
+title = "展開して開く"
+desc = "展開してから、できたフォルダを開きます"
+
+[cmd."archive.extract.entries"]
+title = "選択項目を展開"
+desc = "選んだ項目だけを展開します"
+
+[cmd."archive.browse.open"]
+title = "アーカイブの中を見る"
+desc = "展開せずに中を確認します"
+
+[cmd."archive.browse.list"]
+title = "アーカイブの内容を一覧表示"
+desc = "アーカイブの項目をJSONで返します"
+
+[cmd."archive.verify.run"]
+title = "アーカイブを検査"
+desc = "展開せずに破損した項目を調べます"
+
+[cmd."archive.create.quick"]
+title = "クイック圧縮"
+desc = "デフォルト設定で元のファイルの横にアーカイブを作ります"
+
+[cmd."archive.create.custom"]
+title = "オプションを指定して圧縮"
+desc = "形式、パスワード、分割、場所を選びます"
+
+[cmd."archive.job.show"]
+title = "アーカイブの処理を表示"
+desc = "実行中と完了したアーカイブの処理を表示します"
+
+[cmd."archive.job.pause"]
+title = "アーカイブの処理を一時停止/再開"
+desc = "アーカイブの処理を一時停止または再開します"
+
+[cmd."archive.job.cancel"]
+title = "アーカイブの処理をキャンセル"
+desc = "処理を止めて途中の出力を削除します"
+
+[cmd."archive.job.reveal"]
+title = "前回のアーカイブ結果を表示"
+desc = "前回の結果をファイルマネージャで表示します"
+
+[cmd."archive.password.manage"]
+title = "保存したアーカイブのパスワードを管理"
+desc = "暗号化されたアーカイブで試すパスワードを管理します"
+
+[cmd."archive.repair.run"]
+title = "アーカイブを修復"
+desc = "破損したZIPを無事な項目から作り直します"
+
+[cmd."archive.menu.enable"]
+title = "右クリックメニューをオンにする"
+desc = "Finder拡張の設定を開きます。Xをオンにすると右クリックで圧縮・展開できます"
+
+[cmd."archive.association.set"]
+title = "アーカイブをXで開く"
+desc = "ダブルクリックしたときにXで開く形式を選びます"
+
+[settings.option]
+smart = "スマート展開"
+browse = "中を見る"
+here = "ここに展開"
+ask = "確認する"
+overwrite = "置き換える"
+skip = "スキップ"
+rename = "番号を付ける"
+auto = "自動"
+nfc = "NFC（合成済み）"
+nfd = "NFD（分解済み）"
+store = "なし"
+fast = "高速"
+normal = "正常"
+max = "最小サイズ"
+
+[settings.section.archive]
+association = "デフォルトのアプリ"
+extract = "展開"
+"extract.limits" = "アーカイブ爆弾の制限"
+create = "圧縮"
+
+[settings.key.archive]
+open_action = "アーカイブをダブルクリックしたとき"
+max_parallel_jobs = "同時に行う処理の数"
+
+[settings.key.archive.extract]
+conflict = "名前が重なったとき"
+open_after = "完了したらフォルダを開く"
+delete_source = "成功したら元のファイルをゴミ箱に入れる"
+normalize = "名前のUnicode形式"
+preview_max_mb = "プレビューのサイズ上限（MB）"
+offer_keychain = "パスワードのキーチェーンへの保存を提案"
+auto_try_passwords = "保存したパスワードを自動で試す（Pro）"
+
+[settings.key.archive.extract.limits]
+ratio = "アーカイブに対する倍率"
+ratio_min_gb = "倍率を確認し始めるサイズ（GB）"
+size_gb = "展開後のサイズ（GB）"
+entries = "項目数"
+
+[settings.key.archive.create]
+format = "デフォルトの形式"
+preset = "デフォルトの圧縮率"
+threads = "スレッド数（0は自動）"
+normalize = "名前のUnicode形式"
+exclude = "除外する名前"
+store_compressed = "圧縮済みのファイルはそのまま保存"
+solid = "ソリッド7zアーカイブ"
+encrypt_names = "パスワード付き7zで名前も暗号化"
+split_mb = "分割サイズ（MB、0は分割なし）"
+follow_symlinks = "シンボリックリンクの代わりにリンク先を保存"

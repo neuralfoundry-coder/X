@@ -1,2 +1,13 @@
 .DS_Store
 .claude/
+/target/
+/apps/macos/.build/
+/apps/macos/Sources/XCoreFFI/
+/apps/macos/Sources/XShell/Generated/
+/apps/windows/**/bin/
+/apps/windows/**/obj/
+/apps/windows/**/Generated/
+/dist/
+/design/generated/
+/apps/macos/Sources/XCoreFFI/include/
+/apps/macos/Sources/XCoreFFI/shim.c

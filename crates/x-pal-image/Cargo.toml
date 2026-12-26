@@ -1,0 +1,20 @@
+[package]
+name = "x-pal-image"
+description = "작업 프로세스 안의 이미지 해독 (FR-CAP-030). x-worker에서만 쓴다"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-core-foundation = "0.3"
+objc2-core-graphics = "0.3"
+objc2-image-io = "0.3"
+
+[dev-dependencies]
+x-pal-sandbox.workspace = true
+tempfile = "3"
+
+[lints]
+workspace = true

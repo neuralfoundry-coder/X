@@ -1,0 +1,504 @@
+[module.window]
+title = "Gestion des fenêtres"
+
+[window]
+no_window = "Aucune fenêtre à placer"
+ignored = "{app} est dans la liste d’exclusion : ses fenêtres ne sont pas placées"
+partial = "La fenêtre a refusé la taille demandée : placée au plus près (application partielle)"
+
+[window.refuse]
+fullscreen = "Impossible de placer une fenêtre en plein écran. Quittez ce mode et réessayez"
+dialog = "Les dialogues et feuilles ne sont pas placés"
+not_movable = "Cette fenêtre ne peut être ni déplacée ni redimensionnée"
+
+[window.restore]
+no_free_frame = "Aucune taille d’origine à rétablir. {product} n’a pas placé cette fenêtre"
+
+[window.undo]
+closed = "La fenêtre est déjà fermée"
+label = "Annuler le placement de la fenêtre"
+
+[window.display]
+only_one = "Aucun autre écran où déplacer"
+none = "Impossible de lire les informations d’écran"
+unknown = "Écran introuvable"
+
+[window.desktop]
+unsupported = "macOS n’a pas d’API publique pour déplacer une fenêtre entre Spaces : non pris en charge"
+
+[window.ignore]
+added = "{app} ajouté à la liste d’exclusion"
+removed = "{app} retiré de la liste d’exclusion"
+no_app = "App indéterminée. Passez son identifiant dans l’argument app"
+undo = "Annuler la modification de la liste d’exclusion"
+
+[window.zone]
+unknown_set = "Aucun jeu de zones de ce nom"
+no_active = "Aucun jeu de zones actif sur cet écran. Activez-en ou créez-en un d’abord"
+no_index = "Aucune zone de ce numéro"
+invalid = "Impossible d’enregistrer le jeu de zones. Il faut un nom et au moins une zone"
+activated = "Jeu de zones {set} actif"
+deactivated = "Jeu de zones désactivé sur cet écran"
+saved = "Jeu de zones {set} enregistré et activé"
+undo = "Annuler la modification du jeu de zones"
+new_name = "Jeu de zones"
+
+[window.zone.editor]
+title = "Modifier les zones"
+hint = "Faites glisser sur la grille pour ajouter une zone. Tirez un bord pour la redimensionner. Sélectionnez une zone et appuyez sur Supprimer pour l’effacer"
+name = "Nom"
+columns = "Colonnes"
+rows = "Lignes"
+gap = "Espacement"
+gap_outer = "Espacement extérieur"
+delete = "Supprimer la zone"
+save = "Enregistrer"
+cancel = "Annuler"
+
+[window.rule]
+none = "Aucune règle d’app. Ajoutez-en sous window.rule dans le fichier de configuration"
+done = "{moved} fenêtres placées selon les règles ({failed} échecs)"
+
+[window.layout]
+section = "Dispositions enregistrées"
+row = "{count} fenêtres. Modifiez pour renommer, videz pour supprimer"
+exists = "Une disposition nommée {name} existe déjà. Activez l’écrasement pour la remplacer"
+empty = "Aucune fenêtre à enregistrer"
+saved = "Disposition {name} enregistrée ({count} fenêtres)"
+unknown = "Aucune disposition de ce nom"
+unreadable = "Impossible de lire layouts.toml. Corrigez le fichier et réessayez"
+write_failed = "Impossible d’enregistrer layouts.toml"
+bad_name = "Nom inutilisable. Utilisez 1 à 64 caractères ; auto est réservé"
+no_auto = "Aucune disposition mémorisée pour cette configuration d’écrans"
+applied = "{moved} fenêtres placées"
+applied_partly = "{moved} fenêtres placées, {skipped} ignorées : {reason}"
+deleted = "Disposition {name} supprimée"
+renamed = "Disposition renommée en {name}"
+undo_rename = "Annuler le renommage de la disposition"
+list = "Dispositions enregistrées : {names}"
+list_empty = "Aucune disposition enregistrée"
+
+[window.layout.skip]
+ignored = "l’app est dans la liste d’exclusion"
+no_window = "aucune fenêtre correspondante"
+other_space = "la fenêtre est dans un autre Space"
+launch_failed = "l’app n’a pas pu être lancée"
+launch_timeout = "aucune fenêtre n’est apparue à temps"
+failed = "la fenêtre n’a pas bougé"
+
+[window.drag]
+enabled = "Le magnétisme au glissement est activé"
+disabled = "Le magnétisme au glissement est désactivé"
+undo = "Annuler le changement de magnétisme"
+
+[window.native]
+title = "Qui doit gérer le glissement des fenêtres vers les bords ?"
+body = "Le placement aux bords du système est activé. Avec les deux, deux aperçus s’affichent : choisissez-en un"
+unreadable = "Réglage du système illisible. Veuillez choisir"
+
+[window.native.x]
+label = "Utiliser {product}"
+detail = "Ouvre Réglages Système. Le magnétisme de {product} démarre une fois le placement du système désactivé"
+turn_off = "Désactivez le placement des fenêtres dans Réglages Système pour lancer le magnétisme"
+
+[window.native.os]
+label = "Laisser le système faire"
+detail = "Désactive seulement le magnétisme de {product}. Raccourcis et menus restent actifs"
+done = "Le système gère le magnétisme"
+
+[window.radial]
+cancel = "Annuler"
+
+[window.focus]
+none = "Aucune fenêtre dans cette direction"
+
+[arg]
+generation = "Génération"
+zone = "Zone"
+item = "Élément"
+delta = "Variation"
+definition = "Définition"
+choice = "Choix"
+menu = "Menu"
+to = "Nouveau nom"
+window = "Fenêtre"
+app = "App"
+index = "Numéro de zone"
+set = "Jeu de zones"
+display = "Écran"
+name = "Nom"
+overwrite = "Écraser"
+launch = "Lancer les apps"
+on = "Activé"
+
+[cmd."window.snap.left-half"]
+title = "Moitié gauche"
+desc = "Place la fenêtre sur la moitié gauche. Répétez pour passer à 2/3 et 1/3"
+
+[cmd."window.snap.right-half"]
+title = "Moitié droite"
+desc = "Place la fenêtre sur la moitié droite. Répétez pour passer à 2/3 et 1/3"
+
+[cmd."window.snap.top-half"]
+title = "Moitié supérieure"
+desc = "Place la fenêtre sur la moitié supérieure"
+
+[cmd."window.snap.bottom-half"]
+title = "Moitié inférieure"
+desc = "Place la fenêtre sur la moitié inférieure"
+
+[cmd."window.snap.top-left"]
+title = "Quart supérieur gauche"
+desc = "Place la fenêtre dans le quart supérieur gauche"
+
+[cmd."window.snap.top-right"]
+title = "Quart supérieur droit"
+desc = "Place la fenêtre dans le quart supérieur droit"
+
+[cmd."window.snap.bottom-left"]
+title = "Quart inférieur gauche"
+desc = "Place la fenêtre dans le quart inférieur gauche"
+
+[cmd."window.snap.bottom-right"]
+title = "Quart inférieur droit"
+desc = "Place la fenêtre dans le quart inférieur droit"
+
+[cmd."window.snap.first-third"]
+title = "Premier tiers"
+desc = "Place la fenêtre dans le premier tiers"
+
+[cmd."window.snap.center-third"]
+title = "Tiers central"
+desc = "Place la fenêtre dans le tiers central"
+
+[cmd."window.snap.last-third"]
+title = "Dernier tiers"
+desc = "Place la fenêtre dans le dernier tiers"
+
+[cmd."window.snap.first-two-thirds"]
+title = "Deux premiers tiers"
+desc = "Place la fenêtre sur les deux premiers tiers"
+
+[cmd."window.snap.last-two-thirds"]
+title = "Deux derniers tiers"
+desc = "Place la fenêtre sur les deux derniers tiers"
+
+[cmd."window.snap.top-left-sixth"]
+title = "Sixième supérieur gauche"
+desc = "Place la fenêtre dans le sixième supérieur gauche"
+
+[cmd."window.snap.top-center-sixth"]
+title = "Sixième supérieur central"
+desc = "Place la fenêtre dans le sixième supérieur central"
+
+[cmd."window.snap.top-right-sixth"]
+title = "Sixième supérieur droit"
+desc = "Place la fenêtre dans le sixième supérieur droit"
+
+[cmd."window.snap.bottom-left-sixth"]
+title = "Sixième inférieur gauche"
+desc = "Place la fenêtre dans le sixième inférieur gauche"
+
+[cmd."window.snap.bottom-center-sixth"]
+title = "Sixième inférieur central"
+desc = "Place la fenêtre dans le sixième inférieur central"
+
+[cmd."window.snap.bottom-right-sixth"]
+title = "Sixième inférieur droit"
+desc = "Place la fenêtre dans le sixième inférieur droit"
+
+[cmd."window.snap.maximize"]
+title = "Agrandir"
+desc = "Remplit la zone de travail (sans passer en plein écran)"
+
+[cmd."window.snap.almost-maximize"]
+title = "Presque agrandir"
+desc = "Centre la fenêtre sur la majeure partie de la zone de travail"
+
+[cmd."window.snap.center"]
+title = "Centrer"
+desc = "Déplace la fenêtre au centre sans changer sa taille"
+
+[cmd."window.snap.restore"]
+title = "Restauration"
+desc = "Rend à la fenêtre sa position et sa taille d’avant {product}"
+
+[cmd."window.display.previous"]
+title = "Écran précédent"
+desc = "Déplace la fenêtre vers l’écran précédent"
+
+[cmd."window.display.next"]
+title = "Écran suivant"
+desc = "Déplace la fenêtre vers l’écran suivant"
+
+[cmd."window.desktop.previous"]
+title = "Bureau précédent"
+desc = "Déplace la fenêtre vers le bureau virtuel précédent"
+
+[cmd."window.desktop.next"]
+title = "Bureau suivant"
+desc = "Déplace la fenêtre vers le bureau virtuel suivant"
+
+[cmd."window.radial.show"]
+title = "Menu radial des fenêtres"
+desc = "Ouvre le menu radial pour placer la fenêtre par direction"
+
+[cmd."window.zone.snap"]
+title = "Placer dans une zone"
+desc = "Place la fenêtre dans une zone du jeu actif"
+
+[cmd."window.zone.activate"]
+title = "Activer un jeu de zones"
+desc = "Choisit le jeu de zones d’un écran"
+
+[cmd."window.zone.edit"]
+title = "Modifier les zones"
+desc = "Modifie un jeu de zones sur une grille"
+
+[cmd."window.rule.apply"]
+title = "Réappliquer les règles d’app"
+desc = "Réapplique les règles de placement aux fenêtres ouvertes"
+
+[cmd."window.layout.save"]
+title = "Enregistrer la disposition"
+desc = "Enregistre sous un nom la position des fenêtres visibles"
+
+[cmd."window.layout.apply"]
+title = "Appliquer une disposition"
+desc = "Place les fenêtres selon une disposition enregistrée"
+
+[cmd."window.layout.delete"]
+title = "Supprimer une disposition"
+desc = "Supprime une disposition enregistrée"
+
+[cmd."window.drag.toggle"]
+title = "Basculer le magnétisme au glissement"
+desc = "Active ou désactive le placement en glissant vers les bords de l’écran"
+
+[cmd."window.ignore.toggle"]
+title = "Basculer l’exclusion de l’app"
+desc = "Ajoute ou retire l’app actuelle de la liste d’exclusion"
+
+[cmd."window.layout.list"]
+title = "Lister les dispositions"
+desc = "Affiche le nom des dispositions enregistrées"
+
+[cmd."window.layout.rename"]
+title = "Renommer une disposition"
+desc = "Renomme une disposition enregistrée"
+
+[cmd."window.focus.left"]
+title = "Focus à gauche"
+desc = "Active la fenêtre la plus proche à gauche"
+
+[cmd."window.focus.right"]
+title = "Focus à droite"
+desc = "Active la fenêtre la plus proche à droite"
+
+[cmd."window.focus.up"]
+title = "Focus en haut"
+desc = "Active la fenêtre la plus proche au-dessus"
+
+[cmd."window.focus.down"]
+title = "Focus en bas"
+desc = "Active la fenêtre la plus proche au-dessous"
+
+[cmd."window.drag.drop"]
+title = "Appliquer le magnétisme"
+desc = "Place la fenêtre là où elle a été déposée"
+
+[cmd."window.zone.drop"]
+title = "Déposer dans une zone"
+desc = "Place la fenêtre dans la zone où elle a été déposée"
+
+[cmd."window.radial.choose"]
+title = "Choisir un élément radial"
+desc = "Exécute l’élément choisi dans le menu radial"
+
+[cmd."window.radial.size"]
+title = "Changer la taille radiale"
+desc = "Alterne les tailles des éléments du menu radial"
+
+[cmd."window.zone.save"]
+title = "Enregistrer le jeu de zones"
+desc = "Enregistre le jeu de zones modifié"
+
+[cmd."window.drag.native"]
+title = "Gestionnaire du magnétisme"
+desc = "Choisit qui, de {product} ou du système, gère le placement aux bords"
+
+[settings.key]
+"window.gap" = "Espace entre les fenêtres"
+"window.gap_outer" = "Espace au bord de l’écran"
+"window.ignore" = "Apps ignorées"
+"window.snap.cycle" = "Alterner les tailles"
+"window.snap.almost_maximize" = "Taille de Presque agrandir"
+"window.snap.cross_display" = "Passer à l’écran suivant après le cycle"
+"window.snap.restore_on_drag" = "Rétablir la taille en l’éloignant"
+"window.drag.enabled" = "Magnétisme au glissement"
+"window.drag.native" = "Si le placement du système est activé"
+"window.drag.edge" = "Épaisseur du bord"
+"window.drag.corner" = "Longueur des coins"
+"window.drag.zone_modifier" = "Touche de zone"
+"window.drag.edges.top" = "Bord supérieur"
+"window.drag.edges.left" = "Bord gauche"
+"window.drag.edges.right" = "Bord droit"
+"window.drag.edges.bottom" = "Bord inférieur"
+"window.drag.edges.corners" = "Coins"
+"window.preview.motion" = "Mouvement de l’aperçu"
+"window.animation.enabled" = "Animer le déplacement des fenêtres"
+"window.animation.duration_ms" = "Durée de l’animation"
+"window.radial.dead_zone" = "Rayon d’annulation central"
+"window.radial.items.left" = "Gauche"
+"window.radial.items.right" = "Droite"
+"window.radial.items.up" = "Envoi"
+"window.radial.items.down" = "Réception"
+"window.radial.items.up_left" = "Haut gauche"
+"window.radial.items.up_right" = "Haut droite"
+"window.radial.items.down_left" = "Bas gauche"
+"window.radial.items.down_right" = "Bas droite"
+"window.modifier_drag.enabled" = "Déplacer les fenêtres avec une touche de modification"
+"window.modifier_drag.modifier" = "Touche de modification"
+"window.modifier_drag.ignore" = "Apps à ignorer"
+"window.layout.launch" = "Ouvrir les apps fermées"
+"window.layout.launch_timeout_s" = "Temps d’attente des apps"
+"window.layout.remember_per_display" = "Mémoriser les dispositions par configuration d’écrans"
+
+[settings.section]
+"window.snap" = "Placement"
+"window.drag" = "Glissement"
+"window.drag.edges" = "Glissement : bords"
+"window.preview" = "Aperçu"
+"window.animation" = "Animation"
+"window.radial" = "Menu radial"
+"window.radial.items" = "Menu radial : directions"
+"window.modifier_drag" = "Glissement avec touche"
+"window.layout" = "Dispositions"
+
+[settings.option]
+ask = "Demander"
+x = "{product}"
+os = "Système"
+full = "Pleine"
+reduced = "Réduit"
+quarters = "Quarts"
+thirds = "Tiers"
+none = "Aucun"
+maximize = "Agrandir"
+almost-maximize = "Presque agrandir"
+left-half = "Moitié gauche"
+right-half = "Moitié droite"
+top-half = "Moitié supérieure"
+bottom-half = "Moitié inférieure"
+first-third = "Premier tiers"
+last-third = "Dernier tiers"
+first-two-thirds = "Deux premiers tiers"
+last-two-thirds = "Deux derniers tiers"
+
+[cmd."window.align.grid"]
+title = "Aligner les fenêtres de l’app en grille"
+desc = "Dispose les fenêtres de l’app active en grille"
+
+[cmd."window.align.columns"]
+title = "Aligner les fenêtres de l’app côte à côte"
+desc = "Dispose les fenêtres de l’app active de gauche à droite"
+
+[cmd."window.align.rows"]
+title = "Aligner les fenêtres de l’app de haut en bas"
+desc = "Dispose les fenêtres de l’app active de haut en bas"
+
+[cmd."window.align.stack"]
+title = "Empiler les fenêtres de l’app en plein"
+desc = "Empile toutes les fenêtres de l’app active en pleine taille"
+
+[cmd."window.align.last"]
+title = "Aligner avec la dernière disposition"
+desc = "Répète la dernière disposition utilisée pour cette app"
+
+[cmd."window.align.next-display"]
+title = "Aligner sur l’écran suivant"
+desc = "Déplace les fenêtres de l’app active vers l’écran suivant et les aligne"
+
+[cmd."window.align.restore"]
+title = "Rétablir la disposition précédente"
+desc = "Remet les fenêtres en place ; relancez pour revenir"
+
+[cmd."window.align.all-grid"]
+title = "Aligner toutes les apps en grille"
+desc = "Dispose en grille les fenêtres de toutes les apps visibles"
+
+[cmd."window.align.all-columns"]
+title = "Aligner toutes les apps côte à côte"
+desc = "Dispose les fenêtres de toutes les apps visibles de gauche à droite"
+
+[cmd."window.align.all-rows"]
+title = "Aligner toutes les apps de haut en bas"
+desc = "Dispose les fenêtres de toutes les apps visibles de haut en bas"
+
+[cmd."window.align.by-app"]
+title = "Empiler les fenêtres par app"
+desc = "Empile les fenêtres de chaque app dans une case et dispose les apps en grille"
+
+[cmd."window.focus.slot-1"]
+title = "Aller à la fenêtre 1"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-1"]
+title = "Bande 1 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-2"]
+title = "Aller à la fenêtre 2"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-2"]
+title = "Bande 2 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-3"]
+title = "Aller à la fenêtre 3"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-3"]
+title = "Bande 3 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-4"]
+title = "Aller à la fenêtre 4"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-4"]
+title = "Bande 4 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Deux tiers centraux"
+desc = "Place la fenêtre dans les deux tiers centraux"
+
+[cmd."window.focus.where"]
+title = "Où suis-je ?"
+desc = "Indique la ligne et la colonne de la fenêtre active"
+
+[cmd."window.focus.read"]
+title = "Lire les fenêtres ouvertes"
+desc = "Énonce les titres des fenêtres de l’app active"
+
+[window.align]
+none = "Aucune fenêtre à aligner"
+done = "{n} fenêtres alignées, {cols}×{rows}"
+done_stack = "{n} fenêtres empilées en plein"
+done_apps = "{n} fenêtres de {apps} apps empilées"
+some = "{n} fenêtres alignées, {left} inchangées"
+nothing = "Rien à rétablir"
+restore_failed = "Impossible de rétablir la disposition précédente"
+restored = "{n} fenêtres rétablies"
+not_aligned = "Alignez d’abord les fenêtres"
+empty_slot = "Il n’y a pas de fenêtre {n}"
+untitled = "Sans titre"
+windows = "{n} fenêtres : {titles}"
+not_in = "{title} — hors de la disposition actuelle"
+at = "{title} — ligne {row}, colonne {col}"
+at_stack = "{title} — {i} sur {n}, empilées"
+title = "Aligner les fenêtres"
+front = "App active"
+all = "Toutes les apps"

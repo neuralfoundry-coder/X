@@ -1,0 +1,534 @@
+[context.expr]
+empty = "Die Bedingung ist leer"
+trailing = "Nach dem Ausdruck steht zusätzlicher Text"
+expected_value = "Hier wird ein Signal oder Wert erwartet"
+unclosed_string = "Dieses Anführungszeichen ist nicht geschlossen"
+missing_paren = "Eine schließende Klammer fehlt"
+missing_bracket = "Eine schließende eckige Klammer fehlt"
+bad_signal = "Ein Signalname hat drei Teile, etwa module.target.value"
+bad_alias = "Ein Alias beginnt mit einem Kleinbuchstaben und enthält nur Kleinbuchstaben, Ziffern und Bindestriche"
+bad_number = "Diese Zahl ist nicht lesbar"
+bad_enum = "Dieses Signal hat nie den Wert {value} (erlaubt: {allowed})"
+unknown_signal = "Dieses Signal gibt es nicht: {id}"
+unknown_alias = "Dieser Alias ist nicht definiert: @{name}"
+alias_no_value = "Dieser Alias hat keinen Wert für dieses Betriebssystem"
+type_mismatch = "Beide Seiten haben verschiedene Typen und sind nicht vergleichbar"
+not_bool = "Dieses Signal ist nicht wahr oder falsch und braucht einen Vergleich"
+not_ordered = "Dieser Wert hat keine vergleichbare Reihenfolge"
+not_set = "contains funktioniert nur mit Listensignalen"
+not_string = "matches funktioniert nur mit Textsignalen"
+set_needs_contains = "Prüfe ein Listensignal mit contains"
+needs_constant = "Schreibe hier einen Wert, kein Signal"
+empty_range = "Der Bereich ist leer oder umgekehrt"
+expected_in = "Nach not wird in erwartet"
+expected_string = "Text in Anführungszeichen erwartet"
+expected_range = "Schreibe einen Bereich als start..end"
+expected_literal = "Hier wird ein Wert erwartet"
+unexpected = "Unerwarteter Text an dieser Stelle"
+too_long = "Die Bedingung ist zu lang. Teile die Regel auf"
+too_deep = "Die Klammern sind zu tief verschachtelt. Teile die Regel auf"
+
+[context.rule]
+not_found = "Regel „{name}“ nicht gefunden"
+off_in_file = "„{name}“ wurde von dir ausgeschaltet, daher kann eine andere Regel sie nicht einschalten"
+run_by_rule = "Eine Regel kann keine andere Regel direkt ausführen"
+enabled = "„{name}“ eingeschaltet"
+disabled = "„{name}“ ausgeschaltet"
+
+[context.rule.issue]
+type = "Der Wert hat den falschen Typ"
+missing = "Ein erforderlicher Schlüssel fehlt"
+bad_id = "Eine ID enthält nur Kleinbuchstaben, Ziffern und Bindestriche"
+duplicate_id = "Eine andere Regel verwendet diese ID bereits"
+bad_kind = "Die Art ist state oder event"
+wrong_kind = "Dieser Schlüssel gilt nicht für diese Regelart"
+one_trigger = "Verwende entweder on oder on_change, nicht beides"
+continuous = "Dieses Signal ändert sich ständig und kann nicht bei Änderung auslösen. Vergleiche es in einer Bedingung"
+hysteresis = "Verwende einen Wert ab 0 bei einem Zahlensignal"
+on_exit = "on_exit ist revert oder keep"
+too_many_actions = "Zu viele Aktionen. Fasse sie in einem Makro zusammen"
+unknown_command = "Diesen Befehl gibt es nicht ({command})"
+
+[context.profile]
+not_found = "Profil „{name}“ nicht gefunden"
+not_active = "Profil „{name}“ ist nicht eingeschaltet"
+none_active = "Du hast kein Profil eingeschaltet"
+activated = "Profil „{name}“ eingeschaltet"
+deactivated = "Profil „{name}“ ausgeschaltet"
+
+[context.profile.state]
+off = "Aus"
+manual = "Von dir eingeschaltet"
+rule = "Eingeschaltet durch {rules}"
+hidden = "Von einem anderen Profil der Gruppe verdeckt"
+
+[context.profile.note]
+protected = "Ignoriert: Ein Profil kann diese Einstellung nicht ändern"
+pro = "Gilt in Pro"
+
+[context.profile.issue]
+type = "Der Wert hat den falschen Typ"
+missing = "Die ID fehlt"
+bad_id = "Eine ID enthält nur Kleinbuchstaben, Ziffern und Bindestriche"
+duplicate_id = "Ein anderes Profil verwendet diese ID bereits"
+
+[context.engine]
+paused = "Alle Regeln sind angehalten"
+resumed = "Regeln fortgesetzt"
+
+[context.signal]
+read_failed = "Das Signal konnte nicht gelesen werden"
+no_battery = "Dieses Gerät hat keine Batterie"
+no_lid = "Dieses Gerät hat keinen Deckel"
+unknown_lock = "Der Sperrstatus ist noch nicht bekannt"
+unknown = "Dieses Signal gibt es nicht"
+module_off = "Das Modul, das dieses Signal liefert, ist aus"
+
+[context.signal.name]
+env_power_source = "Stromquelle"
+env_battery_present = "Batterie vorhanden"
+env_battery_percent = "Batteriestand"
+env_battery_charging = "Wird geladen"
+env_display_count = "Bildschirme"
+env_display_external = "Externe Bildschirme"
+env_display_layout = "Bildschirmanordnung"
+env_display_mirrored = "Bildschirmsynchronisierung"
+env_lid_closed = "Deckel geschlossen"
+env_app_frontmost = "Vorderste App"
+env_app_running = "Laufende Apps"
+env_window_fullscreen = "Vollbild"
+env_idle_duration = "Leerlaufzeit"
+env_session_locked = "Bildschirm gesperrt"
+env_wifi_ssid = "WLAN-Name"
+env_network_kind = "Netzwerktyp"
+env_usb_devices = "USB-Geräte"
+env_bluetooth_devices = "Bluetooth-Geräte"
+env_audio_output = "Tonausgabe"
+env_time_clock = "Uhrzeit"
+env_time_weekday = "Wochentag"
+env_focus_active = "Fokus"
+power_awake_active = "Wach halten"
+power_awake_display = "Bildschirm eingeschaltet halten"
+power_awake_closed-lid = "Wach bei geschlossenem Deckel"
+power_charge_limit = "Ladelimit"
+power_charge_status = "Ladestatus"
+power_charge_top-up = "Wird voll geladen"
+power_charge_overshoot = "Über dem Ladelimit"
+power_battery_temperature = "Batterietemperatur"
+command_last_id = "Letzter Befehl"
+command_secure-input_active = "Sichere Eingabe"
+monitor_cpu_percent = "CPU-Auslastung"
+monitor_memory_percent = "Speicherauslastung"
+monitor_memory_pressure = "Speicherdruck"
+monitor_disk_free-percent = "Freier Speicherplatz"
+monitor_network_down-rate = "Download-Rate"
+monitor_network_up-rate = "Upload-Rate"
+monitor_gpu_percent = "GPU-Auslastung"
+monitor_temp_cpu = "CPU-Temperatur"
+monitor_temp_gpu = "GPU-Temperatur"
+monitor_fan_rpm = "Lüfterdrehzahl"
+monitor_power_watts = "Leistungsaufnahme"
+monitor_alert_active = "Monitor-Warnungen"
+window_layout_active = "Aktives Fensterlayout"
+window_drag_active = "Fenster wird bewegt"
+menubar_backend_state = "Status der Menüleiste"
+menubar_hidden_revealed = "Ausgeblendete Objekte sichtbar"
+menubar_items_clipped = "Menüleistenobjekte abgeschnitten"
+menubar_own_collapsed = "X-Objekte eingeklappt"
+menubar_items_count = "Menüleistenobjekte"
+menubar_items_hidden-count = "Ausgeblendete Menüleistenobjekte"
+input_transform_state = "Status der Eingabeumwandlung"
+input_mouse_connected = "Maus verbunden"
+archive_job_active = "Archivauftrag läuft"
+archive_job_count = "Archivaufträge"
+capture_record_active = "Bildschirm wird aufgezeichnet"
+capture_selection_active = "Aufnahmebereich wird gewählt"
+capture_pin_count = "Angeheftete Aufnahmen"
+launcher_palette_visible = "Palette geöffnet"
+launcher_clipboard_paused = "Zwischenablageverlauf angehalten"
+launcher_snippets_paused = "Snippets angehalten"
+settings_safe-mode_active = "Sicherer Modus"
+settings_update_available = "Update verfügbar"
+settings_permissions_blocked = "Blockierte Berechtigungen"
+settings_sync_state = "Synchronisierungsstatus"
+context_profile_active = "Aktive Profile"
+context_engine_paused = "Regeln angehalten"
+
+[context.value]
+true = "Ja"
+false = "Nein"
+unknown = "Unbekannt"
+none = "Keine"
+ac = "Netzteil"
+battery = "Batterie"
+wifi = "WLAN"
+ethernet = "Ethernet"
+other = "Andere"
+mon = "Mo"
+tue = "Di"
+wed = "Mi"
+thu = "Do"
+fri = "Fr"
+sat = "Sa"
+sun = "So"
+charging = "Wird geladen"
+holding = "Wird gehalten"
+discharging = "Entlädt"
+full = "Voll"
+normal = "Normal"
+warning = "Warnung"
+critical = "Kritisch"
+active = "Aktiv"
+limited = "Eingeschränkt"
+unverified = "Nicht geprüft"
+paused = "Angehalten"
+off = "Aus"
+on = "Ein"
+bypassed = "Umgangen"
+tripped = "Ausgelöst"
+blocked = "Blockiert"
+idle = "Inaktiv"
+syncing = "Synchronisiert"
+conflict = "Konflikt"
+error = "Fehler"
+lowering = "Entlädt bis zur Grenze"
+
+[context.block]
+loop = "Gestoppt, weil Regeln sich ständig gegenseitig auslösten: {rules}"
+limit = "In der kostenlosen Version können 5 Regeln aktiv sein. Pro hat keine Grenze"
+module_off = "Das Modul {module} ist aus"
+pro_signal = "Diese Regel verwendet ein Pro-Signal"
+pro_command = "Diese Regel verwendet einen Pro-Befehl"
+approval = "Diese Regel ändert das System und braucht deine Zustimmung"
+
+[context.skip]
+blocked = "Nicht ausgeführt, weil die Regel inaktiv ist"
+engine_paused = "Nicht ausgeführt, weil alle Regeln angehalten sind"
+cooldown = "Nicht ausgeführt, weil die Wartezeit noch läuft"
+loop_depth = "Gestoppt, weil Regeln sich gegenseitig auslösten: {rules}"
+loop_rate = "Gestoppt, weil zu oft ausgeführt: {rules}"
+yielded = "Deiner eigenen Änderung Vorrang gegeben ({command})"
+failed = "Eine Aktion der Regel ist fehlgeschlagen"
+
+[context.exit]
+edited = "Beendet, weil die Regel bearbeitet wurde"
+off = "Beendet, weil die Regel ausgeschaltet wurde"
+condition = "Beendet, weil die Bedingung nicht mehr zutrifft"
+loop = "Durch Schleifenschutz beendet"
+
+[context.action]
+crashed = "Die Aktion wurde unerwartet beendet"
+timeout = "Die Aktion wurde nicht rechtzeitig fertig"
+
+[context.edit]
+shape = "Die Datei hat einen unerwarteten Aufbau und kann nicht bearbeitet werden. Prüfe die Datei"
+value = "Dieser Wert ist nicht verwendbar"
+not_found = "Das Objekt wurde in der Datei nicht gefunden"
+not_toml = "Das ist kein TOML mit Regeln oder Profilen"
+nothing_to_import = "Keine Regeln oder Profile zum Importieren"
+io = "Datei konnte nicht gelesen oder geschrieben werden ({detail})"
+copied = "Als TOML kopiert"
+exported = "Regeln und Profile in eine Datei exportiert"
+imported = "{rules} Regeln (ausgeschaltet) und {profiles} Profile importiert"
+imported_kept = "{rules} Regeln (ausgeschaltet) und {profiles} Profile importiert. Vorhandene Aliasse behalten: {aliases}"
+
+[context.tab]
+rules = "Regeln"
+profiles = "Profile"
+log = "Aktivität"
+simulator = "Simulator"
+gallery = "Galerie"
+
+[context.button]
+add = "Hinzufügen"
+cancel = "Abbrechen"
+copy = "Als TOML kopieren"
+delete = "Löschen"
+edit = "Bearbeiten"
+export = "In Datei exportieren"
+import = "Aus Datei importieren"
+log = "Aktivität anzeigen"
+new_profile = "Neues Profil"
+new_rule = "Neue Regel"
+paste = "Einsetzen"
+pause = "Alle anhalten"
+resume = "Fortsetzen"
+profile_on = "Einschalten"
+profile_set = "Einstellung ändern"
+profile_off = "Ausschalten"
+run = "Jetzt ausführen"
+save = "Sichern"
+show = "Anzeigen"
+sim_reset = "Virtuelle Werte löschen"
+
+[context.confirm]
+delete_rule = "Diese Regel löschen? Falls angewendet, wird sie zuerst zurückgenommen"
+delete_profile = "Dieses Profil löschen?"
+
+[context.prompt]
+new_profile = "Profilname"
+profile_set = "Einstellungsschlüssel = Wert (leerer Wert entfernt ihn)"
+ed_name_layout = "Name für diese Anordnung (Kleinbuchstaben, Ziffern, Bindestriche)"
+
+[context.banner]
+dry_run = "Probelauf – Regeln protokollieren nur und führen keine Befehle aus"
+safe_mode = "Im sicheren Modus laufen keine Regeln"
+virtual = "Virtuelle Werte – es wird nichts wirklich ausgeführt"
+
+[context.empty]
+rules = "Noch keine Regeln. Wähle zum Start eine aus der Galerie"
+profiles = "Noch keine Profile. Ein Profil ist ein benannter Satz von Einstellungen"
+log = "Noch keine Aktivität"
+
+[context.fix]
+approve = "Genehmigen"
+module = "Modul einschalten"
+permission = "Berechtigung erlauben"
+resume = "Wieder einschalten"
+upgrade = "Über Pro"
+
+[context.state]
+idle = "Wartet"
+applied = "Angewendet"
+off = "Aus"
+needs_approval = "Zustimmung nötig"
+signal_unavailable = "Signal nicht verfügbar"
+module_off = "Modul aus"
+tier_limit = "Tarifgrenze"
+loop_paused = "Angehalten (Schleifenschutz)"
+error = "Fehler"
+
+[context.kind]
+state = "Zustandsregel"
+event = "Ereignisregel"
+
+[context.cond]
+changes = "Wenn {signal} sich ändert"
+
+[context.join]
+and = "und"
+or = "oder"
+
+[context.op]
+is = "ist wahr"
+negate = "nicht"
+in = "ist eines von"
+not_in = "ist keines von"
+contains = "enthält"
+matches = "entspricht"
+
+[context.editor]
+title = "Regel bearbeiten"
+new = "Neue Regel"
+name = "Name"
+id = "ID"
+kind = "Art"
+settle = "Dauer bis Auslösung"
+cooldown = "Wartezeit"
+priority = "Priorität"
+notify = "Bei Ausführung benachrichtigen"
+dry_run = "Probelauf (nur protokollieren)"
+at_startup = "Auch beim Start ausführen"
+on_error = "Wenn eine Aktion fehlschlägt"
+on_error_stop = "Stopp"
+on_error_continue = "Fortfahren"
+on_change = "Auslöser"
+on_condition = "Wenn eine Bedingung wahr wird"
+on = "Wenn"
+while = "Solange"
+if = "Nur wenn"
+do = "Ausführen"
+exit = "Auch am Ende ausführen"
+as_text = "Als Text bearbeiten"
+as_cards = "Als Karten bearbeiten"
+add_condition = "Bedingung hinzufügen"
+add_action = "Aktion hinzufügen"
+name_layout = "Aktuelle Bildschirmanordnung benennen"
+now = "Jetzt: {value}"
+error_at = "Bei Zeichen {pos}: {why}"
+revert = "Am Ende zurücknehmen"
+keep = "Am Ende beibehalten"
+not_reverted = "Wird am Ende nicht zurückgenommen"
+needs_approval = "Nach dem Sichern Zustimmung nötig"
+approved = "Genehmigt"
+cycle = "Diese Regeln können sich gegenseitig auslösen: {rules}"
+
+[context.arg]
+duration = "z. B. 30m"
+time = "z. B. 07:00"
+percent = "z. B. 80%"
+text = "Wert"
+
+[context.event]
+fired = "Ausgeführt"
+entered = "Begonnen"
+exited = "Beendet"
+manual = "Von dir ausgeführt"
+skipped = "Nicht ausgeführt"
+yielded = "Zurückgestellt"
+loop_paused = "Schleifenschutz"
+failed = "Fehlgeschlagen"
+
+[context.result]
+done = "Fertig"
+would_run = "Wäre ausgeführt worden"
+failed = "Fehlgeschlagen"
+waiting = "Wartet auf eine Regel mit höherer Priorität"
+reverted = "Zurückgenommen"
+revert_failed = "Konnte nicht zurückgenommen werden"
+kept = "Beibehalten"
+changed = "Nicht zurückgenommen, weil inzwischen geändert"
+yielded = "Zurückgestellt"
+skipped = "Nach früherem Fehler übersprungen"
+
+[context.log]
+all = "Alle"
+cause = "Ursache: {signal} {from} → {to}"
+startup = "Ursache: beim Start ausgewertet"
+dry_run = "Probelauf"
+
+[context.sim]
+all = "Alle von"
+any = "Eines von"
+not = "Nicht"
+runs = "Führt aus: {commands}"
+no_run = "Wird nicht ausgeführt"
+
+[context.notice]
+ran = "„{rule}“ ausgeführt"
+failed = "Eine Aktion von „{rule}“ ist fehlgeschlagen: {reason}"
+loop = "Regeln gestoppt, die sich ständig gegenseitig auslösten: {rules}"
+approval = "„{rule}“ wartet auf deine Zustimmung"
+permission = "„{rule}“ braucht die Berechtigung {permission}"
+
+[context.override]
+title = "Profil „{profile}“ legt diesen Wert fest"
+message = "Wo soll der neue Wert gelten?"
+profile = "In „{profile}“ ändern"
+session = "Nur vorerst ändern"
+config = "Grundeinstellung ändern"
+
+[context.settings]
+summary = "{count} Regeln"
+open = "Regeln verwalten"
+
+[context.gallery]
+added = "„{rule}“ hinzugefügt"
+fill_first = "Zuerst ausfüllen: {slot}"
+
+[context.gallery.slot]
+profile = "Profil"
+meeting-app = "Meeting-App"
+dock = "USB-Gerät des Docks"
+layout = "Name des Fensterlayouts"
+home-wifi = "Name des WLANs zu Hause"
+slides = "Präsentations-App"
+item = "Menüleistenobjekt"
+app = "App"
+percent = "Batterie (%)"
+
+[context.gallery.desk-awake]
+title = "Am Schreibtisch wach bleiben"
+desc = "Hält das Gerät wach, solange externer Bildschirm und Netzteil verbunden sind"
+
+[context.gallery.low-battery]
+title = "Bei niedriger Batterie Strom sparen"
+desc = "Beendet das Wachhalten und aktiviert bei höchstens 20 % ein Sparprofil"
+
+[context.gallery.meeting-awake]
+title = "In Meetings wach bleiben"
+desc = "Hält das Gerät wach, solange deine Meeting-App läuft"
+
+[context.gallery.dock-layout]
+title = "Fenster am Dock anordnen"
+desc = "Wendet ein Fensterlayout an, sobald du das Dock anschließt"
+
+[context.gallery.travel-full-charge]
+title = "Unterwegs voll laden"
+desc = "Lädt in fremden WLANs auf 100 %"
+
+[context.gallery.work-hours]
+title = "Arbeitszeitprofil"
+desc = "Aktiviert werktags von 9:00 bis 18:00 ein Profil"
+
+[context.gallery.presentation]
+title = "Bereit zum Präsentieren"
+desc = "Hält bei Vollbildfolien den Bildschirm an und pausiert den Zwischenablageverlauf"
+
+[context.gallery.focus-profile]
+title = "Fokusprofil"
+desc = "Aktiviert ein Profil, solange ein Fokus aktiv ist"
+
+[context.gallery.idle-release]
+title = "Ruhezustand bei Abwesenheit"
+desc = "Beendet im Batteriebetrieb das Wachhalten nach 30 Minuten ohne Eingabe"
+
+[cmd."context.profile.activate"]
+title = "Profil einschalten"
+desc = "Schaltet einen benannten Satz von Einstellungen ein"
+
+[cmd."context.profile.deactivate"]
+title = "Profil ausschalten"
+desc = "Schaltet ein Profil oder alle von dir aktivierten aus"
+
+[cmd."context.profile.toggle"]
+title = "Profil umschalten"
+desc = "Schaltet ein Profil ein oder aus"
+
+[cmd."context.rule.enable"]
+title = "Regel einschalten"
+desc = "Schaltet eine Regel ein und hebt ihre Pause auf"
+
+[cmd."context.rule.disable"]
+title = "Regel ausschalten"
+desc = "Schaltet eine Regel aus, wahlweise nur für eine Weile"
+
+[cmd."context.rule.run"]
+title = "Regel jetzt ausführen"
+desc = "Führt die Aktionen einer Regel einmal aus, egal ob die Bedingung zutrifft"
+
+[cmd."context.rule.edit"]
+title = "Automationsregeln bearbeiten"
+desc = "Öffnet Regelliste und Editor"
+
+[cmd."context.engine.pause"]
+title = "Alle Regeln anhalten oder fortsetzen"
+desc = "Hält alle Automationsregeln an oder setzt sie fort"
+
+[cmd."context.log.show"]
+title = "Regelaktivität anzeigen"
+desc = "Zeigt, wann und warum Regeln liefen"
+
+[cmd."context.simulator.show"]
+title = "Regelsimulator öffnen"
+desc = "Zeigt, welche Regeln jetzt oder in einer erdachten Lage laufen"
+
+[cmd."context.gallery.show"]
+title = "Regelgalerie öffnen"
+desc = "Wähle eine fertige Regel zum Hinzufügen"
+
+[settings.key.context]
+dry_run = "Probelauf für alle Regeln"
+startup_settle = "Wartezeit auf erste Werte beim Start"
+wake_settle = "Wartezeit nach dem Aufwachen"
+action_timeout = "Zeitlimit für Aktionen"
+log_retention_days = "Aufbewahrung der Regelaktivität (Tage)"
+
+[settings.key.context.limits]
+chain_depth = "Maximale Verkettungstiefe von Regeln"
+rate_count = "Höchstzahl an Ausführungen im Zeitfenster"
+rate_window = "Zeitfenster zum Zählen der Ausführungen"
+causal_window = "Zeit, in der eine Änderung einer Regel zugerechnet wird"
+
+[settings.section.context]
+limits = "Schleifenschutz"
+
+[arg]
+id = "ID"
+rule = "Regel"
+
+[pal.focus]
+unsupported = "Zum Lesen des Fokusstatus ist eine eigene Freigabe von Apple nötig; diese Version unterstützt das nicht"
+
+[pal.network]
+location = "Zum Lesen des WLAN-Namens ist die Berechtigung „Ortung“ nötig"

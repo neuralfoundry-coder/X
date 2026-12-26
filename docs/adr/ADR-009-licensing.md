@@ -2,7 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-11-19
-- 관련 문서: [14-business-licensing.md](../14-business-licensing.md)
+- 관련 문서: 14-business-licensing
 
 ## 맥락
 

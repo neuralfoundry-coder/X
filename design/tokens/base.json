@@ -1,0 +1,14 @@
+{
+  "$comment": "기본 토큰 (05 §2). 컴포넌트는 직접 쓰지 않는다.",
+  "space": { "1": 4, "2": 8, "3": 12, "4": 16, "6": 24, "8": 32 },
+  "radius": { "small": 6, "medium": 10, "large": 14 },
+  "motion": { "instant": 0, "fast": 120, "standard": 200, "slow": 320 },
+  "type": {
+    "title": { "size": 15, "weight": "semibold" },
+    "body": { "size": 13, "weight": "regular" },
+    "caption": { "size": 11, "weight": "regular" },
+    "input": { "size": 22, "weight": "regular" },
+    "mono": { "size": 12, "weight": "regular" },
+    "widget": { "size": 11, "weight": "medium" }
+  }
+}

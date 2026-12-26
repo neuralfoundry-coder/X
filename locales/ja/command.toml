@@ -1,0 +1,77 @@
+[cmd."command.run.cancel"]
+title = "実行中のコマンドをキャンセル"
+desc = "まだ実行中のコマンドを停止します"
+
+[arg]
+run = "実行番号"
+menu = "メニュー"
+
+[command.run]
+cancel = "キャンセル"
+finished = "そのコマンドはすでに終了しています"
+
+[command.confirm]
+client = "プログラム{source}が「{command}」を実行しようとしています"
+
+[command.trust.kind]
+client = "プログラム: {source}"
+ext = "機能拡張: {source}"
+
+[command.cheatsheet]
+search = "ショートカットを検索"
+
+[command.radial]
+none = "表示するラジアルメニューがありません。設定のcommand.radialに追加してください"
+bad_name = "ラジアルメニューの名前が空か重複しています（{name}）"
+bad_direction = "ラジアルメニュー{menu}: {item}は方向ではありません"
+unknown_command = "ラジアルメニュー{menu}: {item}のコマンドが見つかりません"
+bad_args = "ラジアルメニュー{menu}: {item}の引数が正しくありません"
+
+[command.secure_input]
+badge = "パスワードの入力中はショートカットを使えません"
+
+[command.panel]
+automation_now = "ルールが「{command}」を実行しました"
+automation_minutes = "{n}分前にルールが「{command}」を実行しました"
+automation_hours = "{n}時間前にルールが「{command}」を実行しました"
+automation_days = "{n}日前にルールが「{command}」を実行しました"
+
+[command.system_shortcut]
+next_window = "次のウインドウを操作対象にする"
+screenshot = "スクリーンショット"
+mission_control = "Mission Control"
+app_windows = "アプリケーションウインドウ"
+dock = "Dockを隠す機能のオン/オフ"
+input_source = "入力ソースを選択"
+spotlight = "Spotlight検索"
+finder_search = "Finder検索"
+space = "操作スペースを移動"
+accessibility = "アクセシビリティのショートカット"
+app_switcher = "アプリを切り替え"
+force_quit = "強制終了"
+lock = "画面をロック"
+
+[command.script]
+desc = "スクリプトコマンド"
+bad_header = "{line}行目のx:宣言を読み取れません"
+bad_name = "ファイル名には英字か数字が1文字以上必要です"
+not_text = "#!で始まる1 MB以下のテキストスクリプトではありません"
+duplicate = "別のスクリプトがこの名前を使っています"
+missing = "スクリプトファイルを読み取れませんでした。スクリプトコマンドを再読み込みしてください"
+failed_start = "スクリプトを開始できませんでした。1行目のインタプリタのパスを確認してください"
+timeout = "スクリプトは制限時間を超えたため停止しました"
+failed = "スクリプトが失敗しました（終了コード{code}）{detail}"
+needs_trust = "このスクリプトは新しいか、変更されています。先に内容を確認して許可してください"
+trust_title = "スクリプト「{name}」を実行しますか？"
+trust_text = "このスクリプトはあなたのアカウントの権限で動きます。許可する前に内容を確認してください。ファイルが変わるともう一度確認します。"
+trust_changed = "前回許可した後にファイルが変更されています。許可する前に新しい内容を確認してください。"
+trust_truncated = "ファイルが長いため、先頭だけを表示しています。残りはエディタで確認してください。"
+output_truncated = "出力が長いため、先頭だけを表示しています"
+copied = "クリップボードにコピーしました"
+reloaded = "{count}個のスクリプトコマンドを読み込みました（使えないファイル{skipped}個）"
+
+[sheet.button]
+cancel = "キャンセル"
+close = "閉じる"
+copy = "コピー"
+trust = "信頼して実行"
