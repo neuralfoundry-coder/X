@@ -8,6 +8,7 @@ use x_pal::compat::{CompatTable, GatedBackend};
 
 pub const THERMAL: &str = "macos-thermal";
 pub const BATTLIMIT: &str = "macos-battlimit";
+pub const POWERUI: &str = "macos-powerui";
 
 fn decided() -> &'static RwLock<HashMap<String, bool>> {
     static D: OnceLock<RwLock<HashMap<String, bool>>> = OnceLock::new();
@@ -29,7 +30,7 @@ pub fn allowed(id: &'static str) -> bool {
 
 pub fn backends() -> Vec<GatedBackend> {
     let (os_version, os_build) = crate::menubar::os_version();
-    [(THERMAL, "monitor"), (BATTLIMIT, "power")]
+    [(THERMAL, "monitor"), (BATTLIMIT, "power"), (POWERUI, "power")]
         .map(|(id, module)| GatedBackend { id, module, os_version, os_build: os_build.clone() })
         .into()
 }

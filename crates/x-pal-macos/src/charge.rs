@@ -1,7 +1,8 @@
-//! 충전 상한 (SP-03, FR-PWR-070). macOS가 문서로 공개한 경로는 단축어의 "배터리 충전 한도 설정" 동작뿐이다
-//! (macOS 26.4+, https://support.apple.com/125148). 프로그램이 직접 부를 API는 없다.
+//! 충전 상한 (SP-03, FR-PWR-070). 먼저 시스템 설정과 같은 통로(`powerui.rs`)를 쓴다. 호환 표가 허용하지 않거나
+//! OS가 내놓지 않으면 문서로 공개된 유일한 경로인 단축어의 "배터리 충전 한도 설정" 동작을 쓴다
+//! (macOS 26.4+, https://support.apple.com/125148).
 //!
-//! 그래서 사용자가 만들어 둔 단축어 `X Charge 80` … `X Charge 100`을 문서화된 `shortcuts` 명령으로 실행한다.
+//! 단축어 경로에서는 사용자가 만들어 둔 단축어 `X Charge 80` … `X Charge 100`을 문서화된 `shortcuts` 명령으로 실행한다.
 //! 만들어 둔 값만 지원한다고 보고한다. 하나도 없으면 `Blocked`와 만드는 방법을 돌려준다.
 //!
 //! 지금 값은 `pmset -g battlimit`로 읽는다. 문서화되지 않은 출력이라 ADR-011의 조건을 따른다: 읽기 전용이고,
@@ -87,6 +88,11 @@ fn supported() -> Result<(), Capability<ChargeCaps>> {
     Ok(())
 }
 
+/// 시스템 설정과 같은 통로로 고를 수 있는 값. 쓸 수 없으면 빈 목록이다.
+fn native() -> Vec<u8> {
+    if crate::compat::allowed(crate::compat::POWERUI) { crate::powerui::limits() } else { Vec::new() }
+}
+
 impl MacCharge {
     fn limits(&self) -> Vec<u8> {
         let mut c = self.list.lock();
@@ -106,7 +112,8 @@ impl ChargeControl for MacCharge {
         if let Err(c) = supported() {
             return c;
         }
-        let limits = self.limits();
+        let own = native();
+        let limits = if own.is_empty() { self.limits() } else { own };
         if limits.is_empty() {
             return Capability::blocked(
                 "pal.charge.shortcuts_missing",
@@ -120,6 +127,9 @@ impl ChargeControl for MacCharge {
         if let Err(c) = supported() {
             c.require()?;
         }
+        if !native().is_empty() {
+            return Ok(ChargeState { limit: Some(crate::powerui::limit()?) });
+        }
         if !crate::compat::allowed(crate::compat::BATTLIMIT) {
             return Err(PalError::unsupported("pal.sensors.unverified_os"));
         }
@@ -128,6 +138,9 @@ impl ChargeControl for MacCharge {
 
     fn set_limit(&self, percent: u8) -> PalResult<()> {
         self.capabilities().require()?;
+        if !native().is_empty() {
+            return crate::powerui::set(percent);
+        }
         if !self.limits().contains(&percent) {
             return Err(PalError::Rejected { reason: x_i18n::LocalizedText::new("pal.charge.value_not_supported") });
         }

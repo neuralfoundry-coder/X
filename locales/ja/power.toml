@@ -6,6 +6,7 @@ reason = "{product} スリープ防止 — {detail}"
 pro_only = "Proが必要"
 
 [power.desc]
+until_limit = "充電上限まで"
 app = "{apps}の実行中"
 until = "{time}まで"
 charging = "充電中"
@@ -23,6 +24,7 @@ h = "{h}時間"
 m = "{m}分"
 
 [power.ended]
+limit_reached = "充電上限に達したためスリープ防止を終了しました"
 expired = "設定した時刻になったため、スリープ防止を終了しました"
 apps_quit = "アプリが終了したため、スリープ防止を終了しました"
 unplugged = "電源アダプタが外れたため、スリープ防止を終了しました"
@@ -85,6 +87,9 @@ sessions = "有効"
 options = "このセッションのオプション"
 
 [power.row]
+manage = "Xで充電上限を管理"
+manage_hint = "オフにすると元の上限に戻します"
+hardware = "ハードウェアの残量"
 source = "電源"
 source_ac = "電源アダプタ"
 source_battery = "バッテリー"
@@ -117,6 +122,7 @@ top_up = "今すぐ満充電"
 schedule = "満充電の予約"
 
 [power.action]
+take_over = "{tools}を終了してXで管理"
 more = "その他"
 start = "開始"
 resume = "上限を適用"
@@ -125,6 +131,10 @@ consent = "80%未満を許可"
 os_settings = "OSのバッテリー設定"
 
 [power.charge]
+tool_running = "{tools}が実行中のため、Xは充電設定を変更しません。終了するとXで設定できます"
+tool_gone = "他の充電ツールが終了したため、Xが充電上限の管理を再開します"
+taken = "Xが充電上限を管理します。ログイン時に元のアプリが再び開かないか確認してください"
+take_failed = "アプリが終了しなかったため引き継いでいません。自分で終了してからやり直してください"
 disabled = "充電管理がオフのため、何も変更しません"
 enable_howto = "上限を設定するには、電源の設定で充電管理をオンにしてください"
 unavailable = "充電上限を変更できません"
@@ -164,6 +174,7 @@ tools_hint = "どちらか一方だけを使ってください"
 consent_text = "80%未満の上限には、メーカーやOSが公式にサポートしない方法を使うことがあります。OSのアップデート後に予告なく動かなくなることがあり、その場合は上限が80%以上に戻ります。OSによる定期的な満充電は引き続き行われます"
 
 [arg]
+"until-limit" = "充電上限に達するまで"
 duration = "時間"
 until = "終了時刻"
 while-app = "アプリの実行中"

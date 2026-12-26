@@ -41,6 +41,7 @@ impl Open {
 pub(crate) struct Draft {
     pub display: Option<bool>,
     pub charging: bool,
+    pub until_limit: bool,
     pub lid: bool,
     pub battery: Option<i64>,
     pub until: String,
@@ -249,6 +250,7 @@ impl Inner {
                 row(time_key, minutes.map_or_else(dash, |m| self.render(&duration_text(i64::from(m) * 60)))),
                 row("power", watts(b.power_watts)),
                 row("adapter", watts(b.adapter_watts)),
+                row("hardware", b.raw_percent.map_or_else(dash, |p| format!("{}%", p.round() as i64))),
                 row("temperature", b.temperature_c.map_or_else(dash, |t| format!("{t:.1}°C"))),
             ],
         });
@@ -275,7 +277,40 @@ impl Inner {
         // 충전 정책 (FR-PWR-046, §7.2).
         let mut rows = Vec::new();
         let mut notes = Vec::new();
+        let held = !c.tools.is_empty();
+        let toggle = |id: &str, on: bool| {
+            let mut r = row(id, String::new());
+            r.control = Some(ControlVm::Toggle { on });
+            r
+        };
+        // 직접 고르는 자리를 맨 위에 둔다. 다른 도구가 맡고 있으면 아무것도 바꿀 수 없다 (FR-PWR-055).
+        if !held && let Some(Capability::Available(caps)) = &c.cap {
+            let mut manage = toggle("manage", cfg.enabled);
+            manage.subtitle = self.tr("power.row.manage_hint");
+            rows.push(manage);
+            let mut base = row("limit", String::new());
+            let mut options = caps.limits.clone();
+            if cfg.allow_below_80 && !c.consent_needed {
+                options.extend(&caps.extended);
+                options.sort_unstable();
+            }
+            base.control = Some(ControlVm::Choice {
+                value: c.base.to_string(),
+                options: options.iter().map(|l| (l.to_string(), format!("{l}%"))).collect(),
+            });
+            rows.push(base);
+        }
         match &c.cap {
+            _ if held => {
+                rows.push(row("limit_now", c.actual.map_or_else(dash, |l| format!("{l}%"))));
+                notes.push(
+                    self.render(&LocalizedText::new("power.charge.tool_running").arg("tools", c.tools.join(", "))),
+                );
+                vm.buttons.push(SheetButtonVm::new(
+                    "take-over",
+                    self.render(&LocalizedText::new("power.action.take_over").arg("tools", &c.tools[0])),
+                ));
+            }
             Some(Capability::Available(caps)) if cfg.enabled => {
                 let shown = c.actual.or(c.effective.as_ref().map(|e| e.0));
                 let mut now = row("limit_now", shown.map_or_else(dash, |l| format!("{l}%")));
@@ -290,17 +325,6 @@ impl Inner {
                     now.subtitle = format!("{} · {}", now.subtitle, self.render(&back));
                 }
                 rows.push(now);
-                let mut base = row("limit", String::new());
-                let mut options = caps.limits.clone();
-                if cfg.allow_below_80 && !c.consent_needed {
-                    options.extend(&caps.extended);
-                    options.sort_unstable();
-                }
-                base.control = Some(ControlVm::Choice {
-                    value: c.base.to_string(),
-                    options: options.iter().map(|l| (l.to_string(), format!("{l}%"))).collect(),
-                });
-                rows.push(base);
                 if let Some(w) = c.next.filter(|w| w.start > 0) {
                     let text = LocalizedText::new("power.charge.next")
                         .arg("start", local_hhmm(w.start))
@@ -309,11 +333,9 @@ impl Inner {
                 } else if !pro && !cfg.schedule.is_empty() {
                     rows.push(row("schedule", self.tr("power.pro_only")));
                 }
-                if cfg.heat.enabled {
-                    let mut heat = row(
-                        "heat",
-                        if pro { format!("{:.0}°C", cfg.heat.pause_above) } else { self.tr("power.pro_only") },
-                    );
+                {
+                    let mut heat =
+                        if pro { toggle("heat", cfg.heat.enabled) } else { row("heat", self.tr("power.pro_only")) };
                     if caps.limits.iter().min().is_some_and(|m| *m >= 80) {
                         heat.subtitle = self.tr("power.charge.heat_limit");
                     }
@@ -335,7 +357,6 @@ impl Inner {
                 let mut r = row("limit_now", c.actual.map_or_else(dash, |l| format!("{l}%")));
                 r.subtitle = self.tr("power.charge.disabled");
                 rows.push(r);
-                notes.push(self.tr("power.charge.enable_howto"));
             }
             Some(Capability::Blocked { reason, remedy }) => {
                 let mut r = row("limit_now", c.actual.map_or_else(dash, |l| format!("{l}%")));
@@ -376,7 +397,7 @@ impl Inner {
             vm.buttons.push(SheetButtonVm::new("consent", self.tr("power.action.consent")));
         }
         if !rows.is_empty() {
-            vm.sections.push(SheetSectionVm { title: self.tr("power.section.charge"), rows });
+            vm.sections.insert(0, SheetSectionVm { title: self.tr("power.section.charge"), rows });
         }
         if self.ctx.env.platform.charge.settings_url().is_some() {
             vm.buttons.push(SheetButtonVm::new("os-settings", self.tr("power.action.os_settings")));
@@ -466,6 +487,7 @@ impl Inner {
             opt("until", "arg.until", ControlVm::Text { value: d.until.clone() }),
             opt("app", "arg.while-app", ControlVm::Choice { value: d.app.clone(), options: apps }),
             opt("charging", "arg.while-charging", ControlVm::Toggle { on: d.charging }),
+            opt("limit", "arg.until-limit", ControlVm::Toggle { on: d.until_limit }),
             opt(
                 "display",
                 "arg.awake-display",
@@ -540,8 +562,20 @@ impl Inner {
             }
             "limit" => {
                 let v: i64 = value.parse().map_err(|_| bad("value"))?;
+                // 상한을 고른 것은 X에게 맡긴다는 뜻이다.
+                if !self.cfg.read().charge.enabled {
+                    self.set_managed(true).await?;
+                }
                 return self.dispatch(call("power.charge.set-limit").with_arg("limit", ArgValue::Int(v)));
             }
+            "manage" => self.set_managed(value == "true").await?,
+            "heat" => {
+                let on = value == "true";
+                self.write_config("power.charge.heat.enabled", on.into()).await?;
+                self.cfg.write().charge.heat.enabled = on;
+                self.tick_charge(true).await;
+            }
+            "take-over" => return self.take_over().await,
             "top-up" => return self.dispatch(call("power.charge.top-up")),
             "resume" => return self.dispatch(call("power.charge.resume-limit")),
             "restore" => return self.dispatch(call("power.charge.restore-default")),
@@ -558,6 +592,7 @@ impl Inner {
                     match rest {
                         "display" => d.display = Some(on),
                         "charging" => d.charging = on,
+                        "limit" => d.until_limit = on,
                         "lid" => d.lid = on,
                         "until" => d.until = value.trim().to_string(),
                         "app" => d.app = value,
@@ -588,6 +623,9 @@ impl Inner {
                 }
                 if d.charging {
                     s = s.with_arg("while-charging", ArgValue::Bool(true));
+                }
+                if d.until_limit {
+                    s = s.with_arg("until-limit", ArgValue::Bool(true));
                 }
                 if d.lid {
                     s = s.with_arg("closed-lid", ArgValue::Bool(true));

@@ -163,10 +163,12 @@
 "icon" = "X 아이콘"
 "order" = "위젯 순서"
 cycle = "상태 번갈아 보기"
+cycle_items = "보여 줄 정보"
 cycle_seconds = "상태 전환 간격(초)"
 
 [settings.desc.menubar.own]
-cycle = "켜져 있는 기능을 X 아이콘에 차례로 보여 줍니다. 경고는 돌리지 않고 그대로 둡니다"
+cycle = "배터리, CPU 같은 값을 X 아이콘에 차례로 보여 줍니다. 경고는 돌리지 않고 그대로 둡니다"
+cycle_items = "적은 순서대로 보입니다: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
 cycle_seconds = "한 상태를 보여 주는 시간"
 
 [settings.key.menubar.reveal]
@@ -283,5 +285,4 @@ desc = "모듈이 프리셋을 만들 때 씁니다"
 internal_only = "코어 내부에서만 쓰는 커맨드입니다"
 
 [menubar.cycle]
-drag_snap = "드래그 스냅 켜짐"
 hotkeys_paused = "단축키 멈춤"

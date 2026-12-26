@@ -33,8 +33,6 @@ pub use pointer::restore_pointer;
 pub const MODULE_ID: &str = "input";
 pub const SIGNAL_STATE: &str = "input.transform.state";
 pub const SIGNAL_MOUSE: &str = "input.mouse.connected";
-/// 스크롤이나 포인터를 실제로 바꾸는 중인가. X 아이콘의 상태 표시가 쓴다 (FR-MNB-007).
-pub const SIGNAL_TRANSFORMING: &str = "ui.input.transforming";
 /// 상태 저장소 키: 비상 해제·자동 차단 상태 (재시작을 넘어 유지, FR-INP-063).
 pub const STATE_SAFETY: &str = "safety";
 /// 상태 저장소 키: 예전 판이 커맨드로 바꾼 설정을 두던 곳. 시작할 때 설정 파일로 옮긴다.

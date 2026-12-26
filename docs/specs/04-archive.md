@@ -204,6 +204,7 @@ FR-ARC-077의 Linux `X`: 다운로드 출처를 표시하는 OS 공통 장치가
 | `archive.job.pause` | 작업 일시 정지 / 재개 | `id?`(없으면 전체) | — | — |
 | `archive.job.cancel` | 작업 취소 | `id?`(없으면 가장 최근 작업) | — | — |
 | `archive.job.reveal` | 마지막 압축 결과 보기 (목록에 숨김, HUD의 "폴더 열기") | — | — | — |
+| `archive.menu.enable` | 파일 우클릭 메뉴 켜기 (macOS) | — | — | — |
 | `archive.association.set` | 압축 파일의 기본 앱으로 연결 | `ext?`(확장자 목록, 없으면 고르는 창) | — | — |
 | `archive.password.manage` | 저장된 암호 관리 (Pro) | — | — | — |
 | `archive.repair.run` | 압축 파일 복구 (Pro, P2) | `path`, `dest?` | — | — |

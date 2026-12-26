@@ -53,16 +53,27 @@ impl StatusComposer {
             ("icon.x".to_string(), String::new())
         };
         let own = crate::menubar_host::own(a);
-        // 켜진 상태를 X 마크와 번갈아 보인다 (FR-MNB-007). 경고는 놓치면 안 되므로 그 자리에 머문다.
-        let (mut main_cycle, mut main_cycle_ms, mut badge) = (Vec::new(), 0, badge);
-        if let Some(ms) = own.cycle_ms.filter(|_| main_icon != "icon.warning") {
-            let states = crate::menubar_host::active_states(a);
-            if !states.is_empty() {
-                main_cycle.push("icon.x".to_string());
-                main_cycle.extend(states.iter().map(|s| s.0.to_string()));
-                main_cycle_ms = ms;
-                let secure = Some(badge).filter(|b| !b.is_empty() && !states.iter().any(|s| s.1 == *b));
-                badge = states.into_iter().map(|s| s.1).chain(secure).collect::<Vec<_>>().join(" · ");
+        // 배터리, CPU처럼 값이 있는 정보를 차례로 보인다 (FR-MNB-007). 경고는 놓치면 안 되므로 그 자리에 머문다.
+        let mut main_cycle = crate::menubar_host::cycle(a, &own);
+        // 지표를 재려면 모니터가 떠 있어야 한다. 시작 순서와 상관없이 볼 때마다 확인한다.
+        if own.wants_metrics() && a.manager.state("monitor") == Some(x_core::manager::ModuleState::Enabled) {
+            let me = a.clone();
+            a.handle.spawn(async move { me.manager.ensure_loaded("monitor").await.is_ok() });
+        }
+        let (mut main_cycle_ms, mut badge) = (own.cycle_ms.unwrap_or(0), badge);
+        if main_icon == "icon.warning" || main_cycle.is_empty() {
+            (main_cycle, main_cycle_ms) = (Vec::new(), 0);
+        } else {
+            let line = |c: &x_viewmodel::CycleVm| format!("{} {}", c.name, c.text).trim().to_string();
+            let mut lines: Vec<String> = main_cycle.iter().map(line).collect();
+            if !badge.is_empty() && !lines.iter().any(|l| l.starts_with(&badge)) {
+                lines.push(badge);
+            }
+            badge = lines.join(" · ");
+            // 하나뿐이면 X 그림과 번갈고, 부하 애니메이션이 켜져 있으면 그 차례를 둔다.
+            let runner = a.config.get("monitor.runner.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+            if main_cycle.len() == 1 || runner {
+                main_cycle.insert(0, x_viewmodel::CycleVm { icon: "icon.x".into(), ..Default::default() });
             }
         }
         bus.set("menubar.own.collapsed", serde_json::Value::Bool(own.collapsed));

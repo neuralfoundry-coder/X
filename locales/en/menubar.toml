@@ -163,10 +163,12 @@
 "icon" = "X icon"
 "order" = "Widget order"
 cycle = "Rotate status"
+cycle_items = "Shown information"
 cycle_seconds = "Status interval (seconds)"
 
 [settings.desc.menubar.own]
-cycle = "Shows the features that are on, one after another, in the X icon. Warnings stay put"
+cycle = "Shows battery, CPU and other values one after another in the X icon. Warnings stay put"
+cycle_items = "Shown in the order listed: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
 cycle_seconds = "How long each status is shown"
 
 [settings.key.menubar.reveal]
@@ -283,5 +285,4 @@ desc = "Used by modules to create presets"
 internal_only = "This command is for internal use only"
 
 [menubar.cycle]
-drag_snap = "Drag snapping on"
 hotkeys_paused = "Shortcuts paused"

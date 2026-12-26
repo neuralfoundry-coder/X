@@ -17,6 +17,7 @@ pub mod sensors;
 pub mod sheets;
 pub mod widgets;
 
+pub use instance::CYCLE_WANTED;
 use std::sync::Arc;
 
 use async_trait::async_trait;

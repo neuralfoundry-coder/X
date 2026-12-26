@@ -119,6 +119,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .arg(path())
             .arg(arg("dest", ArgKind::Path))
             .keywords(&["복구", "repair"]),
+        cmd("archive.menu.enable", "icon.archive").keywords(&["우클릭", "Finder", "right click", "context menu"]),
         cmd("archive.association.set", "icon.archive")
             .guarded()
             .arg(arg("ext", list(one_of(&ASSOCIATIONS))))
@@ -193,6 +194,14 @@ pub async fn handle(core: &Arc<Core>, inv: Invocation) -> CmdResult {
             let r = core.repair(p, dest(&inv)?, interactive).await?;
             created(core, vec![r], vec![])
         }
+        // 확장은 사용자가 시스템 설정에서 켠다. 켜는 화면까지만 데려간다 (FR-ARC-080).
+        "archive.menu.enable" if core.ctx.env.platform.os == x_pal::OsKind::Macos => {
+            let url = "x-apple.systempreferences:com.apple.ExtensionsPreferences\
+                       ?extensionPointIdentifier=com.apple.FinderSync";
+            core.ctx.env.shell.request(x_viewmodel::ShellRequest::OpenUrl { url: url.into() });
+            Ok(Done::ok())
+        }
+        "archive.menu.enable" => Err(CommandError::failed("pal.common.unsupported")),
         "archive.association.set" => associate(core, &inv).await,
         other => Err(CommandError::UnknownCommand(other.into())),
     }

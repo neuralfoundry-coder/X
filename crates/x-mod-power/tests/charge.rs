@@ -322,7 +322,8 @@ async fn fr_pwr_055_known_tool_is_reported() {
         });
         let r = boot(fake, &cfg, None, false).await;
         assert_eq!(r.titles().len(), want);
-        assert_eq!(r.row("tools").await.is_some(), want == 1);
+        assert!(r.row("tools").await.is_some(), "알림을 꺼도 화면에는 보인다");
+        assert!(r.writes().is_empty(), "알림을 꺼도 멈춤은 그대로다");
         r.run("power.battery.show", Origin::Panel).await.unwrap();
         assert_eq!(r.titles().len(), want, "같은 도구를 다시 알리지 않는다");
     }
@@ -578,4 +579,100 @@ async fn fr_pwr_030_time_to_limit_uses_observed_rate() {
     // 1%당 60초, 80%까지 7%.
     let row = r.row("time_to_limit").await.unwrap();
     assert_eq!(row["value"], json!("7분"));
+}
+
+fn tool(fake: &Fake, on: bool) {
+    fake.with(|w| {
+        w.apps = vec![AppEntry {
+            id: "x".into(),
+            name: "AlDente".into(),
+            localized_names: vec![],
+            path: String::new(),
+            running: on,
+        }];
+    });
+    let listeners = fake.with(|w| std::mem::take(&mut w.context.app_run_listeners));
+    listeners.iter().for_each(|l| l(()));
+    fake.with(|w| w.context.app_run_listeners = listeners);
+}
+
+/// FR-PWR-055: 다른 충전 도구가 도는 동안에는 어떤 길로도 쓰지 않는다. 그 도구가 바꾼 값도 받아들이지 않는다.
+/// 도구가 끝나면 X의 상한으로 돌아온다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_055_never_writes_while_another_tool_runs() {
+    let r = boot(plugged(70.0, 100), &format!("{ON}[charge.heat]\nenabled = true\n"), None, true).await;
+    assert_eq!(r.writes(), [80]);
+    tool(&r.fake, true);
+    settle().await;
+    // 그 도구가 값을 되풀이해 바꾼다.
+    for v in [79, 65, 79] {
+        r.fake.with(|w| w.charge.limit = Some(v));
+        r.wait(150).await;
+    }
+    assert_eq!(key(r.limit(90, Origin::Panel).await), "power.charge.tool_running");
+    assert_eq!(key(r.limit(90, Origin::Rule("r".into())).await), "power.charge.tool_running");
+    assert_eq!(key(r.run("power.charge.top-up", Origin::Panel).await), "power.charge.tool_running");
+    r.fake.with(|w| w.battery.temperature_c = Some(60.0));
+    r.wait(150).await;
+    r.fake.with(|w| w.battery.temperature_c = Some(30.0));
+    r.plug(false).await;
+    r.plug(true).await;
+    // 이미 도는 중에 충전 관리를 끄거나 켜도 마찬가지다.
+    r.m.on_config_changed(&toml::from_str("").unwrap()).await.unwrap();
+    r.m.on_config_changed(&toml::from_str(ON).unwrap()).await.unwrap();
+    settle().await;
+    assert_eq!((r.writes(), r.os()), (vec![80], 79), "상대가 정한 값이 그대로다");
+    assert!(r.row("limit").await.is_none(), "바꿀 수 없는 동안에는 고르는 자리를 보이지 않는다");
+
+    tool(&r.fake, false);
+    settle().await;
+    assert_eq!((r.writes(), r.os()), (vec![80, 80], 80), "도구가 끝나면 X의 상한으로 돌아온다");
+    assert_eq!(r.row("limit").await.unwrap()["control"]["value"], json!("80"));
+}
+
+/// FR-PWR-055: 끄거나 지울 때도 돌고 있는 다른 도구의 값을 덮어쓰지 않는다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_055_recovery_leaves_the_other_tool_alone() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    tool(&r.fake, true);
+    r.fake.with(|w| w.charge.limit = Some(79));
+    r.m.stop().await;
+    let ctx = RecoveryContext {
+        module: "power",
+        platform: r.te.env.platform.clone(),
+        ledger: r.te.env.ledger.clone(),
+        state: r.te.env.state.clone(),
+    };
+    PowerModule.recover(ctx, RecoveryReason::Disabled).await.unwrap();
+    assert_eq!((r.os(), r.writes()), (79, vec![80]));
+}
+
+/// 다른 도구가 남긴 79% 같은 값에서도 시작할 수 있고, 되돌릴 때는 OS가 받는 가장 가까운 위쪽 값을 쓴다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_053_unsupported_original_is_rounded_up() {
+    let r = boot(plugged(70.0, 79), &format!("{ON}limit = 90\n"), None, false).await;
+    assert_eq!(r.os(), 90);
+    r.m.on_config_changed(&toml::from_str("").unwrap()).await.unwrap();
+    settle().await;
+    assert_eq!(r.os(), 80);
+}
+
+/// FR-PWR-020: 상한에 닿으면 끝난다. 어댑터가 빠져도 끝난다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_020_awake_until_the_charge_limit() {
+    let r = boot(plugged(70.0, 100), ON, None, false).await;
+    let start = || Invocation::new("power.awake.start", Origin::Panel).with_arg("until-limit", ArgValue::Bool(true));
+    let awake = || r.fake.active_assertions().len();
+    r.m.handle(start()).await.unwrap();
+    r.percent(79.0);
+    r.wait(150).await;
+    assert_eq!(awake(), 1);
+    r.percent(80.0);
+    r.wait(150).await;
+    assert_eq!(awake(), 0);
+    r.percent(70.0);
+    r.wait(150).await;
+    r.m.handle(start()).await.unwrap();
+    r.plug(false).await;
+    assert_eq!(awake(), 0);
 }

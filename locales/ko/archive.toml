@@ -121,7 +121,7 @@ publishing = "마무리하는 중"
 cancelled = "취소됨"
 
 [archive.tile]
-drop = "여기에 파일을 놓으세요"
+drop = "파일을 우클릭해 압축·풀기"
 jobs = "작업 {n}개"
 
 [archive.done]
@@ -270,6 +270,10 @@ desc = "압축 파일을 열 때 시도할 암호를 관리합니다"
 [cmd."archive.repair.run"]
 title = "압축 파일 복구"
 desc = "손상된 ZIP에서 온전한 항목만 모아 새로 만듭니다"
+[cmd."archive.menu.enable"]
+title = "파일 우클릭 메뉴 켜기"
+desc = "Finder 확장 설정을 엽니다. X를 켜면 파일을 우클릭해 압축하고 풀 수 있습니다"
+
 [cmd."archive.association.set"]
 title = "압축 파일의 기본 앱으로 연결"
 desc = "두 번 눌렀을 때 X로 열 형식을 고릅니다"

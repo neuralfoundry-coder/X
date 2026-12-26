@@ -19,7 +19,7 @@ use x_core::{CmdResult, Invocation, ModuleContext, ModuleError, ModuleInstance, 
 use x_i18n::LocalizedText;
 use x_pal::{Capability, Notification, OsKind, Platform, SensorGroup, SystemEvent};
 use x_viewmodel::sheet::{ACTIONS_KIND, ActionsVm, RUNNER_KIND, RunnerVm, SHEET_KIND, SheetVm};
-use x_viewmodel::{HudKind, HudVm};
+use x_viewmodel::{CycleVm, HudKind, HudVm};
 
 use crate::alerts::{self, AlertDef, Alerts, Change};
 use crate::config::{Layout, Metric, MonitorConfig, Overlay};
@@ -42,6 +42,9 @@ const CHART_TTL: Duration = Duration::from_secs(60);
 
 pub const BUS_STATUS: &str = "ui.status.monitor";
 pub const BUS_TILES: &str = "ui.tiles.monitor";
+/// X 아이콘이 차례로 보일 지표의 이름들 (FR-MNB-007). 코어가 정하고 모니터가 값을 낸다.
+pub const CYCLE_WANTED: &str = "ui.cycle.wanted";
+pub const BUS_CYCLE: &str = "ui.cycle.monitor";
 pub const SIGNAL_ALERTS: &str = "monitor.alert.active";
 /// 팔레트의 프로세스 인자 후보 (FR-MON-074).
 pub const ARGS_PROCESS: &str = "ui.args.monitor.process";
@@ -101,6 +104,7 @@ pub(crate) struct State {
     collapsed: bool,
     icon_shown: bool,
     wanted: Groups,
+    cycle: Vec<Metric>,
     /// 팔레트가 프로세스 인자를 받는 중이다.
     picking: bool,
     pub access: AccessMap,
@@ -170,6 +174,10 @@ impl State {
             }
             if cfg.runner.enabled && self.icon_shown {
                 groups_of(cfg.runner.source).iter().for_each(|g| want(*g, relaxed(Duration::from_secs(2))));
+            }
+            // 메뉴바에 도는 값은 눈으로 훑는 것이라 천천히 잰다.
+            for m in self.cycle.iter().filter(|m| self.has(**m) && self.icon_shown) {
+                groups_of(*m).iter().for_each(|g| want(*g, relaxed(Duration::from_secs(5))));
             }
             if self.panel_open {
                 for m in cfg.tiles.order.iter().filter(|m| !cfg.tiles.hidden.contains(m) && self.has(**m)) {
@@ -295,6 +303,7 @@ impl MonitorInstance {
                 icon_shown: bus.get(SIGNAL_ICON) != Some(json!(false)),
                 picking: bus.get(SIGNAL_ARGS_WANTED).is_some_and(picking),
                 wanted: bus.get(SIGNAL_WANTED).map(wanted).unwrap_or_default(),
+                cycle: bus.get(CYCLE_WANTED).map(cycle).unwrap_or_default(),
                 access,
                 hub: Hub::default(),
                 rings: Rings::default(),
@@ -347,6 +356,7 @@ impl MonitorInstance {
                             SIGNAL_WANTED,
                             SIGNAL_PRO,
                             SIGNAL_ARGS_WANTED,
+                            CYCLE_WANTED,
                         ]
                         .contains(&id.as_str()) =>
                     {
@@ -381,6 +391,11 @@ fn strings(v: Value) -> BTreeSet<String> {
 
 fn picking(v: Value) -> bool {
     v.as_str().is_some_and(|v| ARGS_PROCESS.strip_prefix("ui.args.") == Some(v))
+}
+
+fn cycle(v: Value) -> Vec<Metric> {
+    let ids: Vec<String> = serde_json::from_value(v).unwrap_or_default();
+    ids.iter().filter_map(|i| Metric::ALL.into_iter().find(|m| m.id() == i)).collect()
 }
 
 fn wanted(v: Value) -> Groups {
@@ -434,6 +449,7 @@ impl Inner {
                     SIGNAL_COLLAPSED => s.collapsed = v == json!(true),
                     SIGNAL_ICON => s.icon_shown = v != json!(false),
                     SIGNAL_WANTED => s.wanted = wanted(v),
+                    CYCLE_WANTED => s.cycle = cycle(v),
                     SIGNAL_ARGS_WANTED => {
                         let was = std::mem::replace(&mut s.picking, picking(v));
                         if was && !s.picking {
@@ -678,7 +694,7 @@ impl Inner {
     /// 위젯은 표시 값이 바뀔 때만 다시 보낸다 (FR-MON-032).
     pub fn publish(&self) {
         let loc = &self.ctx.env.localizer;
-        let (status, tiles, changed) = {
+        let (status, tiles, changed, cycle) = {
             let mut s = self.s.lock();
             let cfg = s.cfg();
             let all = menus(&cfg, loc, &s.access);
@@ -693,8 +709,17 @@ impl Inner {
             let tiles = s
                 .panel_open
                 .then(|| serde_json::to_value(tiles(&cfg, &s.hub, &s.rings, loc, &s.access)).unwrap_or(Value::Null));
-            (status, tiles, changed)
+            let cycle: Vec<CycleVm> = s
+                .cycle
+                .iter()
+                .filter(|m| s.has(**m))
+                .filter_map(|m| crate::widgets::cycle(&cfg, &s.hub, loc, *m))
+                .collect();
+            (status, tiles, changed, serde_json::to_value(cycle).unwrap_or(Value::Null))
         };
+        if self.ctx.env.bus.get(BUS_CYCLE).as_ref() != Some(&cycle) {
+            self.ctx.env.bus.set(BUS_CYCLE, cycle);
+        }
         for m in changed {
             self.ctx.env.shell.view(ACTIONS_KIND, serde_json::to_value(m).unwrap_or(Value::Null));
         }
@@ -1209,6 +1234,7 @@ impl ModuleInstance for MonitorInstance {
         let bus = &me.ctx.env.bus;
         bus.set(BUS_STATUS, json!([]));
         bus.set(BUS_TILES, json!([]));
+        bus.set(BUS_CYCLE, json!([]));
         bus.set(ARGS_PROCESS, json!([]));
         // 꺼진 모듈의 신호는 값이 없다 (specs/05 §9).
         for id in crate::SIGNALS {

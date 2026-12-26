@@ -518,12 +518,7 @@ impl Inner {
     }
 
     fn publish_state(&self) {
-        let (state, transforming) = {
-            let s = self.state.lock();
-            (label(&s), s.transforming())
-        };
-        self.ctx.env.bus.set(SIGNAL_STATE, json!(state));
-        self.ctx.env.bus.set(crate::SIGNAL_TRANSFORMING, json!(transforming));
+        self.ctx.env.bus.set(SIGNAL_STATE, json!(label(&self.state.lock())));
     }
 
     /// 본 장치를 저장소에 적고 마우스 연결 신호를 낸다 (FR-INP-012).
@@ -1052,7 +1047,6 @@ impl ModuleInstance for InputInstance {
         let _ = input.set_input_active(false);
         let _ = input.set_transform(None, Vec::new(), false);
         inner.ctx.env.bus.set(SIGNAL_STATE, json!("off"));
-        inner.ctx.env.bus.set(crate::SIGNAL_TRANSFORMING, json!(false));
     }
 
     fn status(&self) -> Value {

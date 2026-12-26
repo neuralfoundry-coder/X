@@ -48,6 +48,7 @@ mod permissions;
 mod pointer;
 #[cfg(target_os = "macos")]
 mod power;
+mod powerui;
 #[cfg(target_os = "macos")]
 mod runloop;
 #[cfg(target_os = "macos")]

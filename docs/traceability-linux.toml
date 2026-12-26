@@ -878,7 +878,7 @@ note = "가짜 트레이 호스트로 시험했다"
 ["FR-MNB-007"]
 status = "partial"
 device = false
-tests = ["fr_mnb_007_icon_cycles_active_states"]
+tests = ["fr_mnb_007_icon_cycles_information"]
 note = "셸이 아직 차례로 보이지 않는다. 잠자기 방지만 표시한다"
 
 ["FR-MNB-010"]
@@ -2105,6 +2105,11 @@ device = false
 tests = ["fr_pwr_019_idle_time_and_nudge", "fr_pwr_019_keep_active_nudges_only_when_idle", "fr_pwr_019_missing_permission_is_told_once"]
 note = "포인터 이동은 X11에서 시험했다. Wayland는 합성 권한이 있을 때만 된다"
 
+["FR-PWR-020"]
+status = "tested"
+device = false
+tests = ["fr_pwr_020_awake_until_the_charge_limit"]
+
 ["FR-PWR-030"]
 status = "tested"
 device = false
@@ -2232,7 +2237,7 @@ note = "충전 API를 가진 특권 헬퍼가 없다. 권한이 있는 sysfs 파
 ["FR-PWR-055"]
 status = "tested"
 device = false
-tests = ["fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
+tests = ["fr_pwr_055_never_writes_while_another_tool_runs", "fr_pwr_055_recovery_leaves_the_other_tool_alone", "fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
 note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직 시험이다"
 
 ["FR-PWR-056"]

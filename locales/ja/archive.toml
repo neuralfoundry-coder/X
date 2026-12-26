@@ -119,7 +119,7 @@ publishing = "仕上げ中"
 cancelled = "キャンセルしました"
 
 [archive.tile]
-drop = "ここにファイルをドロップ"
+drop = "ファイルを右クリックして圧縮・展開"
 jobs = "処理{n}件"
 
 [archive.done]
@@ -283,6 +283,10 @@ desc = "暗号化されたアーカイブで試すパスワードを管理しま
 [cmd."archive.repair.run"]
 title = "アーカイブを修復"
 desc = "破損したZIPを無事な項目から作り直します"
+
+[cmd."archive.menu.enable"]
+title = "右クリックメニューをオンにする"
+desc = "Finder拡張の設定を開きます。Xをオンにすると右クリックで圧縮・展開できます"
 
 [cmd."archive.association.set"]
 title = "アーカイブをXで開く"

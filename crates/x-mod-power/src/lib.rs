@@ -112,6 +112,7 @@ fn commands() -> Vec<CommandSpec> {
             .arg(ArgSpec::new("until", ArgKind::Time))
             .arg(ArgSpec::new("while-app", ArgKind::List { item: Box::new(ArgKind::String) }))
             .arg(ArgSpec::new("while-charging", ArgKind::Bool))
+            .arg(ArgSpec::new("until-limit", ArgKind::Bool))
             .arg(ArgSpec {
                 // window 모듈의 `arg.display`(디스플레이 선택)와 뜻이 달라 키를 나눈다.
                 label: LocalizedText::new("arg.awake-display"),
@@ -257,6 +258,18 @@ impl ModuleFactory for PowerModule {
                 }
             }
         });
+        // 충전 도구가 켜지거나 꺼지면 곧바로 물러나거나 이어받는다 (FR-PWR-055).
+        let (weak, tasks) = (Arc::downgrade(&inner), inner.ctx.tasks.clone());
+        inner.ctx.env.platform.processes.watch_apps(Box::new(move |()| {
+            let Some(i) = weak.upgrade().filter(|i| i.cfg.read().charge.enabled || i.view.lock().sheet_battery())
+            else {
+                return;
+            };
+            tasks.spawn(async move {
+                i.scan_tools().await;
+                i.tick_charge(true).await;
+            });
+        }));
         inner.restore().await;
         inner.publish_actions();
         inner.load_charge().await;
@@ -316,6 +329,7 @@ enum EndReason {
     OnBattery,
     BatteryLow(u8),
     LidClosed,
+    LimitReached,
 }
 
 impl EndReason {
@@ -327,6 +341,7 @@ impl EndReason {
             EndReason::OnBattery => LocalizedText::new("power.ended.on_battery"),
             EndReason::BatteryLow(p) => LocalizedText::new("power.ended.battery_low").arg("percent", p),
             EndReason::LidClosed => LocalizedText::new("power.ended.lid_closed"),
+            EndReason::LimitReached => LocalizedText::new("power.ended.limit_reached"),
         }
     }
 }
@@ -795,6 +810,16 @@ impl Inner {
             })
             .into_iter()
             .collect();
+        // X 아이콘에 도는 정보: 끝나는 시각, 정한 끝이 없으면 ∞ (FR-MNB-007).
+        let cycle: Vec<x_viewmodel::CycleVm> = shown
+            .map(|r| x_viewmodel::CycleVm {
+                icon: "icon.power.awake".into(),
+                text: r.deadline.map_or_else(|| "∞".to_string(), session::local_hhmm),
+                name: self.render(&LocalizedText::new("power.awake.badge")),
+            })
+            .into_iter()
+            .collect();
+        bus.set("ui.cycle.power", serde_json::to_value(&cycle).unwrap_or_default());
         bus.set("ui.status.power", serde_json::to_value(&items).unwrap_or_default());
     }
 
@@ -891,6 +916,16 @@ impl Inner {
     }
 
     async fn check_battery(self: &Arc<Self>, st: &mut Awake) {
+        // 상한까지 깨어 있기: 잔량이 지금 상한에 닿으면 끝낸다 (FR-PWR-020).
+        let reached = {
+            let v = self.view.lock();
+            let limit = f32::from(v.charge.limit().unwrap_or(100));
+            v.battery.as_ref().and_then(|b| b.percent).is_some_and(|p| p.round() >= limit)
+        };
+        let done: Vec<u64> = st.requests.values().filter(|r| r.until_limit && reached).map(|r| r.id).collect();
+        if !done.is_empty() {
+            self.end(st, &done, Some(EndReason::LimitReached)).await;
+        }
         let Some(level) = self.battery_level(st) else { return };
         let was = st.held_ids();
         st.level = level;
@@ -928,7 +963,7 @@ impl Inner {
                     st.on_ac = Some(on_ac);
                     if !on_ac {
                         let unplugged: Vec<u64> =
-                            st.requests.values().filter(|r| r.while_charging).map(|r| r.id).collect();
+                            st.requests.values().filter(|r| r.while_charging || r.until_limit).map(|r| r.id).collect();
                         self.end(&mut st, &unplugged, Some(EndReason::Unplugged)).await;
                         if cfg.end_on_battery {
                             let all: Vec<u64> = st.requests.keys().copied().collect();
@@ -1024,6 +1059,10 @@ impl Inner {
         if while_charging && st.on_ac == Some(false) {
             return Err(CommandError::failed("power.awake.not_charging"));
         }
+        let until_limit = inv.bool_arg("until-limit").unwrap_or(false);
+        if until_limit && st.on_ac == Some(false) {
+            return Err(CommandError::failed("power.awake.not_charging"));
+        }
         let mut closed_lid = inv.bool_arg("closed-lid") == Some(true);
         if closed_lid {
             // 쓸 수 없으면 그 옵션 없이 시작하고 결과에 적는다 (§5).
@@ -1048,6 +1087,7 @@ impl Inner {
             until,
             while_apps,
             while_charging,
+            until_limit,
             display: inv.bool_arg("display").unwrap_or(!cfg.allow_display_sleep),
             min_battery,
             closed_lid,
@@ -1236,7 +1276,7 @@ impl Inner {
         };
         let now = self.clock.now();
         let expired = req.deadline.is_some_and(|d| d <= now);
-        let unplugged = req.while_charging && st.on_ac == Some(false);
+        let unplugged = (req.while_charging || req.until_limit) && st.on_ac == Some(false);
         let apps_gone = !req.while_apps.is_empty()
             && match self.running_apps().await {
                 Ok(apps) => !req.while_apps.iter().any(|w| apps.iter().any(|a| a.running && app_matches(w, a))),
@@ -1277,6 +1317,7 @@ impl Inner {
         bus.set("power.awake.active", json!(false));
         bus.set("power.awake.closed-lid", json!(false));
         bus.set("ui.status.power", json!([]));
+        bus.set("ui.cycle.power", json!([]));
         bus.set("ui.tiles.power", json!([]));
         bus.set(ARGS_SIGNAL, json!([]));
         drop(st);

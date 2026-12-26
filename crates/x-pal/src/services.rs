@@ -168,6 +168,9 @@ pub struct BatteryState {
     /// OS가 보고하는 배터리 상태 (FR-PWR-031).
     #[serde(default)]
     pub condition: Option<BatteryCondition>,
+    /// 하드웨어가 보고한 잔량. OS가 보여 주는 [`BatteryState::percent`]와 조금 다르다.
+    #[serde(default)]
+    pub raw_percent: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

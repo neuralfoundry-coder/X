@@ -119,7 +119,7 @@ publishing = "Finalizando"
 cancelled = "Cancelado"
 
 [archive.tile]
-drop = "Suelta archivos aquí"
+drop = "Clic derecho en archivos para comprimir o extraer"
 jobs = "{n} tareas"
 
 [archive.done]
@@ -283,6 +283,10 @@ desc = "Gestiona las contraseñas que se prueban en archivos cifrados"
 [cmd."archive.repair.run"]
 title = "Reparar archivo"
 desc = "Reconstruye un ZIP dañado con sus elementos intactos"
+
+[cmd."archive.menu.enable"]
+title = "Activar el menú contextual"
+desc = "Abre los ajustes de extensiones del Finder. Activa X para comprimir y extraer con el clic derecho"
 
 [cmd."archive.association.set"]
 title = "Abrir archivos comprimidos con X"

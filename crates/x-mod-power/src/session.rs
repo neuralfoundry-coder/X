@@ -32,6 +32,9 @@ pub struct Request {
     /// 충전 세션 (FR-PWR-005).
     #[serde(default)]
     pub while_charging: bool,
+    /// 충전 상한에 닿을 때까지 (FR-PWR-020).
+    #[serde(default)]
+    pub until_limit: bool,
     /// 디스플레이도 깨워 두는가 (FR-PWR-009).
     pub display: bool,
     /// 배터리 하한 (%). 0이면 끔 (FR-PWR-006).
@@ -112,6 +115,9 @@ pub fn describe(req: &Request, now: i64) -> LocalizedText {
             None => remaining_text(left),
         };
     }
+    if req.until_limit {
+        return LocalizedText::new("power.desc.until_limit");
+    }
     if req.while_charging {
         return LocalizedText::new("power.desc.charging");
     }
@@ -149,6 +155,9 @@ pub fn reason_detail(req: &Request) -> LocalizedText {
     }
     if let Some(d) = req.deadline {
         return LocalizedText::new("power.desc.until").arg("time", local_hhmm(d));
+    }
+    if req.until_limit {
+        return LocalizedText::new("power.desc.until_limit");
     }
     if req.while_charging {
         return LocalizedText::new("power.desc.charging");
@@ -199,6 +208,7 @@ mod tests {
             until: None,
             while_apps: vec!["Xcode".into()],
             while_charging: false,
+            until_limit: false,
             display: true,
             min_battery: 20,
             closed_lid: false,

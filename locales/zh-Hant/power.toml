@@ -6,6 +6,7 @@ reason = "{product} 保持喚醒：{detail}"
 pro_only = "需要 Pro 版"
 
 [power.desc]
+until_limit = "直到充電上限"
 app = "{apps} 執行期間"
 until = "直到 {time}"
 charging = "充電期間"
@@ -23,6 +24,7 @@ h = "{h} 小時"
 m = "{m} 分鐘"
 
 [power.ended]
+limit_reached = "已達到充電上限，防止睡眠已結束"
 expired = "已到設定時間，保持喚醒結束"
 apps_quit = "App 已結束，保持喚醒結束"
 unplugged = "電源轉接器已斷開，保持喚醒結束"
@@ -85,6 +87,9 @@ sessions = "活躍"
 options = "此會話的選項"
 
 [power.row]
+manage = "用 X 管理充電上限"
+manage_hint = "關閉後恢復原來的上限"
+hardware = "硬體電量"
 source = "電源"
 source_ac = "電源轉接器"
 source_battery = "電池"
@@ -117,6 +122,7 @@ top_up = "立即充滿"
 schedule = "定時充滿"
 
 [power.action]
+take_over = "結束 {tools} 並改用 X"
 more = "更多"
 start = "開始"
 resume = "套用上限"
@@ -125,6 +131,10 @@ consent = "允許低於 80%"
 os_settings = "系統電池設定"
 
 [power.charge]
+tool_running = "{tools} 正在執行，X 不會更改充電設定。結束該 App 後即可在此設定"
+tool_gone = "其他充電工具已結束，X 重新管理充電上限"
+taken = "現在由 X 管理充電上限。請確認該 App 不會在登入時再次開啟"
+take_failed = "該 App 未結束，未做任何更改。請自行結束後再試"
 disabled = "充電管理已關閉，不會更改任何內容"
 enable_howto = "要設定上限，請在「電源」設定中開啟充電管理"
 unavailable = "無法更改充電上限"
@@ -164,6 +174,7 @@ tools_hint = "請只使用其中一個"
 consent_text = "低於 80% 的上限可能使用廠商或系統未正式支援的方法。系統更新後可能隨時失效，屆時上限會回復到 80% 或更高。系統的定期充滿仍會進行"
 
 [arg]
+"until-limit" = "直到充電上限"
 duration = "時長"
 until = "截止時間"
 while-app = "App 執行期間"

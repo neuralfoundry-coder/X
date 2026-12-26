@@ -7,6 +7,7 @@ reason = "{product} keep awake — {detail}"
 pro_only = "Requires Pro"
 
 [power.desc]
+until_limit = "Until the charge limit"
 app = "while {apps} runs"
 until = "until {time}"
 charging = "while charging"
@@ -24,6 +25,7 @@ h = "{h}h"
 m = "{m}m"
 
 [power.ended]
+limit_reached = "Keep-awake ended because the charge limit was reached"
 expired = "Keep awake ended at the set time"
 apps_quit = "Keep awake ended because the apps quit"
 unplugged = "Keep awake ended because the power adapter was disconnected"
@@ -88,6 +90,9 @@ sessions = "Active"
 options = "Options for this session"
 
 [power.row]
+manage = "Manage charge limit with X"
+manage_hint = "Turning this off restores the original limit"
+hardware = "Hardware charge"
 source = "Power source"
 source_ac = "Adapter"
 source_battery = "Battery"
@@ -120,6 +125,7 @@ top_up = "Charge to full now"
 schedule = "Scheduled full charge"
 
 [power.action]
+take_over = "Quit {tools} and use X"
 more = "More"
 start = "Start"
 resume = "Apply limit"
@@ -128,6 +134,10 @@ consent = "Allow below 80%"
 os_settings = "OS battery settings"
 
 [power.charge]
+tool_running = "{tools} is running, so X does not change charging. Quit that app to set the limit here"
+tool_gone = "The other charging tool quit. X manages the charge limit again"
+taken = "X now manages the charge limit. Check that the other app does not open again at login"
+take_failed = "That app did not quit, so nothing was changed. Quit it yourself and try again"
 kept_title = "Charge limit not restored"
 kept = "The original charge limit is unknown, so the current system value was left as is. Check it in the system battery settings"
 original_unknown_title = "Original charge limit unknown"
@@ -171,6 +181,7 @@ tools_hint = "Use only one of them"
 consent_text = "Limits below 80% may use a method the vendor or OS does not officially support. It can stop working without notice after an OS update, in which case the limit returns to 80% or more. Periodic full charges by the OS still apply"
 
 [arg]
+"until-limit" = "Until charge limit"
 "duration" = "Duration"
 "until" = "Until"
 "while-app" = "While app runs"

@@ -10,7 +10,7 @@ use x_config::Target;
 use x_core::*;
 use x_i18n::LocalizedText;
 use x_mod_menubar::{MODULE_ID, STATE_SIGNAL};
-use x_viewmodel::{AvailabilityVm, ControlVm, SettingRowVm, SettingSectionVm, StatusItemVm};
+use x_viewmodel::{AvailabilityVm, ControlVm, CycleVm, SettingRowVm, SettingSectionVm, StatusItemVm};
 
 use crate::{Agent, settings_ui};
 
@@ -27,7 +27,19 @@ pub struct Own {
     pub icon: bool,
     /// 켜진 상태를 차례로 보일 때 한 상태에 머무는 시간. 끄면 `None` (FR-MNB-007).
     pub cycle_ms: Option<u32>,
+    pub cycle_items: Vec<String>,
     pub order: Vec<String>,
+}
+
+impl Own {
+    /// 모니터가 재야 하는 것. 돌리지 않으면 없다.
+    fn metrics(&self) -> Vec<&String> {
+        let on = |i: &&String| self.cycle_ms.is_some() && !["awake", "states"].contains(&i.as_str());
+        self.cycle_items.iter().filter(on).collect()
+    }
+    pub fn wants_metrics(&self) -> bool {
+        !self.metrics().is_empty()
+    }
 }
 
 pub fn own(a: &Agent) -> Own {
@@ -42,6 +54,7 @@ pub fn own(a: &Agent) -> Own {
             let s = get("cycle_seconds").and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64))).unwrap_or(0.5);
             (s.clamp(CYCLE_SECONDS.0, CYCLE_SECONDS.1) * 1000.0).round() as u32
         }),
+        cycle_items: get("cycle_items").map(strings).unwrap_or_default(),
         order: get("order").map(strings).unwrap_or_default(),
     }
 }
@@ -50,13 +63,10 @@ pub fn own(a: &Agent) -> Own {
 pub const CYCLE_SECONDS: (f64, f64) = (0.2, 10.0);
 pub const HOTKEYS_PAUSED: &str = "ui.command.hotkeys-paused";
 
-/// X 아이콘에 차례로 보일 상태: 신호, 아이콘, 이름. 사용자가 켜거나 멈춘 것과 지금 진행 중인 것만 둔다.
-/// 평소에도 켜져 있는 것은 정보가 없어 넣지 않고, 녹화는 자기 상태 항목이 따로 있다 (FR-CAP-095).
-const STATES: [(&str, &str, &str); 11] = [
-    ("power.awake.active", "icon.power.awake", "power.awake.badge"),
+/// 값이 없어 아이콘으로만 보일 상태: 신호, 아이콘, 이름. 사용자가 멈춘 것과 지금 진행 중인 것만 둔다.
+/// 켜져 있을 뿐인 설정은 알려 주는 것이 없어 넣지 않고, 녹화는 자기 상태 항목이 따로 있다 (FR-CAP-095).
+const STATES: [(&str, &str, &str); 8] = [
     ("power.charge.top-up", "icon.power.charge-full", "context.signal.name.power_charge_top-up"),
-    (x_mod_input::SIGNAL_TRANSFORMING, "icon.input.scroll", "input.tile.title"),
-    (x_mod_window::SIGNAL_DRAG_SNAP, "icon.window.snap-left", "menubar.cycle.drag_snap"),
     ("context.profile.active", "icon.context.profile", "context.signal.name.context_profile_active"),
     ("archive.job.active", "icon.archive", "context.signal.name.archive_job_active"),
     ("capture.pin.count", "icon.capture.pin", "context.signal.name.capture_pin_count"),
@@ -70,8 +80,35 @@ pub fn shows_state(signal: &str) -> bool {
     STATES.iter().any(|s| s.0 == signal)
 }
 
-/// 지금 켜져 있는 상태의 (아이콘, 이름).
-pub fn active_states(a: &Agent) -> Vec<(&'static str, String)> {
+/// X 아이콘이 차례로 보일 정보. `menubar.own.cycle_items`의 순서를 따른다 (FR-MNB-007).
+pub fn cycle(a: &Agent, own: &Own) -> Vec<CycleVm> {
+    let bus = &a.manager.env().bus;
+    let from = |module: &str| -> Vec<CycleVm> {
+        let v = bus.get(&format!("ui.cycle.{module}")).filter(|_| a.manager.is_available(module));
+        v.and_then(|v| serde_json::from_value(v).ok()).unwrap_or_default()
+    };
+    // 모니터에 필요한 지표를 알린다. 값은 잰 뒤에 온다.
+    let wanted = serde_json::json!(own.metrics());
+    if bus.get(x_mod_monitor::CYCLE_WANTED).as_ref() != Some(&wanted) {
+        bus.set(x_mod_monitor::CYCLE_WANTED, wanted);
+    }
+    if own.cycle_ms.is_none() {
+        return Vec::new();
+    }
+    let measured = from("monitor");
+    let mut out = Vec::new();
+    for i in &own.cycle_items {
+        match i.as_str() {
+            "awake" => out.extend(from("power")),
+            "states" => out.extend(active_states(a)),
+            m => out.extend(measured.iter().find(|c| c.icon == format!("icon.monitor.{m}")).cloned()),
+        }
+    }
+    out
+}
+
+/// 지금 켜져 있는 상태.
+fn active_states(a: &Agent) -> Vec<CycleVm> {
     let bus = &a.manager.env().bus;
     let on = |v: serde_json::Value| match v {
         serde_json::Value::Bool(b) => b,
@@ -88,7 +125,7 @@ pub fn active_states(a: &Agent) -> Vec<(&'static str, String)> {
             let live = matches!(module, "command" | "context") || a.manager.is_available(module);
             live && bus.get(id).is_some_and(on)
         })
-        .map(|(_, icon, name)| (*icon, a.localizer.text(name)))
+        .map(|(_, icon, name)| CycleVm { icon: icon.to_string(), text: String::new(), name: a.localizer.text(name) })
         .collect()
 }
 
@@ -321,6 +358,7 @@ mod tests {
             collapsed: false,
             icon: true,
             cycle_ms: None,
+            cycle_items: vec![],
             order: vec!["power.battery".into(), "monitor.network".into()],
         };
         let out = arrange(&own, ["x.y", "monitor.combined", "monitor.network", "power.awake"].map(item).to_vec());

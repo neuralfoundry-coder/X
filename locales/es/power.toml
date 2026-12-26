@@ -6,6 +6,7 @@ reason = "{product} mantiene activo: {detail}"
 pro_only = "Requiere Pro"
 
 [power.desc]
+until_limit = "Hasta el límite de carga"
 app = "mientras se ejecuta {apps}"
 until = "hasta {time}"
 charging = "mientras carga"
@@ -23,6 +24,7 @@ h = "{h} h"
 m = "{m} min"
 
 [power.ended]
+limit_reached = "Se dejó de mantener activo: se alcanzó el límite de carga"
 expired = "Se dejó de mantener activo a la hora fijada"
 apps_quit = "Se dejó de mantener activo porque las apps se cerraron"
 unplugged = "Se dejó de mantener activo porque se desconectó el adaptador"
@@ -85,6 +87,9 @@ sessions = "Activo"
 options = "Opciones de esta sesión"
 
 [power.row]
+manage = "Gestionar el límite de carga con X"
+manage_hint = "Al desactivarlo se restaura el límite original"
+hardware = "Carga de hardware"
 source = "Fuente de alimentación"
 source_ac = "Adaptador"
 source_battery = "Batería"
@@ -117,6 +122,7 @@ top_up = "Cargar al completo ahora"
 schedule = "Carga completa programada"
 
 [power.action]
+take_over = "Salir de {tools} y usar X"
 more = "Más"
 start = "Iniciar"
 resume = "Aplicar límite"
@@ -125,6 +131,10 @@ consent = "Permitir menos del 80 %"
 os_settings = "Ajustes de batería del sistema"
 
 [power.charge]
+tool_running = "{tools} está en ejecución, así que X no cambia la carga. Ciérrala para fijar el límite aquí"
+tool_gone = "La otra herramienta de carga se cerró. X vuelve a gestionar el límite"
+taken = "X gestiona ahora el límite de carga. Comprueba que la otra app no se abra al iniciar sesión"
+take_failed = "La app no se cerró y no se cambió nada. Ciérrala tú y vuelve a intentarlo"
 disabled = "La gestión de carga está desactivada, así que no se cambia nada"
 enable_howto = "Activa la gestión de carga en los ajustes de energía para fijar un límite"
 unavailable = "No se puede cambiar el límite de carga"
@@ -164,6 +174,7 @@ tools_hint = "Usa solo una de ellas"
 consent_text = "Los límites por debajo del 80 % pueden usar un método no admitido oficialmente por el fabricante o el sistema. Puede dejar de funcionar sin aviso tras una actualización, y entonces el límite vuelve al 80 % o más. Las cargas completas periódicas del sistema continúan"
 
 [arg]
+"until-limit" = "Hasta el límite de carga"
 duration = "Duración"
 until = "Hasta"
 while-app = "Mientras se ejecuta la app"

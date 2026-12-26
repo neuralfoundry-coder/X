@@ -769,7 +769,7 @@ note = "코어의 안내는 시험했다. 가려짐 감지(NSWindow 가림 상�
 ["FR-MNB-007"]
 status = "tested"
 device = false
-tests = ["fr_mnb_007_icon_cycles_active_states"]
+tests = ["fr_mnb_007_icon_cycles_information"]
 note = "고르기와 순서는 코어에서 시험했다. 2026-12-26 macOS 27.2.1 실기: 잠자기 방지 하나로 0.5초 전환과 CPU 약 0.1% 확인. 여러 상태가 겹칠 때와 부하 애니메이션을 함께 켠 때는 미확인"
 
 ["FR-MNB-010"]
@@ -1922,6 +1922,11 @@ status = "tested"
 device = false
 tests = ["fr_pwr_019_keep_active_nudges_only_when_idle", "fr_pwr_019_missing_permission_is_told_once"]
 
+["FR-PWR-020"]
+status = "tested"
+device = false
+tests = ["fr_pwr_020_awake_until_the_charge_limit"]
+
 ["FR-PWR-030"]
 status = "tested"
 device = false
@@ -2041,7 +2046,7 @@ note = "헬퍼 충전 API를 두지 않았다. 추가하려면 ADR이 필요하�
 ["FR-PWR-055"]
 status = "tested"
 device = false
-tests = ["fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
+tests = ["fr_pwr_055_never_writes_while_another_tool_runs", "fr_pwr_055_recovery_leaves_the_other_tool_alone", "fr_pwr_055_conflict_stops_reapplying", "fr_pwr_055_known_tool_is_reported"]
 note = "상한을 읽지 못하는 환경에서는 밖에서 바뀐 것을 알아채지 못한다"
 
 ["FR-PWR-056"]

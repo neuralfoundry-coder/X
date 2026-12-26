@@ -35,6 +35,24 @@ const WRITES_PER_MIN: usize = 6;
 /// 알려진 충전 제한 도구 이름 (FR-PWR-055). 이름이 같은 것만 찾는다.
 const TOOLS: [&str; 7] = ["AlDente", "AlDente Pro", "BatFi", "Battery Toolkit", "batt", "bclm", "Charge Limiter"];
 
+/// 지금 돌고 있는 다른 충전 도구. 이름과 프로세스 번호 (FR-PWR-055).
+fn running_tools(p: &Platform) -> Vec<(String, Vec<i32>)> {
+    let apps = p.apps.list().unwrap_or_default();
+    let procs = p.processes.list().unwrap_or_default();
+    TOOLS
+        .iter()
+        .filter_map(|t| {
+            let pids: Vec<i32> = procs.iter().filter(|x| x.name.eq_ignore_ascii_case(t)).map(|x| x.pid).collect();
+            let app = apps.iter().any(|a| a.running && a.name.eq_ignore_ascii_case(t));
+            (app || !pids.is_empty()).then(|| (t.to_string(), pids))
+        })
+        .collect()
+}
+
+fn names(found: &[(String, Vec<i32>)]) -> Vec<String> {
+    found.iter().map(|t| t.0.clone()).collect()
+}
+
 /// 저장하는 부분.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -176,7 +194,13 @@ fn owed(ledger: &dyn Ledger) -> Option<Option<u8>> {
 
 /// 모듈 없이 원래 상한으로 되돌린다 (끄기, 제거, 안전 모드). 원래 값을 모르면 짐작해 쓰지 않고 그대로 둔다.
 pub(crate) fn recover_limit(ctx: &RecoveryContext) -> Result<(), String> {
-    match owed(&*ctx.ledger) {
+    let owed = owed(&*ctx.ledger);
+    if owed.is_some() && !running_tools(&ctx.platform).is_empty() {
+        // 다른 도구가 충전을 맡고 있다. 그 값을 덮어쓰지 않는다 (FR-PWR-055).
+        ctx.ledger.clear(MODULE_ID, LEDGER_LIMIT);
+        return Ok(());
+    }
+    match owed {
         None => return Ok(()),
         Some(Some(v)) => drop(write_verified(&ctx.platform, v).map_err(|(_, e)| e.to_string())?),
         Some(None) => tracing::warn!("원래 충전 상한을 몰라 지금 값을 그대로 둔다"),
@@ -263,7 +287,15 @@ impl Inner {
             let db = self.ctx.env.state.clone();
             let _ = self.ctx.blocking(move |_| db.metrics().map(|m| m.add_charge_rate(now, r))).await;
         }
-        let effective = if managed && !ch.saved.released {
+        let effective = if !ch.tools.is_empty() {
+            // 다른 도구가 도는 동안에는 쓰지도, 그 도구가 바꾼 값을 받아들이지도 않는다 (FR-PWR-055).
+            ch.saved.applied = None;
+            ch.failure = None;
+            ch.external.clear();
+            ch.conflict = false;
+            ch.overshoot = false;
+            None
+        } else if managed && !ch.saved.released {
             self.apply(ch, &cfg, battery.as_ref().expect("관리 중이면 배터리가 있다"), on_ac, now, force).await
         } else {
             if !cfg.enabled {
@@ -427,9 +459,18 @@ impl Inner {
             ch.failure = None;
             return;
         }
+        // 쓰기 바로 전에 한 번 더 본다. 앱이 막 켜졌으면 알림이 아직 안 왔을 수 있다.
+        let found = names(&self.ctx.blocking(running_tools).await);
+        if !found.is_empty() {
+            ch.tools = found;
+            ch.saved.applied = None;
+            return;
+        }
         let ledger = &self.ctx.env.ledger;
         let before = owed(&**ledger);
-        let original = before.unwrap_or(ch.actual);
+        // 다른 도구가 남긴 79% 같은 값은 OS가 받지 않는다. 되돌릴 때는 그보다 높은 가장 가까운 값을 쓴다.
+        let original =
+            before.unwrap_or(ch.actual.map(|a| allowed.iter().copied().filter(|v| *v >= a).min().unwrap_or(a)));
         let mut failed = |reason: LocalizedText| {
             let fresh = ch.failure.as_ref().is_none_or(|(v, _)| *v != limit);
             ch.failure = Some((limit, reason));
@@ -545,30 +586,27 @@ impl Inner {
     /// 다른 충전 제한 도구를 찾는다 (FR-PWR-055).
     pub(crate) async fn scan_tools(self: &Arc<Self>) {
         let cfg = self.cfg.read().charge.clone();
-        if !cfg.warn_conflicts {
-            self.ch.lock().await.tools.clear();
-            return;
-        }
-        let found: Vec<String> = self
-            .ctx
-            .blocking(|p| {
-                let mut names: Vec<String> =
-                    p.apps.list().unwrap_or_default().into_iter().filter(|a| a.running).map(|a| a.name).collect();
-                names.extend(p.processes.list().unwrap_or_default().into_iter().map(|p| p.name));
-                TOOLS
-                    .iter()
-                    .filter(|t| names.iter().any(|n| n.eq_ignore_ascii_case(t)))
-                    .map(|t| t.to_string())
-                    .collect()
-            })
-            .await;
-        let fresh = {
+        let found = names(&self.ctx.blocking(running_tools).await);
+        let (fresh, gone) = {
             let mut ch = self.ch.lock().await;
             let fresh = found.iter().any(|t| !ch.tools.contains(t));
+            let gone = found.is_empty() && !ch.tools.is_empty();
             ch.tools = found.clone();
-            fresh
+            if gone {
+                // 그 도구가 남긴 값을 밖에서 바뀐 것으로 보지 않는다.
+                ch.saved.applied = None;
+                ch.read_at = None;
+            }
+            (fresh, gone)
         };
-        if fresh && cfg.enabled {
+        // 멈춤 자체는 끌 수 없다. 이 설정은 알림만 끈다.
+        if !cfg.warn_conflicts || !cfg.enabled {
+            return;
+        }
+        if gone {
+            self.hud_text(HudKind::Info, "icon.power.charge-limit", self.tr_text("power.charge.tool_gone"));
+        }
+        if fresh {
             let text = LocalizedText::new("power.charge.tool_body").arg("tools", found.join(", "));
             self.notify("tool", "power.charge.conflict_title", text).await;
         }
@@ -589,12 +627,69 @@ impl Inner {
         }
     }
 
+    /// 다른 도구를 끄고 X가 이어받는다. 사용자가 화면의 단추를 눌렀을 때만 부른다.
+    pub(crate) async fn take_over(self: &Arc<Self>) -> CmdResult {
+        let found = self.ctx.blocking(running_tools).await;
+        self.ctx
+            .blocking(move |p| {
+                for pid in found.iter().flat_map(|t| &t.1) {
+                    let _ = p.processes.terminate(*pid, false);
+                }
+            })
+            .await;
+        for _ in 0..20 {
+            if self.ctx.blocking(running_tools).await.is_empty() {
+                self.scan_tools().await;
+                self.set_managed(true).await?;
+                return Ok(Done::ok()
+                    .feedback(Feedback::success("icon.power.charge-limit", LocalizedText::new("power.charge.taken"))));
+            }
+            tokio::time::sleep(Duration::from_millis(250)).await;
+        }
+        self.scan_tools().await;
+        Err(CommandError::failed("power.charge.take_failed"))
+    }
+
+    /// 충전 관리를 켜고 끈다. 끄면 원래 상한으로 되돌린다.
+    pub(crate) async fn set_managed(self: &Arc<Self>, on: bool) -> Result<(), CommandError> {
+        if self.cfg.read().charge.enabled != on {
+            self.write_config("power.charge.enabled", on.into()).await?;
+            // 설정이 돌아오기를 기다리지 않는다. 이어지는 커맨드가 곧바로 새 값을 본다.
+            self.cfg.write().charge.enabled = on;
+        }
+        self.tick_charge(true).await;
+        Ok(())
+    }
+
+    /// 설정 파일에 쓴다. 모듈은 설정 저장소를 모르므로 코어 커맨드로 부탁한다.
+    pub(crate) async fn write_config(&self, key: &str, value: toml::Value) -> Result<(), CommandError> {
+        let inv = Invocation::new("settings.config.set", Origin::Internal)
+            .with_arg("key", x_core::ArgValue::Str(key.into()))
+            .with_arg("value", x_core::ArgValue::Str(value.to_string()));
+        self.ctx.env.invoker.invoke(inv).await.map(|_| ())
+    }
+
+    fn tr_text(&self, key: &str) -> String {
+        self.render(&LocalizedText::new(key))
+    }
+
     // ───────────── 커맨드 ─────────────
 
     /// 충전을 바꿀 수 있는 상태인가. 아니면 이유와 해결 방법을 돌려준다.
     async fn ready(self: &Arc<Self>, ch: &mut Charge) -> Result<Vec<u8>, CommandError> {
         if !self.view.lock().battery.as_ref().is_some_and(|b| b.present) {
             return Err(crate::no_battery());
+        }
+        ch.tools = names(&self.ctx.blocking(running_tools).await);
+        if !ch.tools.is_empty() {
+            let reason = LocalizedText::new("power.charge.tool_running").arg("tools", ch.tools.join(", "));
+            return Err(CommandError::Unavailable {
+                reason: reason.clone(),
+                capability: Capability::Blocked {
+                    reason,
+                    remedy: Remedy::Manual(LocalizedText::new("power.charge.tools_hint")),
+                },
+            });
         }
         if ch.cap.as_ref().is_none_or(|c| !c.is_available()) {
             self.reread(ch, self.clock.now()).await;

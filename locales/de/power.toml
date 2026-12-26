@@ -6,6 +6,7 @@ reason = "{product} hält wach – {detail}"
 pro_only = "Erfordert Pro"
 
 [power.desc]
+until_limit = "Bis zum Ladelimit"
 app = "solange {apps} läuft"
 until = "bis {time}"
 charging = "beim Laden"
@@ -23,6 +24,7 @@ h = "{h} Std."
 m = "{m} Min."
 
 [power.ended]
+limit_reached = "Wachhalten beendet, da das Ladelimit erreicht ist"
 expired = "Wachhalten zur eingestellten Zeit beendet"
 apps_quit = "Wachhalten beendet, weil die Apps beendet wurden"
 unplugged = "Wachhalten beendet, weil das Netzteil getrennt wurde"
@@ -85,6 +87,9 @@ sessions = "Aktiv"
 options = "Optionen für diese Sitzung"
 
 [power.row]
+manage = "Ladelimit mit X verwalten"
+manage_hint = "Beim Ausschalten wird das ursprüngliche Limit wiederhergestellt"
+hardware = "Hardware-Ladestand"
 source = "Stromquelle"
 source_ac = "Netzteil"
 source_battery = "Batterie"
@@ -117,6 +122,7 @@ top_up = "Jetzt voll laden"
 schedule = "Geplantes Vollladen"
 
 [power.action]
+take_over = "{tools} beenden und X verwenden"
 more = "Mehr"
 start = "Starten"
 resume = "Limit anwenden"
@@ -125,6 +131,10 @@ consent = "Unter 80 % erlauben"
 os_settings = "Batterieeinstellungen des Systems"
 
 [power.charge]
+tool_running = "{tools} läuft, daher ändert X keine Ladeeinstellungen. Beenden Sie die App, um das Limit hier festzulegen"
+tool_gone = "Das andere Ladewerkzeug wurde beendet. X verwaltet das Ladelimit wieder"
+taken = "X verwaltet jetzt das Ladelimit. Prüfen Sie, ob die andere App beim Anmelden wieder startet"
+take_failed = "Die App wurde nicht beendet, es wurde nichts geändert. Beenden Sie sie selbst und versuchen Sie es erneut"
 disabled = "Ladeverwaltung ist aus, daher wird nichts geändert"
 enable_howto = "Schalte die Ladeverwaltung in den Energie-Einstellungen ein, um ein Limit zu setzen"
 unavailable = "Das Ladelimit kann nicht geändert werden"
@@ -164,6 +174,7 @@ tools_hint = "Verwende nur eines davon"
 consent_text = "Limits unter 80 % nutzen evtl. eine von Hersteller oder System nicht offiziell unterstützte Methode. Sie kann nach einem Systemupdate ohne Warnung ausfallen; das Limit steigt dann wieder auf 80 % oder mehr. Regelmäßiges Vollladen durch das System bleibt bestehen"
 
 [arg]
+"until-limit" = "Bis zum Ladelimit"
 duration = "Dauer"
 until = "Bis"
 while-app = "Solange App läuft"

@@ -119,7 +119,7 @@ publishing = "Wird abgeschlossen"
 cancelled = "Abgebrochen"
 
 [archive.tile]
-drop = "Dateien hier ablegen"
+drop = "Dateien per Rechtsklick packen und entpacken"
 jobs = "{n} Aufträge"
 
 [archive.done]
@@ -283,6 +283,10 @@ desc = "Verwaltet Passwörter für verschlüsselte Archive"
 [cmd."archive.repair.run"]
 title = "Archiv reparieren"
 desc = "Baut ein beschädigtes ZIP aus intakten Objekten neu auf"
+
+[cmd."archive.menu.enable"]
+title = "Rechtsklickmenü einschalten"
+desc = "Öffnet die Einstellungen der Finder-Erweiterungen. Schalten Sie X ein, um per Rechtsklick zu packen und zu entpacken"
 
 [cmd."archive.association.set"]
 title = "Archive mit X öffnen"

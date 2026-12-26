@@ -1306,6 +1306,20 @@
               "default": true,
               "type": "boolean"
             },
+            "cycle_items": {
+              "default": [
+                "battery",
+                "cpu",
+                "memory",
+                "awake",
+                "states"
+              ],
+              "items": {
+                "default": "battery",
+                "type": "string"
+              },
+              "type": "array"
+            },
             "cycle_seconds": {
               "default": 0.5,
               "maximum": 10.0,

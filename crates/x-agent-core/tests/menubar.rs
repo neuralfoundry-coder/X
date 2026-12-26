@@ -362,35 +362,44 @@ async fn settings_can_only_be_written_from_inside() {
     a.shutdown();
 }
 
-/// 켜진 상태를 X 아이콘에 차례로 보인다. 경고는 고정하고, 설정으로 끄고 간격을 바꾼다 (FR-MNB-007).
+/// 값이 있는 정보를 X 아이콘에 차례로 보인다. 경고는 고정하고, 설정으로 고르고 끄고 간격을 바꾼다 (FR-MNB-007).
 #[tokio::test(flavor = "multi_thread")]
-async fn fr_mnb_007_icon_cycles_active_states() {
+async fn fr_mnb_007_icon_cycles_information() {
     let d = dirs("cycle");
-    let (a, rec) = start(&fake(), &d).await;
+    let f = fake();
+    f.with(|w| {
+        w.battery.present = true;
+        w.battery.percent = Some(78.0);
+    });
+    let (a, rec) = start(&f, &d).await;
     let last = || rec.status.lock().last().cloned().unwrap();
-    let settle = || tokio::time::sleep(Duration::from_millis(300));
+    let settle = || tokio::time::sleep(Duration::from_millis(400));
+    let frames = |vm: &StatusItemsVm| -> Vec<(String, String)> {
+        vm.main_cycle.iter().map(|c| (c.icon.clone(), c.text.clone())).collect()
+    };
+    let has = |icon: &str, text: &str| frames(&last()).contains(&(icon.into(), text.into()));
     settle().await;
-    assert!(last().main_cycle.is_empty(), "켜진 것이 없으면 돌지 않는다");
+    assert!(has("icon.monitor.battery", "78%"), "{:?}", last().main_cycle);
+    assert!(last().main_badge.contains("78%"), "도구 설명에도 값이 있다: {}", last().main_badge);
+    assert_eq!(last().main_cycle_ms, 500);
+    assert!(last().main_cycle.iter().all(|c| c.icon == "icon.x" || !c.text.is_empty()), "값 없는 그림을 끼우지 않는다");
 
     a.invoke_async("power.awake.start", json!({}), Origin::Hotkey, true).await.unwrap();
-    settle().await;
-    let vm = last();
-    assert_eq!((vm.main_cycle.clone(), vm.main_cycle_ms), (vec!["icon.x".to_string(), "icon.power.awake".into()], 500));
-    assert!(vm.items.iter().all(|i| i.id != "power.awake"), "항목 수는 늘지 않는다");
-
     a.invoke_async("command.hotkeys.pause", json!({}), Origin::Panel, true).await.unwrap();
     settle().await;
-    let vm = last();
-    assert_eq!(vm.main_cycle, ["icon.x", "icon.power.awake", "icon.command"]);
-    assert_eq!(vm.main_badge, "깨어 있음 · 단축키 멈춤");
-    a.invoke_async("command.hotkeys.pause", json!({}), Origin::Panel, true).await.unwrap();
+    assert!(has("icon.power.awake", "∞") && has("icon.command", ""));
+    assert!(last().items.iter().all(|i| i.id != "power.awake"), "항목 수는 늘지 않는다");
 
-    a.settings_intent(json!({ "intent": "set_value", "key": "menubar.own.cycle_seconds", "toml_value": "2.0" }));
+    let set = |k: &str, v: &str| {
+        a.settings_intent(json!({ "intent": "set_value", "key": format!("menubar.own.{k}"), "toml_value": v }))
+    };
+    set("cycle_items", "[\"awake\"]");
+    set("cycle_seconds", "2.0");
     settle().await;
+    assert_eq!(frames(&last()), [("icon.x".into(), String::new()), ("icon.power.awake".into(), "∞".into())]);
     assert_eq!(last().main_cycle_ms, 2000);
-    a.settings_intent(json!({ "intent": "set_value", "key": "menubar.own.cycle", "toml_value": "false" }));
+    set("cycle", "false");
     settle().await;
-    let vm = last();
-    assert!(vm.main_cycle.is_empty() && vm.main_icon == "icon.power.awake");
+    assert!(last().main_cycle.is_empty() && last().main_icon == "icon.power.awake");
     a.shutdown();
 }

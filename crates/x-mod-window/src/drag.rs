@@ -239,9 +239,6 @@ impl Inner {
             d.asked |= ask;
             ask
         };
-        // 기본으로 켜진 것은 알릴 일이 아니다. 사용자가 X를 고른 때만 상태로 보인다.
-        let chosen = on && cfg.drag.native == NativeChoice::X;
-        self.ctx.env.bus.set(crate::SIGNAL_DRAG_SNAP, serde_json::json!(chosen));
         if ask {
             self.ask_native(tiling.enabled.is_none());
         }

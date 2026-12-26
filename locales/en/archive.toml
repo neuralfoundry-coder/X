@@ -121,7 +121,7 @@ publishing = "Finishing"
 cancelled = "Cancelled"
 
 [archive.tile]
-drop = "Drop files here"
+drop = "Right-click files to compress or extract"
 jobs = "{n} jobs"
 
 [archive.done]
@@ -270,6 +270,10 @@ desc = "Manage passwords to try on encrypted archives"
 [cmd."archive.repair.run"]
 title = "Repair Archive"
 desc = "Rebuild a damaged ZIP from its intact items"
+[cmd."archive.menu.enable"]
+title = "Turn on the right-click menu"
+desc = "Opens Finder extension settings. Turn on X to compress and extract from the right-click menu"
+
 [cmd."archive.association.set"]
 title = "Open Archives with X"
 desc = "Choose which formats open in X when double-clicked"

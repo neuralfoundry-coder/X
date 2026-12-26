@@ -161,10 +161,12 @@ collapsed = "折叠小组件"
 icon = "X 图标"
 order = "小组件顺序"
 cycle = "轮流显示状态"
+cycle_items = "显示的信息"
 cycle_seconds = "切换间隔（秒）"
 
 [settings.desc.menubar.own]
-cycle = "在 X 图标中依次显示已开启的功能。警告会一直显示，不参与轮换"
+cycle = "在 X 图标中依次显示电池、CPU 等数值。警告会一直显示，不参与轮换"
+cycle_items = "按填写顺序显示：battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
 cycle_seconds = "每个状态的显示时间"
 
 [settings.key.menubar.reveal]
@@ -281,5 +283,4 @@ desc = "供模块创建预设时使用"
 internal_only = "此命令仅供内部使用"
 
 [menubar.cycle]
-drag_snap = "拖动贴靠已开启"
 hotkeys_paused = "快捷键已暂停"

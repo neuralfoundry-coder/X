@@ -7,6 +7,7 @@ reason = "{product} 잠자기 방지 — {detail}"
 pro_only = "Pro에서 동작합니다"
 
 [power.desc]
+until_limit = "충전 상한까지"
 app = "{apps} 실행 중"
 until = "{time}까지"
 charging = "충전 중"
@@ -24,6 +25,7 @@ h = "{h}시간"
 m = "{m}분"
 
 [power.ended]
+limit_reached = "충전 상한에 닿아 잠자기 방지를 끝냈습니다"
 expired = "잠자기 방지가 정한 시간이 되어 끝났습니다"
 apps_quit = "지정한 앱이 모두 종료되어 잠자기 방지를 끝냈습니다"
 unplugged = "전원 어댑터가 분리되어 잠자기 방지를 끝냈습니다"
@@ -88,6 +90,9 @@ sessions = "진행 중"
 options = "이번 세션 옵션"
 
 [power.row]
+manage = "X로 충전 상한 관리"
+manage_hint = "끄면 원래 상한으로 되돌립니다"
+hardware = "하드웨어 잔량"
 source = "전원"
 source_ac = "어댑터"
 source_battery = "배터리"
@@ -102,7 +107,7 @@ condition = "상태"
 limit_now = "지금 상한"
 limit = "기본 상한"
 schedule = "예약 완충"
-heat = "열 보호 온도"
+heat = "열 보호"
 tools = "다른 충전 도구"
 
 [power.condition]
@@ -120,6 +125,7 @@ top_up = "지금 완충"
 schedule = "예약 완충"
 
 [power.action]
+take_over = "{tools} 종료하고 X로 관리"
 more = "더 보기"
 start = "시작"
 resume = "상한 적용"
@@ -128,6 +134,10 @@ consent = "80% 미만 허용"
 os_settings = "OS 배터리 설정"
 
 [power.charge]
+tool_running = "{tools}이(가) 실행 중이라 X는 충전 설정을 바꾸지 않습니다. 그 앱을 종료하면 X에서 정할 수 있습니다"
+tool_gone = "다른 충전 도구가 종료되어 X가 충전 상한을 다시 관리합니다"
+taken = "이제 X가 충전 상한을 관리합니다. 그 앱이 로그인할 때 다시 켜지지 않는지 확인하세요"
+take_failed = "그 앱이 종료되지 않아 넘겨받지 않았습니다. 직접 종료한 뒤 다시 시도하세요"
 kept_title = "충전 상한을 되돌리지 않음"
 kept = "원래 충전 상한을 알 수 없어 지금 OS 값을 그대로 두었습니다. OS 배터리 설정에서 확인하세요"
 original_unknown_title = "원래 충전 상한을 알 수 없음"
@@ -171,6 +181,7 @@ tools_hint = "한 도구만 쓰세요"
 consent_text = "80% 미만 상한은 이 기기의 제조사나 OS가 공식으로 지원하지 않는 방식일 수 있습니다. OS 업데이트로 예고 없이 동작하지 않게 될 수 있고, 그 경우 상한을 80% 이상으로 되돌립니다. OS가 주기적으로 100%까지 충전하는 동작은 그대로 적용됩니다"
 
 [arg]
+"until-limit" = "충전 상한에 닿을 때까지"
 "duration" = "기간"
 "until" = "끝 시각"
 "while-app" = "실행 중인 앱"

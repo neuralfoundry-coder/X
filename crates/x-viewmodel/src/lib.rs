@@ -247,6 +247,17 @@ pub struct StatusItemVm {
     pub args_json: String,
 }
 
+/// X 아이콘이 차례로 보일 정보 하나.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct CycleVm {
+    pub icon: String,
+    /// 아이콘 옆의 짧은 값. 없으면 빈 글.
+    pub text: String,
+    /// 도구 설명에 쓸 이름.
+    #[serde(default)]
+    pub name: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct StatusItemsVm {
     pub items: Vec<StatusItemVm>,
@@ -255,7 +266,7 @@ pub struct StatusItemsVm {
     pub main_badge: String,
     /// X 아이콘이 차례로 보일 그림 (FR-MNB-007). 비었으면 `main_icon`에 머문다.
     #[serde(default)]
-    pub main_cycle: Vec<String>,
+    pub main_cycle: Vec<CycleVm>,
     /// 한 그림에 머무는 시간.
     #[serde(default)]
     pub main_cycle_ms: u32,

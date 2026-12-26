@@ -79,7 +79,10 @@ struct StatusItemVm: Codable, Hashable {
     var argsJson: String
 }
 
-struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainCycle: [String]?; var mainCycleMs: Int?; var mainVisible: Bool; var labels: [String: String]? }
+/// X 아이콘이 차례로 보일 정보 하나 (FR-MNB-007).
+struct CycleVm: Codable, Hashable { var icon: String; var text: String; var name: String? }
+
+struct StatusItemsVm: Codable { var items: [StatusItemVm]; var mainIcon: String; var mainBadge: String; var mainCycle: [CycleVm]?; var mainCycleMs: Int?; var mainVisible: Bool; var labels: [String: String]? }
 
 struct TileVm: Codable, Hashable, Identifiable {
     var id: String

@@ -6,6 +6,7 @@ reason = "{product} maintien en éveil — {detail}"
 pro_only = "Nécessite Pro"
 
 [power.desc]
+until_limit = "Jusqu’à la limite de charge"
 app = "tant que {apps} est ouvert"
 until = "jusqu’à {time}"
 charging = "pendant la charge"
@@ -23,6 +24,7 @@ h = "{h} h"
 m = "{m} min"
 
 [power.ended]
+limit_reached = "Maintien en éveil terminé : limite de charge atteinte"
 expired = "Maintien en éveil terminé à l’heure prévue"
 apps_quit = "Maintien en éveil terminé : les apps ont été fermées"
 unplugged = "Maintien en éveil terminé : adaptateur débranché"
@@ -85,6 +87,9 @@ sessions = "Actif"
 options = "Options de cette session"
 
 [power.row]
+manage = "Gérer la limite de charge avec X"
+manage_hint = "La désactivation rétablit la limite d’origine"
+hardware = "Charge matérielle"
 source = "Source d’alimentation"
 source_ac = "Adaptateur"
 source_battery = "Batterie"
@@ -117,6 +122,7 @@ top_up = "Charger complètement maintenant"
 schedule = "Charge complète programmée"
 
 [power.action]
+take_over = "Quitter {tools} et utiliser X"
 more = "Plus"
 start = "Démarrer"
 resume = "Appliquer la limite"
@@ -125,6 +131,10 @@ consent = "Autoriser moins de 80 %"
 os_settings = "Réglages de batterie du système"
 
 [power.charge]
+tool_running = "{tools} est ouvert : X ne modifie pas la charge. Quittez cette app pour régler la limite ici"
+tool_gone = "L’autre outil de charge est fermé. X gère à nouveau la limite"
+taken = "X gère désormais la limite de charge. Vérifiez que l’autre app ne se rouvre pas à l’ouverture de session"
+take_failed = "L’app ne s’est pas fermée, rien n’a été modifié. Quittez-la vous-même puis réessayez"
 disabled = "La gestion de la charge est désactivée : rien n’est modifié"
 enable_howto = "Activez la gestion de la charge dans les réglages d’énergie pour fixer une limite"
 unavailable = "La limite de charge ne peut pas être modifiée"
@@ -164,6 +174,7 @@ tools_hint = "N’en utilisez qu’un seul"
 consent_text = "Une limite sous 80 % peut recourir à une méthode non prise en charge officiellement par le fabricant ou le système. Elle peut cesser sans préavis après une mise à jour ; la limite revient alors à 80 % ou plus. Les charges complètes périodiques du système continuent"
 
 [arg]
+"until-limit" = "Jusqu’à la limite de charge"
 duration = "Durée"
 until = "Jusqu’à"
 while-app = "Tant que l’app est ouverte"

@@ -161,10 +161,12 @@ collapsed = "Widgets einklappen"
 icon = "X-Symbol"
 order = "Widget-Reihenfolge"
 cycle = "Status abwechselnd anzeigen"
+cycle_items = "Angezeigte Werte"
 cycle_seconds = "Wechselintervall (Sekunden)"
 
 [settings.desc.menubar.own]
-cycle = "Zeigt aktive Funktionen nacheinander im X-Symbol. Warnungen bleiben stehen"
+cycle = "Zeigt Batterie, CPU und weitere Werte nacheinander im X-Symbol. Warnungen bleiben stehen"
+cycle_items = "In der angegebenen Reihenfolge: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
 cycle_seconds = "Anzeigedauer je Status"
 
 [settings.key.menubar.reveal]
@@ -281,5 +283,4 @@ desc = "Wird von Modulen zum Erstellen von Voreinstellungen genutzt"
 internal_only = "Dieser Befehl ist nur für interne Zwecke"
 
 [menubar.cycle]
-drag_snap = "Einrasten beim Ziehen aktiv"
 hotkeys_paused = "Kurzbefehle angehalten"

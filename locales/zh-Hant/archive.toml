@@ -119,7 +119,7 @@ publishing = "正在完成"
 cancelled = "已取消"
 
 [archive.tile]
-drop = "將檔案拖到此處"
+drop = "右鍵點按檔案即可壓縮或解壓縮"
 jobs = "{n} 個任務"
 
 [archive.done]
@@ -283,6 +283,10 @@ desc = "管理用於加密封存檔的備選密碼"
 [cmd."archive.repair.run"]
 title = "修復封存檔"
 desc = "用完好的項目重建損壞的 ZIP"
+
+[cmd."archive.menu.enable"]
+title = "開啟右鍵選單"
+desc = "打開 Finder 延伸功能設定。開啟 X 後即可透過右鍵壓縮和解壓縮"
 
 [cmd."archive.association.set"]
 title = "用 X 開啟封存檔"

@@ -143,7 +143,8 @@ fn fr_set_079_082_two_devices_end_to_end() {
 
     // 서버로 간 것에는 파일 이름, 내용, 키가 없다.
     let sent: String = m.state.lock().log.iter().map(|(_, b)| b.clone()).collect();
-    for word in ["config.toml", "window", "비밀기기", &key, "gap"] {
+    // 짧은 낱말은 base64 암호문에 우연히 나올 수 있어 공백이 든 문구로 찾는다.
+    for word in ["config.toml", "[window]", "비밀기기", &key, "gap = "] {
         assert!(!sent.contains(word), "{word}");
     }
 }

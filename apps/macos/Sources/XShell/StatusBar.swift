@@ -88,6 +88,7 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private var menus: [String: MenuVm] = [:]
     private lazy var runner = RunnerHost(button: main.button)
     private var mainIcon = "icon.x"
+    private var drawnIcon: String?
     /// 켜진 상태를 차례로 보인다 (FR-MNB-007).
     private lazy var cycle = CycleHost(button: main.button, runner: runner)
     /// 지금 놓인 위젯 순서 (왼쪽 → 오른쪽).
@@ -162,7 +163,8 @@ final class StatusBarController: NSObject, NSMenuDelegate {
         labels = vm.labels ?? [:]
         mainIcon = vm.mainIcon.isEmpty ? "icon.x" : vm.mainIcon
         cycle.set(vm.mainCycle ?? [], every: Double(vm.mainCycleMs ?? 0) / 1000)
-        main.button?.toolTip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"
+        let tip = vm.mainBadge.isEmpty ? "X" : "X · \(vm.mainBadge)"
+        if main.button?.toolTip != tip { main.button?.toolTip = tip }
         if main.isVisible != vm.mainVisible { main.isVisible = vm.mainVisible }
         // 새 항목은 언제나 왼쪽 끝에 생긴다. 그래서 오른쪽부터 만들고, 남은 것의 순서가 다르면 모두 다시 만든다.
         let want = vm.items.map { $0.id }
@@ -239,7 +241,13 @@ final class StatusBarController: NSObject, NSMenuDelegate {
     private func drawMain() {
         let run = runner.vm.active && (cycle.active || mainIcon == "icon.x")
         runner.shown = run
-        main.button?.image = run || cycle.active ? nil : Icons.image(mainIcon, size: 18)
+        let length = cycle.active ? cycle.width + 6 : NSStatusItem.squareLength
+        if main.length != length { main.length = length }
+        // 버튼을 건드리면 메뉴바가 항목을 통째로 다시 그린다. 바뀔 때만 건드린다.
+        let shown = run || cycle.active ? "" : mainIcon
+        guard shown != drawnIcon else { return }
+        drawnIcon = shown
+        main.button?.image = shown.isEmpty ? nil : Icons.image(shown, size: 18)
         main.button?.image?.isTemplate = true
     }
 }

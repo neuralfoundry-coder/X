@@ -189,6 +189,10 @@ pub fn read_battery() -> BatteryState {
     {
         st.health_percent = Some((m as f32 / d as f32 * 100.0).clamp(0.0, 150.0));
     }
+    // OS가 다듬기 전의 잔량. 충전기가 보고한 용량으로 계산한다.
+    if let (Some(c), Some(m)) = (either("AppleRawCurrentCapacity"), either("AppleRawMaxCapacity")) {
+        st.raw_percent = Some((c as f32 / m as f32 * 100.0).clamp(0.0, 100.0));
+    }
     st.temperature_c = crate::thermal::battery_temperature();
     if st.on_ac == Some(true) {
         st.adapter_watts = adapter_watts();

@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use x_core::{Localizer, TileSpec};
 use x_i18n::LocalizedText;
 use x_viewmodel::sheet::{ActionVm, ActionsVm};
-use x_viewmodel::{Level, StatusItemVm, TileMetricVm, TileState, TileUpdate, WidgetStyle};
+use x_viewmodel::{CycleVm, Level, StatusItemVm, TileMetricVm, TileState, TileUpdate, WidgetStyle};
 
 use crate::config::{Layout, MemUnit, Metric, MonitorConfig, NetUnit, TempUnit, Widget};
 use crate::metrics::{Hub, human_bytes};
@@ -388,6 +388,19 @@ pub fn menus(cfg: &MonitorConfig, loc: &Localizer, access: &AccessMap) -> Vec<Ac
         ActionsVm { target: format!("monitor.{}", m.id()), on_tile: false, items }
     };
     metrics.into_iter().map(menu).collect()
+}
+
+/// X 아이콘에 차례로 보일 값. 아직 못 읽었으면 없다 (FR-MNB-007).
+pub fn cycle(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, m: Metric) -> Option<CycleVm> {
+    let t = Text { loc, cfg };
+    let text = match m {
+        Metric::Network => s.network.as_ref()?.down.map(|_| t.net(s).0)?,
+        Metric::Fan => s.fan().map(|_| t.value(m, s))?,
+        Metric::Power => s.power().first().map(|_| t.value(m, s))?,
+        _ => percent(m, s).map(|_| t.value(m, s))?,
+    };
+    let text = text.split_whitespace().collect::<Vec<_>>().join("");
+    Some(CycleVm { icon: format!("icon.monitor.{}", m.id()), text, name: t.metric(m) })
 }
 
 fn tile_id(m: Metric) -> String {

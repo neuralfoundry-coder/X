@@ -119,7 +119,7 @@ publishing = "正在完成"
 cancelled = "已取消"
 
 [archive.tile]
-drop = "将文件拖到此处"
+drop = "右键点按文件即可压缩或解压"
 jobs = "{n} 个任务"
 
 [archive.done]
@@ -283,6 +283,10 @@ desc = "管理用于加密归档的备选密码"
 [cmd."archive.repair.run"]
 title = "修复归档"
 desc = "用完好的项目重建损坏的 ZIP"
+
+[cmd."archive.menu.enable"]
+title = "开启右键菜单"
+desc = "打开访达扩展设置。开启 X 后即可通过右键压缩和解压"
 
 [cmd."archive.association.set"]
 title = "用 X 打开归档"
