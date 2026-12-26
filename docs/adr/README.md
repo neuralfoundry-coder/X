@@ -28,6 +28,7 @@
 | [ADR-011](ADR-011-private-api-policy.md) | 비공개 API는 격리된 백엔드에서만, 꺼질 수 있게 쓴다 | 확정 (적용 대상 사실은 SP-02로 확인) |
 | [ADR-012](ADR-012-charge-control.md) | macOS 충전 제어는 OS 충전 상한 위의 정책 계층으로 만든다 | 확정 (전제 사실과 구현 경로는 SP-03으로 확인) |
 | [ADR-013](ADR-013-os-support.md) | 최소 지원 OS 범위 | 제안 |
+| [ADR-014](ADR-014-no-paid-tier.md) | 기능을 유료로 나누지 않는다 | 확정 |
 
 ## 양식
 

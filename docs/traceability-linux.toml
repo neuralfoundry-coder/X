@@ -2246,6 +2246,12 @@ device = false
 tests = ["fr_pwr_042_below_80_needs_consent_and_backend"]
 note = "호환 표로 통제할 백엔드가 Linux에 없다"
 
+["FR-PWR-057"]
+status = "tested"
+device = false
+tests = ["fr_pwr_057_starving_releases_the_limit"]
+note = "공용 로직이다. Linux에서 돌려 보지 않았다"
+
 ["FR-PWR-060"]
 status = "partial"
 device = false

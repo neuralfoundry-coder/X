@@ -119,7 +119,7 @@ FR-SET-045의 `B`와 Linux `X`는 FR-CMD-023과 같다. 다른 앱의 로그인 
 
 | ID | 요구사항 | 우선순위 | 티어 | macOS | Windows | Linux |
 |---|---|---|---|---|---|---|
-| FR-SET-050 | 설정 창은 사이드바와 내용 영역으로 구성한다. 사이드바: 기능 모듈 8개 / 자동화, 단축키, 확장 / 일반. "일반"은 언어와 시작, 권한, 동기화와 백업, 업데이트, 라이선스, 저장 공간, 진단, 정보 구획을 가진다. 자동화·단축키·확장 화면의 내용은 각각 [09-context-engine.md](09-context-engine.md), [10-command-system.md](10-command-system.md) §7.1, [../10-extension-sdk.md](../10-extension-sdk.md)가 정한다. | P0 | Free | A | A | A |
+| FR-SET-050 | 설정 창은 사이드바와 내용 영역으로 구성한다. 사이드바: 일반, 권한 / 기능 모듈 8개 / 자동화, 단축키, 확장 / 관리. 첫 화면은 "일반"이고 메뉴바 아이콘과 언어·시작을 둔다. "관리"는 동기화와 백업, 업데이트, 라이선스, 저장 공간, 진단, 정보 구획을 가진다. 자동화·단축키·확장 화면의 내용은 각각 [09-context-engine.md](09-context-engine.md), [10-command-system.md](10-command-system.md) §7.1, [../10-extension-sdk.md](../10-extension-sdk.md)가 정한다. | P0 | Free | A | A | A |
 | FR-SET-051 | 사이드바 위쪽 검색창은 모든 설정을 이름, 설명, 설정 키, 키워드로 찾는다. 한국어·영어를 모두 받고 초성과 한/영 자판 오타 보정을 지원한다([01-launcher.md](01-launcher.md) §4.3과 같은 규칙). 결과를 고르면 해당 항목으로 이동해 강조한다. | P0 | Free | A | A | A |
 | FR-SET-052 | 모든 화면과 설정 항목은 `x://settings/<경로>` 링크를 가진다(§7.1). 이 링크는 설정 창을 그 위치로 열 뿐 값을 바꾸지 않는다. | P0 | Free | A | A | A |
 | FR-SET-053 | 설정 항목마다 설정 파일 키를 보여주고 복사할 수 있다. "설정 파일에서 보기"는 해당 파일의 해당 줄을 연다. 값이 기본값과 다르면 표시하고, 항목별·구획별로 기본값으로 되돌릴 수 있다. | P0 | Free | A | A | A |
@@ -130,7 +130,7 @@ FR-SET-045의 `B`와 Linux `X`는 FR-CMD-023과 같다. 다른 앱의 로그인 
 | FR-SET-058 | 모듈을 끄기 전에 영향 범위를 보여준다: 해제될 단축키 수, 그 모듈의 커맨드를 쓰는 규칙, 원래대로 되돌릴 OS 상태(FR-SET-113). | P0 | Free | A | A | A |
 | FR-SET-059 | 값을 바꾸면 즉시 적용하고 저장한다(저장 버튼 없음). 스키마에 맞지 않는 값은 입력란에서 거부하고 파일에 쓰지 않는다. | P0 | Free | A | A | A |
 | FR-SET-060 | 유효 값의 출처가 기본 설정 파일이 아니면 그 출처(OS별 덮어쓰기, `local.toml`, 활성 프로필, 세션 덮어쓰기)와 기본 설정 값을 함께 보여준다([../09-data-config.md](../09-data-config.md) §3). 프로필이 덮어쓰는 항목은 편집 대상(기본 설정 / 해당 프로필)을 고를 수 있다. 프로필 전환은 `context.profile.*` 커맨드가 한다. | P0 | Free | A | A | A |
-| FR-SET-061 | Pro 전용 설정은 숨기지 않고 "Pro" 표시와 함께 비활성으로 보여준다. 구매를 권하는 모달이나 시작 시 안내를 띄우지 않는다. | P0 | Free | A | A | A |
+| FR-SET-061 | (제품에는 티어가 없다. [ADR-014](../adr/ADR-014-no-paid-tier.md)) Pro 전용 설정은 숨기지 않고 "Pro" 표시와 함께 비활성으로 보여준다. 구매를 권하는 모달이나 시작 시 안내를 띄우지 않는다. | P0 | Free | A | A | A |
 | FR-SET-062 | 설정 창의 모든 조작은 키보드만으로 가능하고 화면 낭독기가 항목 이름·값·상태를 읽는다. 능력 상태는 색만으로 구분하지 않고 글자를 함께 쓴다. | P0 | Free | A | A | A |
 
 ### 4.6 설정 파일, 백업, 초기화
@@ -251,7 +251,7 @@ Linux의 `B`: 네이티브 패키지는 패키지 관리자가 업데이트한�
 language = "system"          # "system" | "ko" | "en" (P1: "ja" "zh-Hans" "zh-Hant" "de" "fr" "es"). 지원하지 않는 값이면 영어
 theme = "system"             # "system" | "light" | "dark"
 autostart = true             # PAL Autostart로 OS에 등록한다
-show_config_keys = true      # 설정 창에서 항목마다 설정 키를 보여준다
+show_config_keys = false     # 설정 창에서 항목마다 설정 키를 보여준다. 꺼도 "더 보기"에서 복사할 수 있다
 
 [settings.update]
 channel = "stable"           # "stable" | "beta"

@@ -1975,10 +1975,10 @@ tests = ["fr_pwr_041_limit_snaps_to_supported_value", "fr_pwr_041_result_is_alwa
 note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-042"]
-status = "partial"
+status = "tested"
 device = false
-tests = ["fr_pwr_042_below_80_needs_consent_and_backend"]
-note = "동의와 정책은 동작한다. macOS에는 80% 미만을 받는 허용된 백엔드가 없다(ADR-012)."
+tests = ["fr_pwr_042_below_80_needs_consent_and_backend", "fr_pwr_042_switch_asks_for_the_helper"]
+note = "헬퍼가 OS 충전 상한 값을 쓴다(ADR-012 개정 2). 실기 미확인"
 
 ["FR-PWR-043"]
 status = "tested"
@@ -2028,20 +2028,21 @@ tests = ["fr_pwr_051_margin_is_exclusive", "fr_pwr_051_overshoot"]
 note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다."
 
 ["FR-PWR-052"]
-status = "external"
+status = "tested"
 device = false
-note = "임대는 헬퍼 충전 API가 필요하다(ADR 필요)."
+tests = ["fr_pwr_052_lease_needs_two_misses", "fr_pwr_052_original_is_the_first_one"]
+note = "만료된 임대가 두 번 이어서 보여야 되돌린다. 오래 잠들었다 깬 직후를 가린다"
 
 ["FR-PWR-053"]
 status = "partial"
 device = false
 tests = ["fr_pwr_053_recover_restores_original_limit", "fr_pwr_053_unknown_original_is_never_guessed", "restore_default_stays_released"]
-note = "앱이 살아 있을 때의 복원만 있다. 앱만 삭제된 경우는 헬퍼가 필요하다. 원래 상한을 읽지 못한 채 바꿨으면 짐작해 되돌리지 않고 알린다"
+note = "제거할 때 헬퍼가 되돌리고 등록을 푼다. 헬퍼가 앱 번들 안에 있어 앱만 지우면 함께 사라지고 마지막 상한이 남는다"
 
 ["FR-PWR-054"]
-status = "external"
+status = "tested"
 device = false
-note = "헬퍼 충전 API를 두지 않았다. 추가하려면 ADR이 필요하다."
+tests = ["fr_pwr_054_only_the_range_is_accepted", "fr_pwr_054_rate_is_limited_and_survives_clock_changes", "a_missing_or_foreign_helper_is_unreachable"]
 
 ["FR-PWR-055"]
 status = "tested"
@@ -2050,24 +2051,32 @@ tests = ["fr_pwr_055_never_writes_while_another_tool_runs", "fr_pwr_055_recovery
 note = "상한을 읽지 못하는 환경에서는 밖에서 바뀐 것을 알아채지 못한다"
 
 ["FR-PWR-056"]
-status = "partial"
+status = "implemented"
 device = false
 tests = ["fr_pwr_042_below_80_needs_consent_and_backend"]
-note = "macOS에 호환 표로 통제할 80% 미만 백엔드가 없다."
+note = "호환 표(macos-powerui) 밖이면 80% 미만 값을 내놓지 않는다. 헬퍼도 macOS 27이 아니면 거절한다"
+
+["FR-PWR-057"]
+status = "tested"
+device = false
+tests = ["fr_pwr_057_starving_releases_the_limit"]
+note = "가짜 백엔드로 시험했다"
 
 ["FR-PWR-060"]
 status = "n/a"
 device = false
 
 ["FR-PWR-061"]
-status = "n/a"
+status = "tested"
 device = false
+tests = ["fr_pwr_061_discharge_goes_to_target_and_back"]
+note = "가짜 백엔드로 시험했다. 실기 미확인"
 
 ["FR-PWR-062"]
 status = "tested"
 device = false
-tests = ["fr_pwr_062_heat_has_hysteresis_and_backend_floor", "fr_pwr_062_heat_protection"]
-note = "가짜 백엔드로 시험했다. macOS에서는 사용자가 만든 단축어로만 쓰며 실기에서 적용해 보지 않았다. Pro 여부는 `core.license.pro` 신호를 따른다."
+tests = ["fr_pwr_062_heat_has_hysteresis_and_backend_floor", "fr_pwr_062_heat_protection", "fr_pwr_062_heat_rests_the_battery"]
+note = "가짜 백엔드로 시험했다. 기본으로 켜져 있다"
 
 ["FR-PWR-063"]
 status = "n/a"

@@ -2192,6 +2192,11 @@ status = "external"
 device = false
 note = "충전 상한은 Windows 공통 API가 없고 제조사 어댑터가 필요하다. 백엔드는 Unsupported와 이유를 돌려준다"
 
+["FR-PWR-057"]
+status = "missing"
+device = false
+note = "충전 상한을 바꾸는 백엔드가 없다"
+
 ["FR-PWR-060"]
 status = "external"
 device = false
