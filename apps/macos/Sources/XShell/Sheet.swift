@@ -62,7 +62,9 @@ struct SheetVm: Codable {
 }
 
 struct MenuItemVm: Codable, Hashable { var label: String; var command: String; var argsJson: String; var selected: Bool }
-struct MenuVm: Codable { var target: String; var onTile: Bool; var items: [MenuItemVm] }
+struct MenuVm: Codable { var target: String; var onTile: Bool; var items: [MenuItemVm]; var groups: [ActionGroupVm]? }
+struct ActionGroupVm: Codable, Hashable { var label: String; var items: [IconActionVm] }
+struct IconActionVm: Codable, Hashable { var icon: String; var label: String; var command: String }
 
 final class SheetModel: ObservableObject {
     @Published var vm: SheetVm

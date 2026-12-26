@@ -376,7 +376,7 @@ pub fn menus(cfg: &MonitorConfig, loc: &Localizer, access: &AccessMap) -> Vec<Ac
             .map(|m| hide(m, loc.render(&LocalizedText::new("monitor.menu.hide_metric").arg("metric", t.metric(m)))))
             .collect();
         items.push(settings());
-        return vec![ActionsVm { target: "monitor.combined".into(), on_tile: false, items }];
+        return vec![ActionsVm { target: "monitor.combined".into(), on_tile: false, items, groups: Vec::new() }];
     }
     let menu = |m: Metric| {
         let mut items = Vec::new();
@@ -394,12 +394,24 @@ pub fn menus(cfg: &MonitorConfig, loc: &Localizer, access: &AccessMap) -> Vec<Ac
         }
         items.push(hide(m, loc.text("monitor.menu.hide")));
         items.push(settings());
-        ActionsVm { target: format!("monitor.{}", m.id()), on_tile: false, items }
+        ActionsVm { target: format!("monitor.{}", m.id()), on_tile: false, items, groups: Vec::new() }
     };
     metrics.into_iter().map(menu).collect()
 }
 
 /// X 아이콘에 차례로 보일 값. 아직 못 읽었으면 없다 (FR-MNB-007).
+/// 잔량과 충전 여부를 그대로 그린 배터리.
+fn battery_icon(b: &x_pal::BatteryState) -> &'static str {
+    match b.percent.unwrap_or(0.0) {
+        _ if b.charging == Some(true) => "icon.power.battery.charging",
+        p if p >= 88.0 => "icon.power.battery.100",
+        p if p >= 63.0 => "icon.power.battery.75",
+        p if p >= 38.0 => "icon.power.battery.50",
+        p if p >= 13.0 => "icon.power.battery.25",
+        _ => "icon.power.battery.0",
+    }
+}
+
 pub fn cycle(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, m: Metric) -> Option<CycleVm> {
     let t = Text { loc, cfg };
     let text = match m {
@@ -409,7 +421,25 @@ pub fn cycle(cfg: &MonitorConfig, s: &Hub, loc: &Localizer, m: Metric) -> Option
         _ => percent(m, s).map(|_| t.value(m, s))?,
     };
     let text = text.split_whitespace().collect::<Vec<_>>().join("");
-    Some(CycleVm { icon: format!("icon.monitor.{}", m.id()), text, name: t.metric(m) })
+    let tone = match (level(m, percent(m, s), &cfg.widget(m)), m) {
+        // 어댑터에 꽂혀 있으면 잔량이 낮아도 급하지 않다.
+        (_, Metric::Battery) if s.battery.as_ref().is_some_and(|b| b.on_ac == Some(true)) => "ok",
+        (Level::Critical, _) => "critical",
+        (Level::Warning, _) => "warning",
+        (_, Metric::Battery) => "ok",
+        (_, Metric::Cpu) => "cyan",
+        (_, Metric::Memory) => "purple",
+        (_, Metric::Network) => "teal",
+        (_, Metric::Gpu) => "pink",
+        (_, Metric::Temperature | Metric::Fan) => "mint",
+        (_, Metric::Power) => "yellow",
+        (_, Metric::Disk) => "gray",
+    };
+    let icon = match &s.battery {
+        Some(b) if m == Metric::Battery => battery_icon(b).to_string(),
+        _ => format!("icon.monitor.{}", m.id()),
+    };
+    Some(CycleVm { icon, text, name: t.metric(m), tone: tone.into() })
 }
 
 fn tile_id(m: Metric) -> String {

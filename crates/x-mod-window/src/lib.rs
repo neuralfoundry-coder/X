@@ -76,6 +76,10 @@ impl ModuleFactory for WindowModule {
         let mut m = ModuleManifest::new(MODULE_ID, "icon.module.window");
         m.commands = commands::all();
         m.permissions = vec![Permission::Accessibility];
+        m.tiles = vec![
+            x_core::TileSpec::new(align::TILE, "window.align.title", "icon.window.align", "window.align.grid")
+                .size(2, 1),
+        ];
         m.signals = vec!["window.layout.active", "window.drag.active", "window.ignore.apps", CONTROL_OBSERVED];
         // 드래그·규칙·배치 기억은 창 이벤트를 계속 봐야 한다. 모두 꺼져 있으면 첫 호출 때 로드한다 (§8.1).
         m.load = LoadPolicy::EagerIf(|cfg| WindowConfig::from_toml(cfg).needs_watch());
@@ -110,6 +114,7 @@ impl ModuleFactory for WindowModule {
         });
         inner.publish_ignore();
         inner.publish_layouts();
+        inner.publish_align();
         inner.start_events(&self.relay);
         inner.refresh_drag(true).await;
         Ok(Arc::new(WindowInstance(inner)))

@@ -10,6 +10,8 @@ use serde_json::json;
 use x_core::{CmdResult, CommandError, Done, Feedback, Invocation};
 use x_i18n::LocalizedText;
 use x_pal::{Display, Rect, WindowId, WindowInfo};
+use x_viewmodel::sheet::{ACTIONS_KIND, ActionGroupVm, ActionsVm, IconActionVm};
+use x_viewmodel::{TileState, TileUpdate};
 
 use crate::geom::{Dir, Edge, Gaps, inner_area};
 use crate::{Inner, MODULE_ID, WinMem, best_display, display_order, refusal};
@@ -148,12 +150,53 @@ fn note(key: &str) -> LocalizedText {
     LocalizedText::new(format!("window.align.{key}"))
 }
 
+/// 패널의 "창 정렬" 카드. AutoAlignPanels의 메뉴가 하던 일이다.
+pub(crate) const TILE: &str = "window.align";
+
 impl Inner {
+    pub(crate) fn publish_align(&self) {
+        let l = &self.ctx.env.localizer;
+        let item = |id: &str, icon: &str| IconActionVm {
+            icon: format!("icon.window.align.{icon}"),
+            label: l.text(&format!("cmd.window.align.{id}.title")),
+            command: format!("window.align.{id}"),
+        };
+        let front =
+            [("grid", "grid"), ("columns", "columns"), ("rows", "rows"), ("stack", "stack"), ("restore", "restore")];
+        let all = [
+            ("all-grid", "grid"),
+            ("all-columns", "columns"),
+            ("all-rows", "rows"),
+            ("by-app", "by-app"),
+            ("next-display", "next-display"),
+        ];
+        let group = |label: &str, v: [(&str, &str); 5]| ActionGroupVm {
+            label: l.text(&format!("window.align.{label}")),
+            items: v.map(|(id, icon)| item(id, icon)).to_vec(),
+        };
+        let vm = ActionsVm {
+            target: TILE.into(),
+            on_tile: true,
+            items: Vec::new(),
+            groups: vec![group("front", front), group("all", all)],
+        };
+        self.view(ACTIONS_KIND, &vm);
+        self.ctx.env.bus.set("ui.tiles.window", json!([TileUpdate::new(TILE, String::new(), TileState::Off)]));
+    }
+
+    /// 활성 창. X의 패널에서 눌렀으면 X가 앞이므로 그 뒤의 앱을 봐야 한다.
+    async fn front(&self) -> Option<WindowInfo> {
+        let me = std::process::id() as i32;
+        self.pal(|p| p.windows.focused()).await.ok().flatten().filter(|w| w.pid != me)
+    }
+
     /// 지금 화면에 보이는 창을 앞에서 뒤 순서로.
     async fn visible_windows(&self) -> Result<Vec<WindowInfo>, CommandError> {
         self.pal(|p| {
             p.windows.capabilities().require()?;
+            let me = std::process::id() as i32;
             let mut list = p.windows.list()?;
+            list.retain(|w| w.pid != me);
             match p.windows.front_to_back()? {
                 Some(order) => {
                     let at: HashMap<WindowId, usize> = order.into_iter().enumerate().map(|(i, w)| (w, i)).collect();
@@ -188,7 +231,7 @@ impl Inner {
     ) -> CmdResult {
         let _g = self.place_lock.lock().await;
         let all = self.visible_windows().await?;
-        let focused = self.pal(|p| p.windows.focused()).await.ok().flatten();
+        let focused = self.front().await;
         let mut displays = self.displays().await?;
         let limit = self.cfg.read().align_max;
 
@@ -394,7 +437,7 @@ impl Inner {
     /// 앞의 앱이 연 창의 제목을 차례로 알린다. 제목은 화면과 낭독에만 쓰고 남기지 않는다 (§12).
     pub(crate) async fn read_windows(&self) -> CmdResult {
         let all = self.visible_windows().await?;
-        let front = self.pal(|p| p.windows.focused()).await.ok().flatten();
+        let front = self.front().await;
         let pid = front.as_ref().or(all.first()).map(|w| w.pid);
         let titles: Vec<String> = all
             .iter()

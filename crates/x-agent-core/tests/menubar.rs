@@ -380,7 +380,7 @@ async fn fr_mnb_007_icon_cycles_information() {
     };
     let has = |icon: &str, text: &str| frames(&last()).contains(&(icon.into(), text.into()));
     settle().await;
-    assert!(has("icon.monitor.battery", "78%"), "{:?}", last().main_cycle);
+    assert!(has("icon.power.battery.75", "78%"), "{:?}", last().main_cycle);
     assert!(last().main_badge.contains("78%"), "도구 설명에도 값이 있다: {}", last().main_badge);
     assert_eq!(last().main_cycle_ms, 500);
     assert!(last().main_cycle.iter().all(|c| c.icon == "icon.x" || !c.text.is_empty()), "값 없는 그림을 끼우지 않는다");

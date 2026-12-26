@@ -258,6 +258,9 @@ pub struct CycleVm {
     /// 도구 설명에 쓸 이름.
     #[serde(default)]
     pub name: String,
+    /// 아이콘의 색: 상태(`ok`, `warning`, `critical`, `paused`)나 항목 고유의 색 이름. 비어 있으면 메뉴바 글자색.
+    #[serde(default)]
+    pub tone: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

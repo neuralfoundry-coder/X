@@ -3779,12 +3779,12 @@ tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_pa
 
 ["FR-PWR-080"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_pwr_080_energy_mode_is_checked_and_reported", "fr_pwr_080_reads_the_mode_of_each_source", "fr_pwr_080_sheet_switches_mode"]
 
 ["FR-PWR-081"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_pwr_081_apps_are_summed_and_ranked"]
 
 ["FR-PWR-082"]
@@ -3800,9 +3800,9 @@ note = "공용 로직 시험이다. 실제 마우스 휠은 사람이 돌려 확
 
 ["FR-WIN-090"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_win_090_grid_shapes", "fr_win_090_cells_never_overlap", "fr_win_090_aligns_the_front_app", "fr_win_090_skips_what_it_must"]
-note = "공용 로직 시험이다"
+note = "실기: 시험용 창 네 개로 핫키와 패널 카드를 확인했다. 디스플레이는 하나였다"
 
 ["FR-WIN-091"]
 status = "tested"
@@ -3812,15 +3812,15 @@ note = "공용 로직 시험이다"
 
 ["FR-WIN-092"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_win_092_last_layout_and_restore_toggle", "fr_win_092_next_display"]
-note = "공용 로직 시험이다"
+note = "실기: 시험용 창 네 개로 핫키와 패널 카드를 확인했다. 디스플레이는 하나였다"
 
 ["FR-WIN-093"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_win_093_slots_and_stacks"]
-note = "공용 로직 시험이다"
+note = "실기: 시험용 창 네 개로 핫키와 패널 카드를 확인했다. 디스플레이는 하나였다"
 
 ["FR-WIN-094"]
 status = "tested"
@@ -3830,6 +3830,6 @@ note = "공용 로직 시험이다"
 
 ["FR-WIN-095"]
 status = "tested"
-device = false
+device = true
 tests = ["fr_win_095_new_positions"]
-note = "공용 로직 시험이다"
+note = "실기: 시험용 창 네 개로 핫키와 패널 카드를 확인했다. 디스플레이는 하나였다"

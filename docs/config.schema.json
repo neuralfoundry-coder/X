@@ -555,7 +555,7 @@
                 "power.battery",
                 "monitor.cpu",
                 "monitor.memory",
-                "window.layout",
+                "window.align",
                 "launcher.clipboard"
               ],
               "items": {

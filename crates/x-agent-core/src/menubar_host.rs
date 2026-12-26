@@ -101,7 +101,10 @@ pub fn cycle(a: &Agent, own: &Own) -> Vec<CycleVm> {
         match i.as_str() {
             "awake" => out.extend(from("power")),
             "states" => out.extend(active_states(a)),
-            m => out.extend(measured.iter().find(|c| c.icon == format!("icon.monitor.{m}")).cloned()),
+            m => {
+                let battery = |c: &&CycleVm| m == "battery" && c.icon.starts_with("icon.power.battery");
+                out.extend(measured.iter().find(|c| c.icon == format!("icon.monitor.{m}") || battery(c)).cloned());
+            }
         }
     }
     out
@@ -133,7 +136,13 @@ fn active_states(a: &Agent) -> Vec<CycleVm> {
             let live = matches!(module, "command" | "context") || a.manager.is_available(module);
             live && bus.get(id).is_some_and(on)
         })
-        .map(|(_, icon, name)| CycleVm { icon: icon.to_string(), text: String::new(), name: a.localizer.text(name) })
+        .map(|(id, icon, name)| CycleVm {
+            icon: icon.to_string(),
+            text: String::new(),
+            name: a.localizer.text(name),
+            // 사용자가 멈춘 것은 잊지 않게 눈에 띄는 색, 진행 중인 것은 파랑.
+            tone: if id.ends_with("paused") { "paused" } else { "blue" }.into(),
+        })
         .collect()
 }
 

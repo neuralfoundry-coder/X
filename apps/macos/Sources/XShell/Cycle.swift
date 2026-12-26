@@ -110,7 +110,26 @@ final class CycleHost: NSView {
         return c.makeImage()
     }
 
-    /// 아이콘과 값을 메뉴바 글자색으로 칠한다. 값이 없으면 아이콘을 가운데에 둔다.
+    /// 상태나 항목의 색. OS의 동적 색이라 메뉴바의 밝기에 맞는 값이 나온다.
+    private static func tint(_ tone: String?) -> NSColor? {
+        switch tone {
+        case "ok": return .systemGreen
+        case "warning", "paused": return .systemOrange
+        case "critical": return .systemRed
+        case "cyan": return .systemCyan
+        case "purple": return .systemPurple
+        case "teal": return .systemTeal
+        case "pink": return .systemPink
+        case "mint": return .systemMint
+        case "yellow": return .systemYellow
+        case "indigo": return .systemIndigo
+        case "blue": return .systemBlue
+        case "gray": return .systemGray
+        default: return nil
+        }
+    }
+
+    /// 아이콘은 상태의 색, 값은 메뉴바 글자색으로 칠한다. 주의와 위험은 값도 같은 색이다. 값이 없으면 아이콘을 가운데에 둔다.
     private func draw(_ f: CycleVm, dark: Bool, scale: CGFloat) -> CGImage? {
         guard let img = Icons.image(f.icon, size: 16) else { return nil }
         return canvas(scale) { c in
@@ -119,12 +138,24 @@ final class CycleHost: NSView {
             let old = NSGraphicsContext.current
             NSGraphicsContext.current = NSGraphicsContext(cgContext: c, flipped: false)
             img.draw(in: NSRect(x: f.text.isEmpty ? (width - w) / 2 : (side - w) / 2, y: (side - h) / 2, width: w, height: h))
-            let text = f.text as NSString, at: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: NSColor.black]
+            let plain = NSColor(white: dark ? 1 : 0, alpha: 0.9)
+            var tint = plain
+            effectiveAppearance.performAsCurrentDrawingAppearance {
+                guard let t = Self.tint(f.tone) else { return }
+                // 어두운 메뉴바에서는 짙은 색이 묻힌다. 조금 밝힌다.
+                let c = t.usingColorSpace(.sRGB) ?? t
+                tint = dark ? c.blended(withFraction: f.tone == "indigo" || f.tone == "blue" ? 0.5 : 0.25, of: .white) ?? c : c.blended(withFraction: 0.15, of: .black) ?? c
+            }
+            c.saveGState()
+            c.clip(to: CGRect(x: 0, y: 0, width: f.text.isEmpty ? width : side + gap / 2, height: side))
+            c.setBlendMode(.sourceIn)
+            c.setFillColor(tint.cgColor)
+            c.fill(CGRect(x: 0, y: 0, width: width, height: side))
+            c.restoreGState()
+            let loud = f.tone == "warning" || f.tone == "critical"
+            let text = f.text as NSString, at: [NSAttributedString.Key: Any] = [.font: Self.font, .foregroundColor: loud ? tint : plain]
             text.draw(at: NSPoint(x: side + gap, y: (side - text.size(withAttributes: at).height) / 2), withAttributes: at)
             NSGraphicsContext.current = old
-            c.setBlendMode(.sourceIn)
-            c.setFillColor(CGColor(gray: dark ? 1 : 0, alpha: 0.9))
-            c.fill(CGRect(x: 0, y: 0, width: width, height: side))
         }
     }
 }

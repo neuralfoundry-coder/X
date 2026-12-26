@@ -836,6 +836,7 @@ impl Inner {
                 icon: "icon.power.awake".into(),
                 text: r.deadline.map_or_else(|| "∞".to_string(), session::local_hhmm),
                 name: self.render(&LocalizedText::new("power.awake.badge")),
+                tone: "indigo".into(),
             })
             .into_iter()
             .collect();

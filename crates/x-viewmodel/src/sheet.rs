@@ -182,6 +182,23 @@ pub struct ActionsVm {
     /// 패널의 같은 ID 타일 아래에도 단추로 보인다.
     pub on_tile: bool,
     pub items: Vec<ActionVm>,
+    /// 그림 단추의 줄. 있으면 타일은 스위치 없이 이 단추들만 가진다.
+    #[serde(default)]
+    pub groups: Vec<ActionGroupVm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ActionGroupVm {
+    pub label: String,
+    pub items: Vec<IconActionVm>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct IconActionVm {
+    pub icon: String,
+    /// 도구 설명과 화면 낭독에 쓴다.
+    pub label: String,
+    pub command: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

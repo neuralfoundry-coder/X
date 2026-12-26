@@ -133,7 +133,7 @@ impl Inner {
             args_json: json!({ "sheet": AWAKE_SHEET, "id": "open" }).to_string(),
             selected: false,
         });
-        let vm = ActionsVm { target: AWAKE_SHEET.into(), on_tile: true, items };
+        let vm = ActionsVm { target: AWAKE_SHEET.into(), on_tile: true, items, groups: Vec::new() };
         self.ctx.env.shell.view(ACTIONS_KIND, serde_json::to_value(vm).unwrap_or(Value::Null));
     }
 

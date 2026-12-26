@@ -239,7 +239,9 @@ struct PanelView: View {
     @ViewBuilder private var dashboard: some View {
         let s = PanelSections(model.vm.tiles, menus: model.menus)
         ForEach(s.notices) { notice($0) }
-        ForEach(s.heroes) { hero($0) }
+        ForEach(s.heroes) { t in
+            if let g = model.menus[t.id]?.groups, !g.isEmpty { board(t, g) } else { hero(t) }
+        }
         if !s.primary.isEmpty || !s.minor.isEmpty {
             VStack(spacing: gap) {
                 grid(s.primary, 2) { metric($0) }
@@ -324,6 +326,31 @@ struct PanelView: View {
     }
 
     /// 켜고 끄는 큰 카드. 빠른 선택을 함께 담는다 (FR-PWR-015).
+    /// 그림 단추만 있는 카드. 누르면 바로 실행하고 패널은 그대로 두어 이어서 고를 수 있다.
+    private func board(_ t: TileVm, _ groups: [ActionGroupVm]) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.space2) {
+            HStack(spacing: 5) {
+                icon(t.icon, 13).foregroundStyle(Color(nsColor: Tokens.colorBrand)).frame(width: 17)
+                Text(t.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary)
+            }
+            ForEach(groups, id: \.self) { g in
+                HStack(spacing: 6) {
+                    Text(g.label).font(.system(size: 11)).lineLimit(1).minimumScaleFactor(0.7).frame(width: 58, alignment: .leading)
+                    ForEach(g.items, id: \.self) { a in
+                        Button { pick(MenuItemVm(label: a.label, command: a.command, argsJson: "", selected: false)) } label: {
+                            icon(a.icon, 15).frame(maxWidth: .infinity).frame(height: 28)
+                        }
+                        .buttonStyle(CardStyle(radius: Tokens.radiusSmall + 2, card: false, fill: 0.06))
+                        .help(a.label).accessibilityLabel(a.label)
+                    }
+                }
+            }
+        }
+        .padding(Tokens.space3)
+        .modifier(CardSurface())
+        .overlay(RoundedRectangle(cornerRadius: Tokens.radiusLarge, style: .continuous).strokeBorder(selected(t) ? Color.accentColor : .clear, lineWidth: 2))
+    }
+
     private func hero(_ t: TileVm) -> some View {
         let on = t.state == "on" || t.state == "attention"
         let shape = RoundedRectangle(cornerRadius: Tokens.radiusLarge, style: .continuous)
