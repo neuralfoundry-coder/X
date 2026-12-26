@@ -400,15 +400,15 @@ pub fn compile(cfg: &InputConfig, env: &Environment<'_>, reg: &mut Registry) -> 
     t.device_slots = rows.len() as u16;
     t.app_slots = app_rows.len() as u16;
     t.display_slots = displays.len() as u16;
-    // 같은 스킴 묶음에 맞는 칸은 결과도 같다. 한 번만 푼다.
-    let mut seen: HashMap<(Vec<usize>, bool), u16> = HashMap::new();
+    // 같은 스킴 묶음에 맞고 장치 종류가 같은 칸은 결과도 같다. 한 번만 푼다. 종류가 다르면 반전이 다를 수 있다 (FR-INP-035).
+    let mut seen: HashMap<(Vec<usize>, bool, usize), u16> = HashMap::new();
     for (bucket, device) in &rows {
         for (app, exception) in &app_rows {
             for display in &displays {
                 let at = Situation { bucket: *bucket, device: *device, app: *app, display: *display };
                 let hit: Vec<usize> =
                     cfg.scheme.iter().enumerate().filter(|(_, s)| matches(s, &at)).map(|(i, _)| i).collect();
-                let i = *seen.entry((hit, *exception)).or_insert_with(|| {
+                let i = *seen.entry((hit, *exception, *bucket as usize)).or_insert_with(|| {
                     let r = reg.compile(&resolve_with(cfg, &at, false), *exception, env.os_natural, env.os);
                     out.any_transform |= !r.is_identity();
                     intern(&mut t.resolved, r) as u16
