@@ -83,7 +83,7 @@ async fn toggle_acquires_and_releases() {
     assert_eq!(tiles[1].id, "power.battery");
     assert_eq!(tiles[1].subtitle, "배터리 76% · 배터리 사용 중");
     let items: Vec<StatusItemVm> = serde_json::from_value(te.env.bus.get("ui.status.power").unwrap()).unwrap();
-    assert_eq!(items.len(), 1);
+    assert!(items.is_empty(), "켜짐은 X 아이콘이 보인다. 아이콘을 하나 더 띄우지 않는다 (FR-PWR-016)");
 
     run(&inst, inv("power.awake.toggle")).await.unwrap();
     assert!(fake.active_assertions().is_empty());
@@ -690,6 +690,20 @@ async fn fr_pwr_016_remaining_refreshes_while_panel_open() {
     inst.stop().await;
     assert_eq!(te.env.bus.get("power.awake.active"), Some(json!(false)));
     assert_eq!(te.env.bus.get("ui.tiles.power"), Some(json!([])));
+}
+
+/// 남은 시간을 글자로 보이기로 했을 때만 메뉴바에 글자 항목을 더한다 (FR-PWR-016).
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_016_status_item_only_for_remaining_text() {
+    for (config, want) in [("", 0), ("show_remaining = true", 1)] {
+        let fake = Fake::new(Profile::Macos);
+        let (inst, te) = start(&fake, &format!("[awake]\n{config}\n")).await;
+        run(&inst, inv("power.awake.start").with_arg("duration", ArgValue::Int(7200))).await.unwrap();
+        let items: Vec<StatusItemVm> = serde_json::from_value(te.env.bus.get("ui.status.power").unwrap()).unwrap();
+        assert_eq!(items.len(), want, "{config}");
+        assert!(items.iter().all(|i| !i.text.is_empty()));
+        inst.stop().await;
+    }
 }
 
 /// OS가 거절하면 켜졌다고 하지 않는다. 다음 시도는 정상 동작한다 (FR-PWR-012).

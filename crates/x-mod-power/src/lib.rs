@@ -777,17 +777,14 @@ impl Inner {
         tiles.extend(self.battery_tile());
         bus.set("ui.tiles.power", serde_json::to_value(&tiles).unwrap_or_default());
 
-        let mut items = Vec::new();
-        if active {
-            let text = match user.and_then(|u| u.remaining(now)) {
-                Some(left) if self.cfg.read().awake.show_remaining => self.render(&duration_text(left)),
-                _ => String::new(),
-            };
-            items.push(StatusItemVm {
+        // 켜짐 여부는 X 아이콘이 보인다 (FR-PWR-016, FR-MNB-001). 남은 시간을 글자로 보일 때만 항목을 더한다.
+        let left = user.and_then(|u| u.remaining(now)).filter(|_| active && self.cfg.read().awake.show_remaining);
+        let items: Vec<StatusItemVm> = left
+            .map(|left| StatusItemVm {
                 id: "power.awake".into(),
-                style: if text.is_empty() { WidgetStyle::Icon } else { WidgetStyle::Text },
+                style: WidgetStyle::Text,
                 icon: "icon.power.awake".into(),
-                text,
+                text: self.render(&duration_text(left)),
                 text2: String::new(),
                 fraction: None,
                 series: Vec::new(),
@@ -795,8 +792,9 @@ impl Inner {
                 tooltip: self.render(&LocalizedText::new("power.status.tooltip").arg("detail", subtitle)),
                 command: "power.awake.toggle".into(),
                 args_json: String::new(),
-            });
-        }
+            })
+            .into_iter()
+            .collect();
         bus.set("ui.status.power", serde_json::to_value(&items).unwrap_or_default());
     }
 

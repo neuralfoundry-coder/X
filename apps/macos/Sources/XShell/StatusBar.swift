@@ -53,7 +53,18 @@ final class WidgetView: NSView {
             NSBezierPath(roundedRect: NSRect(x: x, y: 4, width: w, height: (h - 8) * f), xRadius: 2, yRadius: 2).fill()
             x += w + 4
         case "icon":
-            Icons.image(vm.icon, size: 16)?.draw(in: NSRect(x: 3, y: 3, width: 16, height: 16))
+            // 템플릿 이미지를 직접 그리면 늘 검다. 메뉴바 글자색으로 칠한다.
+            guard let img = Icons.image(vm.icon, size: 16), let c = NSGraphicsContext.current?.cgContext else { return }
+            let k = min(16 / max(img.size.width, 1), 16 / max(img.size.height, 1))
+            let (w, ih) = (img.size.width * k, img.size.height * k)
+            let box = NSRect(x: (bounds.width - w) / 2, y: (h - ih) / 2, width: w, height: ih)
+            c.beginTransparencyLayer(auxiliaryInfo: nil)
+            img.draw(in: box)
+            if img.isTemplate || vm.icon.hasPrefix("icon.") {
+                color.setFill()
+                box.fill(using: .sourceAtop)
+            }
+            c.endTransparencyLayer()
             return
         default: break
         }
