@@ -381,7 +381,6 @@ impl TileUpdate {
 pub struct PanelVm {
     pub visible: bool,
     pub tiles: Vec<TileVm>,
-    pub recent: Vec<String>,
     /// 가장 최근의 자동화 활동 한 줄 (FR-CMD-065). 누르면 활동 기록을 연다.
     #[serde(default)]
     pub automation: String,

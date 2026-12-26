@@ -315,30 +315,12 @@ impl StatusComposer {
             return;
         }
         let (tiles, rest) = self.arrange(a, self.all_tiles(a));
-        use x_store::ActivityLog;
-        // 패널과 팔레트를 여닫은 것은 사용자가 한 일이 아니다. 같은 커맨드는 한 번만 보인다.
-        let mut seen =
-            std::collections::BTreeSet::from(["command.panel.toggle", "launcher.palette.toggle"].map(String::from));
-        let recent: Vec<String> =
-            a.db.recent(50)
-                .into_iter()
-                .filter(|r| seen.insert(r.command.clone()))
-                .take(3)
-                .map(|r| {
-                    a.dispatcher
-                        .registry()
-                        .get(&x_core::CommandId::new(&r.command))
-                        .map(|e| a.localizer.render(&e.spec.title))
-                        .unwrap_or(r.command)
-                })
-                .collect();
         let query = self.query.lock().clone();
         let results =
             if query.trim().is_empty() { vec![] } else { crate::palette::find_commands(a, &query, PANEL_RESULTS) };
         let vm = PanelVm {
             visible: self.panel_visible(),
             tiles,
-            recent,
             automation: automation_line(a),
             placeholder: a.localizer.text("palette.placeholder.commands"),
             empty: (results.is_empty() && !query.trim().is_empty()).then(|| a.localizer.text("palette.empty")),
@@ -349,9 +331,7 @@ impl StatusComposer {
             focus_tile: self.focus.lock().clone(),
             labels: {
                 let keys = ["edit_tiles", "done", "add_tile", "remove_tile", "settings"];
-                let mut l = crate::settings_ui::shell_labels(a, &keys);
-                l.insert("recent".into(), a.localizer.text("launcher.section.recent"));
-                l
+                crate::settings_ui::shell_labels(a, &keys)
             },
         };
         {

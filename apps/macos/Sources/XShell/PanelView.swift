@@ -419,18 +419,12 @@ struct PanelView: View {
         }
     }
 
+    /// 자동화가 한 일이 있을 때만 보인다 (FR-CMD-065).
     @ViewBuilder private var footer: some View {
-        VStack(alignment: .leading, spacing: Tokens.space1 + 1) {
-            if let a = model.vm.automation, !a.isEmpty {
-                Button { bridge?.invoke("context.log.show", args: [:], origin: "panel") } label: { line("bolt.fill", a) }.buttonStyle(.plain)
-            }
-            if !model.vm.recent.isEmpty {
-                line("clock.arrow.circlepath", model.vm.recent.joined(separator: "  ·  "))
-                    .accessibilityLabel("\(labels["recent"] ?? "") \(model.vm.recent.joined(separator: ", "))")
-                    .help(labels["recent"] ?? "")
-            }
+        if let a = model.vm.automation, !a.isEmpty {
+            Button { bridge?.invoke("context.log.show", args: [:], origin: "panel") } label: { line("bolt.fill", a) }
+                .buttonStyle(.plain).padding(.horizontal, 2)
         }
-        .padding(.horizontal, 2)
     }
 
     private func line(_ symbol: String, _ text: String) -> some View {

@@ -128,7 +128,6 @@ public sealed class PanelView : PopupWindow
                 () => bridge.Invoke("settings.window.open", new() { ["path"] = "receipt" }, "panel"));
             col.Children.Add(b);
         }
-        foreach (var r in vm.Recent) col.Children.Add(Ui.Text(r, "caption", 0.65));
         body.Content = col;
     }
 

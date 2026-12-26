@@ -29,6 +29,7 @@ power = "Puissance"
 
 [monitor.widget]
 missing = "—"
+fan_stopped = "À l’arrêt"
 
 [monitor.widget.value]
 percent = "{value}%"

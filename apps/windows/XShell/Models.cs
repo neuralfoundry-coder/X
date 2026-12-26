@@ -147,7 +147,6 @@ public sealed record PanelVm
 {
     public bool Visible { get; init; }
     public TileVm[] Tiles { get; init; } = [];
-    public string[] Recent { get; init; } = [];
     public string Automation { get; init; } = "";
     public string Query { get; init; } = "";
     public string Placeholder { get; init; } = "";

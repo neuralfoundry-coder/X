@@ -30,6 +30,7 @@ power = "전력"
 
 [monitor.widget]
 missing = "—"
+fan_stopped = "멈춤"
 
 [monitor.widget.value]
 percent = "{value}%"

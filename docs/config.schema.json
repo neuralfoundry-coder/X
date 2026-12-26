@@ -555,7 +555,6 @@
                 "power.battery",
                 "monitor.cpu",
                 "monitor.memory",
-                "input.transform",
                 "window.layout",
                 "launcher.clipboard"
               ],

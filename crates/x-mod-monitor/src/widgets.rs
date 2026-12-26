@@ -145,6 +145,14 @@ impl Text<'_> {
         }
     }
 
+    /// 화면에 글로 보일 팬 속도. Apple silicon은 식어 있으면 팬을 아예 멈춘다. 0만 보이면 고장처럼 읽힌다.
+    pub fn fan(&self, v: Option<f64>) -> String {
+        match v {
+            Some(v) if v < 1.0 => self.loc.text("monitor.widget.fan_stopped"),
+            v => self.rpm(v).trim().to_string(),
+        }
+    }
+
     pub fn watts(&self, v: Option<f64>) -> String {
         match v {
             Some(v) => format!("{v:>4.1}W"),
@@ -215,6 +223,7 @@ impl Text<'_> {
                     s.system_volume().map(|v| self.tra("monitor.disk.free", &[("size", &self.size(v.free_bytes))]));
                 (self.value(m, s), free.unwrap_or_default())
             }
+            Metric::Fan => (self.fan(s.fan()), String::new()),
             _ => (self.value(m, s), String::new()),
         };
         TileMetricVm {
@@ -436,6 +445,8 @@ pub fn tiles(cfg: &MonitorConfig, s: &Hub, rings: &Rings, loc: &Localizer, acces
                 let subtitle = if m == Metric::Network {
                     let (d, u) = t.net(s);
                     format!("{}  {}", d.trim(), u.trim())
+                } else if m == Metric::Fan {
+                    t.fan(s.fan())
                 } else {
                     t.value(m, s).trim().to_string()
                 };
@@ -471,6 +482,7 @@ mod tests {
         let c = cfg("");
         let t = Text { loc: &loc, cfg: &c };
         assert_eq!(t.temp(Some(50.0)), " 50°");
+        assert_eq!((t.fan(Some(0.0)), t.fan(Some(1444.0)), t.fan(None)), ("Stopped".into(), "1440".into(), "—".into()));
         assert_eq!(t.temp(None).chars().count(), 4, "값 없음도 폭이 같다 (FR-MON-033)");
         let f = cfg("[units]\ntemperature = \"fahrenheit\"\nnetwork = \"bits\"\n");
         let t = Text { loc: &loc, cfg: &f };

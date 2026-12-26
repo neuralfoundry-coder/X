@@ -239,7 +239,11 @@ async fn fr_cmd_062_063_064_066_panel() {
     assert!(vm.visible && !vm.as_window && ids(&vm).contains(&"power.awake".to_string()));
     assert!(!ids(&vm).contains(&"settings".to_string()), "위쪽 버튼과 겹치는 타일은 처음에 보이지 않는다");
     assert!(vm.available.iter().any(|(id, _)| id == "settings"));
-    assert_eq!(vm.recent.len(), 1, "패널을 연 것은 최근 실행에 넣지 않는다: {:?}", vm.recent);
+    // 할 일이 없는 압축과 입력 변환은 처음에 보이지 않는다. 더할 수는 있다.
+    for quiet in ["archive", "input.transform"] {
+        assert!(!ids(&vm).contains(&quiet.to_string()), "{quiet}");
+    }
+    assert!(vm.available.iter().any(|(id, _)| id == "input.transform"));
     let n = r.rec.panels.lock().len();
     r.run("power.awake.toggle", json!({}), Origin::Hotkey).await.unwrap();
     settle().await;

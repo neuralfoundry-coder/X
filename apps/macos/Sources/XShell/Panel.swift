@@ -3,7 +3,7 @@ import AppKit
 import SwiftUI
 
 final class PanelModel: ObservableObject {
-    @Published var vm = PanelVm(visible: false, tiles: [], recent: [])
+    @Published var vm = PanelVm(visible: false, tiles: [])
     /// 패널 안에 펼친 시트.
     @Published var sheet: SheetModel?
     @Published var menus: [String: MenuVm] = [:]

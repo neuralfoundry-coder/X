@@ -416,7 +416,7 @@ impl Ctx<'_> {
             Metric::Fan => {
                 let rows = h
                     .readings(SensorKind::Fan)
-                    .map(|s| SheetRowVm::new(&s.id, self.series_label(&s.id), t.rpm(Some(f64::from(s.value))).trim()));
+                    .map(|s| SheetRowVm::new(&s.id, self.series_label(&s.id), t.fan(Some(f64::from(s.value)))));
                 out.push(section("monitor.detail.breakdown", rows.collect()));
             }
             Metric::Power => {
@@ -518,7 +518,7 @@ impl Ctx<'_> {
                 _ => "monitor.pressure.normal",
             }),
             "network.down" | "network.up" => t.rate(Some(v)).trim().to_string(),
-            "fan" => t.rpm(Some(v)).trim().to_string(),
+            "fan" => t.fan(Some(v)),
             "power" => t.watts(Some(v)).trim().to_string(),
             k if k.starts_with("temperature") => t.temp(Some(v)).trim().to_string(),
             _ => t.pct(Some(v)).trim().to_string(),

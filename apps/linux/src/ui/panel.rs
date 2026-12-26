@@ -213,10 +213,6 @@ impl Panel {
             k.add_css_class("flat");
             self.body.append(&k);
         }
-        if !vm.recent.is_empty() {
-            self.body.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-            vm.recent.iter().for_each(|r| self.body.append(&line(r, &["x-caption", "x-dim"])));
-        }
         self.win.set_default_size(-1, -1);
         if !searching {
             first.into_iter().for_each(|f| {

@@ -114,7 +114,6 @@ struct TileJobVm: Codable, Hashable, Identifiable {
 struct PanelVm: Codable {
     var visible: Bool
     var tiles: [TileVm]
-    var recent: [String]
     var automation: String?
     var query: String?
     var placeholder: String?
