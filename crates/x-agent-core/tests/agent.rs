@@ -81,7 +81,8 @@ fn left_half() -> Rect {
 }
 
 async fn settle() {
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let slow = std::env::var("X_TEST_SLOW").ok().and_then(|v| v.parse().ok()).unwrap_or(1u32);
+    tokio::time::sleep(Duration::from_millis(300) * slow).await;
 }
 
 /// 모듈을 끈다. 멈추는 것이 있으면 먼저 묻는 시트에서 끈다 (FR-SET-058).

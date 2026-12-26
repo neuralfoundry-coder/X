@@ -15,6 +15,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # 러너는 느리다. 시험이 화면 갱신을 기다리는 시간을 늘린다.
+  X_TEST_SLOW: "4"
 
 jobs:
   rust:
@@ -72,7 +74,7 @@ jobs:
       - run: mkdir -p "$X_LINUX_CACHE" && chmod 777 "$X_LINUX_CACHE" && chmod -R a+rwX .
       - run: tools/linux/run.sh build-image
       - run: tools/linux/run.sh cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: tools/linux/run.sh env RUST_TEST_THREADS=2 cargo test --workspace --locked --no-fail-fast
+      - run: tools/linux/run.sh env RUST_TEST_THREADS=2 X_TEST_SLOW=4 cargo test --workspace --locked --no-fail-fast
 
   windows-shell:
     name: windows shell

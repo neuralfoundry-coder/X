@@ -112,8 +112,10 @@ async fn boot(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions), before:
     Rig { a, rec, fake, dirs }
 }
 
+/// 보낸 일이 끝날 만큼 기다린다. 느린 기기(CI)에서는 `X_TEST_SLOW`배로 기다린다.
 pub async fn settle() {
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let slow = std::env::var("X_TEST_SLOW").ok().and_then(|v| v.parse().ok()).unwrap_or(1u32);
+    tokio::time::sleep(Duration::from_millis(300) * slow).await;
 }
 
 impl Rig {

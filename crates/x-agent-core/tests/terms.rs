@@ -2,10 +2,8 @@
 #![allow(clippy::result_large_err)]
 mod support;
 
-use std::time::Duration;
-
 use serde_json::json;
-use support::*;
+use support::{Rig, dirs, start_with};
 use x_core::store::StateStore;
 use x_core::{CommandError, Origin};
 use x_pal_fake::{Fake, Profile};
@@ -33,7 +31,8 @@ async fn open(f: Fake, d: x_config::Dirs) -> Rig {
 }
 
 async fn settle() {
-    tokio::time::sleep(Duration::from_millis(500)).await;
+    support::settle().await;
+    support::settle().await;
 }
 
 fn sheet(r: &Rig) -> SheetVm {
