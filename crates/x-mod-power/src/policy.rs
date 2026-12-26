@@ -146,8 +146,13 @@ pub fn status(b: &BatteryState, limit: Option<u8>) -> &'static str {
         (Some(true), _, _) => "charging",
         (_, Some(false), _) => "discharging",
         (_, Some(true), Some(p)) if p >= 99.5 => "full",
-        // OS가 어댑터 대신 배터리를 써서 상한까지 내린다.
-        (Some(false), Some(true), Some(p)) if limit.is_some_and(|l| l < 100 && p >= f32::from(l) + 1.0) => "lowering",
+        // OS가 어댑터 대신 배터리를 써서 상한까지 내린다. 1%p쯤 위에서는 쓰지 않고 쉬기도 한다.
+        (Some(false), Some(true), Some(p))
+            if limit.is_some_and(|l| l < 100 && p >= f32::from(l) + 1.0)
+                && b.power_watts.is_none_or(|w| w.abs() > 0.3) =>
+        {
+            "lowering"
+        }
         // OS는 상한에서 조금 내려간 뒤에야 충전을 다시 시작한다.
         (Some(false), Some(true), Some(p)) if limit.is_some_and(|l| l < 100 && p >= f32::from(l) - 6.0) => "holding",
         _ => "unknown",
@@ -284,6 +289,8 @@ mod tests {
     fn fr_pwr_048_five_states() {
         assert_eq!(status(&battery(60.0, true, true), Some(80)), "charging");
         assert_eq!(status(&battery(79.0, false, true), Some(80)), "holding");
+        let drain = |w| status(&BatteryState { power_watts: Some(w), ..battery(81.0, false, true) }, Some(80));
+        assert_eq!((drain(15.0), drain(0.0)), ("lowering", "holding"), "실제로 쓰지 않으면 쓴다고 하지 않는다");
         assert_eq!(status(&battery(79.0, false, false), Some(80)), "discharging");
         assert_eq!(status(&battery(100.0, false, true), Some(100)), "full");
         assert_eq!(status(&battery(40.0, false, true), Some(80)), "unknown");

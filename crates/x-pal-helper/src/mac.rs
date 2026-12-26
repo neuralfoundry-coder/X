@@ -23,6 +23,8 @@ const TEAM: &str = "TEAMID0000";
 const AGENT: &str = "dev.x.agent";
 const DIR: &str = "/Library/Application Support/dev.x.helper";
 const FILE: &str = "/Library/Application Support/dev.x.helper/charge";
+const LOG: &str = "/Library/Logs/dev.x.helper.log";
+const LOG_MAX: u64 = 64 * 1024;
 const DOMAIN: &str = "com.apple.smartcharging.topoffprotection";
 const CHANGED: &CStr = c"com.apple.smartcharging.defaultschanged";
 /// 확인한 주 버전. 그 밖에서는 쓰지 않는다 (FR-PWR-056).
@@ -162,11 +164,18 @@ fn engine() -> &'static Mutex<Engine<Mac>> {
     E.get_or_init(|| Mutex::new(Engine::new(Mac)))
 }
 
+/// 무엇을 왜 바꿨는지 사용자가 볼 수 있게 남긴다 (11 §4.1 규칙 5). 값과 결과만 적는다. 개인정보는 다루지 않는다.
 fn log(text: &str) {
-    // launchd가 통합 로그로 보낸다. 값과 결과만 적는다. 개인정보는 다루지 않는다.
-    let t = CString::new(text.replace('%', "%%")).unwrap_or_default();
-    // SAFETY: 서식 문자가 없는 고정 형식이다.
-    unsafe { libc::syslog(libc::LOG_NOTICE, c"%s".as_ptr(), t.as_ptr()) }
+    let write = || -> std::io::Result<()> {
+        if std::fs::metadata(LOG).is_ok_and(|m| m.len() > LOG_MAX) {
+            std::fs::rename(LOG, format!("{LOG}.old"))?;
+        }
+        // 다른 곳을 가리키는 링크를 따라가지 않는다.
+        let mut o = std::fs::OpenOptions::new();
+        let mut f = o.append(true).create(true).mode(0o644).custom_flags(libc::O_NOFOLLOW).open(LOG)?;
+        writeln!(f, "{} {text}", now())
+    };
+    let _ = write();
 }
 
 /// 헬퍼의 본체. 돌아오지 않는다.
@@ -177,8 +186,10 @@ pub fn serve() -> ! {
         std::process::exit(1);
     }
     LAST.store(now(), Ordering::Relaxed);
-    if let Ok(mut e) = engine().lock() {
-        e.check(now());
+    if let Ok(mut e) = engine().lock()
+        && let Some(r) = e.check(now())
+    {
+        log(&format!("임대 만료, 되돌림 → {r:?}"));
     }
     std::thread::spawn(|| {
         loop {

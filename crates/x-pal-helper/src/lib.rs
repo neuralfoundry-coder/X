@@ -209,17 +209,18 @@ impl<O: Os> Engine<O> {
     }
 
     /// 부팅과 정해진 간격마다. 임대가 끝난 채 두 번 이어서 보이면 되돌린다.
-    pub fn check(&mut self, now: i64) {
-        let Some(r) = self.os.load() else { return };
+    /// 되돌렸으면 그 결과를 돌려준다.
+    pub fn check(&mut self, now: i64) -> Option<Result<Reply, Refusal>> {
+        let r = self.os.load()?;
         // 시계가 바뀌어 만료가 터무니없이 멀면 끝난 것으로 본다.
         if (0..=LEASE_S).contains(&(r.expires - now)) {
-            return;
+            return None;
         }
         if r.late {
-            let _ = self.restore();
-        } else {
-            self.os.save(Some(Record { late: true, ..r }));
+            return Some(self.restore());
         }
+        self.os.save(Some(Record { late: true, ..r }));
+        None
     }
 }
 
