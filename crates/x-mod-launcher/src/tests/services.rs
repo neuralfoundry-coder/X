@@ -217,8 +217,13 @@ async fn new_copy_during_paste_is_kept_fr_lau_074() {
     let h = with_files("", &[("snippets.toml", SNIPPETS)]).await;
     h.fake.external_copy(text("옛것"));
     type_keys(&h, ";addr");
-    ms(100).await;
-    // 되돌리기 전에 사용자가 새로 복사했다.
+    // 붙여넣은 바로 뒤, 되돌리기 전에 사용자가 새로 복사했다.
+    for _ in 0..5000 {
+        if edits(&h).iter().any(|c| matches!(c, Call::PasteText(_))) {
+            break;
+        }
+        ms(1).await;
+    }
     h.fake.external_copy(text("새것"));
     ms(400).await;
     assert_eq!(clip_text(&h).as_deref(), Some("새것"), "사용자의 복사를 덮어쓰지 않는다");

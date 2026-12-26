@@ -524,7 +524,11 @@ fn extension_plist(e: &Extension) -> String {
 /// 원본은 빌드 폴더에 그대로 남아 크래시 기록을 풀 때 쓴다.
 fn copy_stripped(from: &Path, to: &Path) -> Result<()> {
     fs::copy(from, to)?;
-    run(Command::new("strip").arg("-S").arg(to))
+    // 앱 번들은 macOS에서만 만든다. 다른 OS에서는 구조만 시험한다.
+    if cfg!(target_os = "macos") {
+        run(Command::new("strip").arg("-S").arg(to))?;
+    }
+    Ok(())
 }
 
 fn bundle_extension(e: &Extension, swift_bin: &Path, plugins: &Path) -> Result<PathBuf> {

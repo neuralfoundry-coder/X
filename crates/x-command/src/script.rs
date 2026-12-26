@@ -272,13 +272,19 @@ pub async fn run_script(
     }
     #[cfg(unix)]
     c.process_group(0);
-    let mut child = c
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true)
-        .spawn()
-        .map_err(|_| fail("command.script.failed_start"))?;
+    c.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    // 사본을 쓰는 사이에 다른 스레드가 프로세스를 띄우면, 그 프로세스가 exec하기 전까지 사본이 쓰기로
+    // 열려 있어 Linux가 실행을 거부한다(ETXTBSY). 곧 풀리므로 잠깐 다시 해 본다.
+    let mut tries = 0;
+    let mut child = loop {
+        match c.spawn() {
+            Err(e) if e.kind() == std::io::ErrorKind::ExecutableFileBusy && tries < 20 => {
+                tries += 1;
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            r => break r.map_err(|_| fail("command.script.failed_start"))?,
+        }
+    };
     let (out, err) = (child.stdout.take(), child.stderr.take());
     let pid = child.id();
     let work = async {

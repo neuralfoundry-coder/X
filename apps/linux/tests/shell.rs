@@ -115,25 +115,30 @@ impl Session {
         me.agent = Some(spawn(&mut me.command(&[])));
         until("제어 소켓", || ControlClient::connect(me.socket()).ok());
         // 처음 뜨면 이용약관이 뜬다. 동의 스위치를 켜고 기본 버튼을 누른다 (FR-SET-130).
-        let w = until("이용약관 창", || {
-            // openbox는 시작하는 동안 읽어 둔 요청을 다음 이벤트가 올 때에야 처리한다. 창을 하나 만들어 깨운다.
+        let managed = |me: &Self| {
+            // openbox는 읽어 둔 요청을 다음 이벤트가 올 때에야 처리하기도 한다. 창을 하나 만들어 깨운다.
             let (c, w) = (&me.conn, me.conn.generate_id().unwrap());
             c.create_window(0, w, me.root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &Default::default()).unwrap();
             c.destroy_window(w).unwrap();
             c.flush().unwrap();
             me.managed()
-        });
+        };
+        let w = until("이용약관 창", || managed(&me));
         me.focused(w);
+        // 포커스는 그리기보다 먼저 온다. 자리가 잡히기 전에 누르면 스위치가 받지 못한다.
+        me.still();
         me.shot("terms");
         let agreement = me.text(w, "_NET_WM_NAME");
         let (x, y, width, height) = me.frame(w);
         // 스위치는 단추 줄 위, 오른쪽 끝에 늘 보인다.
+        let before = me.pixels();
         me.click(x + width - 50, y + height - 101);
-        std::thread::sleep(Duration::from_millis(600));
+        me.redrawn(&before);
+        me.still();
         me.shot("terms-agreed");
         me.key(ENTER);
         // 동의하면 온보딩이 뜬다. 기본 버튼으로 마친다 (FR-SET-001).
-        let w = until("온보딩 창", || me.managed().filter(|w| me.text(*w, "_NET_WM_NAME") != agreement));
+        let w = until("온보딩 창", || managed(&me).filter(|w| me.text(*w, "_NET_WM_NAME") != agreement));
         me.focused(w);
         me.shot("onboarding");
         // 단계 수는 겹치는 단축키나 앱이 있는지에 따라 다르다. 단계마다 기본 버튼을 누른다.
@@ -205,6 +210,19 @@ impl Session {
 
     fn pixels(&self) -> Vec<u8> {
         self.conn.get_image(ImageFormat::Z_PIXMAP, self.root, 0, 0, 1600, 900, !0).unwrap().reply().unwrap().data
+    }
+
+    /// 화면이 0.4초 동안 그대로일 때까지 기다린다.
+    #[track_caller]
+    fn still(&self) {
+        let mut last = self.pixels();
+        until("화면이 멈춘다", || {
+            std::thread::sleep(Duration::from_millis(400));
+            let now = self.pixels();
+            let same = now == last;
+            last = now;
+            same.then_some(())
+        });
     }
 
     /// 화면이 `before`에서 바뀌고, 그리기가 끝날 때까지 기다린다.
