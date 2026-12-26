@@ -1943,7 +1943,7 @@
                   "type": "boolean"
                 },
                 "pause_above": {
-                  "default": 38,
+                  "default": 40,
                   "maximum": 45.0,
                   "minimum": 35.0,
                   "type": "integer"

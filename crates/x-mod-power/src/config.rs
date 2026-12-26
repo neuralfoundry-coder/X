@@ -154,7 +154,7 @@ impl Default for ChargeConfig {
             top_up_timeout_s: 12 * 3600,
             overshoot_margin: 3,
             warn_conflicts: true,
-            heat: HeatConfig { enabled: true, pause_above: 38.0, resume_margin: 3.0 },
+            heat: HeatConfig { enabled: true, pause_above: 40.0, resume_margin: 3.0 },
             schedule: Vec::new(),
         }
     }

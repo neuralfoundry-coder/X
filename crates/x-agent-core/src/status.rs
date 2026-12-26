@@ -288,9 +288,16 @@ impl StatusComposer {
         // 처음 구성에서는 같은 것을 두 번 보이지 않는다: 전원의 배터리가 더 자세하고, 설정은 위쪽 버튼이 있다.
         let battery = tiles.iter().any(|t| t.id == "power.battery");
         let twice = |t: &TileVm| t.id == "settings" || (t.id == "monitor.battery" && battery);
+        // 대시보드에서 할 일이 없는 것은 일이 생겼을 때만 보인다: 압축은 작업 중에(평소에는 파일 관리자의 우클릭으로 한다),
+        // 입력 변환은 비상 해제로 멈췄을 때. 편집 화면에서 더하면 늘 보인다.
+        let idle = |t: &TileVm| match t.id.as_str() {
+            "archive" => t.state != TileState::Busy,
+            "input.transform" => t.state != TileState::Attention,
+            _ => false,
+        };
         let (mut shown, rest): (Vec<_>, Vec<_>) = tiles
             .into_iter()
-            .partition(|t| if custom { at(t).is_some() || t.id.starts_with("notice.") } else { !twice(t) });
+            .partition(|t| if custom { at(t).is_some() || t.id.starts_with("notice.") } else { !twice(t) && !idle(t) });
         // 알림은 맨 앞에 둔다.
         let failed = self.failed.lock();
         for t in &mut shown {

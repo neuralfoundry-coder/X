@@ -458,7 +458,7 @@ async fn fr_pwr_051_overshoot() {
 async fn fr_pwr_062_heat_protection() {
     let r = boot(plugged(87.0, 100), "[charge]\nenabled = true\nlimit = 95\n", None, true).await;
     assert_eq!(r.os(), 95);
-    for (t, want) in [(39.0, 85), (36.0, 85), (35.0, 95)] {
+    for (t, want) in [(39.9, 95), (40.0, 85), (37.1, 85), (37.0, 95)] {
         r.fake.with(|w| w.battery.temperature_c = Some(t));
         r.wait(31).await;
         assert_eq!(r.os(), want, "{t}°C");
