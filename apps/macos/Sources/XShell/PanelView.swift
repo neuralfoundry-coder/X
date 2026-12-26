@@ -280,21 +280,24 @@ struct PanelView: View {
     private func metric(_ t: TileVm) -> some View {
         let m = t.metric!, color = tint(t)
         return button(t) {
-            HStack(alignment: .bottom, spacing: Tokens.space2) {
-                VStack(alignment: .leading, spacing: 0) {
-                    HStack(spacing: 5) {
-                        icon(t.icon, 13).foregroundStyle(color).frame(width: 17)
-                        Text(t.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    value(m.value, 22, warn: t.state == "attention")
-                    Text(m.note.isEmpty ? " " : m.note).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+            // 제목은 카드 너비를 다 쓴다. 그래프 옆에 두면 긴 이름이 잘린다.
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    icon(t.icon, 13).foregroundStyle(color).frame(width: 17)
+                    Text(t.title).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 0)
-                if let s = m.series, !s.isEmpty {
-                    Sparkline(values: s, color: color).frame(width: 66, height: 40)
-                } else if let f = m.fraction {
-                    RingGauge(fraction: Double(f), color: color).frame(width: 42, height: 42)
+                HStack(alignment: .bottom, spacing: Tokens.space2) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        value(m.value, 22, warn: t.state == "attention")
+                        Text(m.note.isEmpty ? " " : m.note).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    Spacer(minLength: 0)
+                    if let s = m.series, !s.isEmpty {
+                        Sparkline(values: s, color: color).frame(width: 66, height: 40)
+                    } else if let f = m.fraction {
+                        RingGauge(fraction: Double(f), color: color).frame(width: 42, height: 42)
+                    }
                 }
             }
             .padding(Tokens.space3)

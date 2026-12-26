@@ -308,6 +308,8 @@ mod tests {
         assert_eq!(s.unindexed(9).unwrap(), [b, a]);
         s.set_column(b, CaptureColumn::Text, Some(b"x")).unwrap();
         assert_eq!(s.unindexed(9).unwrap(), [a]);
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(s);
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -321,6 +323,8 @@ mod tests {
         assert_eq!(s.expired(None, 50).unwrap(), Vec::<i64>::new());
         assert_eq!(s.delete(&[ids[1], 999]).unwrap(), ["b200", "t200"]);
         assert_eq!(s.files().unwrap().len(), 8);
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(s);
         std::fs::remove_dir_all(d).unwrap();
     }
 }

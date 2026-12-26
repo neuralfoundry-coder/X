@@ -384,6 +384,7 @@ impl SafeMode {
             b.append(&row);
         }
         let default = super::dialog::buttons(core, "safe-mode", &vm.buttons, &b);
+        self.win.set_default_widget(None::<&gtk::Widget>);
         self.win.set_child(Some(&b));
         self.win.set_default_widget(default.as_ref());
         self.win.present();

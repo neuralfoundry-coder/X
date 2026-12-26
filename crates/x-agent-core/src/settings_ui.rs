@@ -940,6 +940,17 @@ impl SettingsUi {
             info(t("settings.about.data"), a.dirs.data.display().to_string()),
             info(t("settings.about.logs"), a.dirs.logs.display().to_string()),
             SettingRowVm {
+                key: "about.terms".into(),
+                description: t("cmd.settings.terms.show.desc"),
+                control: ControlVm::Button {
+                    label: t("settings.notices.open"),
+                    command: Some("settings.terms.show".into()),
+                    args_json: String::new(),
+                    destructive: false,
+                },
+                ..info(t("cmd.settings.terms.show.title"), String::new())
+            },
+            SettingRowVm {
                 key: "about.notices".into(),
                 description: t("cmd.settings.notices.show.desc"),
                 control: ControlVm::Button {

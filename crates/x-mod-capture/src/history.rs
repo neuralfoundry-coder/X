@@ -406,6 +406,8 @@ mod tests {
         assert_eq!(h.image(id).unwrap(), img(7));
         assert_eq!(h.thumb(id).unwrap().w, 480);
         assert_eq!(h.doc(id).unwrap(), doc, "FR-CAP-033: 주석을 다시 고칠 수 있다");
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(h);
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -423,6 +425,8 @@ mod tests {
         assert!(find("없음").is_empty());
         let (page, more) = h.list(&CaptureFilter::default(), "", 1, 2);
         assert_eq!((page.iter().map(|e| e.id).collect::<Vec<_>>(), more), (vec![ids[3], ids[2]], true));
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(h);
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -446,6 +450,8 @@ mod tests {
         assert!(mine.exists());
         assert_eq!(h.clear(None).unwrap(), 1);
         assert_eq!(files(&d), 2, "보관한 항목만 남는다");
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(h);
         std::fs::remove_dir_all(d).unwrap();
     }
 
@@ -465,8 +471,10 @@ mod tests {
         assert_eq!(files(&d), 2);
         std::fs::write(d.join("blobs/capture/dead.tmp"), b"x").unwrap();
         drop(h);
-        let _h = History::open(&d, &f).unwrap();
+        let h = History::open(&d, &f).unwrap();
         assert_eq!(files(&d), 2);
+        // Windows는 열린 파일을 지우지 못한다.
+        drop(h);
         std::fs::remove_dir_all(d).unwrap();
     }
 }

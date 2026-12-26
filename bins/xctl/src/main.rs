@@ -580,8 +580,10 @@ mod tests {
         assert_eq!(Value::Object(m), json!({ "path": ["a", "b", "c"], "format": "7z" }));
         let here = std::env::current_dir().unwrap();
         assert_eq!(absolute_arg("path", "./x.zip"), here.join("x.zip").to_str().unwrap());
-        assert_eq!(absolute_arg("dest", "/abs"), "/abs");
-        assert!(absolute_arg("path", "~/x").ends_with("/x") && !absolute_arg("path", "~/x").contains('~'));
+        let abs = if cfg!(windows) { "C:\\abs" } else { "/abs" };
+        assert_eq!(absolute_arg("dest", abs), abs);
+        let home = absolute_arg("path", "~/x");
+        assert!(std::path::Path::new(&home).ends_with("x") && !home.starts_with('~'), "{home}");
         // 파일이 아닌 인자는 건드리지 않는다.
         assert_eq!(absolute_arg("text", "./x"), "./x");
     }

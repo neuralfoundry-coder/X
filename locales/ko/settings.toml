@@ -881,3 +881,18 @@ about = "버전, 폴더 위치, 오픈 소스 고지"
 
 [settings.unit]
 seconds = "초"
+
+[terms]
+title = "X 이용약관"
+intro = "X를 시작하기 전에 이용약관을 읽고 동의해 주세요. X는 배터리, 입력, 다른 앱의 창 같은 시스템 동작을 바꿀 수 있습니다."
+agree = "이용약관을 읽었으며 이에 동의합니다"
+agree_desc = "X를 사용해서 생기는 모든 결과와 책임은 사용자인 나에게 있습니다"
+accept = "동의하고 시작"
+decline = "동의하지 않고 종료"
+close = "닫기"
+accepted_on = "{date}에 동의했습니다."
+required = "먼저 X 이용약관에 동의해 주세요"
+
+[cmd."settings.terms.show"]
+title = "이용약관 보기"
+desc = "동의한 이용약관과 동의한 날을 봅니다"

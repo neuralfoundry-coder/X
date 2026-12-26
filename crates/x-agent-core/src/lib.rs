@@ -35,6 +35,7 @@ mod settings_ui;
 mod setup;
 pub mod shell_calc;
 mod status;
+pub mod terms;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -75,6 +76,8 @@ pub struct AgentOptions {
     pub log_level: Option<LogLevelFn>,
     /// 라이선스로 기능을 나눈다. 제품은 모든 기능이 열려 있어 `false`다 (ADR-014).
     pub paid_tiers: bool,
+    /// 이용약관에 동의해야 시작한다. 제품은 `true`다.
+    pub require_terms: bool,
 }
 
 pub type LogLevelFn = Arc<dyn Fn(&str) + Send + Sync>;
@@ -116,6 +119,8 @@ pub struct Agent {
     pub(crate) keys: keymap_page::KeymapUi,
     pub(crate) data: data::DataUi,
     pub(crate) cloud: cloud::Cloud,
+    pub(crate) terms: terms::Terms,
+    require_terms: bool,
     /// 이번 실행이 시작될 때 설정 파일이 이미 있었는가 (FR-SET-005).
     had_config: bool,
     pub(crate) started_at: i64,
@@ -301,7 +306,11 @@ impl Agent {
         let handle = runtime.handle().clone();
         let agent = Self::build(opts, Some(runtime), handle.clone())?;
         let a = agent.clone();
-        handle.block_on(async move { a.boot().await });
+        // 동의를 기다리는 동안 화면을 그릴 수 있게 셸을 붙잡지 않는다.
+        match agent.wait_for_terms() {
+            true => drop(handle.spawn(a.boot_after_terms())),
+            false => handle.block_on(a.boot()),
+        }
         Ok(agent)
     }
 
@@ -316,8 +325,25 @@ impl Agent {
         let handle = tokio::runtime::Handle::current();
         let agent = Self::build(opts, None, handle)?;
         before(&agent);
-        agent.clone().boot().await;
+        match agent.wait_for_terms() {
+            true => drop(tokio::spawn(agent.clone().boot_after_terms())),
+            false => agent.clone().boot().await,
+        }
         Ok(agent)
+    }
+
+    /// 이용약관에 동의하지 않았으면 창을 띄우고 `true`를 돌려준다. 그때는 아무것도 시작하지 않는다.
+    fn wait_for_terms(self: &Arc<Self>) -> bool {
+        let wait = self.require_terms && self.terms.require(self);
+        if wait {
+            terms::show(self);
+        }
+        wait
+    }
+
+    async fn boot_after_terms(self: Arc<Self>) {
+        self.terms.wait().await;
+        self.boot().await;
     }
 
     fn build(
@@ -446,6 +472,8 @@ impl Agent {
             keys: Default::default(),
             data: Default::default(),
             cloud: cloud::Cloud::new(opts.paid_tiers),
+            terms: Default::default(),
+            require_terms: opts.require_terms,
             had_config,
             started_at: unix_now(),
             pause: Default::default(),
@@ -1084,7 +1112,16 @@ impl Agent {
                         .get("settings.language")
                         .and_then(|v| v.as_str().map(String::from))
                         .unwrap_or_default();
-                    self.localizer.set_lang(resolve_lang(&l, &self.system_lang));
+                    let (old, new) = (self.localizer.lang(), resolve_lang(&l, &self.system_lang));
+                    self.localizer.set_lang(new);
+                    if old != new {
+                        // 모듈이 미리 만들어 둔 문구(타일의 단추 등)도 새 언어로 다시 내보내게 한다.
+                        for m in self.manager.manifests() {
+                            if self.manager.loaded(m.id).is_some() {
+                                toggled |= self.manager.config_changed(m.id).await;
+                            }
+                        }
+                    }
                     self.apply_core_settings();
                     self.sync_autostart();
                     compat::on_settings(self).await;
@@ -1221,6 +1258,9 @@ impl Agent {
     }
 
     async fn on_palette_intent(self: &Arc<Self>, json: serde_json::Value) {
+        if self.terms.pending() {
+            return;
+        }
         // 패널에서 인자를 받으려고 연 최소 팔레트는 런처가 켜져 있어도 스스로 처리한다.
         if !self.palette.is_filling()
             && self.manager.is_available("launcher")
@@ -1235,6 +1275,10 @@ impl Agent {
     /// 처리가 끝나야 돌아온다. 셸은 기다리지 않는 [`Agent::settings_intent`]를 쓴다.
     #[doc(hidden)]
     pub async fn on_shell_intent(self: &Arc<Self>, json: serde_json::Value) {
+        // 동의하기 전에는 약관 창의 의도만 받는다.
+        if self.terms.pending() && json["id"] != terms::SHEET && json["intent"] != "status_icon" {
+            return;
+        }
         if json.get("view").is_some() {
             return match serde_json::from_value(json) {
                 Ok(i) => self.views.intent(self, i).await,
@@ -1255,10 +1299,15 @@ impl Agent {
 
     /// 모듈이 띄운 화면의 의도. 보낸 순서대로 전한다. 설정 의도와 큐를 나눠 서로 막지 않는다.
     pub fn module_intent(&self, module: &str, surface: &str, json: serde_json::Value) {
-        let _ = self.module_tx.send((module.into(), surface.into(), json));
+        if !self.terms.pending() {
+            let _ = self.module_tx.send((module.into(), surface.into(), json));
+        }
     }
 
     pub fn panel(self: &Arc<Self>, visible: bool) {
+        if self.terms.pending() {
+            return;
+        }
         self.status.set_panel(self, visible);
         // 위젯을 모두 꺼 두면 모니터가 로드되지 않는다. 대시보드 타일을 그리려면 올려야 한다 (FR-MON-041).
         if visible && self.manager.is_available("monitor") {

@@ -242,6 +242,7 @@ struct DialogVm: Codable {
     var text: String
     var step: [Int]?
     var code: String?
+    var prose: Bool?
     var sections: [SettingSectionVm]
     var buttons: [DialogButtonVm]
     var error: String?

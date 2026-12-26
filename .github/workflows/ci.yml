@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -15,6 +15,8 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  # 러너는 느리다. 시험이 화면 갱신을 기다리는 시간을 늘린다.
+  X_TEST_SLOW: "4"
 
 jobs:
   rust:
@@ -22,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025, ubuntu-24.04]
+        os: [macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -50,11 +52,29 @@ jobs:
       - name: clippy
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: test
-        run: cargo test --workspace --locked
+        run: cargo test --workspace --locked --no-fail-fast
       - name: check-deps
         run: cargo xtask check-deps && cargo xtask licenses --check
       - name: trace
         run: cargo xtask trace --check
+
+  # GTK4와 가상 디스플레이가 필요해 개발할 때와 같은 컨테이너에서 돌린다 (tools/linux).
+  linux:
+    name: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      X_LINUX_CACHE: ${{ github.workspace }}/../x-linux
+      X_LINUX_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # 컨테이너의 사용자가 산출물을 쓸 수 있어야 한다.
+      - run: mkdir -p "$X_LINUX_CACHE" && chmod 777 "$X_LINUX_CACHE" && chmod -R a+rwX .
+      - run: tools/linux/run.sh build-image
+      - run: tools/linux/run.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: tools/linux/run.sh env RUST_TEST_THREADS=2 X_TEST_SLOW=4 cargo test --workspace --locked --no-fail-fast
 
   windows-shell:
     name: windows shell

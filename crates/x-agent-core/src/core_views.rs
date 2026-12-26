@@ -282,6 +282,7 @@ impl Agent {
 
     async fn sheet_button(self: &Arc<Self>, id: &str, button: &str) {
         match id {
+            crate::terms::SHEET => crate::terms::press(self, button),
             "safe-mode" => crate::settings_ui::safe_mode_button(self, button).await,
             crate::scripts::TRUST_SHEET => crate::scripts::trust_button(self, button).await,
             // 결과만 보여 주는 시트.
@@ -311,6 +312,7 @@ impl Agent {
 
     async fn sheet_value(self: &Arc<Self>, id: &str, key: &str, toml_value: &str) {
         match id {
+            crate::terms::SHEET => crate::terms::set_value(self, key, toml_value),
             crate::setup::SHEET => crate::setup::set_value(self, key, toml_value).await,
             crate::import::SHEET => {
                 crate::import::set_value(self, key, toml_value).await;

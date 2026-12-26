@@ -245,7 +245,13 @@ pub fn spawn(
         if n == 0 || n >= dir.len() {
             return Err(io::Error::last_os_error());
         }
-        let env: Vec<u16> = "SystemRoot=".encode_utf16().chain(dir[..n].iter().copied()).chain([0, 0]).collect();
+        let mut env = Vec::new();
+        if token.is_none() {
+            // AppContainer로 띄울 때 Windows가 이 값을 컨테이너의 폴더로 바꿔 넣는다. 항목이 없으면
+            // ERROR_ENVVAR_NOT_FOUND(203)로 실패한다. 사용자의 실제 경로는 넘기지 않는다.
+            env.extend("LOCALAPPDATA=".encode_utf16().chain(dir[..n].iter().copied()).chain([0]));
+        }
+        env.extend("SystemRoot=".encode_utf16().chain(dir[..n].iter().copied()).chain([0, 0]));
         // 물려줄 수 있는 사본은 띄우는 동안에만 있다. 목록을 주므로 다른 핸들은 넘어가지 않는다.
         let mut h = HANDLE::default();
         let me = GetCurrentProcess();

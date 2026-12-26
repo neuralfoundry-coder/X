@@ -142,6 +142,8 @@ async fn fr_cmd_045_other_clients_need_approval_for_private_signals() {
     // 구독에서도 빠진다.
     let sock = r.dirs.control_socket();
     let mut c = ControlClient::connect(&sock).unwrap();
+    // 이름 있는 파이프에는 제한 시간이 없다.
+    #[cfg(unix)]
     c.set_timeout(Some(Duration::from_millis(1500))).unwrap();
     let mut c = tokio::task::spawn_blocking(move || c.subscribe(&[]).map(|_| c).unwrap()).await.unwrap();
     r.a.manager().env().bus.set("command.last.id", json!("window.snap.right-half"));

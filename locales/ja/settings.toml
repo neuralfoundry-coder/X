@@ -850,3 +850,18 @@ about = "バージョン、フォルダの場所、オープンソースの表�
 
 [settings.unit]
 seconds = "秒"
+
+[terms]
+title = "X 利用規約"
+intro = "Xを使う前に利用規約を読み、同意してください。Xはバッテリー、入力、ほかのアプリのウインドウなどの動作を変更できます。"
+agree = "利用規約を読み、同意します"
+agree_desc = "Xの使用によって生じるすべての結果と責任は、使用者である私にあります"
+accept = "同意して開始"
+decline = "同意せずに終了"
+close = "閉じる"
+accepted_on = "{date}に同意しました。"
+required = "先にXの利用規約に同意してください"
+
+[cmd."settings.terms.show"]
+title = "利用規約を表示"
+desc = "同意した利用規約と同意日を表示します"

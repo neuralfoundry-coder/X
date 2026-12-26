@@ -56,10 +56,10 @@ public partial class App : Application
             case "import":
                 // 밖에서 온 링크다. 받을지는 코어가 묻고, 받은 뒤에도 미리보기를 거친다.
                 if (Query(u).GetValueOrDefault("url") is string { Length: > 0 } source)
-                    bridge.Invoke("settings.bundle.import", new() { ["url"] = source }, "url:unknown");
+                    bridge.Invoke("settings.bundle.import", new Dictionary<string, object?> { ["url"] = source }, "url:unknown");
                 break;
             case "settings":
-                bridge.Invoke("settings.window.open", new() { ["path"] = path }, "settings");
+                bridge.Invoke("settings.window.open", new Dictionary<string, object?> { ["path"] = path }, "settings");
                 break;
         }
     }

@@ -557,8 +557,10 @@ async fn fr_set_075_move_config_folder() {
 async fn fr_set_051_search_and_links() {
     let r = rig_with("search", with_apps(&[]), Some("[window]\ngap = 2\n")).await;
     r.run("settings.window.open", json!({"path": "window/gap"}), Origin::Palette).await.unwrap();
-    let p = r.settings_vm().page;
-    assert_eq!((p.id.as_str(), p.highlight.as_deref()), ("window", Some("window.gap")));
+    assert_eq!(r.settings_vm().page.id, "window");
+    // 강조는 한 번만 보낸다. 뒤이은 배경 갱신에는 없다.
+    let lit: Vec<_> = r.rec.settings.lock().iter().filter_map(|v| v.page.highlight.clone()).collect();
+    assert_eq!(lit, ["window.gap"]);
     for (q, want) in [
         ("자연스러운 스크롤", "input.default.scroll.direction"),
         ("dark mode", "settings.theme"),
@@ -836,5 +838,26 @@ async fn fr_set_105_faulted_module_offers_retry() {
     r.run("settings.module.enable", args, Origin::Settings).await.unwrap();
     settle().await;
     assert!(r.page("monitor").await.availability.iter().all(|a| !a.reason.contains("센서를 읽지 못함")));
+    r.a.shutdown();
+}
+
+/// FR-SET-120: 켜 둔 채 언어를 바꾸면 모듈이 미리 만들어 둔 문구(정렬 카드, 잠자기 방지 시간)도 바뀐다.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn fr_set_120_module_labels_follow_the_language() {
+    let r = rig_with("relabel", with_apps(&[]), Some("[window]\nenabled = true\n[power]\nenabled = true\n")).await;
+    let labels = || {
+        let views = r.rec.views.lock();
+        let last = |target: &str| {
+            let v = views.iter().rev().find(|(k, v)| k == "actions" && v["target"] == target);
+            v.map(|(_, v)| v.to_string()).unwrap_or_default()
+        };
+        (last("window.align"), last("power.awake"))
+    };
+    let (align, awake) = labels();
+    assert!(align.contains("앞의 앱") && awake.contains("더 보기"), "{align} {awake}");
+    r.set("settings.language", "\"en\"").await;
+    settle().await;
+    let (align, awake) = labels();
+    assert!(align.contains("Front app") && awake.contains("More"), "{align} {awake}");
     r.a.shutdown();
 }

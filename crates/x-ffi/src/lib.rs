@@ -168,6 +168,7 @@ impl XCore {
             let (platform, permissions) = platform();
             Agent::start(AgentOptions {
                 paid_tiers: false,
+                require_terms: true,
                 platform,
                 permissions,
                 shell: Arc::new(Sink(callbacks)),

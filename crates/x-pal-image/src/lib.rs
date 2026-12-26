@@ -203,14 +203,18 @@ mod tests {
             let sum = want.rgba.iter().map(|b| u64::from(*b)).sum::<u64>();
             assert!(s.contains(&format!("probe {} {} {sum}", want.w, want.h)), "{f}: {s}");
         }
-        // 해독 서비스가 막히면 빈 그림이 아니라 실패다.
+        // 해독 서비스가 막히면 빈 그림이 아니라 실패다. 가상 머신처럼 서비스 없이 해독하는 기기에서는 옳은 그림이다.
         let o = Command::new(std::env::current_exe().unwrap())
             .args(["--exact", "tests::probe", "--ignored", "--nocapture"])
             .env("X_PROBE_IMAGE", t.path().join("a.heic"))
             .env("X_PROBE_CLOSED", "1")
             .output()
             .unwrap();
-        assert_eq!(o.status.code(), Some(101), "{}", String::from_utf8_lossy(&o.stdout));
+        let s = String::from_utf8_lossy(&o.stdout);
+        let want = decode(&std::fs::read(t.path().join("a.heic")).unwrap()).unwrap();
+        let sum = want.rgba.iter().map(|b| u64::from(*b)).sum::<u64>();
+        let right = s.contains(&format!("probe {} {} {sum}", want.w, want.h));
+        assert!(o.status.code() == Some(101) || (o.status.success() && right), "{s}");
     }
 
     #[test]

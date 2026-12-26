@@ -4,9 +4,10 @@ One menu bar app instead of eight: launcher, window management, system monitor, 
 
 메뉴바 앱 하나로 여덟 가지 일을 합니다: 런처, 창 관리, 시스템 모니터, 배터리·잠자기 방지, 스크롤 제어, 화면 캡처, 압축, 자동화.
 
-<p>
-<img src="docs/images/dashboard.png" width="300" alt="Dashboard: keep awake, window alignment, battery, CPU, memory, disk, network">
-<img src="docs/images/settings.png" width="420" alt="Settings: menu bar icon, commands">
+<p align="center"><img src="docs/images/hero.png" width="900" alt="X settings and the menu bar dashboard: keep awake, window alignment, battery, CPU, memory, disk, network, GPU, temperature, fan and power"></p>
+<p align="center">
+<img src="docs/images/launcher.png" width="446" alt="Launcher: typing half lists window commands with their shortcuts">
+<img src="docs/images/power.png" width="446" alt="Power settings: charge limit, limits below 80%, overheating protection">
 </p>
 
 ## Install · 설치
@@ -38,7 +39,7 @@ Some features need permissions (Accessibility, Input Monitoring, Screen Recordin
 
 ### About charging
 
-X never writes to the SMC and never controls charging current or temperature cut-offs; those stay with your Mac. It only sets the level at which macOS stops charging. Limits below 80% use a setting Apple does not expose, through a small helper you approve in System Settings, and may stop working after a macOS update. Use it at your own risk. Details: [ADR-012](docs/adr/ADR-012-charge-control.md).
+X never writes to the SMC and never controls charging current or temperature cut-offs; those stay with your Mac. It only sets the level at which macOS stops charging. Limits below 80% use a setting Apple does not expose, through a small helper you approve in System Settings, and may stop working after a macOS update. Details: [ADR-012](docs/adr/ADR-012-charge-control.md).
 
 ## Build
 
@@ -48,6 +49,12 @@ cargo test --workspace
 ```
 
 Needs the Rust version in `rust-toolchain.toml` and Xcode 26 or later. Signing uses `X_SIGN_IDENTITY`. Design documents (Korean) are in [docs](docs/README.md).
+
+## Terms of use · 이용약관
+
+X changes how your battery, input and windows behave. **You use it at your own risk and are responsible for the results.** X asks you to accept the [Terms of Use](TERMS.md) on first launch and starts nothing until you do.
+
+X는 배터리, 입력, 창의 동작을 바꿉니다. **사용으로 생기는 모든 결과와 책임은 사용자에게 있습니다.** 처음 실행할 때 [이용약관](TERMS.ko.md)에 동의해야 하며, 그 전에는 아무 기능도 시작하지 않습니다.
 
 ## License · 라이선스
 

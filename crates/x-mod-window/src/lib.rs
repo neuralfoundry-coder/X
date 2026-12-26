@@ -710,6 +710,7 @@ impl ModuleInstance for WindowInstance {
         let remote = self.0.ctx.env.bus.get(config::QUIRKS_SIGNAL);
         *self.0.cfg.write() = WindowConfig::with_quirks(config, remote);
         self.0.publish_ignore();
+        self.0.publish_align();
         self.0.refresh_drag(true).await;
         Ok(())
     }

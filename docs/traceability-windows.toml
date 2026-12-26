@@ -3823,7 +3823,7 @@ note = "공통 부분이 끝나지 않았다. 메뉴바는 호환 표 밖이면 
 ["FR-SET-057"]
 status = "implemented"
 device = false
-tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_103_safe_mode_palette_and_module_switch", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language"]
 note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-SET-058"]
@@ -4038,7 +4038,7 @@ note = "특권 헬퍼 선행 (FR-SET-037)"
 ["FR-SET-120"]
 status = "implemented"
 device = false
-tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "builtin_dictionaries_have_same_keys"]
+tests = ["fr_set_120_every_setting_has_a_name", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language", "builtin_dictionaries_have_same_keys"]
 note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-SET-121"]
@@ -4050,7 +4050,7 @@ note = "공통 부분이 끝나지 않았다. 여섯 언어의 모든 문구를 
 ["FR-SET-122"]
 status = "implemented"
 device = false
-tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated", "fr_set_120_module_labels_follow_the_language"]
 note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
 ["FR-PWR-080"]
@@ -4108,3 +4108,13 @@ status = "implemented"
 device = false
 tests = ["fr_win_095_new_positions"]
 note = "공용 로직 시험이다. 이 OS에서 돌려 보지 않았고 기본 단축키가 없다"
+
+["FR-SET-130"]
+status = "implemented"
+device = false
+tests = ["fr_set_130_nothing_runs_before_consent"]
+
+["FR-SET-131"]
+status = "implemented"
+device = false
+tests = ["fr_set_131_declining_quits_and_consent_is_remembered"]

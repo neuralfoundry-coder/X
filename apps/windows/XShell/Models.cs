@@ -843,6 +843,7 @@ public sealed record DialogVm
     /// 지금 단계와 전체.
     public int[]? Step { get; init; }
     public string? Code { get; init; }
+    public bool Prose { get; init; }
     public SettingSectionVm[] Sections { get; init; } = [];
     public DialogButtonVm[] Buttons { get; init; } = [];
     public string? Error { get; init; }

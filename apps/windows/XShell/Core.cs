@@ -211,7 +211,7 @@ public sealed unsafe class CoreBridge
     /// 시트에서 한 일을 그 시트의 커맨드로 돌려보낸다.
     public void Sheet(SheetVm vm, string id, string value = "")
     {
-        if (vm.Command.Length > 0) Invoke(vm.Command, new() { ["sheet"] = vm.Id, ["id"] = id, ["value"] = value }, "panel");
+        if (vm.Command.Length > 0) Invoke(vm.Command, new Dictionary<string, object?> { ["sheet"] = vm.Id, ["id"] = id, ["value"] = value }, "panel");
     }
 
     public void Palette(Dictionary<string, object?> intent)

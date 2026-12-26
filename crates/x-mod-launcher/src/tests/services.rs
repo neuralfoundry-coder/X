@@ -79,6 +79,18 @@ fn edits(h: &Harness) -> Vec<Call> {
     h.fake.calls().into_iter().filter(keep).collect()
 }
 
+/// 고친 일이 `want`가 될 때까지 기다린다. 더 하거나 덜 하면 실패한다.
+async fn edited(h: &Harness, want: Vec<Call>) {
+    for _ in 0..500 {
+        if edits(h).len() >= want.len() {
+            break;
+        }
+        ms(10).await;
+    }
+    ms(50).await;
+    assert_eq!(edits(h), want);
+}
+
 fn clip_text(h: &Harness) -> Option<String> {
     h.fake.with(|w| w.clipboard.text.clone())
 }
@@ -90,8 +102,8 @@ async fn keyword_expands_and_restores_clipboard_fr_lau_091_074() {
     let h = with_files("", &[("snippets.toml", SNIPPETS)]).await;
     h.fake.external_copy(text("원래 클립보드"));
     type_keys(&h, "hello ;addr");
+    edited(&h, vec![Call::Tap(Key::Backspace, 5), Call::PasteText("서울시 종로구".into())]).await;
     ms(500).await;
-    assert_eq!(edits(&h), vec![Call::Tap(Key::Backspace, 5), Call::PasteText("서울시 종로구".into())]);
     assert_eq!(clip_text(&h).as_deref(), Some("원래 클립보드"));
     // 사용자의 복사만 기록되고 스니펫 본문은 남지 않는다.
     h.shared().poll_clipboard().await;
@@ -107,25 +119,19 @@ async fn hangul_keyword_waits_for_delimiter_fr_lau_093_094() {
     ms(150).await;
     assert!(edits(&h).is_empty(), "조합 중에는 바꾸지 않는다");
     type_keys(&h, " ");
-    ms(150).await;
-    assert_eq!(edits(&h), vec![Call::Tap(Key::Backspace, 4), Call::PasteText("성남시 ".into())]);
+    edited(&h, vec![Call::Tap(Key::Backspace, 4), Call::PasteText("성남시 ".into())]).await;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cursor_placeholder_and_undo_fr_lau_092_097() {
     let h = with_files("", &[("snippets.toml", SNIPPETS)]).await;
     type_keys(&h, ";hi");
-    ms(150).await;
-    assert_eq!(
-        edits(&h),
-        vec![Call::Tap(Key::Backspace, 3), Call::PasteText("안녕 님".into()), Call::Tap(Key::Left, 1)]
-    );
+    edited(&h, vec![Call::Tap(Key::Backspace, 3), Call::PasteText("안녕 님".into()), Call::Tap(Key::Left, 1)]).await;
     h.fake.clear_calls();
     ms(350).await;
     // Backspace 한 번은 앱이 이미 처리했다: 네 글자 중 셋이 남는다.
     type_keys(&h, "\u{8}");
-    ms(150).await;
-    assert_eq!(edits(&h), vec![Call::Tap(Key::Right, 1), Call::Tap(Key::Backspace, 3), Call::TypeText(";hi".into())]);
+    edited(&h, vec![Call::Tap(Key::Right, 1), Call::Tap(Key::Backspace, 3), Call::TypeText(";hi".into())]).await;
     h.fake.clear_calls();
     type_keys(&h, "\u{8}");
     ms(100).await;
@@ -211,8 +217,13 @@ async fn new_copy_during_paste_is_kept_fr_lau_074() {
     let h = with_files("", &[("snippets.toml", SNIPPETS)]).await;
     h.fake.external_copy(text("옛것"));
     type_keys(&h, ";addr");
-    ms(100).await;
-    // 되돌리기 전에 사용자가 새로 복사했다.
+    // 붙여넣은 바로 뒤, 되돌리기 전에 사용자가 새로 복사했다.
+    for _ in 0..5000 {
+        if edits(&h).iter().any(|c| matches!(c, Call::PasteText(_))) {
+            break;
+        }
+        ms(1).await;
+    }
     h.fake.external_copy(text("새것"));
     ms(400).await;
     assert_eq!(clip_text(&h).as_deref(), Some("새것"), "사용자의 복사를 덮어쓰지 않는다");
@@ -237,8 +248,8 @@ async fn snippet_view_searches_previews_and_pastes_fr_lau_090_008_009() {
     assert_eq!(first_title(&vm), "인용");
     h.fake.external_copy(text("원문"));
     h.intent(PaletteIntent::Activate { secondary: false }).await;
+    edited(&h, vec![Call::PasteText("> 원문".into())]).await;
     ms(500).await;
-    assert_eq!(edits(&h), vec![Call::PasteText("> 원문".into())]);
     assert_eq!(clip_text(&h).as_deref(), Some("원문"));
     // 두 번째 액션은 복사
     h.run("launcher.snippets.show").await.unwrap();

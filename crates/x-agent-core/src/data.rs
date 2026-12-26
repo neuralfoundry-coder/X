@@ -726,6 +726,7 @@ fn erase_data(a: &Agent) -> std::io::Result<()> {
         // 비었을 때만 지워진다.
         let _ = std::fs::remove_dir(a.dirs.config.join(d));
     }
+    a.db.detach().map_err(std::io::Error::other)?;
     for d in [&a.dirs.data, &a.dirs.cache, &a.dirs.logs] {
         gone(std::fs::remove_dir_all(d))?;
     }

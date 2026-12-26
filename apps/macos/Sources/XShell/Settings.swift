@@ -432,7 +432,7 @@ struct SettingsView: View {
                 }
                 .navigationTitle(labels["window"] ?? "X").toolbar(removing: .title)
             }
-            .searchable(text: $search.text, placement: .sidebar)
+            .searchable(text: $search.text, placement: .sidebar, prompt: Text(labels["search"] ?? ""))
             .onChange(of: search.text) { _, v in bridge.settings(["intent": "search", "text": v]) }
             .frame(minWidth: Tokens.settingsWidth, minHeight: Tokens.settingsHeight)
         } else {

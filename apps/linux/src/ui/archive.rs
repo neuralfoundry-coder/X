@@ -251,6 +251,7 @@ impl Ask {
     }
 
     fn draw_buttons(self: &Rc<Self>, all: &[ButtonVm]) {
+        self.win.set_default_widget(None::<&gtk::Widget>);
         clear(&self.buttons);
         for b in all {
             let (m, id) = (Rc::downgrade(self), b.id.clone());

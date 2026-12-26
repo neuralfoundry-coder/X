@@ -45,11 +45,11 @@ struct DialogView: View {
                 if let e = vm.error { Label(e, systemImage: "exclamationmark.triangle").foregroundStyle(.red) }
                 if let c = vm.code {
                     ScrollView {
-                        Text(c).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(c).font(vm.prose == true ? .system(size: 12) : .callout.monospaced()).lineSpacing(vm.prose == true ? 3 : 0).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding(Tokens.space2)
                     .background(RoundedRectangle(cornerRadius: Tokens.radiusMedium).fill(Color.primary.opacity(0.06)))
-                    .frame(minHeight: 80)
+                    .frame(minHeight: vm.prose == true ? 340 : 80)
                 }
                 if !vm.sections.isEmpty {
                     Form {

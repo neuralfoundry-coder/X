@@ -1,5 +1,7 @@
 //! 확장 통합 시험 (FR-CMD-044, FR-LAU-048, FR-SET-050). 호스트는 이 프로세스의 스레드로 돌린다.
 //! 격리된 진짜 프로세스는 `bins/x-exthost`의 시험이 본다.
+//! 스레드와 이을 소켓 쌍이 유닉스에만 있어 거기서만 돈다.
+#![cfg(unix)]
 
 #[path = "../../x-exthost/tests/example/mod.rs"]
 mod example;
@@ -487,7 +489,9 @@ async fn fr_cmd_044_huge_and_repeated_writes_do_not_hang() {
     assert_eq!(e.hud_text(), "과일: done");
     let files: Vec<_> = std::fs::read_dir(e.r.dirs.data.join("extension-data")).unwrap().flatten().collect();
     assert_eq!(files.len(), 1);
-    run("flood").await.expect("부탁을 되풀이해도 끝난다").unwrap_err();
+    // 부탁 횟수가 다할 때까지 돌아 느린 기기에서는 오래 걸린다. 끝나기만 하면 된다.
+    let flood = tokio::time::timeout(Duration::from_secs(60), e.run("flood"));
+    flood.await.expect("부탁을 되풀이해도 끝난다").unwrap_err();
     e.r.a.shutdown();
 }
 
