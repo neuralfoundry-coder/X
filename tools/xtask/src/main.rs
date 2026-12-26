@@ -520,11 +520,18 @@ fn extension_plist(e: &Extension) -> String {
 }
 
 /// SwiftPM이 만든 실행 파일을 `.appex`로 묶는다. Xcode 없이도 같은 구조가 된다.
+/// 실행 파일을 번들로 옮기고 디버그 정보를 뺀다. 거기에는 빌드한 사람의 사용자 이름이 든 경로가 있다.
+/// 원본은 빌드 폴더에 그대로 남아 크래시 기록을 풀 때 쓴다.
+fn copy_stripped(from: &Path, to: &Path) -> Result<()> {
+    fs::copy(from, to)?;
+    run(Command::new("strip").arg("-S").arg(to))
+}
+
 fn bundle_extension(e: &Extension, swift_bin: &Path, plugins: &Path) -> Result<PathBuf> {
     let appex = plugins.join(format!("{}.appex", e.name));
     let macos = appex.join("Contents/MacOS");
     fs::create_dir_all(&macos)?;
-    fs::copy(swift_bin.join(e.name), macos.join(e.name))?;
+    copy_stripped(&swift_bin.join(e.name), &macos.join(e.name))?;
     fs::write(appex.join("Contents/Info.plist"), extension_plist(e))?;
     Ok(appex)
 }
@@ -563,9 +570,9 @@ fn bundle() -> Result<()> {
     fs::create_dir_all(&daemons)?;
     let swift_bin = output(swift_build().arg("--show-bin-path"))?;
     let swift_bin = PathBuf::from(swift_bin.trim());
-    fs::copy(swift_bin.join("XShell"), macos.join(APP_NAME))?;
+    copy_stripped(&swift_bin.join("XShell"), &macos.join(APP_NAME))?;
     for helper in HELPERS {
-        fs::copy(target_dir().join("release").join(helper), macos.join(helper))?;
+        copy_stripped(&target_dir().join("release").join(helper), &macos.join(helper))?;
     }
     for e in &EXTENSIONS {
         bundle_extension(e, &swift_bin, &app.join("Contents/PlugIns"))?;

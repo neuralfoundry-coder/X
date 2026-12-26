@@ -21,6 +21,11 @@ trap 'hdiutil detach "$WORK/mnt" -quiet 2>/dev/null || true; rm -rf "$WORK"' EXI
 echo "==> 빌드, 서명, 앱 공증"
 cargo xtask dist
 
+# 실행 파일에 빌드한 사람의 이름이나 집 폴더 경로가 남으면 배포하지 않는다.
+if find dist/X.app -type f -print0 | xargs -0 strings - 2>/dev/null | grep -qiF "$(id -un)"; then
+  echo "오류: 앱 안에 사용자 이름이 남아 있다"; exit 1
+fi
+
 echo "==> DMG"
 mkdir -p "$WORK/stage" "$WORK/mnt"
 ditto dist/X.app "$WORK/stage/X.app"
