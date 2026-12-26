@@ -4145,3 +4145,9 @@ note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
 status = "implemented"
 device = false
 note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
+
+["FR-INP-035"]
+status = "implemented"
+device = false
+tests = ["fr_inp_035_reverse_is_per_device_class"]
+note = "공용 로직 시험이다. 실제 마우스 휠은 사람이 돌려 확인해야 한다"

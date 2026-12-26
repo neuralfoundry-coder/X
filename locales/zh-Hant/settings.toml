@@ -631,6 +631,12 @@ open = "打開"
 "desc.power.charge.heat.enabled" = "電池過熱時停止充電和放電，僅使用轉接器"
 "section.power.battery" = "電池圖像"
 "key.power.battery.menubar_item" = "在選單列顯示電池"
+"section.input.reverse" = "反轉捲動"
+"key.input.reverse.mouse" = "反轉滑鼠滾輪"
+"key.input.reverse.mouse_horizontal" = "反轉滑鼠橫向捲動"
+"key.input.reverse.trackpad" = "反轉觸控式軌跡板"
+"key.input.reverse.trackpad_horizontal" = "反轉觸控式軌跡板橫向捲動"
+"desc.input.reverse.mouse" = "僅滑鼠滾輪與系統設定相反，觸控式軌跡板維持不變"
 
 [setup]
 "welcome.title" = "歡迎使用 X"

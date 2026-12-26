@@ -631,6 +631,12 @@ open = "開く"
 "desc.power.charge.heat.enabled" = "バッテリーが熱いときは充電も放電も止め、アダプタだけで動かします"
 "section.power.battery" = "バッテリーアイコン"
 "key.power.battery.menubar_item" = "メニューバーにバッテリーを表示"
+"section.input.reverse" = "スクロールの反転"
+"key.input.reverse.mouse" = "マウスホイールを反転"
+"key.input.reverse.mouse_horizontal" = "マウスの横スクロールを反転"
+"key.input.reverse.trackpad" = "トラックパッドを反転"
+"key.input.reverse.trackpad_horizontal" = "トラックパッドの横スクロールを反転"
+"desc.input.reverse.mouse" = "トラックパッドはそのままで、マウスホイールだけシステム設定と逆に動きます"
 
 [setup]
 "welcome.title" = "X へようこそ"

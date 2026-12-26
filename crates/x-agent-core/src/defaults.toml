@@ -229,6 +229,12 @@ enabled = true
 fullscreen = "keep"           # "keep" | "off"
 builtin_exceptions = true
 
+[input.reverse]               # OS의 스크롤 방향과 반대로
+mouse = false
+mouse_horizontal = false
+trackpad = false
+trackpad_horizontal = false
+
 [input.safety]
 bypass = "both-shift-esc"     # "both-shift-esc" | "esc-x5"
 trip_count = 3                # 2–10

@@ -631,6 +631,12 @@ open = "Ouvrir"
 "desc.power.charge.heat.enabled" = "Batterie chaude : ni charge ni décharge, adaptateur seul"
 "section.power.battery" = "Icône de batterie"
 "key.power.battery.menubar_item" = "Afficher la batterie dans la barre des menus"
+"section.input.reverse" = "Inverser le défilement"
+"key.input.reverse.mouse" = "Inverser la molette"
+"key.input.reverse.mouse_horizontal" = "Inverser le défilement horizontal de la souris"
+"key.input.reverse.trackpad" = "Inverser le trackpad"
+"key.input.reverse.trackpad_horizontal" = "Inverser le défilement horizontal du trackpad"
+"desc.input.reverse.mouse" = "Seule la molette va à l’inverse du réglage système ; le trackpad ne change pas"
 
 [setup]
 "welcome.title" = "Bienvenue dans X"

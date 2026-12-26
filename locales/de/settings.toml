@@ -631,6 +631,12 @@ open = "Öffnen"
 "desc.power.charge.heat.enabled" = "Bei heißem Akku weder laden noch entladen, nur Netzteil nutzen"
 "section.power.battery" = "Batteriesymbol"
 "key.power.battery.menubar_item" = "Batterie in der Menüleiste"
+"section.input.reverse" = "Scrollen umkehren"
+"key.input.reverse.mouse" = "Mausrad umkehren"
+"key.input.reverse.mouse_horizontal" = "Horizontales Maus-Scrollen umkehren"
+"key.input.reverse.trackpad" = "Trackpad umkehren"
+"key.input.reverse.trackpad_horizontal" = "Horizontales Trackpad-Scrollen umkehren"
+"desc.input.reverse.mouse" = "Nur das Mausrad läuft entgegen der Systemeinstellung; das Trackpad bleibt unverändert"
 
 [setup]
 "welcome.title" = "Willkommen bei X"

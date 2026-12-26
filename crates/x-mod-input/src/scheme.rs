@@ -95,6 +95,8 @@ pub fn matches(s: &SchemeConfig, at: &Situation<'_>) -> bool {
 pub struct ScrollSettings {
     pub direction: ScrollDirection,
     pub direction_horizontal: ScrollDirection,
+    /// 방향을 따로 정하지 않았을 때 OS 설정의 반대로 (세로, 가로).
+    pub reversed: (bool, bool),
     pub speed: f64,
     pub smooth: bool,
     pub step: f64,
@@ -110,6 +112,7 @@ impl Default for ScrollSettings {
         Self {
             direction: ScrollDirection::System,
             direction_horizontal: ScrollDirection::System,
+            reversed: (false, false),
             speed: 1.0,
             smooth: false,
             step: 40.0,
@@ -147,8 +150,8 @@ impl ScrollSettings {
 
     pub fn params(&self, os_natural: bool) -> ScrollParams {
         ScrollParams {
-            invert_v: invert(self.direction, os_natural),
-            invert_h: invert(self.direction_horizontal, os_natural),
+            invert_v: turn(self.direction, self.reversed.0, os_natural),
+            invert_h: turn(self.direction_horizontal, self.reversed.1, os_natural),
             speed: self.speed as f32,
             smooth: self.smooth,
         }
@@ -157,6 +160,10 @@ impl ScrollSettings {
     pub fn smooth_params(&self) -> SmoothParams {
         SmoothParams { step: self.step, gain: self.gain, duration_us: self.duration_ms * 1000, easing: self.easing }
     }
+}
+
+fn turn(dir: ScrollDirection, reversed: bool, os_natural: bool) -> bool {
+    if dir == ScrollDirection::System { reversed } else { invert(dir, os_natural) }
 }
 
 /// 값은 최종 방향이다 (FR-INP-023). OS 설정과 다를 때만 뒤집는다.
@@ -223,6 +230,12 @@ fn resolve_with(cfg: &InputConfig, at: &Situation<'_>, trace: bool) -> Settings 
         gesture: GesturePatch::default(),
         matched: Vec::new(),
         origins: Origins::new(),
+    };
+    let r = &cfg.reverse;
+    out.scroll.reversed = match at.bucket {
+        Bucket::Mouse => (r.mouse, r.mouse_horizontal),
+        Bucket::Trackpad => (r.trackpad, r.trackpad_horizontal),
+        _ => (false, false),
     };
     let d = &cfg.default;
     apply_all(&mut out, DEFAULT_SCHEME, (&d.scroll, &d.pointer, &d.buttons, &d.gesture), &mut origins);
@@ -494,6 +507,24 @@ scroll = { direction = "standard", smooth = true }
         assert!(at(&c, DeviceClass::Trackpad, None, 0, 0.0).is_identity());
         assert!(at(&c, DeviceClass::Trackpad, None, device_key("magic"), 0.0).scroll.invert_v);
         assert!(c.any_transform);
+    }
+
+    /// FR-INP-035: 마우스만 반대로. OS 설정이 어느 쪽이든 그 반대이고, 직접 정한 방향이 있으면 그것을 따른다.
+    #[test]
+    fn fr_inp_035_reverse_is_per_device_class() {
+        let get = |src: &str, class| {
+            let c = compile(&parse(src), &env(&[], &[], &[]), &mut Registry::default());
+            let s = at(&c, class, None, 0, 0.0).scroll;
+            (s.invert_v, s.invert_h, c.any_transform)
+        };
+        let on = "[reverse]\nmouse = true\n";
+        assert_eq!(get(on, DeviceClass::Mouse), (true, false, true));
+        assert_eq!(get(on, DeviceClass::Trackpad), (false, false, true));
+        assert_eq!(get("[reverse]\ntrackpad_horizontal = true\n", DeviceClass::Trackpad), (false, true, true));
+        let fixed = "[reverse]\nmouse = true\n[default.scroll]\ndirection = \"natural\"\n";
+        assert!(!get(fixed, DeviceClass::Mouse).0, "정한 방향이 이미 자연스러운 스크롤이면 그대로 둔다");
+        let s = ScrollSettings { reversed: (true, false), ..Default::default() };
+        assert!(s.params(true).invert_v && s.params(false).invert_v);
     }
 
     /// FR-INP-003: 제조사·제품·일련번호로 장치를 고른다. 출처를 몰라도 그 종류가 하나뿐이면 그 장치다.

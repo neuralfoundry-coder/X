@@ -775,6 +775,28 @@
           ],
           "type": "string"
         },
+        "reverse": {
+          "additionalProperties": true,
+          "properties": {
+            "mouse": {
+              "default": false,
+              "type": "boolean"
+            },
+            "mouse_horizontal": {
+              "default": false,
+              "type": "boolean"
+            },
+            "trackpad": {
+              "default": false,
+              "type": "boolean"
+            },
+            "trackpad_horizontal": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
         "safety": {
           "additionalProperties": true,
           "properties": {

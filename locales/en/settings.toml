@@ -646,6 +646,12 @@ open = "Open"
 "desc.power.charge.heat.enabled" = "When the battery is hot, stop charging and discharging and run on the adapter"
 "section.power.battery" = "Battery icon"
 "key.power.battery.menubar_item" = "Show battery in menu bar"
+"section.input.reverse" = "Reverse scrolling"
+"key.input.reverse.mouse" = "Reverse mouse wheel"
+"key.input.reverse.mouse_horizontal" = "Reverse horizontal mouse scrolling"
+"key.input.reverse.trackpad" = "Reverse trackpad"
+"key.input.reverse.trackpad_horizontal" = "Reverse horizontal trackpad scrolling"
+"desc.input.reverse.mouse" = "Only the mouse wheel goes opposite to the system setting; the trackpad stays as is"
 
 [setup]
 "welcome.title" = "Welcome to X"

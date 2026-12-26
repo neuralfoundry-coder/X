@@ -612,6 +612,9 @@ impl SettingsUi {
             }
         }
         if id == "input" {
+            // 가장 많이 찾는 것을 맨 위에 둔다: 마우스 휠만 반대로.
+            let first = a.localizer.text("settings.section.input.reverse");
+            sections.sort_by_key(|s| s.title != first);
             sections.extend(crate::input_page::sections(a));
         }
         if id == "window" {

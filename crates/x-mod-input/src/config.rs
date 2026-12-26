@@ -40,9 +40,20 @@ pub enum Fullscreen {
     Off,
 }
 
+/// 장치 종류마다 스크롤을 OS 설정과 반대로 (FR-INP-035). 스킴이나 기본 방향이 정해져 있으면 그것이 이긴다.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Reverse {
+    pub mouse: bool,
+    pub mouse_horizontal: bool,
+    pub trackpad: bool,
+    pub trackpad_horizontal: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[serde(default)]
 pub struct InputConfig {
+    pub reverse: Reverse,
     pub fullscreen: Fullscreen,
     pub builtin_exceptions: bool,
     /// 스크롤 변환 전체를 끄는 앱 (FR-INP-033). `input.exception.toggle`이 다룬다.
@@ -60,6 +71,7 @@ pub struct InputConfig {
 impl Default for InputConfig {
     fn default() -> Self {
         Self {
+            reverse: Reverse::default(),
             fullscreen: Fullscreen::Keep,
             builtin_exceptions: true,
             exceptions: Vec::new(),

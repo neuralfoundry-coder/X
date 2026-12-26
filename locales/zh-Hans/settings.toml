@@ -631,6 +631,12 @@ open = "打开"
 "desc.power.charge.heat.enabled" = "电池过热时停止充电和放电，仅使用适配器"
 "section.power.battery" = "电池图标"
 "key.power.battery.menubar_item" = "在菜单栏中显示电池"
+"section.input.reverse" = "反转滚动"
+"key.input.reverse.mouse" = "反转鼠标滚轮"
+"key.input.reverse.mouse_horizontal" = "反转鼠标横向滚动"
+"key.input.reverse.trackpad" = "反转触控板"
+"key.input.reverse.trackpad_horizontal" = "反转触控板横向滚动"
+"desc.input.reverse.mouse" = "仅鼠标滚轮与系统设置相反，触控板保持不变"
 
 [setup]
 "welcome.title" = "欢迎使用 X"

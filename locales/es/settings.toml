@@ -631,6 +631,12 @@ open = "Abrir"
 "desc.power.charge.heat.enabled" = "Con la batería caliente no carga ni descarga; usa solo el adaptador"
 "section.power.battery" = "Icono de batería"
 "key.power.battery.menubar_item" = "Mostrar batería en la barra de menús"
+"section.input.reverse" = "Invertir desplazamiento"
+"key.input.reverse.mouse" = "Invertir la rueda del ratón"
+"key.input.reverse.mouse_horizontal" = "Invertir desplazamiento horizontal del ratón"
+"key.input.reverse.trackpad" = "Invertir trackpad"
+"key.input.reverse.trackpad_horizontal" = "Invertir desplazamiento horizontal del trackpad"
+"desc.input.reverse.mouse" = "Solo la rueda va al revés del ajuste del sistema; el trackpad no cambia"
 
 [setup]
 "welcome.title" = "Te damos la bienvenida a X"

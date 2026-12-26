@@ -74,6 +74,7 @@
 | FR-INP-032 | 보간과 무관하게 스크롤 속도 배율(0.1–10)을 정한다. | P1 | Free | A | A | A (X11) / C (Wayland) |
 | FR-INP-033 | 앱별 예외: 지정한 앱이 활성일 때 부드러운 스크롤 또는 스크롤 변환 전체를 끈다. 활성 앱 조건을 가진 스킴으로 표현한다. | P0 | Free | A | A | A (X11) / C (Wayland) |
 | FR-INP-034 | 자체적으로 부드럽게 스크롤하는 앱과 게임의 기본 예외 목록을 내장한다. "전체 화면 앱에서 변환 끄기" 옵션을 둔다. 사용자가 항목을 빼거나 더할 수 있다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-INP-035 | 스위치 하나로 마우스 휠만(또는 트랙패드만) OS 설정과 반대로 스크롤한다. 세로와 가로를 따로 정한다. 기본 방향이나 스킴에서 방향을 직접 정했으면 그것이 이긴다. 입력 설정 화면의 맨 위에 둔다. | P0 | Free | A | A | A (X11) / B (Wayland) |
 
 - 부드러운 스크롤의 Windows `B`: 앱이 고해상도 휠 값을 받는 방식이 달라 일부 앱에서는 움직임이 고르지 않거나 작은 값이 무시된다. 그런 앱은 기본 예외 목록에 넣고, 설정 화면에 "앱에 따라 결과가 다릅니다"를 적는다.
 - Linux `B (X11)`: 같은 이유다. `C (Wayland)`: `x-inputd` 권한(§4.6)이 있어야 하고, 프레임에 정렬하지 못하고 주사율 주기의 타이머로 내보낸다.
@@ -170,6 +171,12 @@
 fullscreen = "keep"              # "keep" | "off"(전체 화면 앱에서 변환 끄기)
 builtin_exceptions = true        # 내장 예외 목록 사용 (FR-INP-034)
 scheme_enabled = {}              # 스킴 이름 → 켜짐. 배열인 scheme을 고칠 수 없는 프로필이 덮어쓴다 (FR-INP-010)
+
+[input.reverse]                  # OS의 스크롤 방향과 반대로 (FR-INP-035)
+mouse = false
+mouse_horizontal = false
+trackpad = false
+trackpad_horizontal = false
 
 [input.safety]
 bypass = "both-shift-esc"        # "both-shift-esc" | "esc-x5"(Esc를 2초 안에 5번). 끄는 값은 없다
