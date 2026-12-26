@@ -275,7 +275,7 @@ fn read_areas() -> Vec<BarArea> {
         .map(|s| {
             let f = s.frame;
             let mut a = area(primary_h, f, s.visible, s.safe_top, s.left, s.right);
-            a.display = DisplayId(s.id.to_string());
+            a.display = DisplayId(crate::displays::stable_id(s.id));
             a.menu_end = menu_end.filter(|x| (a.frame.x..a.frame.x + a.frame.w).contains(x));
             let top = primary_h - (f.origin.y + f.size.height);
             a.pointer = mouse.is_some_and(|m| {

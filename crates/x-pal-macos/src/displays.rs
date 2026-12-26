@@ -62,7 +62,7 @@ fn read_work_areas() -> HashMap<u32, Rect> {
 
 /// 재부팅과 포트 변경에도 같은 식별자. 저장한 배치와 구역 세트가 이 값으로 디스플레이를 찾는다.
 /// UUID를 못 얻으면 CGDirectDisplayID를 쓴다.
-fn stable_id(id: CGDirectDisplayID) -> String {
+pub(crate) fn stable_id(id: CGDirectDisplayID) -> String {
     use core_foundation::base::TCFType;
     use core_foundation::uuid::CFUUID;
     // SAFETY: Create 규칙이라 +1을 받거나 NULL이다.
@@ -79,6 +79,16 @@ fn stable_id(id: CGDirectDisplayID) -> String {
         b.byte12, b.byte13, b.byte14, b.byte15,
     ];
     b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// [`stable_id`]의 반대 방향. 다른 프레임워크에 넘길 CGDirectDisplayID를 찾는다. 빠진 디스플레이면 `None`.
+pub(crate) fn direct_id(id: &DisplayId) -> Option<CGDirectDisplayID> {
+    let mut ids = [0u32; 32];
+    let mut n = 0u32;
+    // SAFETY: 버퍼 크기를 정확히 넘긴다.
+    let r = unsafe { CGGetActiveDisplayList(ids.len() as u32, ids.as_mut_ptr(), &mut n) };
+    let n = if r == 0 { n as usize } else { 0 };
+    ids[..n].iter().copied().find(|d| stable_id(*d) == id.0)
 }
 
 /// 활성 디스플레이 가운데 가장 높은 주사율. 알 수 없으면 60.
@@ -206,6 +216,7 @@ mod tests {
             assert!(d.frame.contains(&d.work_area));
             assert!(d.scale >= 1.0);
             assert_eq!(d.id.0.len(), 32, "UUID 식별자: {}", d.id.0);
+            assert_eq!(direct_id(&d.id).map(stable_id).as_deref(), Some(d.id.0.as_str()));
         }
     }
 }

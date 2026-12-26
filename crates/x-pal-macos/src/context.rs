@@ -578,7 +578,7 @@ pub fn display_identities() -> PalResult<Vec<DisplayIdentity>> {
     Ok(all
         .into_iter()
         .filter_map(|d| {
-            let id: u32 = d.id.0.parse().ok()?;
+            let id = crate::displays::direct_id(&d.id)?;
             // SAFETY: 활성 디스플레이 ID의 조회.
             let (vendor, model, serial) =
                 unsafe { (CGDisplayVendorNumber(id), CGDisplayModelNumber(id), CGDisplaySerialNumber(id)) };
@@ -740,6 +740,7 @@ mod tests {
     fn fr_ctx_007_display_identity_is_stable() {
         let a = display_identities().unwrap();
         assert_eq!(a, display_identities().unwrap());
+        assert_eq!(a.len(), crate::displays::read_displays().unwrap().len(), "디스플레이마다 하나씩 나온다");
         assert!(a.iter().all(|d| d.native.0 > 0 && d.native.1 > 0));
         mirrored().unwrap();
     }

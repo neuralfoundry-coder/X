@@ -784,4 +784,35 @@ mod tests {
         assert!((950..=1300).contains(&i.duration_ms), "{i:?}");
         let _ = std::fs::remove_dir_all(d);
     }
+
+    /// 실제 화면을 5초 녹화한다. 화면 기록 권한이 필요하고 화면 내용이 파일에 담기므로 평소에는 돌리지 않는다.
+    /// 프레임 재정렬이 켜져 있으면 여기서만 실패한다. 합성 프레임으로는 재현되지 않았다.
+    #[test]
+    #[ignore = "실기: 화면 기록 권한 필요"]
+    fn device_records_the_real_screen() {
+        for native_scale in [true, false] {
+            let path = std::env::temp_dir().join(format!("x-rec-live-{}-{native_scale}.mp4", std::process::id()));
+            let id = crate::displays::read_displays().unwrap()[0].id.clone();
+            let (tx, rx) = mpsc::channel();
+            let spec = RecordSpec {
+                target: CaptureTarget::Display { id, rect: None },
+                options: CaptureOptions { cursor: true, ..Default::default() },
+                path: path.clone(),
+                codec: VideoCodec::H264,
+                fps: 60,
+                native_scale,
+                system_audio: false,
+                microphone: false,
+                webcam: None,
+                effects: false,
+            };
+            let rec = start(&Picks::default(), spec, Box::new(move |e| drop(tx.send(e)))).unwrap();
+            let early = rx.recv_timeout(Duration::from_secs(5));
+            assert!(early.is_err(), "native={native_scale} {early:?}");
+            rec.stop().unwrap();
+            let i = super::super::video::info(&path).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            println!("native={native_scale} {i:?}");
+        }
+    }
 }

@@ -31,6 +31,8 @@ final class CaptureDialogs: NSObject, NSWindowDelegate {
         ask = open(vm.title, MessageView(title: vm.title, text: vm.body, mono: false, buttons: vm.buttons) { [weak self] id in
             self?.bridge.capture("permission", ["id": id])
         })
+        // 커맨드가 답을 기다린다. 다른 창에 가려지면 멈춘 것처럼 보인다.
+        ask?.level = .floating
     }
 
     func code(_ vm: CodeVm) {

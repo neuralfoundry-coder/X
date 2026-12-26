@@ -37,7 +37,14 @@ unsafe extern "C" {
 
 pub fn ns_error(what: &str, e: Option<&NSError>) -> PalError {
     // 설명 문장에는 경로가 들어갈 수 있어 코드만 남긴다.
-    os(&format!("{what} {}", e.map_or(0, |e| e.code())))
+    // 바깥 코드는 대개 "알 수 없음"(-11800)이라 안쪽 오류의 코드도 적는다.
+    let mut codes = Vec::new();
+    let mut next = e.map(objc2::Message::retain);
+    while let Some(e) = next.filter(|_| codes.len() < 4) {
+        codes.push(e.code().to_string());
+        next = e.underlyingErrors().firstObject();
+    }
+    os(&format!("{what} {}", if codes.is_empty() { "0".into() } else { codes.join("/") }))
 }
 
 fn time(s: f64) -> CMTime {
@@ -113,6 +120,8 @@ impl Encoder {
                 (konst(AVVideoAverageBitRateKey)?, &bits),
                 (konst(AVVideoExpectedSourceFrameRateKey)?, &fps),
                 (konst(AVVideoMaxKeyFrameIntervalDurationKey)?, &int(FRAGMENT_S as i64)),
+                // 화면 프레임은 간격이 고르지 않다. 재정렬하면 해독 시각이 어긋나 조각을 쓰다 실패한다 (-16341).
+                (konst(AVVideoAllowFrameReorderingKey)?, &NSNumber::new_bool(false)),
             ]);
             let v = settings(&[
                 (konst(AVVideoCodecKey)?, codec),

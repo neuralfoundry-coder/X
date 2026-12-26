@@ -90,7 +90,8 @@ pub fn source(picks: &Picks, target: &CaptureTarget, o: &CaptureOptions) -> PalR
             }
             CaptureTarget::Display { id, rect: part } => {
                 let c = content()?;
-                let d = c.displays().iter().find(|d| d.displayID().to_string() == id.0).ok_or(PalError::NotFound)?;
+                let want = crate::displays::direct_id(id).ok_or(PalError::NotFound)?;
+                let d = c.displays().iter().find(|d| d.displayID() == want).ok_or(PalError::NotFound)?;
                 let me = std::process::id() as i32;
                 let own: Vec<_> = c.applications().iter().filter(|a| a.processID() == me).collect();
                 // 제외한 앱의 창이면 남고, 다른 앱의 창이면 빠진다 (SCStream.h).
