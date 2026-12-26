@@ -31,7 +31,7 @@
 | Bartender | 조건부 표시, 프로필, 항목별 단축키 | 전용 트리거 체계를 따로 두지 않고 컨텍스트 엔진으로 일반화한다. 읽는 데이터를 화면에 밝히고 기기 밖으로 보내지 않는다(§12). 클릭 대행 시 포인터를 빼앗지 않는다. |
 | 세 앱 공통 | — | 앱이 죽거나 OS가 바뀌면 항목이 숨은 채 남을 수 있다. 복구 장부과 비상 커맨드를 둔다(§4.10). |
 
-Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공개된 동작만 기술한다([../14-business-licensing.md](../14-business-licensing.md)).
+Ice와 Thaw는 GPL-3.0이다. 소스를 참조하지 않으며 이 문서는 공개된 동작만 기술한다(../14-business-licensing).
 
 ## 3. 사용자 시나리오
 
@@ -195,7 +195,7 @@ FR-MNB-032–034는 입력 허브의 포인터 이벤트를 쓴다. 전역 입�
 | `menubar.system.open-settings` | OS 메뉴바·트레이 설정 열기 | — | — | — |
 
 - 기본 단축키는 [10-command-system.md](10-command-system.md) §6의 배정표를 따른다.
-- 티어: `menubar.item.show`·`hide`·`reset`은 어느 표면에서든 Pro다. `menubar.item.set-section`, `menubar.hidden.*`, `menubar.always-hidden.toggle`은 직접 실행하면 Free, 규칙이 호출하면 Pro다(FR-CMD-046). 나머지는 Free다. 원본은 [../14-business-licensing.md](../14-business-licensing.md) §1.3. 위험도는 모두 `safe`다.
+- 티어: `menubar.item.show`·`hide`·`reset`은 어느 표면에서든 Pro다. `menubar.item.set-section`, `menubar.hidden.*`, `menubar.always-hidden.toggle`은 직접 실행하면 Free, 규칙이 호출하면 Pro다(FR-CMD-046). 나머지는 Free다. 원본은 ../14-business-licensing §1.3. 위험도는 모두 `safe`다.
 - `item` 인자는 FR-MNB-025의 항목 식별자다. 팔레트와 규칙 편집기는 현재 항목 목록에서 고르게 한다.
 - Linux에서는 `menubar.widgets.toggle`과 `menubar.system.open-settings`만 검색된다(FR-CMD-004).
 
@@ -433,7 +433,7 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 
 ## 12. 보안·프라이버시 고려
 
-메뉴바 관리 앱은 화면과 다른 앱의 상태를 볼 수 있는 권한을 갖는다. Bartender의 2024년 소유권 이전 사례([../02-competitive-analysis.md](../02-competitive-analysis.md) §5)는 이 분류에서 신뢰가 기능보다 먼저임을 보였다. 이 모듈이 읽는 것은 아래가 전부이며 FR-MNB-087에 따라 설정 화면에도 같은 표를 보인다.
+메뉴바 관리 앱은 화면과 다른 앱의 상태를 볼 수 있는 권한을 갖는다. Bartender의 2024년 소유권 이전 사례(../02-competitive-analysis §5)는 이 분류에서 신뢰가 기능보다 먼저임을 보였다. 이 모듈이 읽는 것은 아래가 전부이며 FR-MNB-087에 따라 설정 화면에도 같은 표를 보인다.
 
 | 읽는 데이터 | 용도 | 필요 권한 (macOS) | 저장 | 기기 밖 전송 |
 |---|---|---|---|---|
@@ -475,11 +475,11 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 - Windows에서 넘침 창을 프로그램으로 여닫는 방법, 레지스트리 변경이 즉시 반영되는지, 새 아이콘의 기본 위치 (확인 필요).
 - 클릭 대행을 포인터 이동 없이 할 수 있는지, 항목 간격 조절이 쓰는 설정 경로와 반영 시점 (확인 필요). macOS의 간격은 문서화되지 않은 전역 기본값뿐이고 재부팅 뒤에도 남는다. X가 지워진 뒤 되돌릴 수단이 없어 ADR-011 조건 4를 채우지 못하므로 넣지 않는다.
 - macOS 27.3 권한 분리에서 메뉴바 항목 제어의 분류(SP-01과 함께 확인).
-- 티어: `menubar.item.set-section`은 Free이고 규칙에서도 부를 수 있어, Free 규칙 5개 안에서 조건부 표시를 흉내 낼 수 있다. 호출 표면에 따라 티어를 달리할지 [../14-business-licensing.md](../14-business-licensing.md)에서 정한다. 항목별 단축키와 항목 간격의 티어는 02 §3에 없어 Free로 두었다.
+- 티어: `menubar.item.set-section`은 Free이고 규칙에서도 부를 수 있어, Free 규칙 5개 안에서 조건부 표시를 흉내 낼 수 있다. 호출 표면에 따라 티어를 달리할지 ../14-business-licensing에서 정한다. 항목별 단축키와 항목 간격의 티어는 02 §3에 없어 Free로 두었다.
 - 복원 가드를 모듈 로드 전·안전 모드·Faulted 전이에서 호출하는 훅이 07의 모듈 계약에 없다. 07에 추가를 요청한다.
 - `MenuBarItems` 트레이트 설명(08 §2.3)은 조회·숨김·재배치만 적고 있다. 클릭 대행, 이미지, 꾸미기, 복원을 트레이트에 넣을지 08에서 정한다.
 
-(확인 필요) 항목은 [../17-risks-open-issues.md](../17-risks-open-issues.md)의 미결 목록에 올린다.
+(확인 필요) 항목은 ../17-risks-open-issues의 미결 목록에 올린다.
 
 ### 기반 문서 반영 결과 (2026-11-19)
 
@@ -488,4 +488,4 @@ Windows에서 X는 변경을 반영하려고 탐색기를 재시작하지 않는
 - 복원 훅: 모듈 계약에 로드 없이 호출되는 `recover()`를 추가했다. 재시작 직후, 안전 모드, Faulted 전이, 모듈 끔, 제거에서 호출된다([../07-architecture.md](../07-architecture.md) §5.1).
 - `MenuBarItems` 트레이트: 조회(제목, 이미지), 클릭 대행, 모양 변경, 원상 복구를 포함하도록 넓혔다([../08-platform-abstraction.md](../08-platform-abstraction.md) §2.3).
 - 영구 상태를 바꾸는 백엔드의 채택 조건: [../adr/ADR-011-private-api-policy.md](../adr/ADR-011-private-api-policy.md) 조건 4에 추가했다.
-- 티어: 항목별 단축키와 항목 간격은 `Free`로 확정했다. `menubar.item.*`을 규칙이 호출하는 것은 조건부 표시와 같으므로 `Pro`다([../14-business-licensing.md](../14-business-licensing.md) §1.3, FR-CMD-046).
+- 티어: 항목별 단축키와 항목 간격은 `Free`로 확정했다. `menubar.item.*`을 규칙이 호출하는 것은 조건부 표시와 같으므로 `Pro`다(../14-business-licensing §1.3, FR-CMD-046).

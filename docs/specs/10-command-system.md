@@ -497,4 +497,4 @@ steps = [
 
 - Wayland 포털의 GlobalShortcuts 지원 범위가 컴포지터마다 다르다. 지원 현황은 [../08-platform-abstraction.md](../08-platform-abstraction.md)에서 추적한다.
 - Windows에서 `Alt+Space`는 창 시스템 메뉴와 겹친다. 기본값을 유지하고 가로챌지, Windows만 다른 기본값을 둘지 사용성 테스트로 정한다.
-- Windows와 Linux의 `Mod`(`Ctrl+Alt`) 기본 조합은 OS별 충돌 검토를 거치지 않았다. Windows의 일부 자판에서 `Ctrl+Alt`는 AltGr과 같게 취급되고, Linux 데스크톱 환경은 `Ctrl+Alt` 조합 일부를 기본 단축키로 쓴다. M0의 키맵 고정 전에 OS별 기본 배정표를 검토해 확정한다([../17-risks-open-issues.md](../17-risks-open-issues.md) O-16). Wayland에서는 X가 기본 조합을 직접 등록할 수 없다는 점(FR-CMD-010)도 함께 다룬다.
+- Windows와 Linux의 `Mod`(`Ctrl+Alt`) 기본 조합은 OS별 충돌 검토를 거치지 않았다. Windows의 일부 자판에서 `Ctrl+Alt`는 AltGr과 같게 취급되고, Linux 데스크톱 환경은 `Ctrl+Alt` 조합 일부를 기본 단축키로 쓴다. M0의 키맵 고정 전에 OS별 기본 배정표를 검토해 확정한다(../17-risks-open-issues O-16). Wayland에서는 X가 기본 조합을 직접 등록할 수 없다는 점(FR-CMD-010)도 함께 다룬다.

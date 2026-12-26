@@ -111,7 +111,7 @@ X가 직접 정하는 색은 다음뿐이다.
 | HUD | 화면 아래 가운데 | 화면 아래 가운데 | 화면 아래 가운데 (GNOME은 OSD 관례) |
 | 알림 | 알림 센터 | 알림 센터 | 데스크톱 알림 |
 
-KDE에서는 libadwaita 화면이 이질적으로 보일 수 있다. 1.0은 GTK4/libadwaita 하나로 가고, KDE 전용 겉모습은 수요를 보고 결정한다([17-risks-open-issues.md](17-risks-open-issues.md)).
+KDE에서는 libadwaita 화면이 이질적으로 보일 수 있다. 1.0은 GTK4/libadwaita 하나로 가고, KDE 전용 겉모습은 수요를 보고 결정한다(17-risks-open-issues).
 
 ## 4. 컴포넌트
 

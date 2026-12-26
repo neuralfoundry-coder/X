@@ -2,7 +2,7 @@
 
 - 상태: 확정
 - 날짜: 2026-12-26
-- 관련 문서: [ADR-009](ADR-009-licensing.md), [14-business-licensing.md](../14-business-licensing.md), [specs/11-settings-onboarding.md](../specs/11-settings-onboarding.md)
+- 관련 문서: [ADR-009](ADR-009-licensing.md), 14-business-licensing, [specs/11-settings-onboarding.md](../specs/11-settings-onboarding.md)
 
 ## 맥락
 
