@@ -850,3 +850,18 @@ about = "版本、文件夹位置与开源声明"
 
 [settings.unit]
 seconds = "秒"
+
+[terms]
+title = "X 使用条款"
+intro = "使用 X 前请阅读并同意使用条款。X 可以更改电池、输入和其他 App 窗口等系统行为。"
+agree = "我已阅读并同意使用条款"
+agree_desc = "因使用 X 产生的一切后果和责任由我本人承担"
+accept = "同意并开始"
+decline = "不同意并退出"
+close = "关闭"
+accepted_on = "您已于 {date} 同意。"
+required = "请先同意 X 使用条款"
+
+[cmd."settings.terms.show"]
+title = "查看使用条款"
+desc = "查看已同意的条款及日期"

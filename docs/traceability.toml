@@ -3833,3 +3833,13 @@ status = "tested"
 device = true
 tests = ["fr_win_095_new_positions"]
 note = "실기: 시험용 창 네 개로 핫키와 패널 카드를 확인했다. 디스플레이는 하나였다"
+
+["FR-SET-130"]
+status = "tested"
+device = false
+tests = ["fr_set_130_nothing_runs_before_consent"]
+
+["FR-SET-131"]
+status = "tested"
+device = false
+tests = ["fr_set_131_declining_quits_and_consent_is_remembered"]

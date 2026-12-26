@@ -850,3 +850,18 @@ about = "Version, dossiers et mentions open source"
 
 [settings.unit]
 seconds = "s"
+
+[terms]
+title = "Conditions d’utilisation de X"
+intro = "Lisez et acceptez les conditions avant d’utiliser X. X peut modifier le comportement de la batterie, de la saisie et des fenêtres d’autres apps."
+agree = "J’ai lu et j’accepte les conditions d’utilisation"
+agree_desc = "Je suis responsable de toutes les conséquences de mon utilisation de X"
+accept = "Accepter et démarrer"
+decline = "Refuser et quitter"
+close = "Fermer"
+accepted_on = "Vous avez accepté ces conditions le {date}."
+required = "Acceptez d’abord les conditions d’utilisation de X"
+
+[cmd."settings.terms.show"]
+title = "Voir les conditions d’utilisation"
+desc = "Affiche les conditions acceptées et la date"

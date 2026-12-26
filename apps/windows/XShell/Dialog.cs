@@ -109,7 +109,7 @@ public sealed class DialogView(CoreBridge bridge)
         if (v.Error is { } e) col.Children.Add(Ui.Colored(e, "color.status.critical"));
         if (v.Code is { } c)
         {
-            var text = Ui.Text(c, "mono");
+            var text = Ui.Text(c, v.Prose ? "body" : "mono");
             text.IsTextSelectionEnabled = true;
             var card = Ui.Card(new ScrollViewer { Content = text, MaxHeight = Tokens.Get("dialog.max_height") / 2 });
             card.Padding = new Thickness(s2);

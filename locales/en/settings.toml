@@ -881,3 +881,18 @@ about = "Version, folder locations and open source notices"
 
 [settings.unit]
 seconds = "s"
+
+[terms]
+title = "X Terms of Use"
+intro = "Please read and accept the terms before using X. X can change how your battery, input and other apps' windows behave."
+agree = "I have read and accept the terms of use"
+agree_desc = "I am responsible for everything that results from my use of X"
+accept = "Accept and Start"
+decline = "Decline and Quit"
+close = "Close"
+accepted_on = "You accepted these terms on {date}."
+required = "Accept the X terms of use first"
+
+[cmd."settings.terms.show"]
+title = "View terms of use"
+desc = "Shows the terms you accepted and when"

@@ -144,7 +144,7 @@ impl Dialog {
         }
         let content = vbox(token::SPACE_3);
         if let Some(c) = &vm.code {
-            let l = label(c, &["x-mono"]);
+            let l = label(c, if vm.prose { &[] } else { &["x-mono"] });
             l.set_selectable(true);
             l.set_focusable(false);
             content.append(&l);

@@ -154,6 +154,7 @@ impl Shell {
         // 화면보다 먼저 띄운다. 그동안 온 뷰 모델은 큐에 쌓인다.
         core.set(Agent::start(AgentOptions {
             paid_tiers: false,
+            require_terms: true,
             platform,
             permissions: None,
             shell: Arc::new(Sink(tx.clone())),

@@ -11,7 +11,6 @@ use x_control::ControlClient;
 use x_core::Origin;
 #[cfg(unix)]
 use x_core::{CommandError, OutcomeStatus};
-#[cfg(unix)]
 use x_pal::ProcessIdentity;
 use x_pal::input::{Decision, Key, Mods, RawEvent};
 use x_pal::{KeyLayout, WindowId};

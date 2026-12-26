@@ -91,6 +91,9 @@ struct RunState {
     aborts: HashMap<CommandId, tokio::task::AbortHandle>,
 }
 
+/// 막힌 이유와, 사용자가 무언가 하려 했을 때 부를 것.
+pub type Lock = (LocalizedText, Arc<dyn Fn() + Send + Sync>);
+
 pub struct Dispatcher {
     os: OsKind,
     registry: RwLock<Registry>,
@@ -100,6 +103,8 @@ pub struct Dispatcher {
     fallback: RwLock<HashMap<CommandId, Arc<dyn CoreHandler>>>,
     undo: UndoStack,
     policy: RwLock<Policy>,
+    /// 있으면 끝내기 말고는 아무 커맨드도 실행하지 않는다 (이용약관 동의 전).
+    locked: RwLock<Option<Lock>>,
     user: RwLock<HashMap<CommandId, UserCommand>>,
     trust: RwLock<Option<TrustFn>>,
     ext_declared: RwLock<Option<ExtDeclaredFn>>,
@@ -127,6 +132,7 @@ impl Dispatcher {
             fallback: RwLock::default(),
             undo: UndoStack::default(),
             policy: RwLock::default(),
+            locked: RwLock::default(),
             user: RwLock::default(),
             trust: RwLock::new(None),
             ext_declared: RwLock::new(None),
@@ -157,6 +163,10 @@ impl Dispatcher {
 
     pub fn is_pro(&self) -> bool {
         self.policy.read().pro
+    }
+
+    pub fn set_locked(&self, reason: Option<Lock>) {
+        *self.locked.write() = reason;
     }
 
     pub fn set_policy(&self, p: Policy) {
@@ -355,6 +365,14 @@ impl Dispatcher {
         mut inv: Invocation,
         watch: Option<RunProgressFn>,
     ) -> Result<Outcome, CommandError> {
+        let lock = self.locked.read().clone();
+        if let Some((reason, tell)) = lock.filter(|_| inv.command.as_str() != "settings.app.quit") {
+            // 사용자가 누른 것이면 왜 안 되는지 화면으로 보인다.
+            if inv.origin.is_user_surface() {
+                tell();
+            }
+            return Err(CommandError::Denied { reason });
+        }
         let start = Instant::now();
         // 반복은 처음부터 실제로 실행할 커맨드로 바꾼다. 확인 문구, 위험도, 기록이 모두 그 커맨드의 것이 된다.
         let repeated = inv.command.as_str() == "command.history.repeat";

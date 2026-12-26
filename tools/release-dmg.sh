@@ -25,6 +25,8 @@ echo "==> DMG"
 mkdir -p "$WORK/stage" "$WORK/mnt"
 ditto dist/X.app "$WORK/stage/X.app"
 cp LICENSE "$WORK/stage/LICENSE.txt"
+cp TERMS.md "$WORK/stage/TERMS.txt"
+cp TERMS.ko.md "$WORK/stage/이용약관.txt"
 ln -s /Applications "$WORK/stage/Applications"
 rm -f "$DMG"
 hdiutil create -volname "X ${VERSION}" -srcfolder "$WORK/stage" -ov -format UDZO "$DMG" -quiet

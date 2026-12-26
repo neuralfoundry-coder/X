@@ -1,5 +1,7 @@
 //! 확장 통합 시험 (FR-CMD-044, FR-LAU-048, FR-SET-050). 호스트는 이 프로세스의 스레드로 돌린다.
 //! 격리된 진짜 프로세스는 `bins/x-exthost`의 시험이 본다.
+//! 스레드와 이을 소켓 쌍이 유닉스에만 있어 거기서만 돈다.
+#![cfg(unix)]
 
 #[path = "../../x-exthost/tests/example/mod.rs"]
 mod example;

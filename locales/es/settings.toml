@@ -850,3 +850,18 @@ about = "Versión, carpetas y avisos de código abierto"
 
 [settings.unit]
 seconds = "s"
+
+[terms]
+title = "Términos de uso de X"
+intro = "Lee y acepta los términos antes de usar X. X puede cambiar el comportamiento de la batería, la entrada y las ventanas de otras apps."
+agree = "He leído y acepto los términos de uso"
+agree_desc = "Soy responsable de todo lo que resulte de mi uso de X"
+accept = "Aceptar e iniciar"
+decline = "Rechazar y salir"
+close = "Cerrar"
+accepted_on = "Aceptaste estos términos el {date}."
+required = "Acepta primero los términos de uso de X"
+
+[cmd."settings.terms.show"]
+title = "Ver términos de uso"
+desc = "Muestra los términos aceptados y la fecha"

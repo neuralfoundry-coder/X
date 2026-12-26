@@ -38,7 +38,7 @@ Some features need permissions (Accessibility, Input Monitoring, Screen Recordin
 
 ### About charging
 
-X never writes to the SMC and never controls charging current or temperature cut-offs; those stay with your Mac. It only sets the level at which macOS stops charging. Limits below 80% use a setting Apple does not expose, through a small helper you approve in System Settings, and may stop working after a macOS update. Use it at your own risk. Details: [ADR-012](docs/adr/ADR-012-charge-control.md).
+X never writes to the SMC and never controls charging current or temperature cut-offs; those stay with your Mac. It only sets the level at which macOS stops charging. Limits below 80% use a setting Apple does not expose, through a small helper you approve in System Settings, and may stop working after a macOS update. Details: [ADR-012](docs/adr/ADR-012-charge-control.md).
 
 ## Build
 
@@ -48,6 +48,12 @@ cargo test --workspace
 ```
 
 Needs the Rust version in `rust-toolchain.toml` and Xcode 26 or later. Signing uses `X_SIGN_IDENTITY`. Design documents (Korean) are in [docs](docs/README.md).
+
+## Terms of use · 이용약관
+
+X changes how your battery, input and windows behave. **You use it at your own risk and are responsible for the results.** X asks you to accept the [Terms of Use](TERMS.md) on first launch and starts nothing until you do.
+
+X는 배터리, 입력, 창의 동작을 바꿉니다. **사용으로 생기는 모든 결과와 책임은 사용자에게 있습니다.** 처음 실행할 때 [이용약관](TERMS.ko.md)에 동의해야 하며, 그 전에는 아무 기능도 시작하지 않습니다.
 
 ## License · 라이선스
 

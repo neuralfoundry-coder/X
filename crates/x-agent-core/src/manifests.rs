@@ -157,6 +157,7 @@ pub fn settings_manifest() -> ModuleManifest {
             .arg(ArgSpec::new("section", ArgKind::String))
             .risk(Risk::Confirm)
             .undoable(),
+        CommandSpec::new("settings.terms.show", "icon.settings").keywords(&["terms", "agreement", "이용약관", "책임"]),
         CommandSpec::new("settings.notices.show", "icon.settings").keywords(&["license", "open source", "라이선스"]),
         CommandSpec::new("settings.diagnostics.export", "icon.settings").arg(ArgSpec::new("path", ArgKind::Path)),
         CommandSpec::new("settings.safe-mode.enter", "icon.warning").risk(Risk::Confirm),

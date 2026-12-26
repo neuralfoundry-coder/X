@@ -427,6 +427,10 @@ impl CoreHandler for SettingsHandler {
                     .feedback(Feedback::success("icon.settings", "settings.config.reset_done"))
                     .undo(crate::import::undo_to(&a, undo, "cmd.settings.config.reset.title")))
             }
+            "settings.terms.show" => {
+                crate::terms::show(&a);
+                Ok(Done::ok())
+            }
             "settings.notices.show" => {
                 let path = std::env::current_exe().ok().and_then(|exe| notices_near(&exe));
                 let path = path.ok_or_else(|| CommandError::failed("settings.notices.missing"))?;

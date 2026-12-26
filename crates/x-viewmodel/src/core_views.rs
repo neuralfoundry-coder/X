@@ -48,6 +48,9 @@ pub struct SheetVm {
     pub step: Option<(u32, u32)>,
     /// 고정폭으로 보일 글 (스크립트 내용, 출력, 바뀌는 점).
     pub code: Option<String>,
+    /// `code`가 읽을 글(약관)이다. 고정폭으로 그리지 않는다.
+    #[serde(default)]
+    pub prose: bool,
     pub sections: Vec<SettingSectionVm>,
     pub buttons: Vec<SheetButtonVm>,
     pub error: Option<String>,

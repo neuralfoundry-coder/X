@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, windows-2025, ubuntu-24.04]
+        os: [macos-26, windows-2025]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -55,6 +55,24 @@ jobs:
         run: cargo xtask check-deps && cargo xtask licenses --check
       - name: trace
         run: cargo xtask trace --check
+
+  # GTK4와 가상 디스플레이가 필요해 개발할 때와 같은 컨테이너에서 돌린다 (tools/linux).
+  linux:
+    name: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      X_LINUX_CACHE: ${{ github.workspace }}/../x-linux
+      X_LINUX_JOBS: "4"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # 컨테이너의 사용자가 산출물을 쓸 수 있어야 한다.
+      - run: mkdir -p "$X_LINUX_CACHE" && chmod 777 "$X_LINUX_CACHE" && chmod -R a+rwX .
+      - run: tools/linux/run.sh build-image
+      - run: tools/linux/run.sh cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: tools/linux/run.sh cargo test --workspace --locked
 
   windows-shell:
     name: windows shell

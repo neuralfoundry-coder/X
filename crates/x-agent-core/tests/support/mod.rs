@@ -97,6 +97,7 @@ async fn boot(fake: Fake, dirs: Dirs, f: impl FnOnce(&mut AgentOptions), before:
     let rec = Arc::new(Recorder::default());
     let mut o = AgentOptions {
         paid_tiers: true,
+        require_terms: false,
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),

@@ -61,6 +61,7 @@ async fn start_with(fake: &Fake, dirs: Dirs) -> (Arc<Agent>, Arc<Recorder>) {
     let rec = Arc::new(Recorder::default());
     let a = Agent::start_in(AgentOptions {
         paid_tiers: true,
+        require_terms: false,
         platform: fake.platform(),
         permissions: None,
         shell: rec.clone(),
