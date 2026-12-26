@@ -285,10 +285,10 @@ struct SheetView: View {
                 sections
             }
             if !vm.buttons.isEmpty {
-                // 폭을 넘으면 두 줄로 나눈다.
+                // 폭을 넘으면 두 칸씩 놓는다.
                 ViewThatFits(in: .horizontal) {
                     HStack { buttons }
-                    VStack(alignment: .leading) { buttons }
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Tokens.space2), count: 2), spacing: Tokens.space2) { wideButtons }
                 }
             }
             if !vm.note.isEmpty { Text(vm.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -318,6 +318,12 @@ struct SheetView: View {
     private var buttons: some View {
         ForEach(vm.buttons) { b in
             Button(b.label, role: b.destructive ? .destructive : nil) { press(b) }.controlSize(.small).fixedSize()
+        }
+    }
+
+    private var wideButtons: some View {
+        ForEach(vm.buttons) { b in
+            Button(role: b.destructive ? .destructive : nil) { press(b) } label: { Text(b.label).lineLimit(1).minimumScaleFactor(0.8).frame(maxWidth: .infinity) }
         }
     }
 
