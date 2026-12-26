@@ -30,6 +30,8 @@ pub enum Request {
     SetLimit(i64),
     RestoreDefault,
     Heartbeat,
+    /// 에너지 모드 (macOS 배터리 메뉴와 같은 것). `(배터리로 쓸 때인가, 0 자동·1 저전력·2 고성능)`.
+    Energy(bool, i64),
 }
 
 impl Request {
@@ -39,6 +41,16 @@ impl Request {
             Request::SetLimit(_) => "charge.set_limit",
             Request::RestoreDefault => "charge.restore_default",
             Request::Heartbeat => "charge.heartbeat",
+            Request::Energy(true, _) => "energy.battery",
+            Request::Energy(false, _) => "energy.adapter",
+        }
+    }
+
+    /// 함께 보내는 정수.
+    pub fn value(self) -> i64 {
+        match self {
+            Request::SetLimit(v) | Request::Energy(_, v) => v,
+            _ => 0,
         }
     }
 
@@ -48,6 +60,8 @@ impl Request {
             "charge.set_limit" => Request::SetLimit(percent),
             "charge.restore_default" => Request::RestoreDefault,
             "charge.heartbeat" => Request::Heartbeat,
+            "energy.battery" => Request::Energy(true, percent),
+            "energy.adapter" => Request::Energy(false, percent),
             _ => return None,
         })
     }
@@ -99,6 +113,8 @@ pub trait Os {
     fn write(&mut self, percent: u8) -> Option<u8>;
     fn load(&mut self) -> Option<Record>;
     fn save(&mut self, r: Option<Record>) -> bool;
+    /// 에너지 모드를 바꾸고, OS가 받아들였는지 돌려준다.
+    fn energy(&mut self, battery: bool, mode: u8) -> bool;
 }
 
 /// root만 읽고 쓰는 기록.
@@ -144,6 +160,12 @@ impl<O: Os> Engine<O> {
             Request::Query => Ok(self.reply()),
             Request::SetLimit(p) => self.set_limit(p, now),
             Request::RestoreDefault => self.restore(),
+            Request::Energy(battery, mode) => {
+                let mode = u8::try_from(mode).ok().filter(|m| *m <= 2).ok_or(Refusal::Range)?;
+                self.pace(now)?;
+                // 시스템 메뉴에서 고르는 것과 같은 사용자의 설정이라 임대도 되돌리기도 없다.
+                if self.os.energy(battery, mode) { Ok(self.reply()) } else { Err(Refusal::Ignored) }
+            }
             Request::Heartbeat => {
                 if let Some(r) = self.os.load() {
                     self.os.save(Some(Record { expires: now + LEASE_S, late: false, ..r }));
@@ -157,17 +179,22 @@ impl<O: Os> Engine<O> {
         Reply { limit: self.os.read(), expires: self.os.load().map(|r| r.expires) }
     }
 
-    fn set_limit(&mut self, percent: i64, now: i64) -> Result<Reply, Refusal> {
-        let p = u8::try_from(percent).ok().filter(|p| (MIN..=MAX).contains(p)).ok_or(Refusal::Range)?;
-        if !self.os.supported() {
-            return Err(Refusal::Unsupported);
-        }
+    fn pace(&mut self, now: i64) -> Result<(), Refusal> {
         // 시계가 뒤로 가도 막힌 채로 남지 않는다.
         self.writes.retain(|t| (0..60).contains(&(now - t)));
         if self.writes.len() >= WRITES_PER_MIN {
             return Err(Refusal::Rate);
         }
         self.writes.push(now);
+        Ok(())
+    }
+
+    fn set_limit(&mut self, percent: i64, now: i64) -> Result<Reply, Refusal> {
+        let p = u8::try_from(percent).ok().filter(|p| (MIN..=MAX).contains(p)).ok_or(Refusal::Range)?;
+        if !self.os.supported() {
+            return Err(Refusal::Unsupported);
+        }
+        self.pace(now)?;
         let original = match self.os.load() {
             Some(r) => r.original,
             // 50% 밑이거나 읽지 못한 값으로는 되돌리지 않는다.
@@ -236,6 +263,7 @@ mod tests {
         full_disk: bool,
         old_os: bool,
         writes: Vec<u8>,
+        energy: Vec<(bool, u8)>,
     }
 
     impl Os for Fake {
@@ -260,6 +288,10 @@ mod tests {
                 self.rec = r;
             }
             !self.full_disk
+        }
+        fn energy(&mut self, battery: bool, mode: u8) -> bool {
+            self.energy.push((battery, mode));
+            mode != 2
         }
     }
 
@@ -287,6 +319,19 @@ mod tests {
         assert_eq!(e.handle(Request::SetLimit(70), 101), Err(Refusal::Rate));
         assert!(e.handle(Request::SetLimit(70), 161).is_ok());
         assert!(e.handle(Request::SetLimit(71), 5).is_ok(), "시계가 뒤로 가도 막히지 않는다");
+    }
+
+    #[test]
+    fn fr_pwr_080_energy_mode_is_checked_and_reported() {
+        let mut e = engine(80);
+        for bad in [-1, 3, 256, i64::MAX] {
+            assert_eq!(e.handle(Request::Energy(true, bad), 0), Err(Refusal::Range), "{bad}");
+        }
+        assert!(e.os.energy.is_empty());
+        assert!(e.handle(Request::parse("energy.adapter", 1).unwrap(), 0).is_ok());
+        assert_eq!(e.handle(Request::Energy(true, 2), 0), Err(Refusal::Ignored), "이 기기에 없는 모드");
+        assert_eq!(e.os.energy, [(false, 1), (true, 2)]);
+        assert!(e.os.writes.is_empty() && e.os.rec.is_none(), "충전 상한은 건드리지 않는다");
     }
 
     #[test]

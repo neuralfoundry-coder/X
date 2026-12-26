@@ -89,6 +89,9 @@ pub struct SheetSectionVm {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SheetRowVm {
     pub id: String,
+    /// 앞에 붙는 아이콘. 비어 있으면 없다.
+    #[serde(default)]
+    pub icon: String,
     pub title: String,
     pub subtitle: String,
     pub value: String,
@@ -103,6 +106,7 @@ impl SheetRowVm {
     pub fn new(id: impl Into<String>, title: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             id: id.into(),
+            icon: String::new(),
             title: title.into(),
             subtitle: String::new(),
             value: value.into(),

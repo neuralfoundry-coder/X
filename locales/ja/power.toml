@@ -62,6 +62,7 @@ extend = "スリープ防止の延長を取り消す"
 limit = "充電上限の変更を取り消す"
 top_up = "満充電を取り消す"
 discharge = "放電を取り消す"
+energy = "エネルギーモードを元に戻す"
 
 [power.battery]
 none = "このデバイスにはバッテリーがありません"
@@ -87,6 +88,8 @@ health = "状態"
 charge = "充電中"
 sessions = "有効"
 options = "このセッションのオプション"
+hungry = "電力を多く使用中のアプリ"
+menubar = "メニューバー"
 
 [power.row]
 manage = "Xで充電上限を管理"
@@ -110,6 +113,10 @@ heat = "高温保護"
 tools = "ほかの充電ツール"
 below-80 = "80%未満の上限と放電"
 below-80_hint = "50%まで下げられます。Appleが画面に出していない値ですが、充電電流と温度保護は引き続きMacが担います"
+energy = "エネルギーモード"
+menubar = "メニューバーにバッテリーを表示"
+menubar_hint = "残量を常に表示し、クリックするとこの画面が開きます"
+hide_os = "macOSのバッテリーアイコン"
 
 [power.condition]
 normal = "正常"
@@ -136,6 +143,7 @@ consent = "80%未満を許可"
 os_settings = "OSのバッテリー設定"
 approve = "システム設定で許可"
 discharge = "{limit}%まで放電"
+hide_os = "隠す…"
 
 [power.charge]
 tool_running = "{tools}が実行中のため、Xは充電設定を変更しません。終了するとXで設定できます"
@@ -198,6 +206,7 @@ closed-lid = "蓋を閉じた状態のモード"
 min-battery = "バッテリーの下限"
 limit = "上限"
 discharge_to = "目標残量"
+energy_mode = "モード"
 
 [cmd."power.awake.toggle"]
 title = "スリープ防止のオン/オフ"
@@ -246,3 +255,18 @@ desc = "電源画面からのアクションを受け取ります"
 [cmd."power.battery.show"]
 title = "バッテリー情報を表示"
 desc = "残量、充電状態、バッテリーの状態を表示します"
+
+[power.hungry]
+none = "現在はありません"
+
+[power.energy]
+automatic = "自動"
+low = "低電力"
+high = "高出力"
+set = "エネルギーモード: {mode}"
+unavailable = "このデバイスでは選べないエネルギーモードです"
+helper_approve = "システム設定のログイン項目でXをオンにするとエネルギーモードを変更できます"
+
+[cmd."power.energy.set"]
+title = "エネルギーモードを変更"
+desc = "使用中の電源のモードを自動、低電力、高出力に切り替えます"

@@ -648,7 +648,7 @@ async fn fr_pwr_036_no_battery_hides_battery_parts() {
 #[test]
 fn manifest_is_complete_and_localized() {
     let m = PowerModule.manifest();
-    assert_eq!(m.commands.len(), 12, "§5의 11개와 화면 의도");
+    assert_eq!(m.commands.len(), 13, "§5의 12개와 화면 의도");
     let cat = Catalog::builtin();
     for c in m.commands.iter().filter(|c| !c.hidden) {
         for lang in Lang::ALL {

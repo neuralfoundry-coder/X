@@ -644,6 +644,8 @@ open = "Open"
 "desc.power.charge.enabled" = "X sets the charge limit. Turning this off restores the original value"
 "desc.power.charge.allow_below_80" = "Goes down to 50% and can discharge while plugged in. Needs approval in System Settings the first time"
 "desc.power.charge.heat.enabled" = "When the battery is hot, stop charging and discharging and run on the adapter"
+"section.power.battery" = "Battery icon"
+"key.power.battery.menubar_item" = "Show battery in menu bar"
 
 [setup]
 "welcome.title" = "Welcome to X"

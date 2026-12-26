@@ -3776,3 +3776,18 @@ note = "한국어·영어 말고 6개 언어도 모든 문구가 있다. 6개 �
 status = "tested"
 device = false
 tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+
+["FR-PWR-080"]
+status = "tested"
+device = false
+tests = ["fr_pwr_080_energy_mode_is_checked_and_reported", "fr_pwr_080_reads_the_mode_of_each_source", "fr_pwr_080_sheet_switches_mode"]
+
+["FR-PWR-081"]
+status = "tested"
+device = false
+tests = ["fr_pwr_081_apps_are_summed_and_ranked"]
+
+["FR-PWR-082"]
+status = "tested"
+device = false
+tests = ["fr_pwr_082_menubar_battery"]

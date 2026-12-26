@@ -12,11 +12,14 @@
 //! [`MacCharge::read`]가 불리는 동안 소식을 보낸다. X가 사라지면 헬퍼가 원래 값으로 되돌린다.
 
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant, SystemTime};
 
 use parking_lot::Mutex;
-use x_pal::{Capability, ChargeCaps, ChargeControl, ChargeState, Companion, HelperState, PalError, PalResult, Remedy};
-use x_pal_helper::mac::{CallError, call, parse_battlimit};
+use x_pal::{
+    Capability, ChargeCaps, ChargeControl, ChargeState, Companion, EnergyMode, HelperState, PalError, PalResult, Remedy,
+};
+use x_pal_helper::mac::{CallError, call, parse_battlimit, parse_energy};
 use x_pal_helper::{MAX, MIN, Request};
 
 use crate::thermal::os_version;
@@ -218,6 +221,35 @@ impl ChargeControl for MacCharge {
     fn install_helper(&self) -> PalResult<HelperState> {
         supported().map_err(|c| c.require().err().unwrap_or(PalError::NotFound))?;
         crate::app_bundle::install_helper()
+    }
+
+    fn energy_modes(&self) -> Vec<EnergyMode> {
+        if supported().is_err() {
+            return Vec::new();
+        }
+        static CAPS: OnceLock<Vec<EnergyMode>> = OnceLock::new();
+        let read = || {
+            let t = run("/usr/bin/pmset", &["-g", "cap"]).unwrap_or_default();
+            let has = |k: &str| t.lines().any(|l| l.trim() == k);
+            let mut v = vec![EnergyMode::Automatic];
+            v.extend(has("lowpowermode").then_some(EnergyMode::Low));
+            v.extend(has("highpowermode").then_some(EnergyMode::High));
+            if v.len() > 1 { v } else { Vec::new() }
+        };
+        CAPS.get_or_init(read).clone()
+    }
+
+    fn energy_mode(&self, on_battery: bool) -> PalResult<Option<EnergyMode>> {
+        let t = run("/usr/bin/pmset", &["-g", "custom"])?;
+        Ok(parse_energy(&t, on_battery).map(|m| EnergyMode::ALL[usize::from(m)]))
+    }
+
+    fn set_energy_mode(&self, on_battery: bool, mode: EnergyMode) -> PalResult<()> {
+        asked(call(Request::Energy(on_battery, mode as i64), HELPER_TIMEOUT)).map(|_| ())
+    }
+
+    fn menu_icon_url(&self) -> Option<String> {
+        Some("x-apple.systempreferences:com.apple.ControlCenter-Settings.extension".into())
     }
 
     fn settings_url(&self) -> Option<String> {

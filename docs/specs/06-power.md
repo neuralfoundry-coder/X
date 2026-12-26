@@ -138,6 +138,17 @@ FR-PWR-032의 등급은 08 §3.5의 온도·전력 행을 따랐다. 배터리 �
 | FR-PWR-072 | Linux: UPower의 `EnableChargeThreshold`가 있으면 그것으로 켜고 끈다. 임의의 상한 값은 헬퍼가 sysfs 임계값 파일에 쓴다. | P0 | Free | — | — | — | C |
 | FR-PWR-073 | Linux: 펌웨어가 값을 초기화하는 기종이 있으므로 시작할 때와 잠자기에서 깨어난 뒤 값을 다시 읽고, 다르면 다시 적용한다. | P0 | Free | — | — | — | C |
 
+### 4.7 OS 배터리 메뉴 대신하기
+
+| ID | 요구사항 | 우선순위 | 티어 | macOS 26 | macOS 27 | Windows | Linux |
+|---|---|---|---|---|---|---|---|
+| FR-PWR-080 | 에너지 모드(자동, 저전력, 고성능)를 배터리 화면과 커맨드로 바꾼다. 지금 쓰는 전원의 값만 바꾼다. 기기가 지원하는 것만 보인다. | P1 | Free | C | C | X | X |
+| FR-PWR-081 | 배터리 화면에 전력을 많이 쓰는 앱을 보인다. CPU 사용으로 어림하며 화면이 열려 있을 때만 잰다. | P1 | Free | A | A | A | A |
+| FR-PWR-082 | 메뉴바에 배터리 잔량을 늘 보인다(기본 꺼짐). 누르면 배터리 화면이 그 아래에 열린다. OS의 아이콘은 사용자가 끄도록 그 설정 화면을 연다. | P1 | Free | A | A | B | B |
+
+- FR-PWR-080: macOS는 관리자 권한이 필요해 헬퍼가 문서화된 `pmset`으로 바꾼다(ADR-012 개정 3). 사용자의 설정이므로 임대와 되돌리기가 없다.
+- FR-PWR-081: macOS의 목록이 쓰는 에너지 영향 값은 공개되지 않는다. 디스플레이 밝기는 보이지 않는다.
+
 ## 5. 커맨드
 
 | 커맨드 ID | 이름 | 인자 | 기본 단축키 | 되돌리기 |
@@ -153,6 +164,7 @@ FR-PWR-032의 등급은 08 §3.5의 온도·전력 행을 따랐다. 배터리 �
 | `power.charge.discharge` | 지정 잔량까지 방전 | `to` (비율) | — | 지원 (중단) |
 | `power.charge.calibrate` | 배터리 보정 시작 | — | — | 지원 (중단) |
 | `power.battery.show` | 배터리 정보 보기 | — | — | — |
+| `power.energy.set` | 에너지 모드 바꾸기 | `mode`: `automatic` / `low` / `high` | — | 지원 |
 
 - `duration`, `until`, `while-app`, `while-charging`은 함께 줄 수 있고 먼저 충족되는 것이 세션을 끝낸다. 모두 생략하면 무기한이다. `until`은 커맨드 시스템의 시각 타입이다([10-command-system.md](10-command-system.md) §8.2).
 - 위험도([10-command-system.md](10-command-system.md) FR-CMD-040): `power.charge.*`는 `privileged`, 나머지는 `safe`. `closed-lid=true`는 설정에서 덮개 닫힘 모드를 허용해 둔 경우에만 적용되고, 아니면 그 옵션 없이 시작하며 결과에 그 사실을 적는다.
@@ -174,6 +186,9 @@ closed_lid_on_battery = false
 show_remaining = false             # 아이콘 옆에 남은 시간 (macOS)
 keep_active = false                # 포인터 미세 이동 (P2)
 keep_active_interval = "60s"       # 30s–10m
+
+[power.battery]
+menubar_item = false               # 메뉴바에 배터리를 늘 보인다
 
 [power.charge]
 enabled = false
@@ -315,6 +330,7 @@ flowchart LR
 | `charge.set_limit` | `percent`, `lease` | 범위(공식 경로 80–100, 80% 미만은 50–79이며 동의 플래그와 호환 표 확인), 단위, 빈도(분당 6회 이하) 검증 → 처음이면 현재 값을 "OS 기본 상태"로 기록 → 쓰기 → 다시 읽기 → 결과와 실제 값 반환 |
 | `charge.restore_default` | — | 기록해 둔 OS 기본 상태로 되돌리고 임대를 지운다. |
 | `charge.heartbeat` | — | 임대 만료 시각을 갱신한다. |
+| `energy.battery`, `energy.adapter` | `mode` (0–2) | 그 전원의 에너지 모드를 `pmset`으로 바꾸고 다시 읽어 확인한다. |
 | `lid.set_awake` | `enabled`, `lease` | macOS·Windows의 덮개 닫힘 모드. 원래 값을 기록하고 바꾼다. 임대 만료 시 되돌린다. |
 
 - 헬퍼 API 전체의 원본은 [../11-security-privacy.md](../11-security-privacy.md) §4.2다. 위 표는 그중 전원 모듈이 쓰는 다섯 호출이다. 이 밖에 센서 읽기, 상태 조회, 버전 교환이 있다.

@@ -31,6 +31,7 @@ struct SheetButtonVm: Codable, Hashable, Identifiable { var id: String; var labe
 
 struct SheetRowVm: Codable, Hashable, Identifiable {
     var id: String
+    var icon: String?
     var title: String
     var subtitle: String
     var value: String
@@ -145,6 +146,9 @@ struct SheetRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
+                if let i = row.icon, !i.isEmpty {
+                    Image(nsImage: Icons.image(i, size: 18) ?? NSImage()).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.title).lineLimit(2).foregroundStyle(row.value.isEmpty ? levelColor(row.level) : .primary)
                     if !row.subtitle.isEmpty { Text(row.subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
@@ -191,6 +195,13 @@ struct SheetRowView: View {
                         in: (c.min ?? 0)...(c.max ?? 1e9), step: c.step ?? 1).labelsHidden().accessibilityLabel(row.title)
                 if let u = c.unit, !u.isEmpty { Text(u).foregroundStyle(.secondary) }
             }
+        case "choice" where (c.options ?? []).count <= 3:
+            // 몇 개뿐이면 모두 펼쳐 한 번에 고르게 한다.
+            Picker("", selection: Binding(get: { c.value?.string ?? "" }, set: { send(row.id, $0) })) {
+                ForEach(c.options ?? [], id: \.self) { o in Text(o.count > 1 ? o[1] : o[0]).tag(o[0]) }
+            }.pickerStyle(.segmented).labelsHidden().fixedSize().accessibilityLabel(row.title)
+        case "button":
+            Button(c.label ?? "") { send(row.id, "") }.controlSize(.small)
         case "choice":
             Picker("", selection: Binding(get: { c.value?.string ?? "" }, set: { send(row.id, $0) })) {
                 ForEach(c.options ?? [], id: \.self) { o in Text(o.count > 1 ? o[1] : o[0]).tag(o[0]) }
@@ -296,6 +307,8 @@ struct SheetView: View {
         .padding(Tokens.space4)
         .frame(width: Tokens.panelWidth)
         .modifier(PanelSurface())
+        // 따로 뜬 화면은 Esc로 닫는다. 패널 안에서는 뒤로 버튼이 받는다.
+        .background { if !embedded { Button("") { act("close") }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }
     }
 
     private var sections: some View {
@@ -342,6 +355,7 @@ final class SheetController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         let model: SheetModel
         var place = ""
         var popover: NSPopover?
+        var pin: PopoverPin?
         var window: NSWindow?
         init(_ m: SheetModel) { model = m }
     }
@@ -379,7 +393,10 @@ final class SheetController: NSObject, NSPopoverDelegate, NSWindowDelegate {
             p.contentViewController = view
             h.popover = p
             p.appearance = NSApp.effectiveAppearance
-            p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            view.sizingOptions = [.preferredContentSize]
+            let pin = PopoverPin(p)
+            h.pin = pin
+            pin.show(from: button)
         } else {
             let w = NSWindow(contentViewController: view)
             w.styleMask = [.titled, .closable]
@@ -398,6 +415,7 @@ final class SheetController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         h.popover?.delegate = nil
         h.popover?.close()
         h.popover = nil
+        h.pin = nil
         h.window?.delegate = nil
         h.window?.close()
         h.window = nil

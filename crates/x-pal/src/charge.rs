@@ -48,6 +48,23 @@ pub enum HelperState {
     Ready,
 }
 
+/// OS의 에너지 모드 (FR-PWR-080).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnergyMode {
+    Automatic,
+    Low,
+    High,
+}
+
+impl EnergyMode {
+    pub const ALL: [EnergyMode; 3] = [EnergyMode::Automatic, EnergyMode::Low, EnergyMode::High];
+
+    pub fn id(self) -> &'static str {
+        ["automatic", "low", "high"][self as usize]
+    }
+}
+
 pub trait ChargeControl: Send + Sync {
     /// 상한을 바꿀 수 있는가. 바꿀 수 없어도 [`ChargeControl::read`]는 될 수 있다.
     fn capabilities(&self) -> Capability<ChargeCaps>;
@@ -63,6 +80,21 @@ pub trait ChargeControl: Send + Sync {
     /// 헬퍼를 등록한다. 승인이 필요하면 그 설정 화면을 연다. 승인은 사용자만 할 수 있다.
     fn install_helper(&self) -> PalResult<HelperState> {
         Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// 고를 수 있는 에너지 모드. 비어 있으면 이 기기에는 없다.
+    fn energy_modes(&self) -> Vec<EnergyMode> {
+        Vec::new()
+    }
+    /// 그 전원으로 쓸 때의 에너지 모드.
+    fn energy_mode(&self, _on_battery: bool) -> PalResult<Option<EnergyMode>> {
+        Ok(None)
+    }
+    fn set_energy_mode(&self, _on_battery: bool, _mode: EnergyMode) -> PalResult<()> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
+    /// OS 자신의 메뉴바 배터리 아이콘을 끄는 설정 화면의 URL.
+    fn menu_icon_url(&self) -> Option<String> {
+        None
     }
     /// OS의 배터리 설정 화면 URL.
     fn settings_url(&self) -> Option<String> {

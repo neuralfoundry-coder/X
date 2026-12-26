@@ -154,6 +154,7 @@ impl Inner {
                     WidgetStyle::Text | WidgetStyle::Icon => "text",
                     WidgetStyle::Bar => "bar",
                     WidgetStyle::Sparkline => "sparkline",
+                    WidgetStyle::Label => "text",
                 };
                 let f = Feedback::success("icon.monitor", "monitor.feedback.style_set");
                 self.change_config(format!("monitor.widgets.{}.style", m.id()), old, style, f).await

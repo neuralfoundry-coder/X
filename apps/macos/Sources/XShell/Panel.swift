@@ -13,9 +13,48 @@ final class PanelModel: ObservableObject {
     @Published var editing = false
 }
 
+/// 메뉴바 아이콘 아래에 뜬 팝오버를 그 자리에 붙들어 둔다.
+/// 떠 있는 동안 내용이 커지면 팝오버는 아래쪽을 고정한 채 위로 자라 화면 밖으로 나간다. 크기가 바뀔 때마다 위쪽을 맞춘다.
+final class PopoverPin {
+    private weak var popover: NSPopover?
+    private weak var anchor: NSView?
+    private var token: NSObjectProtocol?
+
+    init(_ p: NSPopover) {
+        popover = p
+        token = NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: nil, queue: .main) { [weak self] n in
+            guard let self, n.object as? NSWindow === self.window else { return }
+            self.fix()
+            // 크기를 바꾼 쪽이 뒤이어 자리를 다시 정하는 때가 있다.
+            DispatchQueue.main.async { [weak self] in self?.fix() }
+        }
+    }
+
+    deinit { token.map(NotificationCenter.default.removeObserver) }
+
+    private var window: NSWindow? { popover?.isShown == true ? popover?.contentViewController?.view.window : nil }
+
+    func show(from a: NSView) {
+        guard let p = popover, let c = p.contentViewController else { return }
+        anchor = a
+        // 크기를 먼저 정한다. 작게 뜬 뒤 커지면 한 번 튄다.
+        c.view.layoutSubtreeIfNeeded()
+        p.contentSize = c.view.fittingSize
+        p.show(relativeTo: a.bounds, of: a, preferredEdge: .minY)
+        fix()
+    }
+
+    private func fix() {
+        guard let w = window, let a = anchor, let host = a.window else { return }
+        let top = host.convertToScreen(a.convert(a.bounds, to: nil)).minY
+        if abs(w.frame.maxY - top) > 1 { w.setFrameTopLeftPoint(NSPoint(x: w.frame.minX, y: top)) }
+    }
+}
+
 final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
     private let bridge: CoreBridge
     private let popover = NSPopover()
+    private lazy var pin = PopoverPin(popover)
     private let model = PanelModel()
     private var keys: Any?
     /// 붙일 아이콘이 없을 때 쓰는 작은 창 (FR-CMD-066).
@@ -36,16 +75,6 @@ final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
         popover.animates = false
         popover.delegate = self
         popover.contentViewController = content
-        NotificationCenter.default.addObserver(self, selector: #selector(resized(_:)), name: NSWindow.didResizeNotification, object: nil)
-    }
-
-    /// 떠 있는 동안 내용이 커지거나 줄면 다시 아이콘 바로 아래에 붙인다.
-    @objc private func resized(_ n: Notification) {
-        guard popover.isShown, n.object as? NSWindow === content.view.window else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.popover.isShown else { return }
-            self.popover.positioningRect = self.popover.positioningRect
-        }
     }
 
     var isShown: Bool { popover.isShown || window?.isVisible == true }
@@ -97,11 +126,8 @@ final class PanelController: NSObject, NSPopoverDelegate, NSWindowDelegate {
                 showWindow()
             } else if let a = anchor {
                 if popover.contentViewController == nil { popover.contentViewController = content }
-                // 이전 크기로 뜬 뒤 내용이 커지면 팝오버가 위로 자라 화면 밖으로 나간다. 크기를 먼저 정한다.
                 content.sizingOptions = [.preferredContentSize]
-                content.view.layoutSubtreeIfNeeded()
-                popover.contentSize = content.sizeThatFits(in: NSSize(width: 10_000, height: 10_000))
-                popover.show(relativeTo: a.bounds, of: a, preferredEdge: .minY)
+                pin.show(from: a)
             }
             NSApp.activate(ignoringOtherApps: true)
             // 단축키나 커맨드로 열면 팝오버가 키 창이 되지 않아 키보드가 듣지 않을 때가 있다.

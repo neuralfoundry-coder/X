@@ -8,7 +8,14 @@ use x_core::args::parse_duration;
 #[serde(default)]
 struct Raw {
     awake: RawAwake,
+    battery: RawBattery,
     charge: RawCharge,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
+struct RawBattery {
+    menubar_item: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -162,6 +169,8 @@ impl Default for ChargeConfig {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PowerConfig {
+    /// 메뉴바에 배터리를 늘 보인다 (FR-PWR-082).
+    pub menubar_item: bool,
     pub awake: AwakeConfig,
     pub charge: ChargeConfig,
 }
@@ -235,7 +244,7 @@ impl PowerConfig {
                 })
                 .collect(),
         };
-        Self { awake, charge }
+        Self { menubar_item: raw.battery.menubar_item.unwrap_or(false), awake, charge }
     }
 }
 

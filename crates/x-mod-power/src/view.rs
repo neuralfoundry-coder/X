@@ -5,7 +5,7 @@ use std::sync::Arc;
 use serde_json::{Value, json};
 use x_core::{ArgValue, CmdResult, CommandError, Done, Invocation, Origin};
 use x_i18n::LocalizedText;
-use x_pal::{BatteryCondition, Capability, HelperState, Remedy};
+use x_pal::{BatteryCondition, Capability, EnergyMode, HelperState, Remedy};
 use x_viewmodel::sheet::{
     ACTIONS_KIND, ActionVm, ActionsVm, ChartSeriesVm, ChartVm, SHEET_KIND, SheetButtonVm, SheetRowVm, SheetSectionVm,
     SheetTabVm, SheetVm,
@@ -150,6 +150,8 @@ impl Inner {
                     self.ctx.blocking(move |_| db.metrics().and_then(|m| m.health().ok()).unwrap_or_default()).await;
                 self.view.lock().health = health;
                 self.scan_tools().await;
+                self.read_energy().await;
+                self.measure_apps().await;
                 self.tick_charge(true).await;
             }
             Open::Awake => {
@@ -218,14 +220,25 @@ impl Inner {
         let mut vm = SheetVm::new(open.id(), INTENT);
         vm.icon = icon.into();
         vm.title = self.tr(title);
-        vm.anchor = if self.view.lock().panel { "panel".into() } else { String::new() };
+        let v = self.view.lock();
+        vm.anchor = if open == Open::Battery && v.from_item {
+            BATTERY_SHEET.into()
+        } else if v.panel {
+            "panel".into()
+        } else {
+            String::new()
+        };
+        drop(v);
         vm
     }
 
     fn battery_sheet(&self) -> SheetVm {
         let mut vm = self.sheet(Open::Battery, "icon.power.battery", "power.sheet.battery");
         let pro = self.ctx.env.pro();
-        let cfg = self.cfg.read().charge.clone();
+        let (cfg, cfg_item) = {
+            let c = self.cfg.read();
+            (c.charge.clone(), c.menubar_item)
+        };
         let v = self.view.lock();
         let Some(b) = v.battery.as_ref().filter(|b| b.present) else {
             vm.note = self.tr("power.battery.none");
@@ -418,6 +431,43 @@ impl Inner {
         if !rows.is_empty() {
             vm.sections.insert(0, SheetSectionVm { title: self.tr("power.section.charge"), rows });
         }
+        // OS의 배터리 메뉴에서 가장 자주 쓰는 것이라 맨 위에 둔다 (§4.7).
+        if let Some(mode) = v.energy.mode.filter(|_| !v.energy.modes.is_empty()) {
+            let mut r = row("energy", String::new());
+            let name = |m: &EnergyMode| (m.id().to_string(), self.tr(&format!("power.energy.{}", m.id())));
+            let options = v.energy.modes.iter().map(name).collect();
+            r.control = Some(ControlVm::Choice { value: mode.id().into(), options });
+            vm.sections.insert(0, SheetSectionVm { title: String::new(), rows: vec![r] });
+        }
+        if let Some(apps) = &v.energy.hungry {
+            let rows = match &apps[..] {
+                [] => vec![SheetRowVm::new("hungry", self.tr("power.hungry.none"), "")],
+                l => l
+                    .iter()
+                    .map(|a| SheetRowVm {
+                        icon: format!("app:{}", a.path),
+                        ..SheetRowVm::new(format!("app:{}", a.path), &a.name, format!("CPU {:.0}%", a.percent))
+                    })
+                    .collect(),
+            };
+            let at = vm.sections.len().min(1);
+            vm.sections.insert(at, SheetSectionVm { title: self.tr("power.section.hungry"), rows });
+        }
+        let mut item = toggle("menubar", cfg_item);
+        item.subtitle = self.tr("power.row.menubar_hint");
+        let mut rows = vec![item];
+        if self.ctx.env.platform.charge.menu_icon_url().is_some() {
+            let mut hide = row("hide_os", String::new());
+            hide.control = Some(ControlVm::Button {
+                label: self.tr("power.action.hide_os"),
+                command: None,
+                args_json: String::new(),
+                destructive: false,
+            });
+            hide.id = "hide-os-icon".into();
+            rows.push(hide);
+        }
+        vm.sections.push(SheetSectionVm { title: self.tr("power.section.menubar"), rows });
         if self.ctx.env.platform.charge.settings_url().is_some() {
             vm.buttons.push(SheetButtonVm::new("os-settings", self.tr("power.action.os_settings")));
         }
@@ -572,6 +622,7 @@ impl Inner {
         let call = |c: &str| Invocation::new(c, Origin::Panel);
         match verb {
             "open" => {
+                self.view.lock().from_item = value == "menubar";
                 self.open_sheet(if sheet == BATTERY_SHEET { Open::Battery } else { Open::Awake }).await;
             }
             "close" => {
@@ -593,6 +644,20 @@ impl Inner {
                 self.write_config("power.charge.heat.enabled", on.into()).await?;
                 self.cfg.write().charge.heat.enabled = on;
                 self.tick_charge(true).await;
+            }
+            "energy" => {
+                return self.dispatch(call("power.energy.set").with_arg("mode", ArgValue::Str(value)));
+            }
+            "menubar" => {
+                let on = value == "true";
+                self.write_config("power.battery.menubar_item", on.into()).await?;
+                self.cfg.write().menubar_item = on;
+                self.after_charge().await;
+            }
+            "hide-os-icon" => {
+                if let Some(url) = self.ctx.env.platform.charge.menu_icon_url() {
+                    self.ctx.env.shell.request(ShellRequest::OpenUrl { url });
+                }
             }
             "below-80" => return self.set_below_80(value == "true").await,
             "approve" => return self.set_below_80(true).await,
@@ -698,7 +763,7 @@ fn trouble(v: &View) -> Option<LocalizedText> {
     c.overshoot.then(|| LocalizedText::new("power.charge.overshoot"))
 }
 
-fn summary(v: &View) -> LocalizedText {
+pub(crate) fn summary(v: &View) -> LocalizedText {
     let Some(b) = &v.battery else { return LocalizedText::new("power.battery.none") };
     let pct = b.percent.map_or_else(dash, |p| (p.round() as i64).to_string());
     let status = match v.status() {

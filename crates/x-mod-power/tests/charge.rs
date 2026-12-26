@@ -792,3 +792,57 @@ async fn fr_pwr_020_awake_until_the_charge_limit() {
     r.plug(false).await;
     assert_eq!(awake(), 0);
 }
+
+/// FR-PWR-080: 화면에서 고르면 지금 쓰는 전원의 모드만 바뀌고 되돌릴 수 있다. 헬퍼가 없으면 허용부터 청한다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_080_sheet_switches_mode() {
+    use x_pal::EnergyMode::*;
+    let fake = plugged(70.0, 80);
+    fake.with(|w| {
+        w.charge.energy_modes = vec![Automatic, Low, High];
+        w.charge.energy = [Some(High), Some(Automatic)];
+        w.charge.helper = HelperState::Missing;
+    });
+    let r = boot(fake, "", None, true).await;
+    assert_eq!(r.row("energy").await.unwrap()["control"]["value"], "high");
+    let go = |m: &str| Invocation::new("power.energy.set", Origin::Panel).with_arg("mode", ArgValue::Str(m.into()));
+    let asked = r.m.handle(go("low")).await.unwrap();
+    assert_eq!(asked.feedback.unwrap().text.key, "power.energy.helper_approve");
+    let now = || r.fake.with(|w| w.charge.energy);
+    assert_eq!(now(), [Some(High), Some(Automatic)]);
+    r.fake.with(|w| w.charge.helper = HelperState::Ready);
+    let done = r.m.handle(go("low")).await.unwrap();
+    assert_eq!(now(), [Some(Low), Some(Automatic)]);
+    assert_eq!(r.row("energy").await.unwrap()["control"]["value"], "low");
+    assert!(done.undo.is_some());
+    r.plug(false).await;
+    r.m.handle(go("high")).await.unwrap();
+    assert_eq!(now(), [Some(Low), Some(High)], "배터리로 쓸 때의 값만 바뀐다");
+    assert!(r.m.handle(go("turbo")).await.is_err());
+}
+
+/// FR-PWR-082: 켜면 메뉴바에 늘 보이고, 누르면 그 아래에 배터리 화면이 열린다.
+#[tokio::test(start_paused = true)]
+async fn fr_pwr_082_menubar_battery() {
+    let off = boot(plugged(70.0, 80), "", None, true).await;
+    assert!(off.signal("ui.status.power").as_array().is_none_or(|l| l.is_empty()));
+    let r = boot(plugged(70.0, 80), "[battery]\nmenubar_item = true\n", None, true).await;
+    let item = r.signal("ui.status.power")[0].clone();
+    assert_eq!((&item["text"], &item["style"]), (&json!("70%"), &json!("label")));
+    assert_eq!(item["icon"], "icon.power.battery.charging");
+    let args: Value = serde_json::from_str(item["args_json"].as_str().unwrap()).unwrap();
+    let mut inv = Invocation::new(item["command"].as_str().unwrap(), Origin::Panel);
+    for (k, v) in args.as_object().unwrap() {
+        inv = inv.with_arg(k, ArgValue::Str(v.as_str().unwrap().into()));
+    }
+    r.m.handle(inv).await.unwrap();
+    settle().await;
+    assert_eq!(r.te.sink.last("sheet").unwrap()["anchor"], "power.battery");
+    r.run("power.battery.show", Origin::Panel).await.unwrap();
+    assert_ne!(r.te.sink.last("sheet").unwrap()["anchor"], "power.battery");
+    r.plug(false).await;
+    r.percent(9.0);
+    r.wait(61).await;
+    let low = r.signal("ui.status.power")[0].clone();
+    assert_eq!((&low["icon"], &low["level"]), (&json!("icon.power.battery.0"), &json!("critical")));
+}

@@ -62,6 +62,7 @@ extend = "撤销延长保持唤醒"
 limit = "撤销充电上限更改"
 top_up = "撤销充满"
 discharge = "撤销放电"
+energy = "撤销能耗模式"
 
 [power.battery]
 none = "此设备没有电池"
@@ -87,6 +88,8 @@ health = "健康"
 charge = "正在充电"
 sessions = "活跃"
 options = "此会话的选项"
+hungry = "耗电较多的 App"
+menubar = "菜单栏"
 
 [power.row]
 manage = "用 X 管理充电上限"
@@ -110,6 +113,10 @@ heat = "过热保护"
 tools = "其他充电工具"
 below-80 = "低于 80% 的上限与放电"
 below-80_hint = "最低可设为 50%。这些数值 Apple 并未公开提供，充电电流和温度保护仍由 Mac 负责"
+energy = "能耗模式"
+menubar = "在菜单栏中显示电池"
+menubar_hint = "始终显示电量，点按可打开此界面"
+hide_os = "macOS 电池图标"
 
 [power.condition]
 normal = "正常"
@@ -136,6 +143,7 @@ consent = "允许低于 80%"
 os_settings = "系统电池设置"
 approve = "在系统设置中允许"
 discharge = "放电至 {limit}%"
+hide_os = "隐藏…"
 
 [power.charge]
 tool_running = "{tools} 正在运行，X 不会更改充电设置。退出该应用后即可在此设置"
@@ -198,6 +206,7 @@ closed-lid = "合盖模式"
 min-battery = "最低电量"
 limit = "上限"
 discharge_to = "目标电量"
+energy_mode = "模式"
 
 [cmd."power.awake.toggle"]
 title = "开关保持唤醒"
@@ -246,3 +255,18 @@ desc = "接收来自电源视图的操作"
 [cmd."power.battery.show"]
 title = "显示电池信息"
 desc = "显示电量、充电状态和健康状况"
+
+[power.hungry]
+none = "目前没有"
+
+[power.energy]
+automatic = "自动"
+low = "低电量"
+high = "高性能"
+set = "能耗模式：{mode}"
+unavailable = "此设备不支持该能耗模式"
+helper_approve = "在系统设置的登录项中打开 X 后即可更改能耗模式"
+
+[cmd."power.energy.set"]
+title = "更改能耗模式"
+desc = "将当前电源切换为自动、低电量或高性能"

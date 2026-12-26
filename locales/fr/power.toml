@@ -62,6 +62,7 @@ extend = "Annuler la prolongation du maintien en éveil"
 limit = "Annuler la limite de charge"
 top_up = "Annuler la charge complète"
 discharge = "Annuler la décharge"
+energy = "Annuler le mode d’énergie"
 
 [power.battery]
 none = "Cet appareil n’a pas de batterie"
@@ -87,6 +88,8 @@ health = "Santé"
 charge = "En charge"
 sessions = "Actif"
 options = "Options de cette session"
+hungry = "Consommation importante"
+menubar = "Barre des menus"
 
 [power.row]
 manage = "Gérer la limite de charge avec X"
@@ -110,6 +113,10 @@ heat = "Protection thermique"
 tools = "Autres outils de charge"
 below-80 = "Limites sous 80 % et décharge"
 below-80_hint = "Jusqu’à 50 %. Apple ne propose pas ces valeurs ; le Mac gère toujours le courant de charge et la protection thermique"
+energy = "Mode d’énergie"
+menubar = "Afficher la batterie dans la barre des menus"
+menubar_hint = "Affiche toujours le niveau ; un clic ouvre cette vue"
+hide_os = "Icône de batterie macOS"
 
 [power.condition]
 normal = "Normal"
@@ -136,6 +143,7 @@ consent = "Autoriser moins de 80 %"
 os_settings = "Réglages de batterie du système"
 approve = "Autoriser dans Réglages Système"
 discharge = "Décharger jusqu’à {limit} %"
+hide_os = "Masquer…"
 
 [power.charge]
 tool_running = "{tools} est ouvert : X ne modifie pas la charge. Quittez cette app pour régler la limite ici"
@@ -198,6 +206,7 @@ closed-lid = "Mode capot fermé"
 min-battery = "Batterie minimale"
 limit = "Limite"
 discharge_to = "Niveau cible"
+energy_mode = "Mode"
 
 [cmd."power.awake.toggle"]
 title = "Basculer le maintien en éveil"
@@ -246,3 +255,18 @@ desc = "Reçoit les actions des vues énergie"
 [cmd."power.battery.show"]
 title = "Afficher les infos de batterie"
 desc = "Affiche niveau, état de charge et santé"
+
+[power.hungry]
+none = "Aucune pour le moment"
+
+[power.energy]
+automatic = "Automatique"
+low = "Économie"
+high = "Puissance élevée"
+set = "Mode d’énergie : {mode}"
+unavailable = "Ce mode n’est pas disponible sur cet appareil"
+helper_approve = "Activez X dans les éléments d’ouverture pour changer de mode"
+
+[cmd."power.energy.set"]
+title = "Changer le mode d’énergie"
+desc = "Bascule la source actuelle entre automatique, économie et puissance élevée"

@@ -64,6 +64,7 @@ extend = "Undo extend keep awake"
 limit = "Undo charge limit"
 top_up = "Undo charge to full"
 discharge = "Undo discharge"
+energy = "Undo energy mode"
 
 
 [power.battery]
@@ -90,6 +91,8 @@ health = "Health"
 charge = "Charging"
 sessions = "Active"
 options = "Options for this session"
+hungry = "Using significant energy"
+menubar = "Menu bar"
 
 [power.row]
 manage = "Manage charge limit with X"
@@ -113,6 +116,10 @@ heat = "Heat protection"
 tools = "Other charging tools"
 below-80 = "Limits below 80% and discharging"
 below-80_hint = "Goes down to 50%. Apple does not offer these values itself; your Mac still controls charging current and temperature protection"
+energy = "Energy mode"
+menubar = "Show battery in menu bar"
+menubar_hint = "Always shows the charge; click it to open this view"
+hide_os = "macOS battery icon"
 
 [power.condition]
 normal = "Normal"
@@ -139,6 +146,7 @@ consent = "Allow below 80%"
 os_settings = "OS battery settings"
 approve = "Allow in System Settings"
 discharge = "Discharge to {limit}%"
+hide_os = "Hide…"
 
 [power.charge]
 tool_running = "{tools} is running, so X does not change charging. Quit that app to set the limit here"
@@ -205,6 +213,7 @@ starving_body = "The battery fell well below the {limit}% limit while plugged in
 "min-battery" = "Minimum battery"
 "limit" = "Limit"
 "discharge_to" = "Target level"
+energy_mode = "Mode"
 
 [cmd."power.awake.toggle"]
 title = "Toggle Keep Awake"
@@ -253,3 +262,18 @@ desc = "Receives actions from the power views"
 [cmd."power.battery.show"]
 title = "Show Battery Info"
 desc = "Show charge level, charging state, and health"
+
+[power.hungry]
+none = "None right now"
+
+[power.energy]
+automatic = "Automatic"
+low = "Low Power"
+high = "High Power"
+set = "Energy mode: {mode}"
+unavailable = "This energy mode is not available on this device"
+helper_approve = "Turn on X under Login Items in System Settings to change the energy mode"
+
+[cmd."power.energy.set"]
+title = "Set energy mode"
+desc = "Switches the current power source between automatic, low power and high power"

@@ -16,6 +16,7 @@
 
 mod charge;
 pub mod config;
+mod energy;
 pub mod policy;
 pub mod session;
 mod view;
@@ -80,6 +81,10 @@ const DAY: Duration = Duration::from_secs(86_400);
 /// 전원 모듈 팩토리.
 #[derive(Debug, Default, Clone, Copy)]
 pub struct PowerModule;
+
+fn energy_modes() -> ArgKind {
+    ArgKind::Enum { values: x_pal::EnergyMode::ALL.iter().map(|m| m.id().to_string()).collect() }
+}
 
 fn commands() -> Vec<CommandSpec> {
     let charge_avail = Availability { macos: Grade::B, windows: Grade::C, linux: Grade::C };
@@ -153,6 +158,11 @@ fn commands() -> Vec<CommandSpec> {
             "health",
             "cycle",
         ]),
+        CommandSpec::new("power.energy.set", "icon.power.energy")
+            .availability(Availability { macos: Grade::C, windows: Grade::X, linux: Grade::X })
+            .undoable()
+            .arg(ArgSpec { label: "arg.energy_mode".into(), ..ArgSpec::new("mode", energy_modes()).required() })
+            .keywords(&["에너지 모드", "저전력", "고성능", "energy mode", "low power", "high power"]),
         CommandSpec::new(view::INTENT, "icon.module.power")
             .arg(ArgSpec::new("sheet", ArgKind::String))
             .arg(ArgSpec::new("id", ArgKind::String).required())
@@ -164,7 +174,8 @@ fn commands() -> Vec<CommandSpec> {
 /// 배터리가 없는 기기에서 숨길 커맨드 (FR-PWR-036).
 pub fn battery_commands() -> Vec<String> {
     let ids = commands().into_iter().map(|c| c.id.0);
-    ids.filter(|c| c.starts_with("power.charge.") || c.starts_with("power.battery.")).collect()
+    ids.filter(|c| c.starts_with("power.charge.") || c.starts_with("power.battery.") || c.starts_with("power.energy."))
+        .collect()
 }
 
 #[async_trait]
@@ -271,7 +282,8 @@ impl ModuleFactory for PowerModule {
         inner.publish_actions();
         inner.load_charge().await;
         let owes = !inner.ctx.env.ledger.entries(MODULE_ID).is_empty();
-        if inner.cfg.read().charge.enabled || owes {
+        let shown = inner.cfg.read().menubar_item;
+        if inner.cfg.read().charge.enabled || owes || shown {
             // OS 도구를 부르므로 시작을 붙잡지 않는다.
             let i = inner.clone();
             inner.ctx.tasks.spawn(async move {
@@ -395,6 +407,9 @@ struct View {
     charge: ChargeView,
     open: Option<Open>,
     draft: Draft,
+    energy: energy::Energy,
+    /// 배터리 화면을 메뉴바의 배터리 아이콘에서 열었다.
+    from_item: bool,
     health: Vec<HealthPoint>,
     health_day: Option<i64>,
 }
@@ -646,7 +661,10 @@ impl Inner {
 
     /// 공유 샘플러에 요청할 주기 (FR-PWR-034). 볼 이유가 없으면 요청하지 않는다.
     fn demand(&self) -> Demand {
-        let enabled = self.cfg.read().charge.enabled;
+        let (enabled, item) = {
+            let c = self.cfg.read();
+            (c.charge.enabled, c.menubar_item)
+        };
         let v = self.view.lock();
         if !v.battery.as_ref().is_some_and(|b| b.present) {
             return Demand::new();
@@ -654,7 +672,7 @@ impl Inner {
         let screen = !v.displays_asleep;
         let managed = enabled && v.charge.cap.as_ref().is_some_and(|c| c.is_available());
         [
-            (v.session || v.wanted || managed || (v.panel && screen)).then_some(BATTERY_IDLE),
+            (v.session || v.wanted || managed || ((v.panel || item) && screen)).then_some(BATTERY_IDLE),
             (managed && v.on_ac()).then_some(BATTERY_CHARGING),
             (v.sheet_battery() && screen).then_some(BATTERY_SCREEN),
         ]
@@ -682,6 +700,10 @@ impl Inner {
             self.check_battery(&mut st).await;
         }
         self.note_health().await;
+        if self.view.lock().sheet_battery() {
+            self.read_energy().await;
+            self.measure_apps().await;
+        }
         self.tick_charge(false).await;
     }
 
@@ -806,6 +828,7 @@ impl Inner {
                 args_json: String::new(),
             })
             .into_iter()
+            .chain(self.battery_item())
             .collect();
         // X 아이콘에 도는 정보: 끝나는 시각, 정한 끝이 없으면 ∞ (FR-MNB-007).
         let cycle: Vec<x_viewmodel::CycleVm> = shown
@@ -1243,6 +1266,7 @@ impl Inner {
         };
         self.view.lock().battery = Some(b.clone());
         let done = if inv.origin.is_user_surface() {
+            self.view.lock().from_item = false;
             self.open_sheet(Open::Battery).await;
             Done::ok()
         } else {
@@ -1339,6 +1363,7 @@ impl ModuleInstance for PowerInstance {
             "power.awake.stop" => i.stop_cmd().await,
             "power.awake.extend" => i.extend_cmd(&inv).await,
             "power.battery.show" => i.battery_cmd(&inv).await,
+            "power.energy.set" => i.energy_cmd(&inv).await,
             view::INTENT => i.intent(&inv).await,
             "power.charge.set-limit" => i.set_limit_cmd(&inv).await,
             "power.charge.top-up" => i.top_up_cmd().await,

@@ -230,7 +230,7 @@ fn widget(cr: &Context, w: &StatusItemVm) {
     let mut bottom = side;
     match w.style {
         WidgetStyle::Icon => return paint_icon(cr, &w.icon, (4.0, 4.0), side - 8.0, c),
-        WidgetStyle::Text => {}
+        WidgetStyle::Text | WidgetStyle::Label => {}
         WidgetStyle::Bar => {
             let f = f64::from(w.fraction.unwrap_or(0.0).clamp(0.0, 1.0));
             style::set_source(cr, c, 0.3);

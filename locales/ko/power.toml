@@ -64,6 +64,7 @@ extend = "잠자기 방지 연장 되돌리기"
 limit = "충전 상한 되돌리기"
 top_up = "지금 완충 되돌리기"
 discharge = "방전 되돌리기"
+energy = "에너지 모드 되돌리기"
 
 
 [power.battery]
@@ -90,6 +91,8 @@ health = "건강"
 charge = "충전"
 sessions = "진행 중"
 options = "이번 세션 옵션"
+hungry = "전력을 많이 쓰는 앱"
+menubar = "메뉴바"
 
 [power.row]
 manage = "X로 충전 상한 관리"
@@ -113,6 +116,10 @@ heat = "열 보호"
 tools = "다른 충전 도구"
 below-80 = "80% 미만 상한과 방전"
 below-80_hint = "50%까지 낮출 수 있습니다. Apple이 화면에 내놓지 않는 값이며, 충전 전류와 온도 보호는 계속 Mac이 맡습니다"
+energy = "에너지 모드"
+menubar = "메뉴바에 배터리 보이기"
+menubar_hint = "잔량을 늘 보이고, 누르면 이 화면이 열립니다"
+hide_os = "macOS 배터리 아이콘"
 
 [power.condition]
 normal = "정상"
@@ -139,6 +146,7 @@ consent = "80% 미만 허용"
 os_settings = "OS 배터리 설정"
 approve = "시스템 설정에서 허용"
 discharge = "{limit}%까지 방전"
+hide_os = "숨기기…"
 
 [power.charge]
 tool_running = "{tools}이(가) 실행 중이라 X는 충전 설정을 바꾸지 않습니다. 그 앱을 종료하면 X에서 정할 수 있습니다"
@@ -205,6 +213,7 @@ starving_body = "어댑터를 꽂았는데도 잔량이 상한 {limit}%보다 �
 "min-battery" = "배터리 하한"
 "limit" = "상한"
 "discharge_to" = "목표 잔량"
+energy_mode = "모드"
 
 [cmd."power.awake.toggle"]
 title = "잠자기 방지 켜기/끄기"
@@ -253,3 +262,18 @@ desc = "전원 화면에서 한 일을 받습니다"
 [cmd."power.battery.show"]
 title = "배터리 정보 보기"
 desc = "잔량, 충전 상태, 건강 정보를 보입니다"
+
+[power.hungry]
+none = "지금은 없습니다"
+
+[power.energy]
+automatic = "자동"
+low = "저전력"
+high = "고성능"
+set = "에너지 모드: {mode}"
+unavailable = "이 기기에서 고를 수 없는 에너지 모드입니다"
+helper_approve = "시스템 설정의 로그인 항목에서 X를 켜면 에너지 모드를 바꿀 수 있습니다"
+
+[cmd."power.energy.set"]
+title = "에너지 모드 바꾸기"
+desc = "지금 쓰는 전원의 에너지 모드를 자동, 저전력, 고성능으로 바꿉니다"

@@ -216,6 +216,8 @@ pub enum WidgetStyle {
     Text,
     Bar,
     Sparkline,
+    /// 아이콘 옆에 글자.
+    Label,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -644,6 +644,8 @@ open = "열기"
 "desc.power.charge.enabled" = "켜면 X가 충전 상한을 정합니다. 끄면 원래 값으로 되돌립니다"
 "desc.power.charge.allow_below_80" = "50%까지 낮추고, 꽂은 채 방전할 수 있습니다. 처음 켤 때 시스템 설정에서 허용해야 합니다"
 "desc.power.charge.heat.enabled" = "배터리가 뜨거우면 충전도 방전도 멈추고 어댑터로만 씁니다"
+"section.power.battery" = "배터리 아이콘"
+"key.power.battery.menubar_item" = "메뉴바에 배터리 보이기"
 
 [setup]
 "welcome.title" = "X를 시작합니다"

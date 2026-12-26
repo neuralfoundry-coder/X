@@ -4131,3 +4131,17 @@ note = "여섯 언어의 모든 문구를 번역했다. 원어민 검수가 없�
 status = "tested"
 device = false
 tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
+
+["FR-PWR-080"]
+status = "n/a"
+device = false
+
+["FR-PWR-081"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
+
+["FR-PWR-082"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"

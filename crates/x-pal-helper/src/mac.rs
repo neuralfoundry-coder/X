@@ -111,9 +111,7 @@ pub fn call(r: Request, timeout: Duration) -> Result<Reply, CallError> {
         let call = CString::new(r.name()).expect("상수");
         xpc_dictionary_set_string(m, c"call".as_ptr(), call.as_ptr());
         xpc_dictionary_set_int64(m, c"version".as_ptr(), PROTOCOL);
-        if let Request::SetLimit(p) = r {
-            xpc_dictionary_set_int64(m, c"percent".as_ptr(), p);
-        }
+        xpc_dictionary_set_int64(m, c"percent".as_ptr(), r.value());
         let done = RcBlock::new(move |o: Xpc| {
             let _ = tx.try_send(read_reply(o));
         });
@@ -251,7 +249,7 @@ fn answer(conn: Xpc, m: Xpc) {
             None => Err(Refusal::Unknown),
         };
         match (request, &r) {
-            (Some(Request::SetLimit(_) | Request::RestoreDefault), _) | (None, _) => {
+            (Some(Request::SetLimit(_) | Request::RestoreDefault | Request::Energy(..)), _) | (None, _) => {
                 log(&format!("{request:?} → {r:?}"))
             }
             _ => {}
@@ -298,6 +296,15 @@ pub fn parse_battlimit(text: &str) -> Option<u8> {
         .filter_map(|v| u8::try_from(v).ok())
         .filter(|v| (1..=100).contains(v));
     Some(limits.min().unwrap_or(100))
+}
+
+/// `pmset -g custom`에서 그 전원의 에너지 모드. 0 자동, 1 저전력, 2 고성능.
+pub fn parse_energy(text: &str, battery: bool) -> Option<u8> {
+    let head = if battery { "Battery Power:" } else { "AC Power:" };
+    let lines = text.lines().skip_while(|l| l.trim() != head).skip(1);
+    let own = lines.take_while(|l| !l.trim_end().ends_with(':'));
+    let v = own.filter_map(|l| l.trim().strip_prefix("powermode")).next()?;
+    v.trim().parse().ok().filter(|m| *m <= 2)
 }
 
 type SetValue = unsafe extern "C" fn(CFStringRef, CFTypeRef, CFStringRef, CFStringRef, CFStringRef);
@@ -360,6 +367,12 @@ impl Os for Mac {
         seen
     }
 
+    fn energy(&mut self, battery: bool, mode: u8) -> bool {
+        let source = if battery { "-b" } else { "-c" };
+        output("/usr/bin/pmset", &[source, "powermode", ["0", "1", "2"][usize::from(mode.min(2))]]).is_some()
+            && output("/usr/bin/pmset", &["-g", "custom"]).and_then(|t| parse_energy(&t, battery)) == Some(mode)
+    }
+
     fn load(&mut self) -> Option<Record> {
         Record::decode(&std::fs::read_to_string(FILE).ok()?)
     }
@@ -397,6 +410,14 @@ mod tests {
         if let Some(v) = Mac.read() {
             assert!((1..=100).contains(&v));
         }
+    }
+
+    #[test]
+    fn fr_pwr_080_reads_the_mode_of_each_source() {
+        let t = "Battery Power:\n Sleep On Power Button 1\n powermode            1\n standby              1\nAC Power:\n powermode            2\n";
+        assert_eq!((parse_energy(t, true), parse_energy(t, false)), (Some(1), Some(2)));
+        assert_eq!(parse_energy("AC Power:\n standby 1\n", false), None);
+        assert_eq!(parse_energy("Battery Power:\n standby 1\nAC Power:\n powermode 2\n", true), None);
     }
 
     #[test]

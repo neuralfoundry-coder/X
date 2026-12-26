@@ -1923,6 +1923,16 @@
           },
           "type": "object"
         },
+        "battery": {
+          "additionalProperties": true,
+          "properties": {
+            "menubar_item": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "type": "object"
+        },
         "charge": {
           "additionalProperties": true,
           "properties": {

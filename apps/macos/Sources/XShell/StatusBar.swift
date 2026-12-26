@@ -12,6 +12,7 @@ final class WidgetView: NSView {
         case "sparkline": return NSSize(width: Tokens.widgetSparklineWidth + 6 + tw, height: 22)
         case "bar": return NSSize(width: Tokens.widgetBarWidth + 6 + tw, height: 22)
         case "icon": return NSSize(width: 22, height: 22)
+        case "label": return NSSize(width: 27 + tw, height: 22)
         default: return NSSize(width: tw + 4, height: 22)
         }
     }
@@ -52,12 +53,14 @@ final class WidgetView: NSView {
             let f = CGFloat(min(max(vm.fraction ?? 0, 0), 1))
             NSBezierPath(roundedRect: NSRect(x: x, y: 4, width: w, height: (h - 8) * f), xRadius: 2, yRadius: 2).fill()
             x += w + 4
-        case "icon":
+        case "icon", "label":
             // 템플릿 이미지를 직접 그리면 늘 검다. 메뉴바 글자색으로 칠한다.
             guard let img = Icons.image(vm.icon, size: 16), let c = NSGraphicsContext.current?.cgContext else { return }
-            let k = min(16 / max(img.size.width, 1), 16 / max(img.size.height, 1))
+            let label = vm.style == "label"
+            let side: CGFloat = label ? 21 : 16
+            let k = min(side / max(img.size.width, 1), 16 / max(img.size.height, 1))
             let (w, ih) = (img.size.width * k, img.size.height * k)
-            let box = NSRect(x: (bounds.width - w) / 2, y: (h - ih) / 2, width: w, height: ih)
+            let box = NSRect(x: label ? x : (bounds.width - w) / 2, y: (h - ih) / 2, width: w, height: ih)
             c.beginTransparencyLayer(auxiliaryInfo: nil)
             img.draw(in: box)
             if img.isTemplate || vm.icon.hasPrefix("icon.") {
@@ -65,7 +68,8 @@ final class WidgetView: NSView {
                 box.fill(using: .sourceAtop)
             }
             c.endTransparencyLayer()
-            return
+            guard label else { return }
+            x += side + 3
         default: break
         }
         let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]

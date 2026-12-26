@@ -4052,3 +4052,17 @@ status = "implemented"
 device = false
 tests = ["fr_set_122_missing_string_falls_back_to_english", "fr_set_120_every_page_is_translated"]
 note = "Windows 백엔드나 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
+
+["FR-PWR-080"]
+status = "n/a"
+device = false
+
+["FR-PWR-081"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"
+
+["FR-PWR-082"]
+status = "implemented"
+device = false
+note = "공용 로직이다. 이 OS에서 돌려 보지 않았다"

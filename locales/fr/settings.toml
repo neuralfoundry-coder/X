@@ -629,6 +629,8 @@ open = "Ouvrir"
 "desc.power.charge.enabled" = "X fixe la limite de charge. La désactiver rétablit la valeur d’origine"
 "desc.power.charge.allow_below_80" = "Jusqu’à 50 %, avec décharge en restant branché. À autoriser une fois dans Réglages Système"
 "desc.power.charge.heat.enabled" = "Batterie chaude : ni charge ni décharge, adaptateur seul"
+"section.power.battery" = "Icône de batterie"
+"key.power.battery.menubar_item" = "Afficher la batterie dans la barre des menus"
 
 [setup]
 "welcome.title" = "Bienvenue dans X"

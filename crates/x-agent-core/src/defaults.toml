@@ -208,6 +208,9 @@ show_remaining = false
 keep_active = false           # 세션 동안 포인터 미세 이동
 keep_active_interval = "60s"  # 30s–10m
 
+[power.battery]
+menubar_item = false          # 메뉴바에 배터리를 늘 보인다. OS의 배터리 아이콘 대신 쓴다
+
 [power.charge]
 enabled = false
 limit = 80                    # 80–100 (allow_below_80이면 50–100)

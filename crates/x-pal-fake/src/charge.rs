@@ -15,6 +15,9 @@ pub struct FakeCharge {
     pub helper: HelperState,
     /// `install_helper`가 불린 횟수.
     pub installs: u32,
+    pub energy_modes: Vec<EnergyMode>,
+    /// (어댑터, 배터리)로 쓸 때의 에너지 모드.
+    pub energy: [Option<EnergyMode>; 2],
     /// 덮개 닫힘 모드를 지원하는 기기인가.
     pub lid: bool,
     pub lid_awake: bool,
@@ -73,6 +76,20 @@ impl ChargeControl for Fake {
         ChargeControl::lid_capabilities(self).require()?;
         self.world.lock().charge.lid_awake = on;
         Ok(())
+    }
+    fn energy_modes(&self) -> Vec<EnergyMode> {
+        self.world.lock().charge.energy_modes.clone()
+    }
+    fn energy_mode(&self, on_battery: bool) -> PalResult<Option<EnergyMode>> {
+        Ok(self.world.lock().charge.energy[usize::from(on_battery)])
+    }
+    fn set_energy_mode(&self, on_battery: bool, mode: EnergyMode) -> PalResult<()> {
+        self.check("energy")?;
+        self.world.lock().charge.energy[usize::from(on_battery)] = Some(mode);
+        Ok(())
+    }
+    fn menu_icon_url(&self) -> Option<String> {
+        Some("x-test:menubar".into())
     }
     fn helper(&self) -> HelperState {
         self.world.lock().charge.helper

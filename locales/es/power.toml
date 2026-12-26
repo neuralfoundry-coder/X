@@ -62,6 +62,7 @@ extend = "Deshacer ampliación de mantener activo"
 limit = "Deshacer límite de carga"
 top_up = "Deshacer carga completa"
 discharge = "Deshacer la descarga"
+energy = "Deshacer modo de energía"
 
 [power.battery]
 none = "Este dispositivo no tiene batería"
@@ -87,6 +88,8 @@ health = "Estado"
 charge = "Cargando"
 sessions = "Activo"
 options = "Opciones de esta sesión"
+hungry = "Uso considerable de energía"
+menubar = "Barra de menús"
 
 [power.row]
 manage = "Gestionar el límite de carga con X"
@@ -110,6 +113,10 @@ heat = "Protección térmica"
 tools = "Otras herramientas de carga"
 below-80 = "Límites inferiores al 80 % y descarga"
 below-80_hint = "Hasta el 50 %. Apple no ofrece estos valores; el Mac sigue controlando la corriente de carga y la protección térmica"
+energy = "Modo de energía"
+menubar = "Mostrar batería en la barra de menús"
+menubar_hint = "Muestra siempre el nivel; haz clic para abrir esta vista"
+hide_os = "Icono de batería de macOS"
 
 [power.condition]
 normal = "Normal"
@@ -136,6 +143,7 @@ consent = "Permitir menos del 80 %"
 os_settings = "Ajustes de batería del sistema"
 approve = "Permitir en Ajustes del Sistema"
 discharge = "Descargar hasta {limit} %"
+hide_os = "Ocultar…"
 
 [power.charge]
 tool_running = "{tools} está en ejecución, así que X no cambia la carga. Ciérrala para fijar el límite aquí"
@@ -198,6 +206,7 @@ closed-lid = "Modo con tapa cerrada"
 min-battery = "Batería mínima"
 limit = "Límite"
 discharge_to = "Nivel objetivo"
+energy_mode = "Modo"
 
 [cmd."power.awake.toggle"]
 title = "Alternar mantener activo"
@@ -246,3 +255,18 @@ desc = "Recibe acciones de las vistas de energía"
 [cmd."power.battery.show"]
 title = "Mostrar información de la batería"
 desc = "Muestra nivel, estado de carga y estado de la batería"
+
+[power.hungry]
+none = "Ninguna ahora mismo"
+
+[power.energy]
+automatic = "Automático"
+low = "Bajo consumo"
+high = "Alto rendimiento"
+set = "Modo de energía: {mode}"
+unavailable = "Este modo no está disponible en este dispositivo"
+helper_approve = "Activa X en los ítems de inicio para cambiar el modo de energía"
+
+[cmd."power.energy.set"]
+title = "Cambiar modo de energía"
+desc = "Alterna la fuente actual entre automático, bajo consumo y alto rendimiento"

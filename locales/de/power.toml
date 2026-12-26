@@ -62,6 +62,7 @@ extend = "Verlängerung des Wachhaltens widerrufen"
 limit = "Ladelimit widerrufen"
 top_up = "Vollladen widerrufen"
 discharge = "Entladen rückgängig machen"
+energy = "Energiemodus zurücksetzen"
 
 [power.battery]
 none = "Dieses Gerät hat keine Batterie"
@@ -87,6 +88,8 @@ health = "Zustand"
 charge = "Wird geladen"
 sessions = "Aktiv"
 options = "Optionen für diese Sitzung"
+hungry = "Hoher Energieverbrauch"
+menubar = "Menüleiste"
 
 [power.row]
 manage = "Ladelimit mit X verwalten"
@@ -110,6 +113,10 @@ heat = "Hitzeschutz"
 tools = "Andere Ladetools"
 below-80 = "Grenzen unter 80 % und Entladen"
 below-80_hint = "Bis 50 % möglich. Apple bietet diese Werte nicht selbst an; Ladestrom und Temperaturschutz steuert weiterhin der Mac"
+energy = "Energiemodus"
+menubar = "Batterie in der Menüleiste"
+menubar_hint = "Zeigt immer den Ladestand; ein Klick öffnet diese Ansicht"
+hide_os = "macOS-Batteriesymbol"
 
 [power.condition]
 normal = "Normal"
@@ -136,6 +143,7 @@ consent = "Unter 80 % erlauben"
 os_settings = "Batterieeinstellungen des Systems"
 approve = "In Systemeinstellungen erlauben"
 discharge = "Bis {limit} % entladen"
+hide_os = "Ausblenden …"
 
 [power.charge]
 tool_running = "{tools} läuft, daher ändert X keine Ladeeinstellungen. Beenden Sie die App, um das Limit hier festzulegen"
@@ -198,6 +206,7 @@ closed-lid = "Modus bei geschlossenem Deckel"
 min-battery = "Mindestladung"
 limit = "Limit"
 discharge_to = "Zielladung"
+energy_mode = "Modus"
 
 [cmd."power.awake.toggle"]
 title = "Wachhalten umschalten"
@@ -246,3 +255,18 @@ desc = "Nimmt Aktionen aus den Energieansichten entgegen"
 [cmd."power.battery.show"]
 title = "Batterieinfos anzeigen"
 desc = "Zeigt Ladestand, Ladestatus und Zustand"
+
+[power.hungry]
+none = "Derzeit keine"
+
+[power.energy]
+automatic = "Automatisch"
+low = "Stromsparen"
+high = "Hohe Leistung"
+set = "Energiemodus: {mode}"
+unavailable = "Dieser Energiemodus ist auf diesem Gerät nicht verfügbar"
+helper_approve = "Aktiviere X unter Anmeldeobjekte, um den Energiemodus zu ändern"
+
+[cmd."power.energy.set"]
+title = "Energiemodus ändern"
+desc = "Schaltet die aktuelle Stromquelle zwischen Automatisch, Stromsparen und Hoher Leistung um"
