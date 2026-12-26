@@ -684,7 +684,6 @@ fn team() -> Option<String> {
     })
 }
 
-
 fn sign() -> Result<()> {
     let r = root();
     let app = app_path();
