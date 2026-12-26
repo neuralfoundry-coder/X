@@ -5,7 +5,7 @@ schema = 1
 language = "system"           # "system" | "ko" | "en"
 theme = "system"
 autostart = true
-show_config_keys = true
+show_config_keys = false
 
 [settings.backup]
 history_count = 30            # 10–200

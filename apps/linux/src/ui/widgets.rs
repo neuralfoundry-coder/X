@@ -279,7 +279,7 @@ impl Body {
             ControlVm::Text { value } | ControlVm::Shortcut { value, .. } => {
                 named(self.entry(id, name, value, 18, Rc::new(move |s| set(Input::Text(s)))).upcast())
             }
-            ControlVm::List { values } => {
+            ControlVm::List { values, .. } => {
                 named(self.entry(id, name, &values.join(", "), 24, Rc::new(move |s| set(Input::List(s)))).upcast())
             }
             ControlVm::Button { label, command, args_json, destructive } => {

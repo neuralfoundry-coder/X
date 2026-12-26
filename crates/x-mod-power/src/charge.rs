@@ -990,8 +990,9 @@ impl Inner {
         self.tick_charge(true).await;
         match r.map_err(CommandError::from)? {
             HelperState::Ready => Ok(Done::ok()),
-            _ => Ok(Done::ok()
-                .feedback(Feedback::info("icon.lock", LocalizedText::new("power.charge.helper_approve")))),
+            _ => {
+                Ok(Done::ok().feedback(Feedback::info("icon.lock", LocalizedText::new("power.charge.helper_approve"))))
+            }
         }
     }
 

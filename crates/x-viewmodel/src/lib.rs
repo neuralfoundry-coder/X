@@ -432,6 +432,9 @@ pub enum ControlVm {
     },
     List {
         values: Vec<String>,
+        /// 고를 수 있는 값: (값, 이름). 비어 있으면 자유롭게 적는다. 고른 순서가 곧 순서다.
+        #[serde(default)]
+        options: Vec<(String, String)>,
     },
     Shortcut {
         value: String,
@@ -505,6 +508,9 @@ pub struct NavItemVm {
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct AvailabilityVm {
+    /// 그대로 쓸 수 있다. 셸은 카드 대신 작은 표식으로 보인다.
+    #[serde(default)]
+    pub ok: bool,
     /// "사용 가능", "권한 필요" …
     pub status: String,
     pub reason: String,
@@ -519,6 +525,12 @@ pub struct AvailabilityVm {
 pub struct SettingsPageVm {
     pub id: String,
     pub title: String,
+    /// 사이드바와 같은 아이콘.
+    #[serde(default)]
+    pub icon: String,
+    /// 이 화면이 하는 일 한 줄.
+    #[serde(default)]
+    pub about: String,
     /// 모듈 페이지면 켜고 끄는 스위치 (FR-SET-057).
     pub module_enabled: Option<bool>,
     /// 수명주기 상태와 리소스 사용 한 줄.

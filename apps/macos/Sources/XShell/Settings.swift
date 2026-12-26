@@ -45,7 +45,10 @@ struct DraftField: View {
             draft.text = t
             Drafts.shared.hold(draft, finish)
         }), onEditingChanged: { editing in if !editing { finish() } }, onCommit: finish)
-            .frame(width: width)
+            .textFieldStyle(.plain)
+            .padding(.horizontal, Tokens.space2).frame(width: width, height: 24)
+            .background(RoundedRectangle(cornerRadius: Tokens.radiusSmall, style: .continuous).fill(Color.primary.opacity(0.05)))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.radiusSmall, style: .continuous).strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5))
             .onDisappear { Drafts.shared.drop(draft) }
     }
 }
@@ -150,43 +153,74 @@ struct SettingRow: View {
     let labels: [String: String]
     let actions: SettingRowActions
     var highlighted = false
+    /// 카드 안에 놓는다. 폼 안에서는 폼이 여백을 준다.
+    var inset = true
+    @StateObject private var hover = HoverModel()
+
     private func set(_ key: String, _ value: String) {
         Drafts.shared.flush()
         actions.set(key, value)
     }
 
+    /// 고를 것이 많은 목록은 이름 아래에 넓게 놓는다.
+    private var wide: Bool { row.control.kind == "list" && !(row.control.options ?? []).isEmpty }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    Text(row.label)
-                    if row.pro { Text("Pro").font(.caption2).padding(.horizontal, 4).background(Capsule().stroke()) }
-                    if row.modified { Circle().fill(Color.accentColor).frame(width: 6, height: 6).accessibilityLabel(labels["modified"] ?? "") }
+        VStack(alignment: .leading, spacing: Tokens.space2) {
+            HStack(spacing: Tokens.space3) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 5) {
+                        Text(row.label)
+                        if row.pro { Text("Pro").font(.caption2).padding(.horizontal, 4).background(Capsule().stroke()) }
+                        if row.modified { Circle().fill(Color.accentColor).frame(width: 5, height: 5).help(labels["modified"] ?? "").accessibilityLabel(labels["modified"] ?? "") }
+                    }
+                    notes
                 }
-                if !row.description.isEmpty { Text(row.description).font(.caption).foregroundStyle(.secondary) }
-                let source = row.showKey ? "\(row.key) · \(row.source)" : row.source
-                if !source.isEmpty { Text(source).font(.caption2.monospaced()).foregroundStyle(.tertiary).textSelection(.enabled) }
-                if let b = row.base { Text("\(labels["base"] ?? ""): \(b)").font(.caption).foregroundStyle(.secondary) }
-                if let r = row.disabledReason { Text(r).font(.caption).foregroundStyle(.orange) }
-                if let e = row.error { Label(e, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red) }
-                if let on = row.local, let local = actions.local {
-                    Toggle(labels["local"] ?? "", isOn: Binding(get: { on }, set: { local(row.key, $0) })).toggleStyle(.checkbox).font(.caption)
-                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: Tokens.space3)
+                if !wide { control.disabled(row.disabledReason != nil).accessibilityLabel(row.label) }
+                if menu { more }
             }
-            Spacer()
-            control.disabled(row.disabledReason != nil).accessibilityLabel(row.label)
-            if row.modified, let reset = actions.reset {
-                Button { reset(row.key) } label: { Image(systemName: "arrow.uturn.backward") }
-                    .buttonStyle(.borderless).help(labels["reset"] ?? "").accessibilityLabel("\(row.label), \(labels["reset"] ?? "")")
-            }
+            if wide { control.disabled(row.disabledReason != nil).accessibilityLabel(row.label) }
         }
-        .padding(.vertical, 4)
-        .listRowBackground(highlighted ? Color.accentColor.opacity(0.18) : nil)
-        .contextMenu {
-            if let reveal = actions.reveal {
-                Button(labels["copy_key"] ?? "") { copyText(row.key) }
-                Button(labels["reveal"] ?? "") { reveal(row.key) }
-            }
+        .padding(.horizontal, inset ? Tokens.space4 : 0).padding(.vertical, inset ? 10 : 2)
+        .frame(minHeight: inset ? 44 : nil)
+        .background(highlighted ? Color.accentColor.opacity(0.16) : .clear)
+        .contentShape(Rectangle())
+        .onHover { hover.on = $0 }
+        .contextMenu { if menu { menuItems } }
+    }
+
+    @ViewBuilder private var notes: some View {
+        if !row.description.isEmpty { Text(row.description).font(.system(size: 11)).foregroundStyle(.secondary) }
+        let source = row.showKey ? "\(row.key) · \(row.source)" : row.source
+        if !source.isEmpty { Text(source).font(row.showKey ? .caption2.monospaced() : .system(size: 11)).foregroundStyle(row.showKey ? .tertiary : .secondary).textSelection(.enabled) }
+        if let b = row.base { Text("\(labels["base"] ?? ""): \(b)").font(.caption).foregroundStyle(.secondary) }
+        if row.local == true { Label(labels["local"] ?? "", systemImage: "laptopcomputer").font(.caption2).foregroundStyle(Color.accentColor) }
+        if let r = row.disabledReason { Text(r).font(.caption).foregroundStyle(.orange) }
+        if let e = row.error { Label(e, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red) }
+    }
+
+    /// 설정 파일에 있는 값인가. 버튼이나 정보 줄에는 되돌리기와 기기별 적용이 없다.
+    private var menu: Bool { row.local != nil && actions.reveal != nil }
+
+    private var more: some View {
+        Menu { menuItems } label: { Image(systemName: "ellipsis").foregroundStyle(.secondary).frame(width: 20, height: 20) }
+            .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            // 자리는 늘 차지해서 포인터를 올려도 줄이 움직이지 않는다.
+            .opacity(hover.on || row.modified ? 1 : 0.25)
+            .help(labels["more"] ?? "").accessibilityLabel("\(row.label), \(labels["more"] ?? "")")
+    }
+
+    @ViewBuilder private var menuItems: some View {
+        if row.modified, let reset = actions.reset { Button(labels["reset"] ?? "") { reset(row.key) } }
+        if let on = row.local, let local = actions.local {
+            Toggle(labels["local"] ?? "", isOn: Binding(get: { on }, set: { local(row.key, $0) }))
+        }
+        if let reveal = actions.reveal {
+            Divider()
+            Button(labels["copy_key"] ?? "") { copyText(row.key) }
+            Button(labels["reveal"] ?? "") { reveal(row.key) }
         }
     }
 
@@ -196,28 +230,36 @@ struct SettingRow: View {
         case "toggle":
             Toggle("", isOn: Binding(get: { c.on ?? false }, set: { set(row.key, $0 ? "true" : "false") })).labelsHidden().toggleStyle(.switch)
         case "number":
-            let v = c.value?.number ?? 0
-            HStack {
+            let v = c.value?.number ?? 0, step = c.step ?? 1
+            let whole = step >= 1 && v == v.rounded()
+            let send = { (n: Double) in set(row.key, whole ? String(Int(n.rounded())) : String((n * 100).rounded() / 100)) }
+            HStack(spacing: Tokens.space2) {
+                // 끝이 정해진 짧은 범위는 끌어서 고른다.
+                if let lo = c.min, let hi = c.max, (hi - lo) / step <= 120 {
+                    NumberSlider(value: v, range: lo...hi, step: step, commit: send)
+                }
                 // 숫자는 비울 수 없다. 비우면 원래 값으로 돌아간다.
-                DraftField(value: c.value?.string ?? "", width: 70) { if !$0.isEmpty { actions.set(row.key, $0) } }
-                Stepper("", value: Binding(get: { v }, set: { nv in
-                    let isInt = (c.step ?? 1) >= 1 && v == v.rounded()
-                    set(row.key, isInt ? String(Int(nv)) : String(nv))
-                }), in: (c.min ?? -1e9)...(c.max ?? 1e9), step: c.step ?? 1).labelsHidden()
+                DraftField(value: c.value?.string ?? "", width: 58) { if !$0.isEmpty { actions.set(row.key, $0) } }
+                    .multilineTextAlignment(.trailing).monospacedDigit()
                 if let u = c.unit, !u.isEmpty { Text(u).foregroundStyle(.secondary) }
+                Stepper("", value: Binding(get: { v }, set: send), in: (c.min ?? -1e9)...(c.max ?? 1e9), step: step).labelsHidden()
             }
         case "choice":
             Picker("", selection: Binding(get: { c.value?.string ?? "" }, set: { set(row.key, VM.toml($0)) })) {
                 ForEach(c.options ?? [], id: \.self) { o in Text(o.count > 1 ? o[1] : o[0]).tag(o[0]) }
-            }.labelsHidden().frame(width: 180)
+            }.labelsHidden().fixedSize()
         case "text":
-            DraftField(value: c.value?.string ?? "", width: 180) { actions.set(row.key, VM.toml($0)) }
+            // "10s" 같은 짧은 값에 넓은 칸을 주지 않는다.
+            let t = c.value?.string ?? ""
+            DraftField(value: t, width: !t.isEmpty && t.count <= 6 ? 84 : Tokens.settingsFieldWidth) { actions.set(row.key, VM.toml($0)) }
         case "shortcut":
             ShortcutField(value: c.value?.string ?? "", hint: labels["shortcut_hint"] ?? "", recording: labels["recording"] ?? "…",
                           pause: actions.record) { set(row.key, VM.toml($0)) }
             if let conflict = c.conflict { Text(conflict).font(.caption).foregroundStyle(.red) }
+        case "list" where !(c.options ?? []).isEmpty:
+            ChoiceChips(values: c.values ?? [], options: c.options ?? []) { set(row.key, "[\($0.map(VM.toml).joined(separator: ", "))]") }
         case "list":
-            DraftField(value: (c.values ?? []).joined(separator: ", "), width: 220) { t in
+            DraftField(value: (c.values ?? []).joined(separator: ", "), width: Tokens.settingsFieldWidth) { t in
                 let items = t.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
                 actions.set(row.key, "[\(items.map(VM.toml).joined(separator: ", "))]")
             }
@@ -229,7 +271,65 @@ struct SettingRow: View {
                 } else { set(row.key, "true") }
             }
         default:
-            Text(c.value?.string ?? "").foregroundStyle(.secondary)
+            Text(c.value?.string ?? "").foregroundStyle(.secondary).multilineTextAlignment(.trailing).textSelection(.enabled)
+        }
+    }
+}
+
+final class SliderDraft: ObservableObject { @Published var value: Double? }
+
+/// 끄는 동안에는 보이기만 하고 놓을 때 한 번 보낸다. 설정 파일을 연달아 쓰지 않는다.
+struct NumberSlider: View {
+    let value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+    let commit: (Double) -> Void
+    @StateObject private var draft = SliderDraft()
+
+    var body: some View {
+        let v = draft.value ?? value
+        HStack(spacing: Tokens.space2) {
+            if draft.value != nil { Text(AnyCodableValue.number(v).string).font(.caption).monospacedDigit().foregroundStyle(.secondary) }
+            // 눈금 표시가 줄지어 보이지 않도록 걸음은 직접 맞춘다.
+            Slider(value: Binding(get: { v }, set: { n in
+                let snapped = range.lowerBound + ((n - range.lowerBound) / step).rounded() * step
+                draft.value = min(max((snapped * 100).rounded() / 100, range.lowerBound), range.upperBound)
+            }), in: range) { editing in
+                guard !editing, let n = draft.value else { return }
+                draft.value = nil
+                if n != value { commit(n) }
+            }
+            .controlSize(.small).frame(width: 130)
+        }
+    }
+}
+
+/// 여럿을 고르는 칩. 고른 순서를 번호로 보인다.
+struct ChoiceChips: View {
+    let values: [String]
+    let options: [[String]]
+    let commit: ([String]) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], alignment: .leading, spacing: 6) {
+            ForEach(options, id: \.self) { o in
+                let at = values.firstIndex(of: o[0])
+                Button {
+                    commit(at == nil ? values + [o[0]] : values.filter { $0 != o[0] })
+                } label: {
+                    HStack(spacing: 5) {
+                        if let at { Text("\(at + 1)").font(.system(size: 9, weight: .bold)).monospacedDigit().opacity(0.8) }
+                        Text(o.last ?? "").font(.system(size: 11, weight: at == nil ? .regular : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .foregroundStyle(at == nil ? Color.primary : .white)
+                    .padding(.horizontal, Tokens.space2).frame(maxWidth: .infinity).frame(height: 26)
+                    .background(RoundedRectangle(cornerRadius: Tokens.radiusMedium, style: .continuous)
+                        .fill(at == nil ? AnyShapeStyle(Color.primary.opacity(0.06)) : AnyShapeStyle(Color(nsColor: Tokens.colorBrandFill))))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(at == nil ? [] : .isSelected)
+            }
         }
     }
 }
@@ -242,6 +342,53 @@ func copyText(_ s: String) {
 private func navGroups(_ nav: [NavItemVm]) -> [[NavItemVm]] {
     nav.reduce(into: []) { out, n in
         if out.isEmpty || n.groupStart { out.append([n]) } else { out[out.count - 1].append(n) }
+    }
+}
+
+/// 화면마다 정해 둔 색. 사이드바와 머리글이 같은 색을 쓴다.
+private func pageTint(_ id: String) -> Color {
+    switch id {
+    case "launcher", "updates": return .blue
+    case "window", "sync": return .indigo
+    case "menubar", "about": return .teal
+    case "archive", "storage": return .orange
+    case "monitor", "receipt": return .pink
+    case "power", "diagnostics": return .green
+    case "input": return .purple
+    case "capture": return .red
+    case "automation": return Color(nsColor: Tokens.colorBrand)
+    case "keymap", "general": return .gray
+    case "extensions": return .cyan
+    case "permissions", "license": return .blue
+    default: return .gray
+    }
+}
+
+/// 색 바탕의 둥근 아이콘.
+private struct PageIcon: View {
+    let id: String
+    let icon: String
+    let size: CGFloat
+    var body: some View {
+        Image(systemName: Icons.map[icon] ?? "circle")
+            .symbolVariant(.fill)
+            .font(.system(size: size * 0.52, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(pageTint(id).gradient))
+            .accessibilityHidden(true)
+    }
+}
+
+private struct SettingsCard<V: View>: View {
+    var title = ""
+    @ViewBuilder let content: V
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tokens.space2) {
+            if !title.isEmpty { Text(title).font(.system(size: 13, weight: .semibold)).padding(.leading, Tokens.space1).accessibilityAddTraits(.isHeader) }
+            VStack(spacing: 0) { content }
+                .clipShape(RoundedRectangle(cornerRadius: Tokens.radiusLarge, style: .continuous))
+                .modifier(CardSurface())
+        }
     }
 }
 
@@ -259,7 +406,8 @@ struct SettingsView: View {
                     ForEach(navGroups(vm.nav), id: \.first?.id) { g in
                         Section {
                             ForEach(g) { n in
-                                Label(n.title, systemImage: Icons.map[n.icon] ?? "circle").badge(n.badge.isEmpty ? nil : Text(n.badge)).tag(n.id)
+                                Label { Text(n.title) } icon: { PageIcon(id: n.id, icon: n.icon, size: 20) }
+                                    .badge(n.badge.isEmpty ? nil : Text(n.badge)).tag(n.id)
                             }
                         }
                     }
@@ -267,73 +415,130 @@ struct SettingsView: View {
                 .navigationSplitViewColumnWidth(Tokens.settingsSidebarWidth)
             } detail: {
                 ScrollViewReader { scroll in
-                Form {
-                    if !vm.search.isEmpty {
-                        Section(labels["search"] ?? "") {
-                            ForEach(vm.searchResults) { r in
-                                Button { bridge.settings(["intent": "navigate", "page": r.id]) } label: {
-                                    VStack(alignment: .leading) { Text(r.title); Text(r.subtitle).font(.caption).foregroundStyle(.secondary) }
-                                }.buttonStyle(.plain)
-                            }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: Tokens.space6) {
+                            if vm.search.isEmpty { page(vm.page, labels) } else { results(vm, labels) }
                         }
+                        .padding(.horizontal, Tokens.space6).padding(.top, Tokens.space2).padding(.bottom, Tokens.space6)
+                        .frame(maxWidth: Tokens.settingsContentMax)
+                        .frame(maxWidth: .infinity)
                     }
-                    if let on = vm.page.moduleEnabled {
-                        Section {
-                            Toggle(isOn: Binding(get: { on }, set: { bridge.settings(["intent": "set_module_enabled", "module": vm.page.id, "enabled": $0]) })) {
-                                VStack(alignment: .leading) { Text(vm.page.title).font(.headline); Text(vm.page.usage).font(.caption).foregroundStyle(.secondary)
-                                    if let s = vm.page.summary, !s.isEmpty { Text(s).font(.caption) }
-                                }
-                            }.toggleStyle(.switch)
-                        }
+                    .background(Color(nsColor: Tokens.colorSurfaceWindow))
+                    .onChange(of: vm.page.highlight, initial: true) { _, key in
+                        if let key { scroll.scrollTo(key, anchor: .center) }
                     }
-                    ForEach(Array(vm.page.errors.enumerated()), id: \.offset) { i, e in
-                        HStack {
-                            Text(e).foregroundStyle(.red)
-                            if let args = vm.page.errorArgs, i < args.count {
-                                Spacer()
-                                Button(vm.page.errorOpen ?? "") { bridge.invoke("settings.config.edit", argsJson: args[i], origin: "settings") }
-                            }
-                        }
-                    }
-                    ForEach(vm.page.availability, id: \.self) { a in
-                        Section {
-                            HStack {
-                                VStack(alignment: .leading) { Text(a.status).bold(); Text(a.reason).font(.caption) }
-                                Spacer()
-                                if let l = a.remedyLabel, let c = a.remedyCommand { Button(l) { bridge.invoke(c, argsJson: a.remedyArgs ?? "", origin: "settings") } }
-                            }
-                        }
-                    }
-                    ForEach(Array(vm.page.sections.enumerated()), id: \.offset) { _, s in
-                        Section(s.title) {
-                            ForEach(keyed(s.rows, \.key)) { k in
-                                SettingRow(row: k.row, labels: labels, actions: actions, highlighted: k.row.key == vm.page.highlight).id(k.id)
-                            }
-                        }
-                    }
-                    Section {
-                        HStack {
-                            Button(labels["reveal"] ?? "") { bridge.settings(["intent": "reveal_config"]) }
-                            if let l = vm.page.link, !l.isEmpty { Button(labels["copy_link"] ?? "") { copyText(l) } }
-                            Spacer()
-                            if vm.page.id != "permissions", vm.page.moduleEnabled != nil || !vm.page.sections.isEmpty {
-                                Button(labels["reset_section"] ?? "") { bridge.settings(["intent": "reset_section", "section": vm.page.id]) }
-                            }
-                        }
-                    }
+                    // 화면을 옮기면 맨 위부터 본다.
+                    .id(vm.page.id)
                 }
-                .formStyle(.grouped)
-                .navigationTitle(vm.page.title)
-                .onChange(of: vm.page.highlight, initial: true) { _, key in
-                    if let key { scroll.scrollTo(key, anchor: .center) }
-                }
-                }
+                .navigationTitle(labels["window"] ?? "X").toolbar(removing: .title)
             }
             .searchable(text: $search.text, placement: .sidebar)
             .onChange(of: search.text) { _, v in bridge.settings(["intent": "search", "text": v]) }
             .frame(minWidth: Tokens.settingsWidth, minHeight: Tokens.settingsHeight)
         } else {
             ProgressView().frame(width: 300, height: 200)
+        }
+    }
+
+    // MARK: 화면
+
+    @ViewBuilder private func page(_ p: SettingsPageVm, _ labels: [String: String]) -> some View {
+        header(p)
+        if !p.errors.isEmpty {
+            SettingsCard {
+                ForEach(Array(p.errors.enumerated()), id: \.offset) { i, e in
+                    HStack {
+                        Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        Spacer()
+                        if let args = p.errorArgs, i < args.count {
+                            Button(p.errorOpen ?? "") { bridge.invoke("settings.config.edit", argsJson: args[i], origin: "settings") }
+                        }
+                    }
+                    .padding(Tokens.space4)
+                }
+            }
+        }
+        // 막힌 것만 카드로 보인다. 되는 것은 머리글의 표식으로 충분하다.
+        ForEach(p.availability.filter { $0.ok != true || $0.remedyCommand != nil }, id: \.self) { a in
+            SettingsCard {
+                HStack(spacing: Tokens.space3) {
+                    Image(systemName: a.ok == true ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                        .font(.system(size: 18)).foregroundStyle(a.ok == true ? Color(nsColor: Tokens.colorStatusOk) : Color(nsColor: Tokens.colorStatusWarning))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(a.status).fontWeight(.medium)
+                        if !a.reason.isEmpty { Text(a.reason).font(.system(size: 11)).foregroundStyle(.secondary) }
+                    }
+                    Spacer()
+                    if let l = a.remedyLabel, let c = a.remedyCommand { Button(l) { bridge.invoke(c, argsJson: a.remedyArgs ?? "", origin: "settings") } }
+                }
+                .padding(.horizontal, Tokens.space4).padding(.vertical, Tokens.space3)
+            }
+        }
+        ForEach(Array(p.sections.filter { !$0.rows.isEmpty }.enumerated()), id: \.offset) { _, s in
+            SettingsCard(title: s.title) {
+                ForEach(Array(keyed(s.rows, \.key).enumerated()), id: \.element.id) { i, k in
+                    if i > 0 { Divider().padding(.leading, Tokens.space4) }
+                    SettingRow(row: k.row, labels: labels, actions: actions, highlighted: k.row.key == p.highlight).id(k.id)
+                }
+            }
+        }
+        HStack(spacing: Tokens.space2) {
+            Button(labels["reveal"] ?? "") { bridge.settings(["intent": "reveal_config"]) }
+            if let l = p.link, !l.isEmpty { Button(labels["copy_link"] ?? "") { copyText(l) } }
+            Spacer()
+            if p.id != "permissions", p.moduleEnabled != nil || !p.sections.isEmpty {
+                Button(labels["reset_section"] ?? "") { bridge.settings(["intent": "reset_section", "section": p.id]) }
+            }
+        }
+        .buttonStyle(.link).font(.system(size: 11))
+        .padding(.horizontal, Tokens.space1)
+    }
+
+    private func header(_ p: SettingsPageVm) -> some View {
+        HStack(spacing: Tokens.space4) {
+            PageIcon(id: p.id, icon: p.icon ?? "", size: 48)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p.title).font(.system(size: 20, weight: .bold)).accessibilityAddTraits(.isHeader)
+                if let a = p.about, !a.isEmpty { Text(a).foregroundStyle(.secondary) }
+                if !p.usage.isEmpty {
+                    HStack(spacing: 5) {
+                        if let s = p.summary, !s.isEmpty {
+                            let ok = !p.availability.contains { $0.ok != true }
+                            Circle().fill(Color(nsColor: ok ? Tokens.colorStatusOk : Tokens.colorStatusWarning)).frame(width: 6, height: 6).help(s).accessibilityLabel(s)
+                        }
+                        Text(p.usage).lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+            }
+            Spacer()
+            if let on = p.moduleEnabled {
+                Toggle("", isOn: Binding(get: { on }, set: { bridge.settings(["intent": "set_module_enabled", "module": p.id, "enabled": $0]) }))
+                    .toggleStyle(.switch).controlSize(.large).labelsHidden().accessibilityLabel(p.title)
+            }
+        }
+        .padding(Tokens.space4)
+        .background(
+            RoundedRectangle(cornerRadius: Tokens.radiusLarge, style: .continuous)
+                .fill(LinearGradient(colors: [pageTint(p.id).opacity(0.16), pageTint(p.id).opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+        .modifier(CardSurface())
+    }
+
+    private func results(_ vm: SettingsVm, _ labels: [String: String]) -> some View {
+        SettingsCard(title: labels["search"] ?? "") {
+            ForEach(Array(vm.searchResults.enumerated()), id: \.element.id) { i, r in
+                if i > 0 { Divider().padding(.leading, Tokens.space4) }
+                Button { bridge.settings(["intent": "navigate", "page": r.id]) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) { Text(r.title); Text(r.subtitle).font(.system(size: 11)).foregroundStyle(.secondary) }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tertiary)
+                    }
+                    .padding(.horizontal, Tokens.space4).padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(CardStyle(radius: 0, card: false))
+            }
         }
     }
 }

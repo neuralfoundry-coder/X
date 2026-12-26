@@ -15,9 +15,7 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant, SystemTime};
 
 use parking_lot::Mutex;
-use x_pal::{
-    Capability, ChargeCaps, ChargeControl, ChargeState, Companion, HelperState, PalError, PalResult, Remedy,
-};
+use x_pal::{Capability, ChargeCaps, ChargeControl, ChargeState, Companion, HelperState, PalError, PalResult, Remedy};
 use x_pal_helper::mac::{CallError, call, parse_battlimit};
 use x_pal_helper::{MAX, MIN, Request};
 

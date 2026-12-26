@@ -150,6 +150,7 @@
 "appearance" = "Appearance"
 "appearance.border" = "Appearance · Border"
 "others" = "Items from Other Apps"
+cycle = "Menu bar icon"
 
 [settings.key.menubar]
 "manage_others" = "Manage items from other apps"
@@ -164,12 +165,12 @@
 "order" = "Widget order"
 cycle = "Rotate status"
 cycle_items = "Shown information"
-cycle_seconds = "Status interval (seconds)"
+cycle_seconds = "Change every"
 
 [settings.desc.menubar.own]
 cycle = "Shows battery, CPU and other values one after another in the X icon. Warnings stay put"
-cycle_items = "Shown in the order listed: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "How long each status is shown"
+cycle_items = "Shown in the order you pick them"
+cycle_seconds = "From 0.5 to 30 seconds"
 
 [settings.key.menubar.reveal]
 "on_click" = "Reveal when clicking an empty area"
@@ -286,3 +287,4 @@ internal_only = "This command is for internal use only"
 
 [menubar.cycle]
 hotkeys_paused = "Shortcuts paused"
+states = "Active features"

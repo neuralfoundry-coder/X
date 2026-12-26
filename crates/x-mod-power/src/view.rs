@@ -361,7 +361,9 @@ impl Inner {
                 } else if v.on_ac() {
                     vm.buttons.push(SheetButtonVm::new("top-up", self.tr("cmd.power.charge.top-up.title")));
                     let lowest = caps.choices(cfg.allow_below_80 && !c.consent_needed).first().copied();
-                    if let Some(to) = lowest.filter(|l| *l < c.base && b.percent.is_some_and(|p| p > f32::from(*l) + 1.0)) {
+                    if let Some(to) =
+                        lowest.filter(|l| *l < c.base && b.percent.is_some_and(|p| p > f32::from(*l) + 1.0))
+                    {
                         let text = LocalizedText::new("power.action.discharge").arg("limit", to);
                         vm.buttons.push(SheetButtonVm::new(format!("discharge:{to}"), self.render(&text)));
                     }

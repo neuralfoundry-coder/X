@@ -130,7 +130,7 @@ async fn fr_inp_009_012_065_settings_page() {
     assert_eq!(applied.control, ControlVm::Info { value: "default ← 마우스".into() });
     assert!(applied.description.contains("direction: 마우스"), "{}", applied.description);
     assert!(row("input-scheme:마우스").unwrap().description.contains("linearmouse"));
-    let last = sink.0.lock().as_ref().unwrap().page.sections.last().unwrap().rows[0].clone();
+    let last = row("input-emergency").unwrap();
     assert_eq!(
         (last.key.as_str(), last.control),
         ("input-emergency", ControlVm::Info { value: "양쪽 Shift를 누른 채 Esc".into() })

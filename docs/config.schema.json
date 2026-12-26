@@ -1322,8 +1322,8 @@
             },
             "cycle_seconds": {
               "default": 0.5,
-              "maximum": 10.0,
-              "minimum": 0.2,
+              "maximum": 30.0,
+              "minimum": 0.5,
               "type": "number"
             },
             "icon": {
@@ -1939,11 +1939,11 @@
               "additionalProperties": true,
               "properties": {
                 "enabled": {
-                  "default": false,
+                  "default": true,
                   "type": "boolean"
                 },
                 "pause_above": {
-                  "default": 40,
+                  "default": 38,
                   "maximum": 45.0,
                   "minimum": 35.0,
                   "type": "integer"
@@ -2075,7 +2075,7 @@
           "type": "object"
         },
         "show_config_keys": {
-          "default": true,
+          "default": false,
           "type": "boolean"
         },
         "telemetry": {

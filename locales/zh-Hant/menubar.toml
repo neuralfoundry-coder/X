@@ -148,6 +148,7 @@ bar = "其他 App 的項目 · 輔助欄"
 appearance = "外觀"
 "appearance.border" = "外觀 · 邊框"
 others = "其他 App 的項目"
+cycle = "選單列圖像"
 
 [settings.key.menubar]
 manage_others = "管理其他 App 的項目"
@@ -162,12 +163,12 @@ icon = "X 圖像"
 order = "小工具順序"
 cycle = "輪流顯示狀態"
 cycle_items = "顯示的資訊"
-cycle_seconds = "切換間隔（秒）"
+cycle_seconds = "切換間隔"
 
 [settings.desc.menubar.own]
 cycle = "在 X 圖像中依序顯示電池、CPU 等數值。警告會持續顯示，不參與輪換"
-cycle_items = "依填寫順序顯示：battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "每個狀態的顯示時間"
+cycle_items = "按選擇的順序顯示"
+cycle_seconds = "0.5 至 30 秒"
 
 [settings.key.menubar.reveal]
 on_click = "按一下空白處時顯示"
@@ -284,3 +285,4 @@ internal_only = "此指令僅供內部使用"
 
 [menubar.cycle]
 hotkeys_paused = "快速鍵已暫停"
+states = "已開啟的功能"

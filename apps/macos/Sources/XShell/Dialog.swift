@@ -56,7 +56,7 @@ struct DialogView: View {
                         ForEach(Array(vm.sections.enumerated()), id: \.offset) { _, s in
                             Section(s.title) {
                                 ForEach(keyed(s.rows, \.key)) { k in
-                                    SettingRow(row: k.row, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run, record: record))
+                                    SettingRow(row: k.row, labels: [:], actions: SettingRowActions(set: { set(vm.id, $0, $1) }, run: run, record: record), inset: false)
                                 }
                             }
                         }

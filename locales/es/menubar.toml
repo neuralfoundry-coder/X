@@ -148,6 +148,7 @@ bar = "Elementos de otras apps · Barra secundaria"
 appearance = "Apariencia"
 "appearance.border" = "Apariencia · Borde"
 others = "Elementos de otras apps"
+cycle = "Icono de la barra de menús"
 
 [settings.key.menubar]
 manage_others = "Gestionar elementos de otras apps"
@@ -162,12 +163,12 @@ icon = "Icono de X"
 order = "Orden de los widgets"
 cycle = "Alternar estados"
 cycle_items = "Información mostrada"
-cycle_seconds = "Intervalo (segundos)"
+cycle_seconds = "Cambiar cada"
 
 [settings.desc.menubar.own]
 cycle = "Muestra por turnos la batería, la CPU y otros valores en el icono de X. Los avisos se quedan fijos"
-cycle_items = "En el orden indicado: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "Tiempo que se muestra cada estado"
+cycle_items = "Se muestran en el orden elegido"
+cycle_seconds = "De 0,5 a 30 segundos"
 
 [settings.key.menubar.reveal]
 on_click = "Mostrar al hacer clic en una zona vacía"
@@ -284,3 +285,4 @@ internal_only = "Este comando es solo de uso interno"
 
 [menubar.cycle]
 hotkeys_paused = "Atajos en pausa"
+states = "Funciones activas"

@@ -107,6 +107,14 @@ pub fn cycle(a: &Agent, own: &Own) -> Vec<CycleVm> {
     out
 }
 
+/// 고를 수 있는 정보와 그 이름.
+pub fn cycle_options(a: &Agent) -> Vec<(String, String)> {
+    let metrics = ["battery", "cpu", "memory", "disk", "network", "gpu", "temperature", "fan", "power"];
+    let metrics = metrics.map(|m| (m, format!("monitor.metric.{m}")));
+    let own = [("awake", "power.tile.awake".to_string()), ("states", "menubar.cycle.states".to_string())];
+    metrics.into_iter().chain(own).map(|(id, k)| (id.to_string(), a.localizer.text(&k))).collect()
+}
+
 /// 지금 켜져 있는 상태.
 fn active_states(a: &Agent) -> Vec<CycleVm> {
     let bus = &a.manager.env().bus;

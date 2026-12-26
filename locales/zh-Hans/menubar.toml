@@ -148,6 +148,7 @@ bar = "其他应用的项目 · 辅助栏"
 appearance = "外观"
 "appearance.border" = "外观 · 边框"
 others = "其他应用的项目"
+cycle = "菜单栏图标"
 
 [settings.key.menubar]
 manage_others = "管理其他应用的项目"
@@ -162,12 +163,12 @@ icon = "X 图标"
 order = "小组件顺序"
 cycle = "轮流显示状态"
 cycle_items = "显示的信息"
-cycle_seconds = "切换间隔（秒）"
+cycle_seconds = "切换间隔"
 
 [settings.desc.menubar.own]
 cycle = "在 X 图标中依次显示电池、CPU 等数值。警告会一直显示，不参与轮换"
-cycle_items = "按填写顺序显示：battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "每个状态的显示时间"
+cycle_items = "按选择的顺序显示"
+cycle_seconds = "0.5 至 30 秒"
 
 [settings.key.menubar.reveal]
 on_click = "点按空白处时显示"
@@ -284,3 +285,4 @@ internal_only = "此命令仅供内部使用"
 
 [menubar.cycle]
 hotkeys_paused = "快捷键已暂停"
+states = "已开启的功能"

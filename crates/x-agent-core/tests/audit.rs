@@ -524,7 +524,7 @@ async fn fr_set_057_summary_links_to_the_receipt() {
     let r = rig("a-use", "[window]\ngap = 2\n").await;
     let page = r.page("window").await;
     assert!(page.usage.contains("메모리") && page.usage.contains("분당"), "{}", page.usage);
-    let more = &page.sections[0].rows[0];
+    let more = &page.sections.last().unwrap().rows[0];
     let ControlVm::Button { command, args_json, .. } = &more.control else { panic!("{more:?}") };
     r.run(command.as_deref().unwrap(), serde_json::from_str(args_json).unwrap(), Origin::Settings).await.unwrap();
     assert_eq!(r.settings_vm().page.id, "receipt");

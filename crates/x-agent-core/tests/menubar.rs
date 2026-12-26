@@ -232,7 +232,7 @@ async fn fr_mnb_011_012_087_settings_page_explains() {
     let own: Vec<_> = p.sections[0].rows.iter().map(|r| r.key.as_str()).collect();
     assert!(own.contains(&"menubar.own.order") && own.contains(&"monitor.widgets.cpu.enabled"), "{own:?}");
     // FR-MNB-087: specs/03 §12의 네 줄
-    let data = p.sections.last().unwrap();
+    let data = &p.sections[p.sections.len() - 2];
     assert_eq!(data.rows.len(), 4);
     assert!(data.rows.iter().all(|r| !r.label.starts_with("menubar.") && !r.description.starts_with("menubar.")));
     a.shutdown();

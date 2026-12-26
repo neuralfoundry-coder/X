@@ -148,6 +148,7 @@ bar = "ほかのアプリの項目 · 補助バー"
 appearance = "外観"
 "appearance.border" = "外観 · 枠線"
 others = "ほかのアプリの項目"
+cycle = "メニューバーアイコン"
 
 [settings.key.menubar]
 manage_others = "ほかのアプリの項目を管理"
@@ -162,12 +163,12 @@ icon = "Xのアイコン"
 order = "ウィジェットの順番"
 cycle = "状態を順番に表示"
 cycle_items = "表示する情報"
-cycle_seconds = "切り替え間隔（秒）"
+cycle_seconds = "切り替え間隔"
 
 [settings.desc.menubar.own]
 cycle = "バッテリーやCPUなどの値をXのアイコンに順番に表示します。警告は切り替えずに表示し続けます"
-cycle_items = "記載順に表示します: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "1つの状態を表示する時間"
+cycle_items = "選んだ順に表示します"
+cycle_seconds = "0.5秒から30秒まで"
 
 [settings.key.menubar.reveal]
 on_click = "空いている場所をクリックしたら表示"
@@ -284,3 +285,4 @@ internal_only = "このコマンドは内部専用です"
 
 [menubar.cycle]
 hotkeys_paused = "ショートカット停止中"
+states = "オンの機能"

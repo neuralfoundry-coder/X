@@ -206,8 +206,18 @@ fn check_deps() -> Result<()> {
     )?)?;
     let mut errors = Vec::new();
     let pal_impls = ["x-pal-macos", "x-pal-windows", "x-pal-linux"];
-    let public =
-        ["x-pal", "x-pal-fake", "x-pal-macos", "x-pal-windows", "x-pal-linux", "x-pal-sandbox", "x-pal-helper", "x-helper", "x-ipc", "x-inputd"];
+    let public = [
+        "x-pal",
+        "x-pal-fake",
+        "x-pal-macos",
+        "x-pal-windows",
+        "x-pal-linux",
+        "x-pal-sandbox",
+        "x-pal-helper",
+        "x-helper",
+        "x-ipc",
+        "x-inputd",
+    ];
     for p in meta["packages"].as_array().into_iter().flatten() {
         let name = p["name"].as_str().unwrap_or("");
         let deps: Vec<&str> = p["dependencies"]

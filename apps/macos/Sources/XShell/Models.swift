@@ -193,11 +193,13 @@ func keyed<T>(_ rows: [T], _ key: (T) -> String) -> [Keyed<T>] {
 
 struct SettingSectionVm: Codable, Hashable { var title: String; var rows: [SettingRowVm] }
 struct NavItemVm: Codable, Hashable, Identifiable { var id: String; var title: String; var icon: String; var badge: String; var groupStart: Bool }
-struct AvailabilityVm: Codable, Hashable { var status: String; var reason: String; var remedyLabel: String?; var remedyCommand: String?; var remedyArgs: String? }
+struct AvailabilityVm: Codable, Hashable { var ok: Bool?; var status: String; var reason: String; var remedyLabel: String?; var remedyCommand: String?; var remedyArgs: String? }
 
 struct SettingsPageVm: Codable, Hashable {
     var id: String
     var title: String
+    var icon: String?
+    var about: String?
     var moduleEnabled: Bool?
     var usage: String
     var sections: [SettingSectionVm]

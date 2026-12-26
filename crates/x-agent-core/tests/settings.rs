@@ -693,7 +693,7 @@ async fn fr_set_066_errors_are_shown_and_announced_once() {
 /// FR-SET-053: 항목마다 키를 보이고, "설정 파일에서 보기"는 그 값이 있는 줄을 열고, 항목 하나만 되돌린다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_053_reveal_and_reset_one_setting() {
-    let cfg = "[window]\n\ngap = 2\n[command]\nactivity_retention_days = 7\n";
+    let cfg = "[window]\n\ngap = 2\n[command]\nactivity_retention_days = 7\n[settings]\nshow_config_keys = true\n";
     let r = rig_with("reveal", with_apps(&[]), Some(cfg)).await;
     let gap = row(&r.page("window").await.sections, "window.gap").clone();
     assert!(gap.show_key && gap.modified, "{gap:?}");
@@ -708,7 +708,7 @@ async fn fr_set_053_reveal_and_reset_one_setting() {
     r.a.shutdown();
 }
 
-/// FR-SET-050: 사이드바는 모듈 8개, 자동화·단축키·확장, "일반"의 구획 8개를 모두 가진다.
+/// FR-SET-050: 사이드바는 일반과 권한, 모듈 8개, 자동화·단축키·확장, 나머지 관리 화면을 모두 가진다.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn fr_set_050_sidebar_has_every_section() {
     let r = rig_with("nav", with_apps(&[]), None).await;
@@ -722,11 +722,16 @@ async fn fr_set_050_sidebar_has_every_section() {
         g
     });
     let modules = ["launcher", "window", "menubar", "archive", "monitor", "power", "input", "capture"];
-    assert_eq!(groups[0].len(), 8, "{groups:?}");
-    assert!(modules.iter().all(|m| groups[0].contains(m)), "{groups:?}");
-    assert_eq!(groups[1], ["automation", "keymap", "extensions"]);
+    assert_eq!(groups[0], ["general", "permissions"]);
+    assert_eq!(groups[1], modules);
+    assert_eq!(groups[2], ["automation", "keymap", "extensions"]);
+    // FR-MNB-007: 첫 화면의 맨 위에서 아이콘이 바뀌는 간격을 고른다.
+    let first = r.settings_vm().page;
+    let cycle = first.sections[0].rows.iter().find(|r| r.key == "menubar.own.cycle_seconds").unwrap();
+    assert!(matches!(cycle.control, ControlVm::Number { min: 0.5, max: 30.0, step: 0.5, .. }), "{cycle:?}");
+    assert!(nav.iter().all(|n| !n.icon.is_empty()) && !first.about.is_empty());
     for id in ["general", "permissions", "sync", "updates", "license", "storage", "diagnostics", "about"] {
-        assert!(groups[2].contains(&id), "{id}");
+        assert!(groups[0].contains(&id) || groups[3].contains(&id), "{id}");
         assert!(!r.page(id).await.sections.is_empty(), "{id} 화면이 비었다");
     }
     r.a.shutdown();

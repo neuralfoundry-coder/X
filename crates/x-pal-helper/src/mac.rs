@@ -240,7 +240,9 @@ fn answer(conn: Xpc, m: Xpc) {
             None => Err(Refusal::Unknown),
         };
         match (request, &r) {
-            (Some(Request::SetLimit(_) | Request::RestoreDefault), _) | (None, _) => log(&format!("{request:?} → {r:?}")),
+            (Some(Request::SetLimit(_) | Request::RestoreDefault), _) | (None, _) => {
+                log(&format!("{request:?} → {r:?}"))
+            }
             _ => {}
         }
         match r {
@@ -374,7 +376,10 @@ mod tests {
     fn fr_pwr_050_reads_what_powerd_enforces() {
         let two = "Battery level limits:\n(\n {\n Terminated = 0;\n chargeSocLimitSoc = 80;\n },\n {\n Terminated = 0;\n chargeSocLimitSoc = 60;\n }\n)";
         assert_eq!(parse_battlimit(two), Some(60));
-        assert_eq!(parse_battlimit("Battery level limits:\n(\n {\n Terminated = 1;\n chargeSocLimitSoc = 60;\n }\n)"), Some(100));
+        assert_eq!(
+            parse_battlimit("Battery level limits:\n(\n {\n Terminated = 1;\n chargeSocLimitSoc = 60;\n }\n)"),
+            Some(100)
+        );
         assert_eq!(parse_battlimit("Battery level limits:\n(\n)"), Some(100));
         assert_eq!(parse_battlimit("Usage: pmset"), None);
         // 읽기만 한다. 쓰기는 어떤 시험에서도 실제 OS에 하지 않는다.
@@ -386,6 +391,9 @@ mod tests {
     #[test]
     fn a_missing_or_foreign_helper_is_unreachable() {
         // 시험 프로그램은 서명이 다르므로 헬퍼가 깔려 있어도 답을 받지 못한다 (NFR-SEC-001).
-        assert!(matches!(call(Request::Query, Duration::from_secs(5)), Err(CallError::Unreachable | CallError::Timeout)));
+        assert!(matches!(
+            call(Request::Query, Duration::from_secs(5)),
+            Err(CallError::Unreachable | CallError::Timeout)
+        ));
     }
 }

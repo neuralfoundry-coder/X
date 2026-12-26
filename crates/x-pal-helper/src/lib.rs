@@ -339,7 +339,11 @@ mod tests {
         e.handle(Request::SetLimit(55), 1).unwrap();
         e.handle(Request::RestoreDefault, 2).unwrap();
         assert_eq!(e.os.limit, 95);
-        assert_eq!(e.handle(Request::RestoreDefault, 3).unwrap().expires, None, "바꾼 것이 없으면 아무것도 쓰지 않는다");
+        assert_eq!(
+            e.handle(Request::RestoreDefault, 3).unwrap().expires,
+            None,
+            "바꾼 것이 없으면 아무것도 쓰지 않는다"
+        );
         assert_eq!(e.os.writes, [60, 55, 95]);
     }
 

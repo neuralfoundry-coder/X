@@ -148,6 +148,7 @@ bar = "Objekte anderer Apps · Zusatzleiste"
 appearance = "Erscheinungsbild"
 "appearance.border" = "Erscheinungsbild · Rahmen"
 others = "Objekte anderer Apps"
+cycle = "Menüleistensymbol"
 
 [settings.key.menubar]
 manage_others = "Objekte anderer Apps verwalten"
@@ -162,12 +163,12 @@ icon = "X-Symbol"
 order = "Widget-Reihenfolge"
 cycle = "Status abwechselnd anzeigen"
 cycle_items = "Angezeigte Werte"
-cycle_seconds = "Wechselintervall (Sekunden)"
+cycle_seconds = "Wechsel alle"
 
 [settings.desc.menubar.own]
 cycle = "Zeigt Batterie, CPU und weitere Werte nacheinander im X-Symbol. Warnungen bleiben stehen"
-cycle_items = "In der angegebenen Reihenfolge: battery, cpu, memory, disk, network, gpu, temperature, fan, power, awake, states"
-cycle_seconds = "Anzeigedauer je Status"
+cycle_items = "In der gewählten Reihenfolge"
+cycle_seconds = "Von 0,5 bis 30 Sekunden"
 
 [settings.key.menubar.reveal]
 on_click = "Bei Klick auf freie Fläche einblenden"
@@ -284,3 +285,4 @@ internal_only = "Dieser Befehl ist nur für interne Zwecke"
 
 [menubar.cycle]
 hotkeys_paused = "Kurzbefehle angehalten"
+states = "Aktive Funktionen"

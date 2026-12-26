@@ -1072,7 +1072,7 @@ async fn fr_arc_081_settings_page_has_an_association_button() {
         })
         .collect();
     let got: Vec<_> = buttons.iter().map(|(l, c)| (l.as_str(), c.as_deref().unwrap_or_default())).collect();
-    // 앞의 것은 모든 모듈 화면에 있는 영수증 링크다 (FR-SET-057).
-    assert_eq!(got, [("자세히", "settings.window.open"), ("형식 고르기…", "archive.association.set")]);
+    // 뒤의 것은 모든 모듈 화면에 있는 영수증 링크다 (FR-SET-057).
+    assert_eq!(got, [("형식 고르기…", "archive.association.set"), ("자세히", "settings.window.open")]);
     a.shutdown();
 }

@@ -15,26 +15,26 @@ use crate::rows::{info, row, run, section};
 
 /// 사이드바 순서 (06 설정 창): 8개 모듈 | 자동화, 단축키, 확장 | 일반.
 const NAV: &[(&str, &str, bool)] = &[
-    ("launcher", "icon.launcher", false),
+    ("general", "icon.settings", false),
+    ("permissions", "icon.settings.permissions", false),
+    ("launcher", "icon.launcher", true),
     ("window", "icon.window", false),
     ("menubar", "icon.menubar", false),
-    ("archive", "icon.launcher.folder", false),
+    ("archive", "icon.archive", false),
     ("monitor", "icon.monitor", false),
     ("power", "icon.power", false),
     ("input", "icon.input", false),
     ("capture", "icon.module.capture", false),
-    ("automation", "icon.command", true),
-    ("keymap", "icon.command", false),
-    ("extensions", "icon.app", false),
-    ("general", "icon.settings", true),
-    ("permissions", "icon.settings", false),
-    ("sync", "icon.settings", false),
-    ("updates", "icon.settings", false),
-    ("license", "icon.settings", false),
-    ("storage", "icon.settings", false),
-    ("diagnostics", "icon.settings", false),
-    ("receipt", "icon.settings", false),
-    ("about", "icon.settings", false),
+    ("automation", "icon.context", true),
+    ("keymap", "icon.settings.keymap", false),
+    ("extensions", "icon.settings.extensions", false),
+    ("sync", "icon.settings.sync", true),
+    ("updates", "icon.settings.updates", false),
+    ("license", "icon.settings.license", false),
+    ("storage", "icon.settings.storage", false),
+    ("diagnostics", "icon.settings.diagnostics", false),
+    ("receipt", "icon.settings.receipt", false),
+    ("about", "icon.settings.about", false),
 ];
 
 /// 코어 설정 키가 보이는 화면. 앞에서부터 맞는 것을 쓴다.
@@ -269,6 +269,8 @@ pub(crate) fn shell_labels(a: &Agent, keys: &[&str]) -> std::collections::BTreeM
     keys.iter().map(|k| (k.to_string(), a.localizer.text(&format!("settings.ui.{k}")))).collect()
 }
 
+const CYCLE_KEY: &str = "menubar.own.cycle_seconds";
+
 /// 이 빌드에 있는 화면. 라이선스를 나누지 않으면 그 화면은 없다 (ADR-014).
 fn nav(a: &Agent) -> impl Iterator<Item = &'static (&'static str, &'static str, bool)> + use<> {
     let paid = a.cloud.paid_tiers;
@@ -322,6 +324,10 @@ impl SettingsUi {
                             e.recheck();
                         }
                     }
+                } else if key == "power.charge.allow_below_80" && toml_value.trim() == "true" {
+                    // 헬퍼 허용까지 이어져야 하므로 배터리 화면의 스위치와 같은 길로 켠다 (FR-PWR-042).
+                    let args = serde_json::json!({ "id": "below-80", "value": "true" });
+                    let _ = a.invoke_async("power.view.intent", args, x_core::Origin::Settings, false).await;
                 } else if key == "shortcut-set" {
                     let name = crate::rows::literal(&toml_value).and_then(|v| v.as_str().map(String::from));
                     match crate::import::apply_set(a, &name.unwrap_or_default()).await {
@@ -471,14 +477,14 @@ impl SettingsUi {
                 min: range.map(|r| r.0).unwrap_or(0.0),
                 max: range.map(|r| r.1).unwrap_or(100_000.0),
                 step: 1.0,
-                unit: String::new(),
+                unit: if key == CYCLE_KEY { a.localizer.text("settings.unit.seconds") } else { String::new() },
             },
             (toml::Value::Float(f), _) => ControlVm::Number {
                 value: *f,
                 min: range.map(|r| r.0).unwrap_or(0.0),
                 max: range.map(|r| r.1).unwrap_or(100_000.0),
-                step: 0.1,
-                unit: String::new(),
+                step: if key == CYCLE_KEY { 0.5 } else { 0.1 },
+                unit: if key == CYCLE_KEY { a.localizer.text("settings.unit.seconds") } else { String::new() },
             },
             (toml::Value::String(s), Some(opts)) => ControlVm::Choice {
                 value: s.clone(),
@@ -498,6 +504,7 @@ impl SettingsUi {
             }
             (toml::Value::Array(arr), _) => ControlVm::List {
                 values: arr.iter().map(|v| v.as_str().map(String::from).unwrap_or_else(|| v.to_string())).collect(),
+                options: if key == "menubar.own.cycle_items" { crate::menubar_host::cycle_options(a) } else { vec![] },
             },
             (other, _) => ControlVm::Info { value: other.to_string() },
         };
@@ -507,6 +514,9 @@ impl SettingsUi {
             let v = layers.rfind(|l| l.source == Source::File).map(|l| &l.value).or(default.as_ref());
             v.map(|v| v.to_string()).unwrap_or_default()
         });
+        let show_key = a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(false);
+        // 흔한 출처는 말하지 않는다. 다른 층이 정한 값만 알린다 (FR-SET-060).
+        let plain = matches!(source, Source::Default | Source::File) && !show_key;
         let pro = a.cloud.paid_tiers && is_pro_key(key);
         SettingRowVm {
             key: key.to_string(),
@@ -514,8 +524,8 @@ impl SettingsUi {
             description: Self::describe(a, key),
             control,
             modified: source != Source::Default && default.as_ref() != Some(value),
-            source: Self::source_text(a, explain.as_ref()),
-            show_key: a.config.get("settings.show_config_keys").and_then(|v| v.as_bool()).unwrap_or(true),
+            source: if plain { String::new() } else { Self::source_text(a, explain.as_ref()) },
+            show_key,
             disabled_reason: (pro && !a.is_pro()).then(|| a.localizer.text("sync.needs_pro")),
             pro,
             local: Some(source == Source::Local),
@@ -586,6 +596,21 @@ impl SettingsUi {
             };
         }
         let mut sections = Self::config_sections(a, id);
+        if id == "power" {
+            // 자주 바꾸는 충전을 앞에 두고, 잔량과 온도를 보며 고르는 화면으로 바로 간다.
+            let t = |k: &str| a.localizer.text(k);
+            let title = t("settings.section.power.charge");
+            sections.sort_by_key(|s| s.title.starts_with(&t("settings.section.power.awake")));
+            if let Some(s) = sections.iter_mut().find(|s| s.title == title) {
+                let desc = t("cmd.power.battery.show.desc");
+                let label = t("cmd.power.battery.show.title");
+                s.rows.sort_by_key(|r| {
+                    let first = ["power.charge.enabled", "power.charge.limit", "power.charge.allow_below_80"];
+                    first.iter().position(|k| *k == r.key).unwrap_or(first.len())
+                });
+                s.rows.insert(0, run("power.battery.show", serde_json::json!({}), label, desc, t("settings.open")));
+            }
+        }
         if id == "input" {
             sections.extend(crate::input_page::sections(a));
         }
@@ -669,12 +694,13 @@ impl SettingsUi {
             let to = serde_json::json!({ "path": "receipt" });
             let desc = t("settings.receipt.about");
             let more = run("settings.window.open", to, t("module.receipt.title"), desc, t("settings.receipt.more"));
-            // 요약 바로 아래에 둔다. 메뉴바 화면의 첫 구획은 위젯 순서다 (FR-MNB-002).
-            sections.insert(usize::from(id == "menubar").min(sections.len()), section("", vec![more]));
+            // 요약은 머리글에 있다. 자세히 보는 자리는 설정을 가리지 않게 맨 아래에 둔다.
+            sections.push(section("", vec![more]));
         }
         let mut availability = Vec::new();
         if let Some(reason) = fault_of(a, id) {
             availability.push(AvailabilityVm {
+                ok: false,
                 status: a.localizer.text("settings.state.faulted"),
                 reason,
                 remedy_label: Some(a.localizer.text("settings.fault.retry")),
@@ -692,6 +718,7 @@ impl SettingsUi {
         }
         if id == "input" && a.input.bypassed() {
             availability.push(AvailabilityVm {
+                ok: false,
                 status: a.localizer.text("input.bypass.badge"),
                 reason: a.localizer.text("input.bypass.hud"),
                 remedy_label: Some(a.localizer.text("input.bypass.resume")),
@@ -702,6 +729,7 @@ impl SettingsUi {
         if id == "automation" {
             let (rules, paused) = a.context.engine().map(|e| (e.rules().len(), e.is_paused())).unwrap_or_default();
             availability.push(AvailabilityVm {
+                ok: !paused,
                 status: a.localizer.text(if paused { "context.engine.paused" } else { "settings.status.available" }),
                 reason: a.localizer.render(&LocalizedText::new("context.settings.summary").arg("count", rules)),
                 remedy_label: Some(a.localizer.text("context.settings.open")),
@@ -790,6 +818,13 @@ impl SettingsUi {
     fn general_page(a: &Arc<Agent>) -> SettingsPageVm {
         let t = |k: &str| a.localizer.text(k);
         let mut sections = Self::config_sections(a, "general");
+        // 메뉴바에 늘 보이는 것이라 첫 화면의 맨 위에서 바로 바꾼다 (FR-MNB-007).
+        let icon = ["menubar.own.cycle", CYCLE_KEY, "menubar.own.cycle_items"];
+        let icon = icon.into_iter().filter_map(|k| a.config.get(k).map(|v| Self::row(a, k, &v))).collect();
+        // 커맨드 설정보다 언어와 시작 방식을 먼저 본다.
+        let first = t("settings.section.settings");
+        sections.sort_by_key(|s| s.title != first);
+        sections.insert(0, section(t("settings.section.menubar.cycle"), icon));
         let go =
             |id: &str, k: &str| run(id, serde_json::json!({}), t(&format!("cmd.{id}.title")), t(k), t("settings.open"));
         sections.push(section(
@@ -952,6 +987,8 @@ impl SettingsUi {
             "about" => Self::about_page(a),
             other => Self::module_page(a, other),
         };
+        page_vm.icon = NAV.iter().find(|n| n.0 == page_vm.id).map(|n| n.1.to_string()).unwrap_or_default();
+        page_vm.about = a.localizer.text(&format!("settings.page.{}", page_vm.id));
         page_vm.link = format!("x://settings/{page}");
         page_vm.highlight = highlight.filter(|h| page_vm.sections.iter().any(|s| s.rows.iter().any(|r| r.key == *h)));
         let search_results = if search.trim().is_empty() { vec![] } else { self.search(a, &search) };
@@ -976,6 +1013,7 @@ impl SettingsUi {
                     "reset_section",
                     "shortcut_hint",
                     "recording",
+                    "more",
                 ],
             ),
         });
@@ -1118,7 +1156,7 @@ fn cap_vm(a: &Agent, name: &str, cap: x_pal::Capability) -> AvailabilityVm {
     let of = |s: &str| format!("{} — {}", t(&format!("settings.feature.{name}")), t(s));
     let (reason, remedy) = match cap {
         Capability::Available(()) => {
-            return AvailabilityVm { status: of("settings.status.available"), ..Default::default() };
+            return AvailabilityVm { ok: true, status: of("settings.status.available"), ..Default::default() };
         }
         Capability::Unsupported { reason } => {
             let reason = a.localizer.render(&reason);
