@@ -43,7 +43,7 @@ public static class Icons
 {
     private static readonly Dictionary<string, string> Map = new()
     {
-        ["icon.app"] = "\uECAA", ["icon.x"] = "\uE711", ["icon.command"] = "\uE756", ["icon.command.undo"] = "\uE7A7",
+        ["icon.app"] = "\uECAA", ["icon.x"] = "\uE71D", ["icon.command"] = "\uE756", ["icon.command.undo"] = "\uE7A7",
         ["icon.window"] = "\uE737", ["icon.window.snap-left"] = "\uE90C", ["icon.window.snap-right"] = "\uE90D",
         ["icon.window.left-half"] = "\uE90C", ["icon.window.right-half"] = "\uE90D",
         ["icon.window.snap-top"] = "\uE90E", ["icon.window.top-half"] = "\uE90E",

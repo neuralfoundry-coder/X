@@ -4,7 +4,6 @@ import AppKit
 enum Icons {
     static let map: [String: String] = [
         "icon.app": "app",
-        "icon.x": "xmark.square",
         "icon.command": "command",
         "icon.command.undo": "arrow.uturn.backward",
         "icon.window": "macwindow",
@@ -176,7 +175,34 @@ enum Icons {
         return NSColor(srgbRed: c(24), green: c(16), blue: c(8), alpha: c(0))
     }
 
+    /// X 마크(네 잎). `design/icons/app-icon.swift`의 앱 아이콘과 같은 모양이다.
+    private static func mark(_ size: CGFloat) -> NSImage {
+        let img = NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
+            let m = r.insetBy(dx: size * 0.1, dy: size * 0.1)
+            let gap = m.width * 0.1, h = (m.width - gap) / 2
+            let path = NSBezierPath()
+            for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let b = NSRect(x: m.minX + CGFloat(i) * (h + gap), y: m.minY + CGFloat(j) * (h + gap), width: h, height: h)
+                let (rising, falling) = i == j ? (h * 0.12, h * 0.5) : (h * 0.5, h * 0.12)
+                let bl = NSPoint(x: b.minX, y: b.minY), br = NSPoint(x: b.maxX, y: b.minY)
+                let tr = NSPoint(x: b.maxX, y: b.maxY), tl = NSPoint(x: b.minX, y: b.maxY)
+                path.move(to: NSPoint(x: b.midX, y: b.minY))
+                path.appendArc(from: br, to: tr, radius: falling)
+                path.appendArc(from: tr, to: tl, radius: rising)
+                path.appendArc(from: tl, to: bl, radius: falling)
+                path.appendArc(from: bl, to: br, radius: rising)
+                path.close()
+            }
+            NSColor.black.setFill()
+            path.fill()
+            return true
+        }
+        img.isTemplate = true
+        return img
+    }
+
     static func image(_ name: String, size: CGFloat = 16) -> NSImage? {
+        if name == "icon.x" { return mark(size) }
         if name.hasPrefix("color:") {
             guard let color = color(String(name.dropFirst("color:".count))) else { return nil }
             return NSImage(size: NSSize(width: size, height: size), flipped: false) { r in
