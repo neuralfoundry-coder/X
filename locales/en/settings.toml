@@ -652,6 +652,9 @@ open = "Open"
 "key.input.reverse.trackpad" = "Reverse trackpad"
 "key.input.reverse.trackpad_horizontal" = "Reverse horizontal trackpad scrolling"
 "desc.input.reverse.mouse" = "Only the mouse wheel goes opposite to the system setting; the trackpad stays as is"
+"section.window.align" = "Aligning windows"
+"key.window.align.max_windows" = "Windows to align at once"
+"desc.window.align.max_windows" = "Aligns this many, frontmost first. 0 means all"
 
 [setup]
 "welcome.title" = "Welcome to X"

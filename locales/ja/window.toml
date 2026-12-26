@@ -394,3 +394,108 @@ first-third = "最初の1/3"
 last-third = "最後の1/3"
 first-two-thirds = "最初の2/3"
 last-two-thirds = "最後の2/3"
+
+[cmd."window.align.grid"]
+title = "アプリのウインドウをグリッドに整列"
+desc = "前面のアプリのウインドウをグリッドに並べます"
+
+[cmd."window.align.columns"]
+title = "アプリのウインドウを横に並べる"
+desc = "前面のアプリのウインドウを左から右に並べます"
+
+[cmd."window.align.rows"]
+title = "アプリのウインドウを縦に並べる"
+desc = "前面のアプリのウインドウを上から下に並べます"
+
+[cmd."window.align.stack"]
+title = "アプリのウインドウを最大化して重ねる"
+desc = "前面のアプリのウインドウをすべて画面サイズで重ねます"
+
+[cmd."window.align.last"]
+title = "前回の並べ方で整列"
+desc = "このアプリで最後に使った並べ方を繰り返します"
+
+[cmd."window.align.next-display"]
+title = "次のディスプレイに整列"
+desc = "前面のアプリのウインドウを次のディスプレイに移して整列します"
+
+[cmd."window.align.restore"]
+title = "整列前の位置に戻す"
+desc = "整列前の位置に戻します。もう一度実行すると整列した位置に戻ります"
+
+[cmd."window.align.all-grid"]
+title = "すべてのアプリをグリッドに整列"
+desc = "この画面の全アプリのウインドウをグリッドに並べます"
+
+[cmd."window.align.all-columns"]
+title = "すべてのアプリを横に並べる"
+desc = "この画面の全アプリのウインドウを左から右に並べます"
+
+[cmd."window.align.all-rows"]
+title = "すべてのアプリを縦に並べる"
+desc = "この画面の全アプリのウインドウを上から下に並べます"
+
+[cmd."window.align.by-app"]
+title = "アプリごとにまとめて整列"
+desc = "同じアプリのウインドウを1マスに重ね、アプリ同士をグリッドに並べます"
+
+[cmd."window.focus.slot-1"]
+title = "1番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-1"]
+title = "上から1番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-2"]
+title = "2番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-2"]
+title = "上から2番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-3"]
+title = "3番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-3"]
+title = "上から3番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.focus.slot-4"]
+title = "4番目のウインドウへ移動"
+desc = "整列した順番のウインドウを前面に出します。重なったウインドウは順に切り替わります"
+
+[cmd."window.snap.row-4"]
+title = "上から4番目の横帯"
+desc = "画面を上下4等分した帯にウインドウを配置します"
+
+[cmd."window.snap.center-two-thirds"]
+title = "中央の2/3"
+desc = "ウインドウを中央の2/3に配置します"
+
+[cmd."window.focus.where"]
+title = "現在のウインドウの位置"
+desc = "現在のウインドウの行と列を知らせます"
+
+[cmd."window.focus.read"]
+title = "開いているウインドウを読み上げ"
+desc = "前面のアプリのウインドウ名を順に知らせます"
+
+[window.align]
+none = "整列するウインドウがありません"
+done = "{n}個のウインドウを{cols}×{rows}に整列"
+done_stack = "{n}個のウインドウを最大化して重ねました"
+done_apps = "{apps}個のアプリの{n}個のウインドウを整列"
+some = "{n}個を整列し、{left}個はそのままです"
+nothing = "元に戻す整列はありません"
+restore_failed = "元の位置に戻せませんでした"
+restored = "{n}個のウインドウを元の位置に戻しました"
+not_aligned = "先にウインドウを整列してください"
+empty_slot = "{n}番目のウインドウはありません"
+untitled = "名称未設定"
+windows = "ウインドウ{n}個: {titles}"
+not_in = "{title} — 整列したウインドウではありません"
+at = "{title} — {row}行{col}列"
+at_stack = "{title} — 重なった{n}個のうち{i}番目"

@@ -637,6 +637,9 @@ open = "打开"
 "key.input.reverse.trackpad" = "反转触控板"
 "key.input.reverse.trackpad_horizontal" = "反转触控板横向滚动"
 "desc.input.reverse.mouse" = "仅鼠标滚轮与系统设置相反，触控板保持不变"
+"section.window.align" = "窗口排列"
+"key.window.align.max_windows" = "一次排列的窗口数"
+"desc.window.align.max_windows" = "从最前面起排列这么多，0 表示全部"
 
 [setup]
 "welcome.title" = "欢迎使用 X"

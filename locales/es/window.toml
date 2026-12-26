@@ -394,3 +394,108 @@ first-third = "Primer tercio"
 last-third = "Último tercio"
 first-two-thirds = "Primeros dos tercios"
 last-two-thirds = "Últimos dos tercios"
+
+[cmd."window.align.grid"]
+title = "Alinear ventanas de la app en cuadrícula"
+desc = "Coloca las ventanas de la app activa en cuadrícula"
+
+[cmd."window.align.columns"]
+title = "Alinear ventanas de la app en columnas"
+desc = "Coloca las ventanas de la app activa de izquierda a derecha"
+
+[cmd."window.align.rows"]
+title = "Alinear ventanas de la app en filas"
+desc = "Coloca las ventanas de la app activa de arriba abajo"
+
+[cmd."window.align.stack"]
+title = "Apilar ventanas de la app a tamaño completo"
+desc = "Apila todas las ventanas de la app activa a tamaño completo"
+
+[cmd."window.align.last"]
+title = "Alinear con la última disposición"
+desc = "Repite la última disposición usada con esta app"
+
+[cmd."window.align.next-display"]
+title = "Alinear en la pantalla siguiente"
+desc = "Mueve las ventanas de la app activa a la pantalla siguiente y las alinea"
+
+[cmd."window.align.restore"]
+title = "Restaurar disposición anterior"
+desc = "Devuelve las ventanas a su sitio; repite para volver"
+
+[cmd."window.align.all-grid"]
+title = "Alinear todas las apps en cuadrícula"
+desc = "Coloca en cuadrícula las ventanas de todas las apps visibles"
+
+[cmd."window.align.all-columns"]
+title = "Alinear todas las apps en columnas"
+desc = "Coloca las ventanas de todas las apps visibles de izquierda a derecha"
+
+[cmd."window.align.all-rows"]
+title = "Alinear todas las apps en filas"
+desc = "Coloca las ventanas de todas las apps visibles de arriba abajo"
+
+[cmd."window.align.by-app"]
+title = "Apilar ventanas por app"
+desc = "Apila las ventanas de cada app en una celda y coloca las apps en cuadrícula"
+
+[cmd."window.focus.slot-1"]
+title = "Ir a la ventana 1"
+desc = "Trae al frente la ventana en esa posición; las apiladas van rotando"
+
+[cmd."window.snap.row-1"]
+title = "Franja 1 de 4"
+desc = "Coloca la ventana en una de cuatro franjas horizontales"
+
+[cmd."window.focus.slot-2"]
+title = "Ir a la ventana 2"
+desc = "Trae al frente la ventana en esa posición; las apiladas van rotando"
+
+[cmd."window.snap.row-2"]
+title = "Franja 2 de 4"
+desc = "Coloca la ventana en una de cuatro franjas horizontales"
+
+[cmd."window.focus.slot-3"]
+title = "Ir a la ventana 3"
+desc = "Trae al frente la ventana en esa posición; las apiladas van rotando"
+
+[cmd."window.snap.row-3"]
+title = "Franja 3 de 4"
+desc = "Coloca la ventana en una de cuatro franjas horizontales"
+
+[cmd."window.focus.slot-4"]
+title = "Ir a la ventana 4"
+desc = "Trae al frente la ventana en esa posición; las apiladas van rotando"
+
+[cmd."window.snap.row-4"]
+title = "Franja 4 de 4"
+desc = "Coloca la ventana en una de cuatro franjas horizontales"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Dos tercios centrales"
+desc = "Coloca la ventana en los dos tercios centrales"
+
+[cmd."window.focus.where"]
+title = "¿Dónde estoy?"
+desc = "Indica la fila y la columna de la ventana actual"
+
+[cmd."window.focus.read"]
+title = "Leer ventanas abiertas"
+desc = "Dice los títulos de las ventanas de la app activa"
+
+[window.align]
+none = "No hay ventanas que alinear"
+done = "{n} ventanas alineadas, {cols}×{rows}"
+done_stack = "{n} ventanas apiladas a tamaño completo"
+done_apps = "{n} ventanas de {apps} apps apiladas"
+some = "{n} ventanas alineadas; {left} sin cambios"
+nothing = "Nada que restaurar"
+restore_failed = "No se pudo restaurar la disposición anterior"
+restored = "{n} ventanas restauradas"
+not_aligned = "Primero alinea las ventanas"
+empty_slot = "No hay ventana {n}"
+untitled = "Sin título"
+windows = "{n} ventanas: {titles}"
+not_in = "{title}: no está en la alineación actual"
+at = "{title}: fila {row}, columna {col}"
+at_stack = "{title}: {i} de {n}, apiladas"

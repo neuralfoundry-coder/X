@@ -217,6 +217,7 @@ pub fn config_ranges() -> std::collections::HashMap<String, (f64, f64)> {
         ("launcher.calculator.decimal_places", (0.0, 12.0)),
         ("window.gap", (0.0, 64.0)),
         ("window.gap_outer", (0.0, 64.0)),
+        ("window.align.max_windows", (0.0, 50.0)),
         ("window.drag.edge", (2.0, 40.0)),
         ("window.drag.corner", (32.0, 256.0)),
         ("window.animation.duration_ms", (60.0, 300.0)),

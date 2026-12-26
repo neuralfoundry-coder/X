@@ -2164,6 +2164,18 @@
     "window": {
       "additionalProperties": true,
       "properties": {
+        "align": {
+          "additionalProperties": true,
+          "properties": {
+            "max_windows": {
+              "default": 9,
+              "maximum": 50.0,
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        },
         "animation": {
           "additionalProperties": true,
           "properties": {

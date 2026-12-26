@@ -394,3 +394,108 @@ first-third = "Premier tiers"
 last-third = "Dernier tiers"
 first-two-thirds = "Deux premiers tiers"
 last-two-thirds = "Deux derniers tiers"
+
+[cmd."window.align.grid"]
+title = "Aligner les fenêtres de l’app en grille"
+desc = "Dispose les fenêtres de l’app active en grille"
+
+[cmd."window.align.columns"]
+title = "Aligner les fenêtres de l’app côte à côte"
+desc = "Dispose les fenêtres de l’app active de gauche à droite"
+
+[cmd."window.align.rows"]
+title = "Aligner les fenêtres de l’app de haut en bas"
+desc = "Dispose les fenêtres de l’app active de haut en bas"
+
+[cmd."window.align.stack"]
+title = "Empiler les fenêtres de l’app en plein"
+desc = "Empile toutes les fenêtres de l’app active en pleine taille"
+
+[cmd."window.align.last"]
+title = "Aligner avec la dernière disposition"
+desc = "Répète la dernière disposition utilisée pour cette app"
+
+[cmd."window.align.next-display"]
+title = "Aligner sur l’écran suivant"
+desc = "Déplace les fenêtres de l’app active vers l’écran suivant et les aligne"
+
+[cmd."window.align.restore"]
+title = "Rétablir la disposition précédente"
+desc = "Remet les fenêtres en place ; relancez pour revenir"
+
+[cmd."window.align.all-grid"]
+title = "Aligner toutes les apps en grille"
+desc = "Dispose en grille les fenêtres de toutes les apps visibles"
+
+[cmd."window.align.all-columns"]
+title = "Aligner toutes les apps côte à côte"
+desc = "Dispose les fenêtres de toutes les apps visibles de gauche à droite"
+
+[cmd."window.align.all-rows"]
+title = "Aligner toutes les apps de haut en bas"
+desc = "Dispose les fenêtres de toutes les apps visibles de haut en bas"
+
+[cmd."window.align.by-app"]
+title = "Empiler les fenêtres par app"
+desc = "Empile les fenêtres de chaque app dans une case et dispose les apps en grille"
+
+[cmd."window.focus.slot-1"]
+title = "Aller à la fenêtre 1"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-1"]
+title = "Bande 1 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-2"]
+title = "Aller à la fenêtre 2"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-2"]
+title = "Bande 2 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-3"]
+title = "Aller à la fenêtre 3"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-3"]
+title = "Bande 3 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.focus.slot-4"]
+title = "Aller à la fenêtre 4"
+desc = "Met au premier plan la fenêtre à cette position ; les fenêtres empilées défilent"
+
+[cmd."window.snap.row-4"]
+title = "Bande 4 sur 4"
+desc = "Place la fenêtre dans l’une des quatre bandes horizontales"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Deux tiers centraux"
+desc = "Place la fenêtre dans les deux tiers centraux"
+
+[cmd."window.focus.where"]
+title = "Où suis-je ?"
+desc = "Indique la ligne et la colonne de la fenêtre active"
+
+[cmd."window.focus.read"]
+title = "Lire les fenêtres ouvertes"
+desc = "Énonce les titres des fenêtres de l’app active"
+
+[window.align]
+none = "Aucune fenêtre à aligner"
+done = "{n} fenêtres alignées, {cols}×{rows}"
+done_stack = "{n} fenêtres empilées en plein"
+done_apps = "{n} fenêtres de {apps} apps empilées"
+some = "{n} fenêtres alignées, {left} inchangées"
+nothing = "Rien à rétablir"
+restore_failed = "Impossible de rétablir la disposition précédente"
+restored = "{n} fenêtres rétablies"
+not_aligned = "Alignez d’abord les fenêtres"
+empty_slot = "Il n’y a pas de fenêtre {n}"
+untitled = "Sans titre"
+windows = "{n} fenêtres : {titles}"
+not_in = "{title} — hors de la disposition actuelle"
+at = "{title} — ligne {row}, colonne {col}"
+at_stack = "{title} — {i} sur {n}, empilées"

@@ -637,6 +637,9 @@ open = "打開"
 "key.input.reverse.trackpad" = "反轉觸控式軌跡板"
 "key.input.reverse.trackpad_horizontal" = "反轉觸控式軌跡板橫向捲動"
 "desc.input.reverse.mouse" = "僅滑鼠滾輪與系統設定相反，觸控式軌跡板維持不變"
+"section.window.align" = "視窗排列"
+"key.window.align.max_windows" = "一次排列的視窗數"
+"desc.window.align.max_windows" = "從最前方起排列這麼多，0 表示全部"
 
 [setup]
 "welcome.title" = "歡迎使用 X"

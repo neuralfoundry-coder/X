@@ -3797,3 +3797,39 @@ status = "tested"
 device = false
 tests = ["fr_inp_035_reverse_is_per_device_class"]
 note = "공용 로직 시험이다. 실제 마우스 휠은 사람이 돌려 확인해야 한다"
+
+["FR-WIN-090"]
+status = "tested"
+device = false
+tests = ["fr_win_090_grid_shapes", "fr_win_090_cells_never_overlap", "fr_win_090_aligns_the_front_app", "fr_win_090_skips_what_it_must"]
+note = "공용 로직 시험이다"
+
+["FR-WIN-091"]
+status = "tested"
+device = false
+tests = ["fr_win_091_recent_windows_grouped_by_app", "fr_win_091_all_apps_and_the_limit"]
+note = "공용 로직 시험이다"
+
+["FR-WIN-092"]
+status = "tested"
+device = false
+tests = ["fr_win_092_last_layout_and_restore_toggle", "fr_win_092_next_display"]
+note = "공용 로직 시험이다"
+
+["FR-WIN-093"]
+status = "tested"
+device = false
+tests = ["fr_win_093_slots_and_stacks"]
+note = "공용 로직 시험이다"
+
+["FR-WIN-094"]
+status = "tested"
+device = false
+tests = ["fr_win_094_reads_titles_of_the_front_app"]
+note = "공용 로직 시험이다"
+
+["FR-WIN-095"]
+status = "tested"
+device = false
+tests = ["fr_win_095_new_positions"]
+note = "공용 로직 시험이다"

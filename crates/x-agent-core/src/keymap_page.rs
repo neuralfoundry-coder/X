@@ -48,6 +48,7 @@ pub fn page(a: &Arc<Agent>) -> SettingsPageVm {
     let os = a.manager.env().platform.os;
     let km = a.keymap.read();
     let system = crate::conflicts::system_of(a, &km);
+    let defaults = x_command::default_bindings(os);
     let others = crate::conflicts::apps_of(a, &km);
     let mut sections = Vec::new();
 
@@ -97,8 +98,7 @@ pub fn page(a: &Arc<Agent>) -> SettingsPageVm {
                 .iter()
                 .find(|o| o.0 == *id)
                 .map(|o| a.localizer.render(&LocalizedText::new("keymap.app_conflict").arg("app", &o.1)));
-            let default = x_command::DEFAULT_BINDINGS.iter().find(|(c, _)| *c == id.as_str());
-            let default = default.and_then(|(_, k)| x_command::parse_chord(k, os));
+            let default = defaults.get(id.as_str()).and_then(|l| x_command::parse_chord(l.first()?, os));
             let default = default.map(|c| x_command::format_chord_config(&c)).unwrap_or_default();
             let pro = e.spec.tier == Tier::Pro && !a.is_pro();
             let row = SettingRowVm {

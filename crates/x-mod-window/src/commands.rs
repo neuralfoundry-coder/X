@@ -59,6 +59,8 @@ pub enum SnapKind {
         start: u8,
         span: u8,
     },
+    /// 가운데 2/3. 방향은 3분할과 같다.
+    MiddleTwoThirds,
     AlmostMaximize,
     Restore,
 }
@@ -79,6 +81,11 @@ pub fn snap_kind(cmd: &str) -> Option<SnapKind> {
         "center-third" => SnapKind::Thirds { start: 1, span: 1 },
         "last-third" => SnapKind::Thirds { start: 2, span: 1 },
         "first-two-thirds" => SnapKind::Thirds { start: 0, span: 2 },
+        "center-two-thirds" => SnapKind::MiddleTwoThirds,
+        "row-1" => grid(1, 4, 0, 0),
+        "row-2" => grid(1, 4, 0, 1),
+        "row-3" => grid(1, 4, 0, 2),
+        "row-4" => grid(1, 4, 0, 3),
         "last-two-thirds" => SnapKind::Thirds { start: 1, span: 2 },
         "top-left-sixth" => grid(3, 2, 0, 0),
         "top-center-sixth" => grid(3, 2, 1, 0),
@@ -103,6 +110,15 @@ pub fn thirds(work: Rect, start: u8, span: u8) -> Position {
     }
 }
 
+/// 가운데 2/3.
+pub fn middle_two_thirds(work: Rect) -> Position {
+    if work.is_landscape() {
+        Position::Grid(GridSpan::new(6, 1, 1, 0, 4, 1))
+    } else {
+        Position::Grid(GridSpan::new(1, 6, 0, 1, 1, 4))
+    }
+}
+
 /// (스냅 커맨드 이름, 아이콘, 키워드)
 const SNAPS: &[(&str, &str, &[&str])] = &[
     ("left-half", "icon.window.left-half", &["왼쪽", "절반", "반", "left", "half"]),
@@ -122,6 +138,11 @@ const SNAPS: &[(&str, &str, &[&str])] = &[
     ("last-third", "icon.window.last-third", &["마지막", "3분할", "삼분할", "last", "third"]),
     ("first-two-thirds", "icon.window.first-two-thirds", &["첫째", "2/3", "삼분의 이", "first", "two thirds"]),
     ("last-two-thirds", "icon.window.last-two-thirds", &["마지막", "2/3", "삼분의 이", "last", "two thirds"]),
+    ("center-two-thirds", "icon.window.center-third", &["가운데", "2/3", "삼분의 이", "center", "two thirds"]),
+    ("row-1", "icon.window.third", &["가로 띠", "4분할", "첫째 줄", "row", "band"]),
+    ("row-2", "icon.window.third", &["가로 띠", "4분할", "둘째 줄", "row", "band"]),
+    ("row-3", "icon.window.third", &["가로 띠", "4분할", "셋째 줄", "row", "band"]),
+    ("row-4", "icon.window.third", &["가로 띠", "4분할", "넷째 줄", "row", "band"]),
     ("top-left-sixth", "icon.window.sixth", &["6분할", "왼쪽 위", "sixth", "top left"]),
     ("top-center-sixth", "icon.window.sixth", &["6분할", "가운데 위", "sixth", "top center"]),
     ("top-right-sixth", "icon.window.sixth", &["6분할", "오른쪽 위", "sixth", "top right"]),
@@ -271,6 +292,42 @@ pub fn all() -> Vec<CommandSpec> {
     ] {
         v.push(
             CommandSpec::new(&format!("window.focus.{dir}"), "icon.window.focus")
+                .permission(Permission::Accessibility)
+                .keywords(&kw)
+                .keywords(COMMON_KW),
+        );
+    }
+    let align = |id: &str, kw: &[&str]| {
+        CommandSpec::new(&format!("window.align.{id}"), "icon.window.align")
+            .undoable()
+            .concurrency(Concurrency::Queue)
+            .permission(Permission::Accessibility)
+            .keywords(kw)
+            .keywords(&["정렬", "창", "align", "arrange", "tile"])
+    };
+    v.extend([
+        align("grid", &["격자", "grid"]),
+        align("columns", &["가로", "나란히", "horizontal", "side by side"]),
+        align("rows", &["세로", "위아래", "vertical", "stacked"]),
+        align("stack", &["겹치기", "최대화", "maximize"]),
+        align("last", &["마지막", "다시", "last layout"]),
+        align("next-display", &["다음 디스플레이", "모니터", "next display"]),
+        align("restore", &["복원", "이전 배치", "restore"]),
+        align("all-grid", &["모든 앱", "격자", "all apps", "grid"]),
+        align("all-columns", &["모든 앱", "가로", "all apps", "horizontal"]),
+        align("all-rows", &["모든 앱", "세로", "all apps", "vertical"]),
+        align("by-app", &["앱별", "모으기", "stack by app"]),
+    ]);
+    for (id, kw) in [
+        ("slot-1", ["첫째 창", "번호", "slot 1"]),
+        ("slot-2", ["둘째 창", "번호", "slot 2"]),
+        ("slot-3", ["셋째 창", "번호", "slot 3"]),
+        ("slot-4", ["넷째 창", "번호", "slot 4"]),
+        ("where", ["창 위치", "어디", "where am i"]),
+        ("read", ["창 목록 읽기", "제목", "read windows"]),
+    ] {
+        v.push(
+            CommandSpec::new(&format!("window.focus.{id}"), "icon.window.focus")
                 .permission(Permission::Accessibility)
                 .keywords(&kw)
                 .keywords(COMMON_KW),

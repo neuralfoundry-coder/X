@@ -447,6 +447,12 @@ impl Windows for MacWindows {
         }
     }
 
+    fn front_to_back(&self) -> PalResult<Option<Vec<WindowId>>> {
+        let on = cg_windows(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements);
+        let id = |pid: i32, number: u32| WindowId(((pid as u32 as u64) << 32) | u64::from(number));
+        Ok(Some(on.iter().filter(|w| w.layer == 0).map(|w| id(w.pid, w.number)).collect()))
+    }
+
     fn is_visible(&self, id: WindowId) -> PalResult<bool> {
         let low = id.0 as u32;
         if low & 0x8000_0000 != 0 {

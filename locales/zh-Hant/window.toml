@@ -394,3 +394,108 @@ first-third = "前三分之一"
 last-third = "後三分之一"
 first-two-thirds = "前三分之二"
 last-two-thirds = "後三分之二"
+
+[cmd."window.align.grid"]
+title = "將 App 視窗排成格狀"
+desc = "將最前方 App 的視窗按格狀排列"
+
+[cmd."window.align.columns"]
+title = "將 App 視窗左右排列"
+desc = "將最前方 App 的視窗由左至右排列"
+
+[cmd."window.align.rows"]
+title = "將 App 視窗上下排列"
+desc = "將最前方 App 的視窗由上至下排列"
+
+[cmd."window.align.stack"]
+title = "將 App 視窗最大化疊放"
+desc = "將最前方 App 的所有視窗以全螢幕大小疊放"
+
+[cmd."window.align.last"]
+title = "以上次方式重新排列"
+desc = "重複此 App 上次使用的排列"
+
+[cmd."window.align.next-display"]
+title = "在下一個顯示器上排列 App 視窗"
+desc = "將最前方 App 的所有視窗移到下一個顯示器並排列"
+
+[cmd."window.align.restore"]
+title = "回復排列前的位置"
+desc = "將視窗放回原處，再次執行則切換回來"
+
+[cmd."window.align.all-grid"]
+title = "將所有 App 排成格狀"
+desc = "將此顯示器上所有可見 App 的視窗按格狀排列"
+
+[cmd."window.align.all-columns"]
+title = "將所有 App 左右排列"
+desc = "將所有可見 App 的視窗由左至右排列"
+
+[cmd."window.align.all-rows"]
+title = "將所有 App 上下排列"
+desc = "將所有可見 App 的視窗由上至下排列"
+
+[cmd."window.align.by-app"]
+title = "按 App 分組排列"
+desc = "將同一 App 的視窗疊在一格，再按格狀排列各 App"
+
+[cmd."window.focus.slot-1"]
+title = "切換到第 1 個視窗"
+desc = "將上次排列中對應位置的視窗移到最前，疊放的視窗會依序切換"
+
+[cmd."window.snap.row-1"]
+title = "第 1 橫條"
+desc = "將視窗放入上下四等分的橫條中"
+
+[cmd."window.focus.slot-2"]
+title = "切換到第 2 個視窗"
+desc = "將上次排列中對應位置的視窗移到最前，疊放的視窗會依序切換"
+
+[cmd."window.snap.row-2"]
+title = "第 2 橫條"
+desc = "將視窗放入上下四等分的橫條中"
+
+[cmd."window.focus.slot-3"]
+title = "切換到第 3 個視窗"
+desc = "將上次排列中對應位置的視窗移到最前，疊放的視窗會依序切換"
+
+[cmd."window.snap.row-3"]
+title = "第 3 橫條"
+desc = "將視窗放入上下四等分的橫條中"
+
+[cmd."window.focus.slot-4"]
+title = "切換到第 4 個視窗"
+desc = "將上次排列中對應位置的視窗移到最前，疊放的視窗會依序切換"
+
+[cmd."window.snap.row-4"]
+title = "第 4 橫條"
+desc = "將視窗放入上下四等分的橫條中"
+
+[cmd."window.snap.center-two-thirds"]
+title = "置中三分之二"
+desc = "將視窗放在置中的三分之二"
+
+[cmd."window.focus.where"]
+title = "目前視窗的位置"
+desc = "告知目前視窗所在的列與欄"
+
+[cmd."window.focus.read"]
+title = "讀出開啟的視窗"
+desc = "依序告知最前方 App 的視窗標題"
+
+[window.align]
+none = "沒有可排列的視窗"
+done = "已將 {n} 個視窗排成 {cols}×{rows}"
+done_stack = "已最大化疊放 {n} 個視窗"
+done_apps = "已按 App 排列 {apps} 個 App 的 {n} 個視窗"
+some = "已排列 {n} 個視窗，{left} 個維持原樣"
+nothing = "沒有可回復的排列"
+restore_failed = "無法回復之前的位置"
+restored = "已回復 {n} 個視窗"
+not_aligned = "請先排列視窗"
+empty_slot = "沒有第 {n} 個視窗"
+untitled = "無標題"
+windows = "{n} 個視窗：{titles}"
+not_in = "{title} — 不在目前排列中"
+at = "{title} — 第 {row} 列第 {col} 欄"
+at_stack = "{title} — 疊放的 {n} 個中的第 {i} 個"

@@ -394,3 +394,108 @@ first-third = "Erstes Drittel"
 last-third = "Letztes Drittel"
 first-two-thirds = "Erste zwei Drittel"
 last-two-thirds = "Letzte zwei Drittel"
+
+[cmd."window.align.grid"]
+title = "App-Fenster im Raster anordnen"
+desc = "Ordnet die Fenster der vordersten App im Raster an"
+
+[cmd."window.align.columns"]
+title = "App-Fenster nebeneinander anordnen"
+desc = "Ordnet die Fenster der vordersten App von links nach rechts an"
+
+[cmd."window.align.rows"]
+title = "App-Fenster untereinander anordnen"
+desc = "Ordnet die Fenster der vordersten App von oben nach unten an"
+
+[cmd."window.align.stack"]
+title = "App-Fenster maximiert stapeln"
+desc = "Stapelt alle Fenster der vordersten App in voller Größe"
+
+[cmd."window.align.last"]
+title = "Mit letztem Layout anordnen"
+desc = "Wiederholt das zuletzt für diese App genutzte Layout"
+
+[cmd."window.align.next-display"]
+title = "App-Fenster auf dem nächsten Display anordnen"
+desc = "Bewegt alle Fenster der vordersten App auf das nächste Display und ordnet sie an"
+
+[cmd."window.align.restore"]
+title = "Vorherige Anordnung wiederherstellen"
+desc = "Setzt die Fenster zurück; erneut ausführen wechselt wieder"
+
+[cmd."window.align.all-grid"]
+title = "Alle Apps im Raster anordnen"
+desc = "Ordnet die Fenster aller sichtbaren Apps im Raster an"
+
+[cmd."window.align.all-columns"]
+title = "Alle Apps nebeneinander anordnen"
+desc = "Ordnet die Fenster aller sichtbaren Apps von links nach rechts an"
+
+[cmd."window.align.all-rows"]
+title = "Alle Apps untereinander anordnen"
+desc = "Ordnet die Fenster aller sichtbaren Apps von oben nach unten an"
+
+[cmd."window.align.by-app"]
+title = "Fenster nach App stapeln"
+desc = "Stapelt die Fenster jeder App in einer Zelle und ordnet die Apps im Raster an"
+
+[cmd."window.focus.slot-1"]
+title = "Fenster 1 fokussieren"
+desc = "Holt das Fenster an dieser Position nach vorn; gestapelte Fenster wechseln durch"
+
+[cmd."window.snap.row-1"]
+title = "Zeile 1 von 4"
+desc = "Setzt das Fenster in eines von vier waagerechten Bändern"
+
+[cmd."window.focus.slot-2"]
+title = "Fenster 2 fokussieren"
+desc = "Holt das Fenster an dieser Position nach vorn; gestapelte Fenster wechseln durch"
+
+[cmd."window.snap.row-2"]
+title = "Zeile 2 von 4"
+desc = "Setzt das Fenster in eines von vier waagerechten Bändern"
+
+[cmd."window.focus.slot-3"]
+title = "Fenster 3 fokussieren"
+desc = "Holt das Fenster an dieser Position nach vorn; gestapelte Fenster wechseln durch"
+
+[cmd."window.snap.row-3"]
+title = "Zeile 3 von 4"
+desc = "Setzt das Fenster in eines von vier waagerechten Bändern"
+
+[cmd."window.focus.slot-4"]
+title = "Fenster 4 fokussieren"
+desc = "Holt das Fenster an dieser Position nach vorn; gestapelte Fenster wechseln durch"
+
+[cmd."window.snap.row-4"]
+title = "Zeile 4 von 4"
+desc = "Setzt das Fenster in eines von vier waagerechten Bändern"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Mittlere zwei Drittel"
+desc = "Setzt das Fenster in die mittleren zwei Drittel"
+
+[cmd."window.focus.where"]
+title = "Wo bin ich?"
+desc = "Nennt Zeile und Spalte des aktuellen Fensters"
+
+[cmd."window.focus.read"]
+title = "Offene Fenster vorlesen"
+desc = "Nennt die Fenstertitel der vordersten App der Reihe nach"
+
+[window.align]
+none = "Keine Fenster zum Anordnen"
+done = "{n} Fenster angeordnet, {cols}×{rows}"
+done_stack = "{n} Fenster maximiert gestapelt"
+done_apps = "{n} Fenster von {apps} Apps gestapelt"
+some = "{n} Fenster angeordnet, {left} unverändert"
+nothing = "Nichts wiederherzustellen"
+restore_failed = "Vorherige Anordnung konnte nicht wiederhergestellt werden"
+restored = "{n} Fenster wiederhergestellt"
+not_aligned = "Ordne zuerst Fenster an"
+empty_slot = "Es gibt kein Fenster {n}"
+untitled = "Ohne Titel"
+windows = "{n} Fenster: {titles}"
+not_in = "{title} – nicht in der aktuellen Anordnung"
+at = "{title} – Zeile {row}, Spalte {col}"
+at_stack = "{title} – {i} von {n}, gestapelt"

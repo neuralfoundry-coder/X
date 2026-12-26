@@ -141,6 +141,9 @@ gap = 0                       # 0–64
 gap_outer = 0                 # 0–64
 ignore = []
 
+[window.align]
+max_windows = 9               # 한 번에 정렬할 창 수. 0–50, 0이면 모두
+
 [window.snap]
 cycle = ["1/2", "2/3", "1/3"]
 almost_maximize = "90%"

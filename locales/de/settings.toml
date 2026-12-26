@@ -637,6 +637,9 @@ open = "Öffnen"
 "key.input.reverse.trackpad" = "Trackpad umkehren"
 "key.input.reverse.trackpad_horizontal" = "Horizontales Trackpad-Scrollen umkehren"
 "desc.input.reverse.mouse" = "Nur das Mausrad läuft entgegen der Systemeinstellung; das Trackpad bleibt unverändert"
+"section.window.align" = "Fenster anordnen"
+"key.window.align.max_windows" = "Fenster pro Durchgang"
+"desc.window.align.max_windows" = "So viele, von vorn beginnend. 0 bedeutet alle"
 
 [setup]
 "welcome.title" = "Willkommen bei X"

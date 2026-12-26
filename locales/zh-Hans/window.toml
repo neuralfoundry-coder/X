@@ -394,3 +394,108 @@ first-third = "前三分之一"
 last-third = "后三分之一"
 first-two-thirds = "前三分之二"
 last-two-thirds = "后三分之二"
+
+[cmd."window.align.grid"]
+title = "将 App 窗口排成网格"
+desc = "将最前面 App 的窗口按网格排列"
+
+[cmd."window.align.columns"]
+title = "将 App 窗口左右排列"
+desc = "将最前面 App 的窗口从左到右排列"
+
+[cmd."window.align.rows"]
+title = "将 App 窗口上下排列"
+desc = "将最前面 App 的窗口从上到下排列"
+
+[cmd."window.align.stack"]
+title = "将 App 窗口最大化叠放"
+desc = "将最前面 App 的所有窗口以全屏大小叠放"
+
+[cmd."window.align.last"]
+title = "以上次方式重新排列"
+desc = "重复此 App 上次使用的排列"
+
+[cmd."window.align.next-display"]
+title = "在下一个显示器上排列 App 窗口"
+desc = "将最前面 App 的所有窗口移到下一个显示器并排列"
+
+[cmd."window.align.restore"]
+title = "恢复排列前的位置"
+desc = "将窗口放回原处，再次执行则切换回来"
+
+[cmd."window.align.all-grid"]
+title = "将所有 App 排成网格"
+desc = "将此显示器上所有可见 App 的窗口按网格排列"
+
+[cmd."window.align.all-columns"]
+title = "将所有 App 左右排列"
+desc = "将所有可见 App 的窗口从左到右排列"
+
+[cmd."window.align.all-rows"]
+title = "将所有 App 上下排列"
+desc = "将所有可见 App 的窗口从上到下排列"
+
+[cmd."window.align.by-app"]
+title = "按 App 归组排列"
+desc = "将同一 App 的窗口叠在一格，再按网格排列各 App"
+
+[cmd."window.focus.slot-1"]
+title = "切换到第 1 个窗口"
+desc = "将上次排列中对应位置的窗口置于最前，叠放的窗口会依次切换"
+
+[cmd."window.snap.row-1"]
+title = "第 1 横条"
+desc = "将窗口放入上下四等分的横条中"
+
+[cmd."window.focus.slot-2"]
+title = "切换到第 2 个窗口"
+desc = "将上次排列中对应位置的窗口置于最前，叠放的窗口会依次切换"
+
+[cmd."window.snap.row-2"]
+title = "第 2 横条"
+desc = "将窗口放入上下四等分的横条中"
+
+[cmd."window.focus.slot-3"]
+title = "切换到第 3 个窗口"
+desc = "将上次排列中对应位置的窗口置于最前，叠放的窗口会依次切换"
+
+[cmd."window.snap.row-3"]
+title = "第 3 横条"
+desc = "将窗口放入上下四等分的横条中"
+
+[cmd."window.focus.slot-4"]
+title = "切换到第 4 个窗口"
+desc = "将上次排列中对应位置的窗口置于最前，叠放的窗口会依次切换"
+
+[cmd."window.snap.row-4"]
+title = "第 4 横条"
+desc = "将窗口放入上下四等分的横条中"
+
+[cmd."window.snap.center-two-thirds"]
+title = "居中三分之二"
+desc = "将窗口放在居中的三分之二"
+
+[cmd."window.focus.where"]
+title = "当前窗口的位置"
+desc = "告知当前窗口所在的行和列"
+
+[cmd."window.focus.read"]
+title = "读出打开的窗口"
+desc = "依次告知最前面 App 的窗口标题"
+
+[window.align]
+none = "没有可排列的窗口"
+done = "已将 {n} 个窗口排成 {cols}×{rows}"
+done_stack = "已最大化叠放 {n} 个窗口"
+done_apps = "已按 App 排列 {apps} 个 App 的 {n} 个窗口"
+some = "已排列 {n} 个窗口，{left} 个保持原样"
+nothing = "没有可恢复的排列"
+restore_failed = "无法恢复之前的位置"
+restored = "已恢复 {n} 个窗口"
+not_aligned = "请先排列窗口"
+empty_slot = "没有第 {n} 个窗口"
+untitled = "无标题"
+windows = "{n} 个窗口：{titles}"
+not_in = "{title} — 不在当前排列中"
+at = "{title} — 第 {row} 行第 {col} 列"
+at_stack = "{title} — 叠放的 {n} 个中的第 {i} 个"

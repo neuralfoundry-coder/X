@@ -637,6 +637,9 @@ open = "Abrir"
 "key.input.reverse.trackpad" = "Invertir trackpad"
 "key.input.reverse.trackpad_horizontal" = "Invertir desplazamiento horizontal del trackpad"
 "desc.input.reverse.mouse" = "Solo la rueda va al revés del ajuste del sistema; el trackpad no cambia"
+"section.window.align" = "Alineación de ventanas"
+"key.window.align.max_windows" = "Ventanas por alineación"
+"desc.window.align.max_windows" = "Alinea esta cantidad empezando por la de delante. 0 = todas"
 
 [setup]
 "welcome.title" = "Te damos la bienvenida a X"

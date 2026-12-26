@@ -637,6 +637,9 @@ open = "Ouvrir"
 "key.input.reverse.trackpad" = "Inverser le trackpad"
 "key.input.reverse.trackpad_horizontal" = "Inverser le défilement horizontal du trackpad"
 "desc.input.reverse.mouse" = "Seule la molette va à l’inverse du réglage système ; le trackpad ne change pas"
+"section.window.align" = "Alignement des fenêtres"
+"key.window.align.max_windows" = "Fenêtres à aligner à la fois"
+"desc.window.align.max_windows" = "Aligne ce nombre en partant du premier plan. 0 = toutes"
 
 [setup]
 "welcome.title" = "Bienvenue dans X"

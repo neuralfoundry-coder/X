@@ -208,6 +208,60 @@ pub const DEFAULT_BINDINGS: &[(&str, &str)] = &[
     ("command.keymap.show", "Mod+/"),
 ];
 
+/// macOS에서만 덮어쓰는 기본 배정. 여러 개면 모두 배정한다.
+/// 정렬과 창 이동은 AutoAlignPanels, 6분할과 디스플레이는 Magnet의 조합을 그대로 쓴다.
+pub const MAC_BINDINGS: &[(&str, &[&str])] = &[
+    ("window.align.grid", &["Ctrl+Shift+P"]),
+    ("window.align.columns", &["Ctrl+Shift+H"]),
+    ("window.align.rows", &["Ctrl+Shift+V"]),
+    ("window.align.stack", &["Ctrl+Shift+F"]),
+    ("window.align.last", &["Ctrl+Shift+L"]),
+    ("window.align.restore", &["Ctrl+Shift+Z"]),
+    ("window.align.next-display", &["Ctrl+Shift+D"]),
+    ("window.align.all-grid", &["Ctrl+Shift+Cmd+P"]),
+    ("window.align.all-columns", &["Ctrl+Shift+Cmd+H"]),
+    ("window.align.all-rows", &["Ctrl+Shift+Cmd+V"]),
+    ("window.align.by-app", &["Ctrl+Shift+S"]),
+    ("window.focus.left", &["Ctrl+Shift+Left"]),
+    ("window.focus.right", &["Ctrl+Shift+Right"]),
+    ("window.focus.up", &["Ctrl+Shift+Up"]),
+    ("window.focus.down", &["Ctrl+Shift+Down"]),
+    ("window.focus.slot-1", &["Ctrl+Alt+1"]),
+    ("window.focus.slot-2", &["Ctrl+Alt+2"]),
+    ("window.focus.slot-3", &["Ctrl+Alt+3"]),
+    ("window.focus.slot-4", &["Ctrl+Alt+4"]),
+    ("window.focus.read", &["Ctrl+Shift+R"]),
+    ("window.focus.where", &["Ctrl+Shift+W"]),
+    ("window.snap.center-two-thirds", &["Ctrl+Alt+R"]),
+    ("window.snap.top-left-sixth", &["Ctrl+Alt+Cmd+U"]),
+    ("window.snap.top-center-sixth", &["Ctrl+Alt+Cmd+I"]),
+    ("window.snap.top-right-sixth", &["Ctrl+Alt+Cmd+O"]),
+    ("window.snap.bottom-left-sixth", &["Ctrl+Alt+Cmd+J"]),
+    ("window.snap.bottom-center-sixth", &["Ctrl+Alt+Cmd+K"]),
+    ("window.snap.bottom-right-sixth", &["Ctrl+Alt+Cmd+L"]),
+    ("window.snap.row-1", &["Ctrl+Alt+Cmd+1"]),
+    ("window.snap.row-2", &["Ctrl+Alt+Cmd+2"]),
+    ("window.snap.row-3", &["Ctrl+Alt+Cmd+3"]),
+    ("window.snap.row-4", &["Ctrl+Alt+Cmd+4"]),
+    ("window.display.previous", &["Ctrl+Alt+Cmd+Left", "Mod2+Left"]),
+    ("window.display.next", &["Ctrl+Alt+Cmd+Right", "Mod2+Right"]),
+    // 창 번호와 겹쳐 캡처를 옮긴다.
+    ("capture.screenshot.area", &["Ctrl+Shift+1"]),
+    ("capture.screenshot.window", &["Ctrl+Shift+2"]),
+    ("capture.screenshot.screen", &["Ctrl+Shift+3"]),
+    ("capture.record.toggle", &["Ctrl+Shift+4"]),
+    ("capture.text.recognize", &["Ctrl+Shift+5"]),
+];
+
+/// 이 OS의 기본 배정.
+pub fn default_bindings(os: OsKind) -> BTreeMap<&'static str, Vec<&'static str>> {
+    let mut m: BTreeMap<_, _> = DEFAULT_BINDINGS.iter().map(|(c, k)| (*c, vec![*k])).collect();
+    if os == OsKind::Macos {
+        m.extend(MAC_BINDINGS.iter().map(|(c, k)| (*c, k.to_vec())));
+    }
+    m
+}
+
 /// 런처가 꺼져 있을 때 팔레트 단축키가 향하는 커맨드 (specs/10 §6).
 pub const PALETTE_FALLBACK: &str = "command.palette.toggle";
 
@@ -272,8 +326,10 @@ impl Keymap {
     /// `launcher_enabled`가 false면 팔레트 단축키를 최소 팔레트로 돌린다.
     pub fn build(file: &toml::Table, os: OsKind, launcher_enabled: bool) -> Keymap {
         let mut km = Keymap::default();
-        let mut raw: BTreeMap<String, Vec<String>> =
-            DEFAULT_BINDINGS.iter().map(|(c, k)| ((*c).to_string(), vec![(*k).to_string()])).collect();
+        let mut raw: BTreeMap<String, Vec<String>> = default_bindings(os)
+            .into_iter()
+            .map(|(c, k)| (c.into(), k.into_iter().map(String::from).collect()))
+            .collect();
         let mut overlay = |t: Option<&toml::Value>| {
             if let Some(toml::Value::Table(b)) = t {
                 for (cmd, v) in b {
@@ -535,7 +591,7 @@ mod tests {
     fn default_table_has_no_duplicates() {
         let km = Keymap::build(&toml::Table::new(), OsKind::Macos, true);
         assert!(km.issues.is_empty(), "{:?}", km.issues);
-        assert_eq!(km.bindings.len(), DEFAULT_BINDINGS.len());
+        assert_eq!(km.bindings.len(), default_bindings(OsKind::Macos).len());
     }
 
     /// FR-CMD-021: 내부 중복 감지.

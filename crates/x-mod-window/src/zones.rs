@@ -72,6 +72,7 @@ pub fn first_position(kind: SnapKind, work: Rect, cfg: &WindowConfig) -> Option<
         SnapKind::Cycled(c) => c.position((1, 2)),
         SnapKind::Fixed(p) => p,
         SnapKind::Thirds { start, span } => thirds(work, start, span),
+        SnapKind::MiddleTwoThirds => crate::commands::middle_two_thirds(work),
         SnapKind::AlmostMaximize => Position::Centered { ratio: cfg.almost_maximize },
         SnapKind::Restore => return None,
     })

@@ -395,3 +395,108 @@ none = "There is no window in that direction"
 "last-third" = "Last Third"
 "first-two-thirds" = "First Two Thirds"
 "last-two-thirds" = "Last Two Thirds"
+
+[cmd."window.align.grid"]
+title = "Align app windows in a grid"
+desc = "Arranges the front app's windows in a grid"
+
+[cmd."window.align.columns"]
+title = "Align app windows side by side"
+desc = "Arranges the front app's windows from left to right"
+
+[cmd."window.align.rows"]
+title = "Align app windows top to bottom"
+desc = "Arranges the front app's windows from top to bottom"
+
+[cmd."window.align.stack"]
+title = "Stack app windows full size"
+desc = "Makes every window of the front app full size, stacked. Step through them with the focus shortcuts"
+
+[cmd."window.align.last"]
+title = "Align with last layout"
+desc = "Repeats the layout last used for this app"
+
+[cmd."window.align.next-display"]
+title = "Align app windows on next display"
+desc = "Moves all windows of the front app to the next display and aligns them"
+
+[cmd."window.align.restore"]
+title = "Restore previous arrangement"
+desc = "Puts windows back where they were; run it again to switch back"
+
+[cmd."window.align.all-grid"]
+title = "Align all apps in a grid"
+desc = "Arranges windows of every visible app on this display in a grid"
+
+[cmd."window.align.all-columns"]
+title = "Align all apps side by side"
+desc = "Arranges windows of every visible app from left to right"
+
+[cmd."window.align.all-rows"]
+title = "Align all apps top to bottom"
+desc = "Arranges windows of every visible app from top to bottom"
+
+[cmd."window.align.by-app"]
+title = "Stack windows by app"
+desc = "Stacks each app's windows in one cell and tiles the apps in a grid"
+
+[cmd."window.focus.slot-1"]
+title = "Focus window 1"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-1"]
+title = "Row 1 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-2"]
+title = "Focus window 2"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-2"]
+title = "Row 2 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-3"]
+title = "Focus window 3"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-3"]
+title = "Row 3 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.focus.slot-4"]
+title = "Focus window 4"
+desc = "Brings the window at that place in the last alignment to the front; stacked windows cycle"
+
+[cmd."window.snap.row-4"]
+title = "Row 4 of 4"
+desc = "Places the window in one of four full-width bands"
+
+[cmd."window.snap.center-two-thirds"]
+title = "Center two thirds"
+desc = "Places the window in the center two thirds"
+
+[cmd."window.focus.where"]
+title = "Where am I?"
+desc = "Tells the row and column of the current window"
+
+[cmd."window.focus.read"]
+title = "Read open windows"
+desc = "Tells the titles of the front app's windows in order"
+
+[window.align]
+none = "No windows to align"
+done = "Aligned {n} windows, {cols}×{rows}"
+done_stack = "Stacked {n} windows full size"
+done_apps = "Stacked {n} windows of {apps} apps"
+some = "Aligned {n} windows; {left} left as they were"
+nothing = "Nothing to restore"
+restore_failed = "Could not restore the previous arrangement"
+restored = "Restored {n} windows"
+not_aligned = "Align windows first"
+empty_slot = "There is no window {n}"
+untitled = "Untitled"
+windows = "{n} windows: {titles}"
+not_in = "{title} — not in the current alignment"
+at = "{title} — row {row}, column {col}"
+at_stack = "{title} — {i} of {n}, stacked"

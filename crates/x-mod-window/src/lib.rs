@@ -13,6 +13,7 @@
 // 코어 타입을 바꾸기 전까지 이 크레이트에서는 허용한다.
 #![allow(clippy::result_large_err)]
 
+pub mod align;
 pub mod commands;
 pub mod config;
 mod drag;
@@ -102,6 +103,7 @@ impl ModuleFactory for WindowModule {
             drag: Mutex::default(),
             radial: Mutex::default(),
             auto: Mutex::default(),
+            align: Mutex::default(),
             created: tokio::sync::Notify::new(),
             changed: tokio::sync::Notify::new(),
             ctx,
@@ -154,6 +156,8 @@ struct Inner {
     drag: Mutex<drag::DragState>,
     radial: Mutex<radial::RadialState>,
     auto: Mutex<layout::AutoState>,
+    /// 마지막 정렬 (specs/02 §4.9).
+    align: Mutex<align::AlignState>,
     /// 새 창이 열렸다 (배치 적용이 앱 실행을 기다릴 때).
     created: tokio::sync::Notify,
     /// 창 배치가 바뀌었다 (디스플레이 구성별 자동 기억).
@@ -523,6 +527,9 @@ impl Inner {
 
     /// 활성 창에서 그 방향으로 가장 가까운 창을 활성화한다.
     async fn focus_dir(&self, dir: Dir) -> CmdResult {
+        if let Some(r) = self.focus_in_stack(dir).await {
+            return r;
+        }
         let (from, others) = self
             .pal(move |p| {
                 p.windows.capabilities().require()?;
@@ -654,12 +661,15 @@ impl ModuleInstance for WindowInstance {
     async fn handle(&self, inv: Invocation) -> CmdResult {
         let cmd = inv.command.as_str();
         // 키 자동 반복은 무시한다 (§5).
-        let placement = cmd.starts_with("window.snap.") || cmd.starts_with("window.display.");
+        let placement = ["window.snap.", "window.display.", "window.align."].iter().any(|p| cmd.starts_with(p));
         if placement && inv.context.repeat {
             return Ok(Done::ok().result(json!({ "ignored": "repeat" })));
         }
         if let Some(kind) = snap_kind(cmd) {
             return self.0.snap(&inv, kind).await;
+        }
+        if let Some(r) = self.0.window_word(&inv).await {
+            return r;
         }
         match cmd {
             "window.display.next" => self.0.move_display(&inv, true).await,

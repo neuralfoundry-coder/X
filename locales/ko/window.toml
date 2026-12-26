@@ -395,3 +395,108 @@ none = "그 방향에 다른 창이 없습니다"
 "last-third" = "마지막 1/3"
 "first-two-thirds" = "첫째부터 2/3"
 "last-two-thirds" = "마지막까지 2/3"
+
+[cmd."window.align.grid"]
+title = "앱 창 격자 정렬"
+desc = "앞에 있는 앱의 창을 격자로 놓습니다"
+
+[cmd."window.align.columns"]
+title = "앱 창 나란히 정렬"
+desc = "앞에 있는 앱의 창을 왼쪽에서 오른쪽으로 놓습니다"
+
+[cmd."window.align.rows"]
+title = "앱 창 위아래 정렬"
+desc = "앞에 있는 앱의 창을 위에서 아래로 놓습니다"
+
+[cmd."window.align.stack"]
+title = "앱 창 크게 겹치기"
+desc = "앞에 있는 앱의 창을 모두 화면 크기로 겹칩니다. 방향키 단축키로 넘겨 봅니다"
+
+[cmd."window.align.last"]
+title = "마지막 방식으로 다시 정렬"
+desc = "이 앱에 마지막으로 쓴 정렬을 다시 씁니다"
+
+[cmd."window.align.next-display"]
+title = "앱 창을 다음 디스플레이에 정렬"
+desc = "앞에 있는 앱의 창을 모두 다음 디스플레이로 옮겨 정렬합니다"
+
+[cmd."window.align.restore"]
+title = "정렬 전 자리로"
+desc = "정렬하기 전 자리로 되돌립니다. 한 번 더 부르면 다시 정렬한 자리로 갑니다"
+
+[cmd."window.align.all-grid"]
+title = "모든 앱 격자 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 격자로 놓습니다"
+
+[cmd."window.align.all-columns"]
+title = "모든 앱 나란히 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 왼쪽에서 오른쪽으로 놓습니다"
+
+[cmd."window.align.all-rows"]
+title = "모든 앱 위아래 정렬"
+desc = "이 화면에 보이는 모든 앱의 창을 위에서 아래로 놓습니다"
+
+[cmd."window.align.by-app"]
+title = "앱별로 모아 정렬"
+desc = "같은 앱의 창을 겹쳐 한 칸에 모으고, 앱끼리 격자로 놓습니다"
+
+[cmd."window.focus.slot-1"]
+title = "첫째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-1"]
+title = "첫째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-2"]
+title = "둘째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-2"]
+title = "둘째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-3"]
+title = "셋째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-3"]
+title = "셋째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.focus.slot-4"]
+title = "넷째 창으로 이동"
+desc = "정렬한 순서로 센 창을 앞으로 가져옵니다. 겹친 창은 부를 때마다 넘어갑니다"
+
+[cmd."window.snap.row-4"]
+title = "넷째 가로 띠"
+desc = "화면을 위아래로 넷으로 나눈 띠에 창을 놓습니다"
+
+[cmd."window.snap.center-two-thirds"]
+title = "가운데 2/3"
+desc = "창을 가운데 2/3 자리에 놓습니다"
+
+[cmd."window.focus.where"]
+title = "지금 창의 위치 알리기"
+desc = "지금 창이 정렬의 몇 행 몇 열인지 알립니다"
+
+[cmd."window.focus.read"]
+title = "열린 창 읽기"
+desc = "앞에 있는 앱의 창 제목을 차례로 알립니다"
+
+[window.align]
+none = "정렬할 창이 없습니다"
+done = "창 {n}개를 {cols}×{rows}로 정렬"
+done_stack = "창 {n}개를 크게 겹침"
+done_apps = "앱 {apps}개의 창 {n}개를 앱별로 정렬"
+some = "창 {n}개를 정렬했고 {left}개는 그대로입니다"
+nothing = "되돌릴 정렬이 없습니다"
+restore_failed = "이전 자리로 되돌리지 못했습니다"
+restored = "창 {n}개를 이전 자리로 되돌림"
+not_aligned = "먼저 창을 정렬하세요"
+empty_slot = "{n}번 자리에 창이 없습니다"
+untitled = "제목 없음"
+windows = "창 {n}개: {titles}"
+not_in = "{title} — 정렬한 창이 아닙니다"
+at = "{title} — {row}행 {col}열"
+at_stack = "{title} — 겹친 창 {n}개 중 {i}번째"

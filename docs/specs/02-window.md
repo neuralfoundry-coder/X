@@ -163,6 +163,19 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 - FR-WIN-084: macOS 27.3의 권한 분리가 창 제어를 어느 쪽으로 분류하는지 확인하지 못했다(확인 필요, SP-01).
 - FR-WIN-085: 컴포지터 IPC가 타일 창의 임의 위치 지정을 거부한다는 가정이다(확인 필요).
 
+### 4.9 여러 창 정렬
+
+AutoAlignPanels(같은 소유자의 앱)의 기능과 단축키를 옮겨 왔다.
+
+| ID | 요구사항 | 우선순위 | 티어 | macOS | Windows | Linux |
+|---|---|---|---|---|---|---|
+| FR-WIN-090 | 앞의 앱이 연 창을 한 번에 격자, 나란히, 위아래, 크게 겹치기로 놓는다. 격자의 덜 찬 마지막 줄은 남은 창이 폭을 나눠 가진다. 전체 화면·대화상자·제외 앱은 건드리지 않는다. 한 번에 되돌린다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-091 | 지금 디스플레이의 모든 앱을 같은 방식으로 놓거나, 같은 앱의 창을 한 칸에 겹쳐 앱끼리 격자로 놓는다. 한 번에 `window.align.max_windows`개까지 앞의 것부터 놓고 남긴 수를 알린다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-092 | 앱마다 마지막에 쓴 정렬을 기억해 다시 쓴다. 정렬 전 자리와 정렬한 자리를 맞바꾼다. 앱의 창을 모두 다음 디스플레이로 옮겨 정렬한다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-093 | 정렬한 창을 번호(1–4)로 활성화한다. 겹친 창은 같은 번호를 다시 부르거나 방향 포커스로 차례로 넘긴다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-094 | 앞의 앱이 연 창의 제목과, 지금 창이 정렬의 몇 행 몇 열인지 알린다. 제목은 저장하거나 기록하지 않는다. | P2 | Free | A | A | A (X11) / C (Wayland) |
+| FR-WIN-095 | 가운데 2/3와 가로 띠 4분할 자리에 놓는다. | P1 | Free | A | A | A (X11) / C (Wayland) |
+
 ## 5. 커맨드
 
 모든 `window.snap.*`, `window.display.*`, `window.zone.snap`은 선택 인자 `window`(창 ID 또는 `app:<앱 식별자>`)를 받는다. 표에서는 생략한다. 위험도는 따로 적지 않으면 `safe`다.
@@ -174,6 +187,14 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 | `window.snap.first-third` `center-third` `last-third` | 3분할 | — | `Mod+D` `F` `G` | 지원 |
 | `window.snap.first-two-thirds` `last-two-thirds` | 2/3 | — | `Mod+E` `T` | 지원 |
 | `window.snap.top-left-sixth` `top-center-sixth` `top-right-sixth` `bottom-left-sixth` `bottom-center-sixth` `bottom-right-sixth` | 6분할 | — | — | 지원 |
+| `window.snap.center-two-thirds` | 가운데 2/3 | — | `⌃⌥R` (macOS) | 지원 |
+| `window.snap.row-1` … `row-4` | 가로 띠 4분할 | — | `⌃⌥⌘1`–`4` (macOS) | 지원 |
+| `window.align.grid` `columns` `rows` `stack` | 앞의 앱 정렬 | — | `⌃⇧P` `H` `V` `F` (macOS) | 지원 |
+| `window.align.all-grid` `all-columns` `all-rows` | 모든 앱 정렬 | — | `⌃⇧⌘P` `H` `V` (macOS) | 지원 |
+| `window.align.by-app` | 앱별로 모아 정렬 | — | `⌃⇧S` (macOS) | 지원 |
+| `window.align.last` `restore` `next-display` | 마지막 방식 / 정렬 전 자리 / 다음 디스플레이 | — | `⌃⇧L` `Z` `D` (macOS) | 지원 |
+| `window.focus.slot-1` … `slot-4` | 정렬한 창으로 이동 | — | `⌃⌥1`–`4` (macOS) | — |
+| `window.focus.read` `where` | 창 제목 / 위치 알리기 | — | `⌃⇧R` `W` (macOS) | — |
 | `window.snap.maximize` | 최대화 | — | `Mod+Enter` | 지원 |
 | `window.snap.almost-maximize` | 거의 최대화 | — | — | 지원 |
 | `window.snap.center` | 가운데로 | — | `Mod+C` | 지원 |
@@ -200,6 +221,9 @@ macOS의 `B`: 창이 어느 Space에 있었는지는 복원하지 못한다. 저
 gap = 0                          # 창 사이 간격. 정수 0–64 (논리 픽셀)
 gap_outer = 0                    # 화면 가장자리 간격. 0–64. 생략하면 gap과 같다
 ignore = []                   # 제외할 앱 식별자 목록. 예: ["com.example.game"]
+
+[window.align]
+max_windows = 9                    # 한 번에 정렬할 창 수. 0–50, 0이면 모두
 
 [window.snap]
 cycle = ["1/2", "2/3", "1/3"]    # 순환할 크기. 1/4–3/4 사이 분수, 최대 5개. 빈 배열이면 순환 안 함

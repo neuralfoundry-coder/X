@@ -426,7 +426,7 @@ async fn fr_win_025_desktop_move_is_unsupported() {
 #[test]
 fn manifest_is_complete_and_localized() {
     let m = WindowModule::default().manifest();
-    assert_eq!(m.commands.len(), 49);
+    assert_eq!(m.commands.len(), 71);
     assert!(m.commands.iter().all(|c| !c.planned));
     let cat = Catalog::builtin();
     assert!(cat.has(Lang::Ko, "module.window.title") && cat.has(Lang::En, "module.window.title"));

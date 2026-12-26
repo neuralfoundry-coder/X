@@ -10,10 +10,17 @@ use crate::geom::{Gaps, GridSpan, parse_fraction};
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(default)]
+struct RawAlign {
+    max_windows: Option<i64>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(default)]
 struct RawConfig {
     gap: Option<i64>,
     gap_outer: Option<i64>,
     ignore: Vec<String>,
+    align: RawAlign,
     snap: RawSnap,
     drag: RawDrag,
     preview: RawPreview,
@@ -237,6 +244,8 @@ pub const DIRECTIONS: [(&str, &str); 8] = [
 #[derive(Clone, Debug, PartialEq)]
 pub struct WindowConfig {
     pub gaps: Gaps,
+    /// 한 번에 정렬할 창(앱별이면 앱)의 수. 0이면 모두 (FR-WIN-091).
+    pub align_max: usize,
     /// 설정 파일의 제외 목록.
     pub ignore: BTreeSet<String>,
     /// 순환 크기 (분자, 분모). 비어 있으면 순환하지 않는다.
@@ -267,6 +276,7 @@ pub struct WindowConfig {
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
+            align_max: 9,
             gaps: Gaps::default(),
             ignore: BTreeSet::new(),
             cycle: vec![(1, 2), (2, 3), (1, 3)],
@@ -367,6 +377,7 @@ impl WindowConfig {
             }
         }
         Self {
+            align_max: raw.align.max_windows.map_or(d.align_max, |n| n.clamp(0, 50) as usize),
             gaps: Gaps { inner, outer },
             ignore: raw.ignore.into_iter().collect(),
             cycle,

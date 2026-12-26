@@ -190,6 +190,22 @@ X 패널은 커맨드 시스템이 소유하는 표면이다. 모듈은 타일�
 | `Mod+.` | `command.history.repeat` | command |
 | `Mod+/` | `command.keymap.show` | command |
 
+macOS는 AutoAlignPanels와 Magnet의 배열을 따라 다음을 덮어쓴다(코드의 `MAC_BINDINGS`).
+
+| 조합 | 커맨드 |
+|---|---|
+| `⌃⇧P` `H` `V` `F` | `window.align.grid` `columns` `rows` `stack` |
+| `⌃⇧L` `Z` `D` `S` | `window.align.last` `restore` `next-display` `by-app` |
+| `⌃⇧⌘P` `H` `V` | `window.align.all-grid` `all-columns` `all-rows` |
+| `⌃⇧` 방향키 | `window.focus.*` |
+| `⌃⌥1`–`4` | `window.focus.slot-1` … `slot-4` |
+| `⌃⇧R` `W` | `window.focus.read` `where` |
+| `⌃⌥R` | `window.snap.center-two-thirds` |
+| `⌃⌥⌘U I O J K L` | 6분할 |
+| `⌃⌥⌘1`–`4` | `window.snap.row-1` … `row-4` |
+| `⌃⌥⌘←` `→` | 이전·다음 디스플레이 (`Mod2+←` `→`도 된다) |
+| `⌃⇧1`–`5` | 영역·창·화면 캡처, 녹화, 글자 인식 (창 번호와 겹쳐 옮겼다) |
+
 **팔레트 단축키의 대상**: `⌥Space` / `Alt+Space`는 런처 모듈이 켜져 있으면 `launcher.palette.toggle`에, 꺼져 있으면 `command.palette.toggle`(FR-CMD-011의 최소 팔레트)에 연결된다. 사용자에게는 같은 단축키가 항상 팔레트를 연다.
 
 **예약 조합**: 양쪽 Shift를 누른 채 Esc는 비상 해제([../07-architecture.md](../07-architecture.md) §6.1 규칙 7)에 예약돼 있다. 커맨드에 배정할 수 없다. 사용자는 미리 정한 후보 조합 중에서만 바꿀 수 있고 끌 수 없다. 비상 해제가 걸리면 단축키 가로채기도 멈추며, 다시 켜기 전까지 X의 단축키는 동작하지 않는다.

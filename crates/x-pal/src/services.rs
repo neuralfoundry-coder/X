@@ -112,6 +112,10 @@ pub trait Windows: Send + Sync {
     fn window_at(&self, p: Point) -> PalResult<Option<WindowInfo>> {
         Ok(self.list()?.into_iter().find(|w| w.frame.contains_point(p)))
     }
+    /// 지금 화면에 보이는 창을 앞에서 뒤 순서로. 순서를 모르는 OS는 `None`이다.
+    fn front_to_back(&self) -> PalResult<Option<Vec<WindowId>>> {
+        Ok(None)
+    }
     /// 지금 화면에 보이는 창인가 (최소화되지 않았고 현재 가상 데스크톱에 있다).
     fn is_visible(&self, _id: WindowId) -> PalResult<bool> {
         Ok(true)

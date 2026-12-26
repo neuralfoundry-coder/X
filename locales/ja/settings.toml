@@ -637,6 +637,9 @@ open = "開く"
 "key.input.reverse.trackpad" = "トラックパッドを反転"
 "key.input.reverse.trackpad_horizontal" = "トラックパッドの横スクロールを反転"
 "desc.input.reverse.mouse" = "トラックパッドはそのままで、マウスホイールだけシステム設定と逆に動きます"
+"section.window.align" = "ウインドウの整列"
+"key.window.align.max_windows" = "一度に整列する数"
+"desc.window.align.max_windows" = "前面からこの数だけ整列します。0ならすべて"
 
 [setup]
 "welcome.title" = "X へようこそ"
