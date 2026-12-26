@@ -19,7 +19,8 @@ use core_foundation_sys::string::CFStringRef;
 
 use crate::{Engine, Os, PROTOCOL, Record, Refusal, Reply, Request, SERVICE};
 
-const TEAM: &str = "TEAMID0000";
+/// 서명한 팀. 빌드할 때 xtask가 서명 인증서에서 읽어 넣는다. 없으면 아무 상대도 믿지 않는다.
+const TEAM: Option<&str> = option_env!("X_TEAM_ID");
 const AGENT: &str = "dev.x.agent";
 const DIR: &str = "/Library/Application Support/dev.x.helper";
 const FILE: &str = "/Library/Application Support/dev.x.helper/charge";
@@ -60,12 +61,14 @@ unsafe extern "C" {
 const LISTENER: u64 = 1;
 const PRIVILEGED: u64 = 2;
 
-fn requirement(id: &str) -> CString {
+/// 상대의 서명 조건. 팀을 모르는 빌드에서는 만들 수 없다.
+fn requirement(id: &str) -> Option<CString> {
+    let team = TEAM.filter(|t| t.len() == 10 && t.bytes().all(|b| b.is_ascii_alphanumeric()))?;
     let r = format!(
         "anchor apple generic and identifier \"{id}\" and certificate 1[field.1.2.840.113635.100.6.2.6] exists \
-         and certificate leaf[subject.OU] = \"{TEAM}\""
+         and certificate leaf[subject.OU] = \"{team}\""
     );
-    CString::new(r).expect("상수에 NUL이 없다")
+    CString::new(r).ok()
 }
 
 fn is(o: Xpc, ty: &c_void) -> bool {
@@ -89,6 +92,7 @@ pub enum CallError {
 
 /// 헬퍼에 한 번 묻는다. 막히는 호출이므로 작업 스레드에서 부른다.
 pub fn call(r: Request, timeout: Duration) -> Result<Reply, CallError> {
+    let Some(rule) = requirement(SERVICE) else { return Err(CallError::Unreachable) };
     let (tx, rx) = mpsc::sync_channel(1);
     let name = CString::new(SERVICE).expect("상수");
     // SAFETY: 연결은 이 함수 안에서 만들고 취소한 뒤 해제한다. 블록은 libxpc가 복사해 간다. 응답 블록은 정확히 한 번 불린다.
@@ -99,7 +103,7 @@ pub fn call(r: Request, timeout: Duration) -> Result<Reply, CallError> {
         }
         let quiet = RcBlock::new(|_: Xpc| {});
         xpc_connection_set_event_handler(c, block_ptr(&quiet));
-        if xpc_connection_set_peer_code_signing_requirement(c, requirement(SERVICE).as_ptr()) != 0 {
+        if xpc_connection_set_peer_code_signing_requirement(c, rule.as_ptr()) != 0 {
             // 취소하지 않은 연결은 해제하기 전에 시작돼 있어야 한다.
             xpc_connection_resume(c);
             xpc_connection_cancel(c);
@@ -209,7 +213,8 @@ pub fn serve() -> ! {
                 return;
             }
             // 검증을 걸지 못하면 받지 않는다. 걸린 뒤에는 서명이 다른 상대의 메시지가 오지 않는다 (NFR-SEC-001).
-            let refused = xpc_connection_set_peer_code_signing_requirement(peer, requirement(AGENT).as_ptr()) != 0;
+            let refused = requirement(AGENT)
+                .is_none_or(|r| xpc_connection_set_peer_code_signing_requirement(peer, r.as_ptr()) != 0);
             // 처리기는 연결보다 오래 살지 않는다. 연결은 libxpc가 처리기와 함께 붙든다.
             let conn = peer as usize;
             let on = RcBlock::new(move |m: Xpc| {

@@ -332,6 +332,9 @@ const MACOS_MIN: &str = "26.0";
 fn release_build(packages: &[&str]) -> Command {
     let mut c = Command::new(cargo());
     c.args(["build", "--release"]).env("MACOSX_DEPLOYMENT_TARGET", MACOS_MIN);
+    if let Some(t) = team() {
+        c.env("X_TEAM_ID", t);
+    }
     for p in packages {
         c.args(["-p", p]);
     }
@@ -663,15 +666,30 @@ fn daemon_plist() -> String {
     )
 }
 
-fn identity() -> String {
-    std::env::var("X_SIGN_IDENTITY").unwrap_or_else(|_| "Developer ID Application: Example (TEAMID0000)".into())
+/// 서명 인증서의 이름. 저장소에 적지 않고 환경 변수나 키체인에서 찾는다.
+fn identity() -> Result<String> {
+    if let Ok(v) = std::env::var("X_SIGN_IDENTITY") {
+        return Ok(v);
+    }
+    let list = output(Command::new("security").args(["find-identity", "-v", "-p", "codesigning"]))?;
+    let name = list.lines().filter_map(|l| l.split('"').nth(1)).find(|n| n.starts_with("Developer ID Application"));
+    name.map(String::from).context("Developer ID Application 인증서가 없다. X_SIGN_IDENTITY로 정할 수 있다")
 }
+
+/// 인증서 이름 끝의 괄호에 있는 팀 ID. 헬퍼와 앱이 서로를 확인하는 데 쓴다.
+fn team() -> Option<String> {
+    std::env::var("X_TEAM_ID").ok().or_else(|| {
+        let id = identity().ok()?;
+        Some(id.rsplit_once('(')?.1.trim_end_matches(')').to_string())
+    })
+}
+
 
 fn sign() -> Result<()> {
     let r = root();
     let app = app_path();
     let ent = r.join("apps/macos/X.entitlements");
-    let id = identity();
+    let id = identity()?;
     for helper in HELPERS {
         // 식별자를 정해 두지 않으면 파일 이름이 된다. X와 헬퍼는 서로의 식별자를 확인한다.
         let name = if helper == ROOT_HELPER { ROOT_HELPER_ID } else { helper };
@@ -716,7 +734,7 @@ fn notarize() -> Result<()> {
         // 환경 변수의 Apple ID와 앱 전용 암호. 값은 출력하지 않는다.
         let id = std::env::var("APPLE_ID").context("APPLE_ID 또는 X_NOTARY_PROFILE이 필요하다")?;
         let pw = std::env::var("APPLE_ID_PW").context("APPLE_ID_PW가 필요하다")?;
-        let team = std::env::var("X_TEAM_ID").unwrap_or_else(|_| "TEAMID0000".into());
+        let team = team().context("X_TEAM_ID가 필요하다")?;
         c.args(["--apple-id", &id, "--password", &pw, "--team-id", &team]);
     }
     eprintln!("$ xcrun notarytool submit {} --wait (자격 증명 생략)", zip.display());
