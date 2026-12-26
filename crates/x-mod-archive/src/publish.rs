@@ -248,7 +248,7 @@ mod tests {
                 }
                 _ => {
                     assert_eq!((read(d.join("dir/a")), read(d.join("dir/b"))), ("old".into(), "new".into()));
-                    assert_eq!(r.skipped, ["dir/a", "f.txt"]);
+                    assert_eq!(r.skipped, [text(Path::new("dir").join("a").as_path()), "f.txt".into()]);
                     assert_eq!(r.overwritten, 0);
                 }
             }

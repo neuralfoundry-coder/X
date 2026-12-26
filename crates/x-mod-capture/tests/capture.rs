@@ -71,7 +71,7 @@ impl T {
     }
     /// 조건에 맞는 최신 뷰가 올 때까지 기다린다.
     async fn view(&self, kind: &str, ok: impl Fn(&Value) -> bool) -> Value {
-        for _ in 0..2000 {
+        for _ in 0..15_000 {
             if let Some(v) = self.last(kind).filter(|v| ok(v)) {
                 return v;
             }
@@ -83,7 +83,7 @@ impl T {
         self.te.sink.huds.lock().iter().map(|h| h.text.clone()).collect()
     }
     async fn hud(&self, part: &str) {
-        for _ in 0..2000 {
+        for _ in 0..15_000 {
             if self.huds().iter().any(|h| h.contains(part)) {
                 return;
             }

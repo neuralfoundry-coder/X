@@ -385,8 +385,16 @@ async fn fr_lau_060_action_panel_select_filter_click() {
     a.palette_intent(serde_json::json!({"intent": "query_changed", "text": "왼쪽", "composing": false}));
     a.palette_intent(serde_json::json!({"intent": "toggle_actions"}));
     a.palette_intent(serde_json::json!({"intent": "move", "delta": 1}));
-    settle().await;
-    let vm = rec.palettes.lock().last().cloned().unwrap();
+    // 검색 결과가 온 뒤에야 패널이 열린다. 느린 기기에서는 고정 대기로 모자란다.
+    let mut vm = None;
+    for _ in 0..1000 {
+        vm = rec.palettes.lock().last().cloned().filter(|v| v.actions.is_some() && v.selected == 1);
+        if vm.is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+    let vm = vm.expect("액션 패널");
     let actions = vm.actions.expect("액션 패널");
     assert_eq!(vm.selected, 1);
     assert_eq!(vm.query, "", "입력란은 액션 필터가 된다");

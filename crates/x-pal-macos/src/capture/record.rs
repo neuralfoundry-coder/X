@@ -771,7 +771,7 @@ mod tests {
         let d = dir("audio");
         let p = d.join("a.mp4");
         let mut st = session(&p, None, 2);
-        let t0 = now() - 1.0;
+        let (t0, began) = (now() - 1.0, std::time::Instant::now());
         for i in 0..30 {
             pump(&mut st, [90, 90, 90], i, i + 1, t0);
             let t = t0 + i as f64 / 30.0;
@@ -779,9 +779,11 @@ mod tests {
             st.sound(true, &[0.1; 3200], t).unwrap();
         }
         st.finish().unwrap();
+        let spent = began.elapsed().as_millis() as u64;
         let i = info(&p).unwrap();
         assert_eq!(i.audio_tracks, 1);
-        assert!((950..=1300).contains(&i.duration_ms), "{i:?}");
+        // 끝낸 시각까지가 길이다. 인코더가 느리면 그만큼 길다.
+        assert!((950..=1300 + spent).contains(&i.duration_ms), "{i:?}");
         let _ = std::fs::remove_dir_all(d);
     }
 

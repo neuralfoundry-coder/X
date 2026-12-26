@@ -253,7 +253,7 @@ impl Harness {
     }
 
     async fn wait(&self, f: impl Fn(&Shared) -> bool) {
-        for _ in 0..200 {
+        for _ in 0..1500 {
             if f(self.shared()) {
                 return;
             }

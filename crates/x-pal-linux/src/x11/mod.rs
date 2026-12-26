@@ -270,7 +270,7 @@ impl X11 {
     /// 글자를 자판과 무관하게 넣는다. 쓰지 않는 키 번호에 글자를 잠깐 얹고 그 키를 누른다.
     pub fn type_text(&self, text: &str) -> PalResult<()> {
         /// 앱이 바뀐 자판 표를 다시 읽을 시간. 너무 빨리 되돌리면 엉뚱한 글자가 들어간다.
-        const SETTLE: Duration = Duration::from_millis(40);
+        const SETTLE: Duration = Duration::from_millis(100);
         let setup = self.conn.setup();
         let (min, count) = (setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
         let map = self.conn.get_keyboard_mapping(min, count).map_err(err)?.reply().map_err(err)?;
