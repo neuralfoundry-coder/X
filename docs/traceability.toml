@@ -1421,10 +1421,10 @@ device = false
 tests = ["fr_arc_079_refused_items_are_listed_and_strict_fails", "fr_arc_079_strict_fails_on_any_rejection", "fr_arc_079_strict_failure_names_the_items", "fr_arc_079_huge_reports_and_listings_arrive_in_pieces", "fr_arc_079_long_reports_split_and_join"]
 
 ["FR-ARC-080"]
-status = "external"
+status = "tested"
 device = false
 tests = ["fr_arc_080_081_082_files_from_the_shell_become_commands", "fr_arc_080_081_document_types_and_services", "fr_arc_080_083_extension_bundles_are_well_formed"]
-note = "Finder 서비스 메뉴와 Finder Sync 확장을 모두 넣었다. 확장은 SwiftPM으로 컴파일하고 .appex 구조와 Info.plist까지 시험했다. 시스템의 등록, 메뉴 표시, 샌드박스 안에서 서비스를 부르는 것은 서명한 앱을 설치하고 사용자가 확장을 켜야 확인된다"
+note = "2026-12-26 macOS 27.2.1 실기: Finder 우클릭 메뉴가 압축 파일과 그 밖의 파일에 맞게 나오고 여기에 풀기와 바로 압축이 동작한다. 나머지 항목은 누르지 않았다. 확장이나 앱이 막 다시 뜬 뒤의 첫 누름이 Finder에서 확장으로 전달되지 않은 일이 세 번 있었다(원인 미확인, 다음 누름부터 정상)"
 
 ["FR-ARC-081"]
 status = "tested"
