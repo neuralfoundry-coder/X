@@ -192,7 +192,10 @@ async fn fr_mon_103_moves_only_picked_items_after_confirmation() {
     d.act("search", "").await.unwrap();
     d.act("trash", "").await.unwrap();
     let r = d.act("confirm.ok", "").await.unwrap();
-    assert_eq!(d.trashed(), [text(&d.dir.join("movies/trip.mp4")), text(&d.dir.join("docs/보고서.pdf"))]);
+    assert_eq!(
+        d.trashed(),
+        [text(&d.dir.join("movies").join("trip.mp4")), text(&d.dir.join("docs").join("보고서.pdf"))]
+    );
     assert_eq!(r.result.unwrap()["moved"], json!(2));
     assert_eq!(d.titles(), ["old trip.mov", "Tool.app", "secret.db", "report.pdf"]);
     assert!(d.dir.join("movies/old trip.mov").exists());

@@ -313,7 +313,7 @@ async fn fr_ctx_027_036_enable_disable_and_free_limit() {
     r.run("context.rule.disable", json!({ "id": "r1", "duration": "1h" })).await.unwrap();
     assert_eq!(r.file("rules.toml").matches("enabled = false").count(), 1, "기간을 둔 끔은 파일에 쓰지 않는다");
     r.run("context.rule.edit", json!({})).await.unwrap();
-    assert_eq!(r.state("r1"), "off");
+    r.until("기간을 두고 끈다", |r| r.state("r1") == "off").await;
     r.run("command.history.undo", json!({})).await.unwrap();
     r.until("되돌리면 켜진다", |r| r.state("r1") == "idle").await;
     r.op(json!({ "op": "set_rule", "id": "r0", "value": "true" })).await;
