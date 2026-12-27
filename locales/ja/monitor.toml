@@ -15,6 +15,14 @@ process = "プロセス"
 range = "範囲"
 format = "形式"
 path = "パス"
+volume = "ボリューム"
+query = "名前"
+kind = "種類"
+min-size = "最小サイズ(MB)"
+age = "変更日"
+hidden = "隠し項目を含める"
+limit = "最大件数"
+paths = "パスの一覧"
 
 [monitor.metric]
 cpu = "CPU"
@@ -361,3 +369,88 @@ desc = "XのモジュールごとのCPU時間、メモリ、ウェイクアッ�
 [cmd."monitor.view.intent"]
 title = "モニタ画面のアクション"
 desc = "モニタ画面からのアクションを処理します"
+
+[monitor.files]
+open = "ファイルを検索"
+title = "ファイルを検索 — {volume}"
+search = "名前で検索(例: 旅行 *.mp4 -下書き)"
+scanning = "スキャン中… {n}件確認"
+found = "{n}件・合計{size}"
+found_folders = "フォルダ{n}個"
+first = "最初の{n}件のみ表示"
+any_size = "すべてのサイズ"
+at_least = "{size}以上"
+none = "条件に合う項目はありません"
+hidden_left_out = "隠し項目{n}件を除いています"
+unread = "読み取れなかったフォルダが{n}個あります"
+limited = "フルディスクアクセスがないため、Appデータ、メール、メッセージのフォルダは対象外です"
+truncated = "項目が多すぎるため一部のみを表示しています"
+trash_note = "ゴミ箱を空にすると空き容量が増えます"
+protected = "保護されています"
+select_all = "表示中の項目をすべて選択"
+select_none = "選択を解除"
+trash = "{n}件をゴミ箱へ({size})…"
+move = "ゴミ箱に入れる"
+confirm = "{n}件({size})をゴミ箱に入れますか?"
+confirm_folder = "フォルダは中身ごと移動します。ゴミ箱から戻せます"
+confirm_note = "ゴミ箱から戻せます"
+show_hidden = "隠し項目を表示"
+hide_hidden = "隠し項目を除く"
+rescan = "再スキャン"
+access = "フルディスクアクセスを許可…"
+empty_trash = "ゴミ箱を空にする…"
+reveal = "フォルダで表示"
+moved = "{n}件({size})をゴミ箱に入れました"
+moved_plain = "{n}件をゴミ箱に入れました"
+moved_some = "{n}件を移動し、{failed}件は移動できませんでした。{reason}"
+frees = "削除で{size}確保"
+
+[monitor.files.error]
+volume = "ボリュームが見つかりません"
+protected = "システムまたはAppに必要な項目のため削除できません"
+gone = "項目はすでに存在しません"
+changed = "スキャン後に内容が変わったため移動しませんでした。再スキャンしてください"
+denied = "権限がないか、このボリュームにゴミ箱がありません"
+
+[monitor.files.kind]
+files = "すべてのファイル"
+folder = "フォルダ"
+app = "App"
+video = "ビデオ"
+image = "画像"
+audio = "オーディオ"
+document = "書類"
+archive = "圧縮・イメージ"
+
+[monitor.files.age]
+any = "すべての日付"
+within-7 = "7日以内"
+within-30 = "30日以内"
+over-180 = "6か月以上前"
+over-365 = "1年以上前"
+
+[monitor.files.sort]
+size = "大きい順"
+smallest = "小さい順"
+newest = "新しい順"
+oldest = "古い順"
+name = "名前順"
+
+[monitor.files.ago]
+today = "今日変更"
+days = "{n}日前に変更"
+months = "{n}か月前に変更"
+years = "{n}年前に変更"
+
+[cmd."monitor.files.find"]
+title = "ボリュームでファイルを検索"
+desc = "名前と条件でファイルを検索し、サイズ順に表示して、選んだものをゴミ箱に入れます"
+
+[cmd."monitor.files.trash"]
+title = "ファイルをゴミ箱に入れる"
+desc = "指定したパスの項目をゴミ箱に入れます。システムに必要な項目は対象外です"
+confirm = "これらの項目をゴミ箱に入れますか? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "ファイル検索画面の操作"
+desc = "ファイル検索画面からの操作を処理します"

@@ -15,6 +15,14 @@ process = "Prozess"
 range = "Bereich"
 format = "Format"
 path = "Pfad"
+volume = "Volume"
+query = "Name"
+kind = "Art"
+min-size = "Mindestgröße (MB)"
+age = "Änderungsdatum"
+hidden = "Ausgeblendete einbeziehen"
+limit = "Maximale Anzahl"
+paths = "Pfade"
 
 [monitor.metric]
 cpu = "CPU"
@@ -361,3 +369,88 @@ desc = "Zeigt CPU-Zeit, Speicher und Aufwachvorgänge je X-Modul"
 [cmd."monitor.view.intent"]
 title = "Aktion der Monitoransicht"
 desc = "Verarbeitet eine Aktion aus einer Monitoransicht"
+
+[monitor.files]
+open = "Dateien suchen"
+title = "Dateien suchen — {volume}"
+search = "Nach Namen suchen (z. B. urlaub *.mp4 -entwurf)"
+scanning = "Wird durchsucht … {n} Objekte geprüft"
+found = "{n} Objekte · insgesamt {size}"
+found_folders = "{n} Ordner"
+first = "nur die ersten {n} angezeigt"
+any_size = "Jede Größe"
+at_least = "≥ {size}"
+none = "Keine passenden Objekte"
+hidden_left_out = "{n} ausgeblendete Objekte ausgelassen"
+unread = "{n} Ordner konnten nicht gelesen werden"
+limited = "Ohne Festplattenvollzugriff werden App-Daten-, Mail- und Nachrichten-Ordner übersprungen"
+truncated = "Zu viele Objekte; nur ein Teil wird aufgeführt"
+trash_note = "Der Speicherplatz wird erst frei, wenn der Papierkorb geleert wird"
+protected = "Geschützt"
+select_all = "Alle angezeigten auswählen"
+select_none = "Auswahl aufheben"
+trash = "{n} in den Papierkorb ({size}) …"
+move = "In den Papierkorb legen"
+confirm = "{n} Objekte ({size}) in den Papierkorb legen?"
+confirm_folder = "Ordner werden mit ihrem gesamten Inhalt verschoben. Objekte lassen sich aus dem Papierkorb zurücklegen"
+confirm_note = "Objekte lassen sich aus dem Papierkorb zurücklegen"
+show_hidden = "Ausgeblendete einblenden"
+hide_hidden = "Ausgeblendete auslassen"
+rescan = "Erneut durchsuchen"
+access = "Festplattenvollzugriff erlauben …"
+empty_trash = "Papierkorb leeren …"
+reveal = "Im Ordner zeigen"
+moved = "{n} Objekte ({size}) in den Papierkorb gelegt"
+moved_plain = "{n} Objekte in den Papierkorb gelegt"
+moved_some = "{n} verschoben, {failed} nicht. {reason}"
+frees = "gibt {size} frei"
+
+[monitor.files.error]
+volume = "Das Volume wurde nicht gefunden"
+protected = "Dieses Objekt wird vom System oder einer App benötigt und kann nicht gelöscht werden"
+gone = "Das Objekt ist nicht mehr vorhanden"
+changed = "Das Objekt wurde nach der Suche geändert und nicht verschoben. Bitte erneut durchsuchen"
+denied = "Keine Berechtigung oder dieses Volume hat keinen Papierkorb"
+
+[monitor.files.kind]
+files = "Alle Dateien"
+folder = "Ordner"
+app = "Apps"
+video = "Videos"
+image = "Bilder"
+audio = "Audio"
+document = "Dokumente"
+archive = "Archive"
+
+[monitor.files.age]
+any = "Jedes Datum"
+within-7 = "Letzte 7 Tage"
+within-30 = "Letzte 30 Tage"
+over-180 = "Über 6 Monate"
+over-365 = "Über 1 Jahr"
+
+[monitor.files.sort]
+size = "Größte"
+smallest = "Kleinste"
+newest = "Neueste"
+oldest = "Älteste"
+name = "Name"
+
+[monitor.files.ago]
+today = "heute geändert"
+days = "vor {n} Tagen geändert"
+months = "vor {n} Monaten geändert"
+years = "vor {n} J. geändert"
+
+[cmd."monitor.files.find"]
+title = "Dateien auf einem Volume suchen"
+desc = "Dateien nach Name und Bedingungen suchen, nach Größe sortieren und ausgewählte in den Papierkorb legen"
+
+[cmd."monitor.files.trash"]
+title = "Dateien in den Papierkorb legen"
+desc = "Legt die angegebenen Pfade in den Papierkorb. Vom System benötigte Objekte bleiben unangetastet"
+confirm = "Diese Objekte in den Papierkorb legen? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "Aktion im Fenster „Dateien suchen“"
+desc = "Verarbeitet Aktionen aus dem Fenster „Dateien suchen“"

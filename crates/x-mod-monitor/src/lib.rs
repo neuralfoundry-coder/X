@@ -7,7 +7,9 @@
 
 mod actions;
 pub mod alerts;
+mod browse;
 pub mod config;
+pub mod files;
 pub mod history;
 mod instance;
 pub mod metrics;
@@ -111,6 +113,24 @@ pub fn commands() -> Vec<CommandSpec> {
             .tier(Tier::Pro),
         CommandSpec::new("monitor.runner.toggle", "icon.monitor.runner"),
         CommandSpec::new("monitor.receipt.show", "icon.monitor.receipt"),
+        CommandSpec::new("monitor.files.find", "icon.monitor.files")
+            .arg(arg("volume", ArgKind::String))
+            .arg(arg("query", ArgKind::String))
+            .arg(arg("kind", enum_kind(files::KindFilter::IDS)))
+            .arg(arg("min-size", ArgKind::Int { min: Some(0), max: Some(1_000_000_000) }))
+            .arg(arg("age", enum_kind(files::Age::IDS)))
+            .arg(arg("sort", enum_kind(&files::Sort::ALL.map(|s| s.0))))
+            .arg(arg("hidden", ArgKind::Bool))
+            .arg(arg("limit", ArgKind::Int { min: Some(1), max: Some(1000) })),
+        CommandSpec::new("monitor.files.trash", "icon.monitor.files")
+            .guarded()
+            .arg(arg("paths", ArgKind::List { item: Box::new(ArgKind::Path) }).required())
+            .risk(Risk::Confirm),
+        CommandSpec::new(browse::INTENT, "icon.monitor.files")
+            .arg(arg("sheet", ArgKind::String))
+            .arg(arg("id", ArgKind::String).required())
+            .arg(arg("value", ArgKind::String).sensitive())
+            .hidden(),
         CommandSpec::new(sheets::INTENT, "icon.monitor")
             .arg(arg("sheet", ArgKind::String))
             .arg(arg("id", ArgKind::String).required())

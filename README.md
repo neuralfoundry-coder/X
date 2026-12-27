@@ -25,7 +25,7 @@ Download the DMG from [Releases](https://github.com/neuralfoundry-coder/X/releas
 | **Launcher** | Apps, files, calculator, units, clipboard history, snippets, web search. Understands Korean initials and wrong-keyboard typing. |
 | **Windows** | Halves, thirds, sixths, drag snapping, saved layouts, and aligning every window of an app (or all apps) at once. |
 | **Battery** | Charge limit from 50 to 100%, discharge while plugged in, heat protection, energy mode, apps using significant energy, keep awake. |
-| **Monitor** | CPU, GPU, memory, disk, network, temperature, fans and power, with history and alerts. |
+| **Monitor** | CPU, GPU, memory, disk, network, temperature, fans and power, with history and alerts. Find large or old files on any volume and move them to the Trash. |
 | **Input** | Reverse the mouse wheel but not the trackpad, smooth scrolling, button remapping. |
 | **Capture** | Area, window and screen capture, recording, annotation, pinning, text recognition. |
 | **Archives** | Compress and extract from the Finder context menu. |

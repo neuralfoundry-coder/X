@@ -22,17 +22,21 @@ pub struct SheetView {
     body: Body,
     vm: Rc<RefCell<SheetVm>>,
     embedded: bool,
+    /// 목록을 내려 본 자리. 다시 그려도 그대로 둔다.
+    scroll: Rc<Cell<f64>>,
 }
 
 /// 이보다 행이 많으면 스크롤한다.
 const LONG: usize = 9;
 const LONG_HEIGHT: i32 = 380;
+/// 넓은 화면은 패널 폭의 몇 배인가.
+const WIDE: f64 = 1.8;
 
 impl SheetView {
     pub fn new(core: &Core, vm: SheetVm, embedded: bool) -> Rc<Self> {
         let root = vbox(token::SPACE_3);
         pad(&root, token::SPACE_4);
-        root.set_size_request(token::PANEL_WIDTH as i32, -1);
+        root.set_size_request((token::PANEL_WIDTH * if vm.wide { WIDE } else { 1.0 }) as i32, -1);
         let (head, body) = (vbox(token::SPACE_3), Body::new(token::SPACE_3));
         let search = gtk::SearchEntry::new();
         root.append(&head);
@@ -41,8 +45,16 @@ impl SheetView {
         if let Some(s) = &vm.search {
             search.set_text(&s.value);
         }
-        let me =
-            Rc::new(Self { root, core: core.clone(), head, search, body, vm: Rc::new(RefCell::new(vm)), embedded });
+        let me = Rc::new(Self {
+            root,
+            core: core.clone(),
+            head,
+            search,
+            body,
+            vm: Rc::new(RefCell::new(vm)),
+            embedded,
+            scroll: Rc::default(),
+        });
         let weak = Rc::downgrade(&me);
         me.search.connect_search_changed(move |e| {
             if let Some(me) = weak.upgrade() {
@@ -141,9 +153,20 @@ impl SheetView {
             s.rows.iter().for_each(|r| b.append(&self.row(r)));
             list.append(&b);
         }
-        if vm.sections.iter().map(|s| s.rows.len()).sum::<usize>() > LONG {
+        if vm.wide || vm.sections.iter().map(|s| s.rows.len()).sum::<usize>() > LONG {
             let s = gtk::ScrolledWindow::builder().child(&list).hscrollbar_policy(gtk::PolicyType::Never);
-            root.append(&s.height_request(LONG_HEIGHT).build());
+            let s = s.height_request(LONG_HEIGHT).build();
+            let (adj, at, want) = (s.vadjustment(), self.scroll.clone(), Cell::new(Some(self.scroll.get())));
+            // 줄의 높이가 정해진 뒤에야 옮길 수 있다.
+            adj.connect_changed(move |a| {
+                if a.upper() > a.page_size()
+                    && let Some(v) = want.take()
+                {
+                    a.set_value(v);
+                }
+            });
+            adj.connect_value_changed(move |a| at.set(a.value()));
+            root.append(&s);
         } else {
             root.append(&list);
         }
@@ -186,6 +209,16 @@ impl SheetView {
 
     fn row(self: &Rc<Self>, r: &SheetRowVm) -> gtk::Box {
         let (all, b) = (vbox(2.0), hbox(token::SPACE_2));
+        if let Some(on) = r.check {
+            let k = gtk::CheckButton::builder().active(on).name(&r.id).valign(gtk::Align::Center).build();
+            k.update_property(&[gtk::accessible::Property::Label(&r.title)]);
+            let (me, id) = (Rc::downgrade(self), r.id.clone());
+            k.connect_toggled(move |k| {
+                let on = if k.is_active() { "true" } else { "false" };
+                me.upgrade().into_iter().for_each(|me| me.act(&id, on));
+            });
+            b.append(&k);
+        }
         let col = vbox(2.0);
         col.set_hexpand(true);
         let level = level_class(r.level);

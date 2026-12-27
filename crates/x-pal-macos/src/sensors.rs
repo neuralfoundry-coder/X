@@ -139,6 +139,7 @@ fn volumes() -> PalResult<Vec<VolumeSample>> {
         out.push(VolumeSample {
             id: cstr_field(&m.f_mntfromname),
             name,
+            mount: path.clone(),
             total_bytes: m.f_blocks * bsize,
             free_bytes: m.f_bavail * bsize,
             removable: path != "/",

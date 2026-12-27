@@ -196,6 +196,7 @@ pub struct NetReading {
 pub struct VolumeReading {
     pub id: String,
     pub name: String,
+    pub mount: String,
     pub total_bytes: u64,
     pub free_bytes: u64,
     pub free_percent: Option<f64>,
@@ -448,6 +449,7 @@ impl Hub {
                         free_percent: (v.total_bytes > 0).then(|| v.free_bytes as f64 / v.total_bytes as f64 * 100.0),
                         id: v.id.clone(),
                         name: v.name.clone(),
+                        mount: v.mount.clone(),
                         total_bytes: v.total_bytes,
                         free_bytes: v.free_bytes,
                         removable: v.removable,

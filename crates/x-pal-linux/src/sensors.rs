@@ -315,6 +315,7 @@ impl Sensors for LinuxSensors {
             out.push(VolumeSample {
                 name: if mount == "/" { mount.clone() } else { file_name(Path::new(&mount)) },
                 removable: self.removable(source, &mount),
+                mount: mount.clone(),
                 id: mount,
                 total_bytes: total,
                 free_bytes: free,

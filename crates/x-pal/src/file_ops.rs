@@ -5,6 +5,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::capability::*;
+use crate::disk::{DiskItem, DiskRules};
 use crate::unsupported::Unsupported;
 
 /// 폴더가 놓인 볼륨의 성질.
@@ -45,6 +46,26 @@ pub trait FileOps: Send + Sync {
 
     /// 이 확장자의 기본 앱이 X인가.
     fn owns_extension(&self, ext: &str) -> PalResult<bool>;
+
+    /// 폴더 바로 아래의 항목 (FR-MON-100). 링크를 따라가지 않는다.
+    fn list_dir(&self, dir: &str) -> PalResult<Vec<DiskItem>> {
+        crate::disk::list_dir(dir)
+    }
+
+    /// 지우기 직전에 항목을 다시 확인한다.
+    fn disk_item(&self, path: &str) -> PalResult<DiskItem> {
+        crate::disk::disk_item(path)
+    }
+
+    /// 이 파일만 차지하는 크기. 복제본끼리 나눠 쓰는 부분은 뺀다. 알 수 없으면 `None`.
+    fn exclusive_bytes(&self, _path: &str) -> Option<u64> {
+        None
+    }
+
+    /// `root`에 마운트된 볼륨을 훑고 지울 때 지킬 것 (FR-MON-104).
+    fn disk_rules(&self, _root: &str) -> PalResult<DiskRules> {
+        Err(PalError::unsupported("pal.common.unsupported"))
+    }
 }
 
 impl FileOps for Unsupported {

@@ -23,11 +23,11 @@ use crate::widgets::Access;
 /// 종료 요청을 무시하면 강제 종료를 제안하기까지.
 const QUIT_GRACE: Duration = Duration::from_secs(5);
 
-fn missing(name: &str) -> CommandError {
+pub(crate) fn missing(name: &str) -> CommandError {
     CommandError::invalid(name, "error.arg.missing")
 }
 
-fn wrong(name: &str) -> CommandError {
+pub(crate) fn wrong(name: &str) -> CommandError {
     CommandError::invalid(name, "error.arg.type")
 }
 
@@ -234,9 +234,24 @@ impl Inner {
                 let modules = self.ctx.env.accounting.snapshot();
                 Ok(Done::ok().result(json!({ "modules": modules })))
             }
+            "monitor.files.find" => self.find_files(&inv, shows).await,
+            "monitor.files.trash" => self.trash_named(&inv).await,
+            crate::browse::INTENT => {
+                let id = inv.str_arg("id").unwrap_or_default().to_string();
+                let value = inv.str_arg("value").unwrap_or_default().to_string();
+                // 확인은 사람이 화면에서 누른 것만 받는다. 명령줄이나 규칙이 확인을 대신하지 못한다.
+                if id == "confirm.ok" && !inv.origin.is_user_surface() {
+                    return Err(CommandError::NeedsConfirmation);
+                }
+                self.files_intent(&id, &value).await
+            }
             sheets::INTENT => {
                 let id = inv.str_arg("id").unwrap_or_default().to_string();
                 let value = inv.str_arg("value").unwrap_or_default().to_string();
+                // 확인은 사람이 화면에서 누른 것만 받는다. 명령줄이나 규칙이 확인을 대신하지 못한다.
+                if id == "confirm.ok" && !inv.origin.is_user_surface() {
+                    return Err(CommandError::NeedsConfirmation);
+                }
                 self.intent(&id, &value).await
             }
             other => Err(CommandError::UnknownCommand(other.to_string())),
@@ -499,6 +514,7 @@ impl Inner {
                     .ask(Confirm::Kill { pid, started_us, name: p.name, app: p.app_id, force: verb == "force" })
                     .await;
             }
+            "volume" => return self.open_files(rest, Default::default()).await,
             "clear" => return self.ask(Confirm::ClearHistory).await,
             "disable" => return self.ask(Confirm::DisableModule(rest.to_string())).await,
             "confirm.cancel" => {

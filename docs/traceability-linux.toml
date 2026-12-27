@@ -1991,6 +1991,42 @@ device = false
 tests = ["fr_mon_090_receipt_lists_modules_and_processes"]
 note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직 시험이다"
 
+["FR-MON-100"]
+status = "tested"
+device = false
+tests = ["fr_mon_100_finds_files_by_name_and_condition_sorted_by_size", "fr_mon_100_window_outlives_the_panel", "fr_mon_100_listing_ignores_links_and_measures_blocks"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
+["FR-MON-101"]
+status = "tested"
+device = false
+tests = ["fr_mon_101_keywords_and_wildcards", "fr_mon_100_finds_files_by_name_and_condition_sorted_by_size"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
+["FR-MON-102"]
+status = "tested"
+device = false
+tests = ["fr_mon_102_conditions_and_order", "fr_mon_102_hard_links_count_once", "fr_mon_100_finds_files_by_name_and_condition_sorted_by_size"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
+["FR-MON-103"]
+status = "tested"
+device = false
+tests = ["fr_mon_103_moves_only_picked_items_after_confirmation", "fr_mon_103_removing_updates_folder_sizes_and_children"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
+["FR-MON-104"]
+status = "tested"
+device = false
+tests = ["fr_mon_104_protected_and_changed_items_stay", "fr_mon_104_rules_protect_ancestors_and_descendants", "fr_mon_104_system_and_home_folders_are_protected"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
+["FR-MON-105"]
+status = "tested"
+device = false
+tests = ["fr_mon_105_commands_find_and_trash"]
+note = "컨테이너에서 통과한 것은 가짜 PAL 위의 공용 로직과 규칙 시험이다"
+
 ["FR-PWR-001"]
 status = "tested"
 device = false

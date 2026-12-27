@@ -323,7 +323,13 @@ impl Ctx<'_> {
                 ));
                 let vols = h.volumes.iter().flatten().map(|v| {
                     let used = v.total_bytes.saturating_sub(v.free_bytes);
-                    let mut row = SheetRowVm::new(&v.id, &v.name, "");
+                    let mut row = SheetRowVm::new(format!("volume:{}", v.id), &v.name, "");
+                    row.control = Some(ControlVm::Button {
+                        label: self.tr("monitor.files.open"),
+                        command: None,
+                        args_json: String::new(),
+                        destructive: false,
+                    });
                     row.value = t.tra("monitor.disk.free", &[("size", &t.size(v.free_bytes))]);
                     row.subtitle = format!("{} / {}", t.size(used), t.size(v.total_bytes));
                     match v.free_percent {

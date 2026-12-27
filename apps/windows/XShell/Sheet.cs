@@ -119,6 +119,20 @@ public sealed class SheetUi : UserControl
         name.MaxLines = 2;
         if (r.Value.Length == 0) name.Foreground = Ui.LevelBrush(r.Level);
         var left = Ui.Column(2, name, r.Subtitle.Length > 0 ? Ui.Text(r.Subtitle, "caption", 0.65) : null);
+        FrameworkElement lead = left;
+        if (r.Check is { } on)
+        {
+            var box = new CheckBox { IsChecked = on, MinWidth = 0, Padding = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(box, r.Title);
+            box.Click += (_, _) => Act(r.Id, box.IsChecked == true ? "true" : "false");
+            var g = new Grid { ColumnSpacing = Tokens.Get("space.2") };
+            g.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
+            Grid.SetColumn(left, 1);
+            g.Children.Add(box);
+            g.Children.Add(left);
+            lead = g;
+        }
         var right = Ui.Row(Tokens.Get("space.1"));
         if (r.Value.Length > 0)
         {
@@ -130,7 +144,7 @@ public sealed class SheetUi : UserControl
         if (r.Control is { } c) right.Children.Add(Control(r, c));
         var actions = r.Actions.Select(a => (a.Label, true, false, (Action)(() => Act(a.Id)))).ToArray();
         if (actions.Length > 0) right.Children.Add(Ui.Menu(new FontIcon { Glyph = "\uE712", FontSize = 12 }, r.Title, actions));
-        var all = Ui.Column(2, Ui.Split(left, right));
+        var all = Ui.Column(2, Ui.Split(lead, right));
         if (r.Fraction is { } f)
         {
             var bar = new ProgressBar { Maximum = 1, Value = Math.Clamp(f, 0, 1) };
@@ -146,6 +160,7 @@ public sealed class SheetUi : UserControl
         "toggle" => Ui.Toggle(c.On, r.Title, on => Act(r.Id, on ? "true" : "false")),
         "number" => Ui.Row(Tokens.Get("space.1"), Ui.Number(c, r.Title, v => Act(r.Id, v)), c.Unit.Length > 0 ? Ui.Text(c.Unit, opacity: 0.65) : null),
         "choice" => Ui.Choice(c.Text, c.Options.Select(o => (o[0], o.Length > 1 ? o[1] : o[0])), r.Title, v => Act(r.Id, v)),
+        "button" => Ui.Button(c.Label, () => Act(r.Id, "true"), c.Destructive),
         "text" => Ui.Field(c.Text, r.Title, v => Act(r.Id, v)),
         _ => Ui.Text(c.Text, opacity: 0.65),
     };
@@ -244,7 +259,7 @@ public sealed class SheetHost(CoreBridge bridge, PanelView panel)
     {
         SheetUi? ui = null;
         PlainWindow? w = null;
-        w = new PlainWindow(Tokens.Get("panel.width") + 16, Tokens.Get("settings.height"), () =>
+        w = new PlainWindow(Tokens.Get("panel.width") * (vm.Wide ? 1.8 : 1) + 16, Tokens.Get("settings.height"), () =>
         {
             open.Remove(vm.Id);
             bridge.Sheet(ui!.Vm, "close");

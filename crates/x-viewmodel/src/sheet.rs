@@ -34,6 +34,9 @@ pub struct SheetVm {
     pub buttons: Vec<SheetButtonVm>,
     /// 맨 아래 설명.
     pub note: String,
+    /// 파일 목록처럼 긴 글이 많은 화면. 폭을 넓히고 목록의 높이를 고정한다.
+    #[serde(default)]
+    pub wide: bool,
 }
 
 impl SheetVm {
@@ -54,6 +57,7 @@ impl SheetVm {
             sections: Vec::new(),
             buttons: Vec::new(),
             note: String::new(),
+            wide: false,
         }
     }
 
@@ -92,6 +96,9 @@ pub struct SheetRowVm {
     /// 앞에 붙는 아이콘. 비어 있으면 없다.
     #[serde(default)]
     pub icon: String,
+    /// 여러 줄을 고르는 확인란. 있으면 줄 앞에 그리고, 누르면 행의 값을 `true`·`false`로 보낸다.
+    #[serde(default)]
+    pub check: Option<bool>,
     pub title: String,
     pub subtitle: String,
     pub value: String,
@@ -107,6 +114,7 @@ impl SheetRowVm {
         Self {
             id: id.into(),
             icon: String::new(),
+            check: None,
             title: title.into(),
             subtitle: String::new(),
             value: value.into(),

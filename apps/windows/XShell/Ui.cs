@@ -53,7 +53,7 @@ public static class Icons
         ["icon.power.charge-reset"] = "\uE7A7", ["icon.menubar"] = "\uE700", ["icon.input"] = "\uE962", ["icon.input.scroll"] = "\uEC8F",
         ["icon.monitor"] = "\uE9D9", ["icon.monitor.cpu"] = "\uE950", ["icon.monitor.memory"] = "\uEEA0", ["icon.monitor.network"] = "\uE968",
         ["icon.monitor.disk"] = "\uEDA2", ["icon.monitor.gpu"] = "\uF211", ["icon.monitor.battery"] = "\uE83F",
-        ["icon.monitor.temperature"] = "\uE9CA", ["icon.monitor.power"] = "\uE945", ["icon.monitor.process"] = "\uE9D5",
+        ["icon.monitor.temperature"] = "\uE9CA", ["icon.monitor.power"] = "\uE945", ["icon.monitor.process"] = "\uE9D5", ["icon.monitor.files"] = "\uE721", ["icon.folder"] = "\uE8B7",
         ["icon.monitor.history"] = "\uE9D2", ["icon.monitor.alert"] = "\uEA8F", ["icon.monitor.receipt"] = "\uE9F9",
         ["icon.launcher"] = "\uE721", ["icon.launcher.clipboard"] = "\uF0E3", ["icon.launcher.calculator"] = "\uE8EF",
         ["icon.launcher.file"] = "\uE8A5", ["icon.launcher.folder"] = "\uE8B7", ["icon.launcher.web"] = "\uE774",

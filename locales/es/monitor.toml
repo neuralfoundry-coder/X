@@ -15,6 +15,14 @@ process = "Proceso"
 range = "Intervalo"
 format = "Formato"
 path = "Ruta"
+volume = "Volumen"
+query = "Nombre"
+kind = "Tipo"
+min-size = "Tamaño mínimo (MB)"
+age = "Fecha de modificación"
+hidden = "Incluir elementos ocultos"
+limit = "Número máximo"
+paths = "Rutas"
 
 [monitor.metric]
 cpu = "CPU"
@@ -361,3 +369,88 @@ desc = "Muestra tiempo de CPU, memoria y activaciones por módulo de X"
 [cmd."monitor.view.intent"]
 title = "Acción de la vista del monitor"
 desc = "Gestiona una acción de una vista del monitor"
+
+[monitor.files]
+open = "Buscar archivos"
+title = "Buscar archivos — {volume}"
+search = "Buscar por nombre (p. ej., viaje *.mp4 -borrador)"
+scanning = "Analizando… {n} elementos revisados"
+found = "{n} elementos · {size} en total"
+found_folders = "{n} carpetas"
+first = "se muestran los primeros {n}"
+any_size = "Cualquier tamaño"
+at_least = "≥ {size}"
+none = "Ningún elemento coincide"
+hidden_left_out = "Se excluyeron {n} elementos ocultos"
+unread = "No se pudieron leer {n} carpetas"
+limited = "Sin acceso total al disco se omiten las carpetas de datos de apps, Mail y Mensajes"
+truncated = "Hay demasiados elementos; solo se muestra una parte"
+trash_note = "Vacía la papelera para liberar el espacio"
+protected = "Protegido"
+select_all = "Seleccionar todo lo mostrado"
+select_none = "Deseleccionar todo"
+trash = "Mover {n} a la papelera ({size})…"
+move = "Mover a la papelera"
+confirm = "¿Mover {n} elementos ({size}) a la papelera?"
+confirm_folder = "Las carpetas se mueven con todo su contenido. Puedes recuperar los elementos desde la papelera"
+confirm_note = "Puedes recuperar los elementos desde la papelera"
+show_hidden = "Mostrar elementos ocultos"
+hide_hidden = "Excluir elementos ocultos"
+rescan = "Volver a analizar"
+access = "Permitir acceso total al disco…"
+empty_trash = "Vaciar papelera…"
+reveal = "Mostrar en la carpeta"
+moved = "Se movieron {n} elementos ({size}) a la papelera"
+moved_plain = "Se movieron {n} elementos a la papelera"
+moved_some = "{n} movidos; {failed} no se pudieron mover. {reason}"
+frees = "libera {size}"
+
+[monitor.files.error]
+volume = "No se encontró el volumen"
+protected = "El sistema o una app necesitan este elemento y no se puede eliminar"
+gone = "El elemento ya no existe"
+changed = "El elemento cambió después del análisis y no se movió. Vuelve a analizar"
+denied = "Sin permiso, o este volumen no tiene papelera"
+
+[monitor.files.kind]
+files = "Todos"
+folder = "Carpetas"
+app = "Apps"
+video = "Vídeos"
+image = "Imágenes"
+audio = "Audio"
+document = "Documentos"
+archive = "Compresión"
+
+[monitor.files.age]
+any = "Cualquier fecha"
+within-7 = "Últimos 7 días"
+within-30 = "Últimos 30 días"
+over-180 = "Más de 6 meses"
+over-365 = "Más de 1 año"
+
+[monitor.files.sort]
+size = "Mayor tamaño"
+smallest = "Menor tamaño"
+newest = "Más recientes"
+oldest = "Más antiguos"
+name = "Nombre"
+
+[monitor.files.ago]
+today = "modificado hoy"
+days = "modificado hace {n} días"
+months = "modificado hace {n} meses"
+years = "modificado hace {n} año(s)"
+
+[cmd."monitor.files.find"]
+title = "Buscar archivos en un volumen"
+desc = "Busca archivos por nombre y condiciones, los ordena por tamaño y mueve los elegidos a la papelera"
+
+[cmd."monitor.files.trash"]
+title = "Mover archivos a la papelera"
+desc = "Mueve las rutas indicadas a la papelera. Los elementos que necesita el sistema nunca se mueven"
+confirm = "¿Mover estos elementos a la papelera? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "Acción de la ventana de búsqueda"
+desc = "Procesa las acciones de la ventana de búsqueda"

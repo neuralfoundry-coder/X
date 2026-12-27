@@ -15,6 +15,14 @@ process = "程序"
 range = "範圍"
 format = "格式"
 path = "路徑"
+volume = "卷宗"
+query = "名稱"
+kind = "種類"
+min-size = "最小大小(MB)"
+age = "修改時間"
+hidden = "包含隱藏項目"
+limit = "最大數量"
+paths = "路徑列表"
 
 [monitor.metric]
 cpu = "CPU"
@@ -361,3 +369,88 @@ desc = "顯示 X 各模塊的 CPU 時間、記憶體和喚醒次數"
 [cmd."monitor.view.intent"]
 title = "監視器視圖操作"
 desc = "處理來自監視器視圖的操作"
+
+[monitor.files]
+open = "尋找檔案"
+title = "尋找檔案 — {volume}"
+search = "依名稱尋找(例如:旅行 *.mp4 -草稿)"
+scanning = "正在掃描… 已檢查 {n} 個項目"
+found = "{n} 個項目 · 共 {size}"
+found_folders = "{n} 個檔案夾"
+first = "僅顯示前 {n} 個"
+any_size = "任意大小"
+at_least = "≥ {size}"
+none = "沒有符合條件的項目"
+hidden_left_out = "已排除 {n} 個隱藏項目"
+unread = "有 {n} 個檔案夾無法讀取"
+limited = "沒有完全取用磁碟權限,已略過 App 資料、郵件和訊息檔案夾"
+truncated = "項目過多,僅列出一部分"
+trash_note = "清空垃圾桶後才會釋出空間"
+protected = "受保護"
+select_all = "全選所顯示項目"
+select_none = "取消選取"
+trash = "將 {n} 個項目移到垃圾桶({size})…"
+move = "移到垃圾桶"
+confirm = "要將 {n} 個項目({size})移到垃圾桶嗎?"
+confirm_folder = "檔案夾會連同其中所有內容一起移動。可從垃圾桶放回"
+confirm_note = "可從垃圾桶放回"
+show_hidden = "顯示隱藏項目"
+hide_hidden = "排除隱藏項目"
+rescan = "重新掃描"
+access = "允許完全取用磁碟…"
+empty_trash = "清空垃圾桶…"
+reveal = "在檔案夾中顯示"
+moved = "已將 {n} 個項目({size})移到垃圾桶"
+moved_plain = "已將 {n} 個項目移到垃圾桶"
+moved_some = "已移動 {n} 個,{failed} 個無法移動。{reason}"
+frees = "刪除可釋出 {size}"
+
+[monitor.files.error]
+volume = "找不到該卷宗"
+protected = "此項目為系統或 App 所需,無法刪除"
+gone = "該項目已不存在"
+changed = "該項目在掃描後已變更,因此未移動。請重新掃描"
+denied = "沒有權限,或該卷宗沒有垃圾桶"
+
+[monitor.files.kind]
+files = "所有檔案"
+folder = "檔案夾"
+app = "App"
+video = "影片"
+image = "圖片"
+audio = "音訊"
+document = "文件"
+archive = "封存檔"
+
+[monitor.files.age]
+any = "任意日期"
+within-7 = "7 天內"
+within-30 = "30 天內"
+over-180 = "超過 6 個月"
+over-365 = "超過 1 年"
+
+[monitor.files.sort]
+size = "最大"
+smallest = "最小"
+newest = "最新"
+oldest = "最舊"
+name = "名稱"
+
+[monitor.files.ago]
+today = "今天修改"
+days = "{n} 天前修改"
+months = "{n} 個月前修改"
+years = "{n} 年前修改"
+
+[cmd."monitor.files.find"]
+title = "在卷宗中尋找檔案"
+desc = "依名稱和條件尋找檔案,依大小排序,並將所選項目移到垃圾桶"
+
+[cmd."monitor.files.trash"]
+title = "將檔案移到垃圾桶"
+desc = "將指定路徑的項目移到垃圾桶。系統所需的項目不會移動"
+confirm = "要將這些項目移到垃圾桶嗎?{paths}"
+
+[cmd."monitor.files.intent"]
+title = "檔案尋找視窗操作"
+desc = "處理來自檔案尋找視窗的操作"

@@ -15,6 +15,14 @@ process = "Processus"
 range = "Période"
 format = "Format"
 path = "Chemin"
+volume = "Volume"
+query = "Nom"
+kind = "Type"
+min-size = "Taille minimale (Mo)"
+age = "Date de modification"
+hidden = "Inclure les éléments masqués"
+limit = "Nombre maximal"
+paths = "Chemins"
 
 [monitor.metric]
 cpu = "Processeur"
@@ -361,3 +369,88 @@ desc = "Affiche temps processeur, mémoire et réveils par module X"
 [cmd."monitor.view.intent"]
 title = "Action de la vue du moniteur"
 desc = "Traite une action d’une vue du moniteur"
+
+[monitor.files]
+open = "Chercher des fichiers"
+title = "Chercher des fichiers — {volume}"
+search = "Rechercher par nom (ex. : voyage *.mp4 -brouillon)"
+scanning = "Analyse… {n} éléments vérifiés"
+found = "{n} éléments · {size} au total"
+found_folders = "{n} dossiers"
+first = "{n} premiers affichés"
+any_size = "Toutes tailles"
+at_least = "≥ {size}"
+none = "Aucun élément ne correspond"
+hidden_left_out = "{n} éléments masqués exclus"
+unread = "{n} dossiers n’ont pas pu être lus"
+limited = "Sans l’accès complet au disque, les dossiers de données d’apps, Mail et Messages sont ignorés"
+truncated = "Trop d’éléments ; seule une partie est listée"
+trash_note = "Videz la corbeille pour libérer l’espace"
+protected = "Protégé"
+select_all = "Tout sélectionner (affichés)"
+select_none = "Tout désélectionner"
+trash = "Mettre {n} à la corbeille ({size})…"
+move = "Placer dans la corbeille"
+confirm = "Placer {n} éléments ({size}) dans la corbeille ?"
+confirm_folder = "Les dossiers sont déplacés avec tout leur contenu. Vous pouvez restaurer les éléments depuis la corbeille"
+confirm_note = "Vous pouvez restaurer les éléments depuis la corbeille"
+show_hidden = "Afficher les éléments masqués"
+hide_hidden = "Exclure les éléments masqués"
+rescan = "Relancer l’analyse"
+access = "Autoriser l’accès complet au disque…"
+empty_trash = "Vider la corbeille…"
+reveal = "Afficher dans le dossier"
+moved = "{n} éléments ({size}) placés dans la corbeille"
+moved_plain = "{n} éléments placés dans la corbeille"
+moved_some = "{n} déplacés, {failed} en échec. {reason}"
+frees = "libère {size}"
+
+[monitor.files.error]
+volume = "Volume introuvable"
+protected = "Cet élément est nécessaire au système ou à une app et ne peut pas être supprimé"
+gone = "L’élément n’existe plus"
+changed = "L’élément a changé après l’analyse et n’a pas été déplacé. Relancez l’analyse"
+denied = "Autorisation insuffisante, ou ce volume n’a pas de corbeille"
+
+[monitor.files.kind]
+files = "Tous les fichiers"
+folder = "Dossiers"
+app = "Apps"
+video = "Vidéos"
+image = "Images"
+audio = "Audio"
+document = "Documents"
+archive = "Archives"
+
+[monitor.files.age]
+any = "Toutes dates"
+within-7 = "7 derniers jours"
+within-30 = "30 derniers jours"
+over-180 = "Plus de 6 mois"
+over-365 = "Plus d’un an"
+
+[monitor.files.sort]
+size = "Plus gros"
+smallest = "Plus petits"
+newest = "Plus récents"
+oldest = "Plus anciens"
+name = "Nom"
+
+[monitor.files.ago]
+today = "modifié aujourd’hui"
+days = "modifié il y a {n} j"
+months = "modifié il y a {n} mois"
+years = "modifié il y a {n} an(s)"
+
+[cmd."monitor.files.find"]
+title = "Chercher des fichiers sur un volume"
+desc = "Cherche des fichiers par nom et critères, les trie par taille et place la sélection dans la corbeille"
+
+[cmd."monitor.files.trash"]
+title = "Placer des fichiers dans la corbeille"
+desc = "Place les chemins indiqués dans la corbeille. Les éléments nécessaires au système ne sont jamais déplacés"
+confirm = "Placer ces éléments dans la corbeille ? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "Action de la fenêtre de recherche"
+desc = "Traite les actions de la fenêtre de recherche"
