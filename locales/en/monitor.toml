@@ -16,6 +16,14 @@ process = "Process"
 range = "Range"
 format = "Format"
 path = "Path"
+volume = "Volume"
+query = "Name"
+kind = "Kind"
+min-size = "Minimum size (MB)"
+age = "Date changed"
+hidden = "Include hidden items"
+limit = "Maximum results"
+paths = "Paths"
 
 [monitor.metric]
 cpu = "CPU"
@@ -362,3 +370,88 @@ settings = "Widget settings…"
 style_text = "Text"
 style_bar = "Bar"
 style_sparkline = "Sparkline"
+
+[monitor.files]
+open = "Find Files"
+title = "Find Files — {volume}"
+search = "Search by name (e.g. trip *.mp4 -draft)"
+scanning = "Scanning… {n} items checked"
+found = "{n} items · {size} total"
+found_folders = "{n} folders"
+first = "showing the first {n}"
+any_size = "Any size"
+at_least = "≥ {size}"
+none = "No items match"
+hidden_left_out = "{n} hidden items left out"
+unread = "{n} folders could not be read"
+limited = "Without Full Disk Access, app data, Mail and Messages folders are skipped"
+truncated = "Too many items; only some are listed"
+trash_note = "Empty the Trash to free up the space"
+protected = "Protected"
+select_all = "Select All Shown"
+select_none = "Deselect All"
+trash = "Move {n} to Trash ({size})…"
+move = "Move to Trash"
+confirm = "Move {n} items ({size}) to the Trash?"
+confirm_folder = "Folders move with everything inside. You can put items back from the Trash"
+confirm_note = "You can put items back from the Trash"
+show_hidden = "Show Hidden Items"
+hide_hidden = "Leave Out Hidden Items"
+rescan = "Scan Again"
+access = "Allow Full Disk Access…"
+empty_trash = "Empty Trash…"
+reveal = "Show in Folder"
+moved = "Moved {n} items ({size}) to the Trash"
+moved_plain = "Moved {n} items to the Trash"
+moved_some = "Moved {n}; {failed} could not be moved. {reason}"
+frees = "frees {size}"
+
+[monitor.files.error]
+volume = "The volume was not found"
+protected = "This item is needed by the system or an app and can’t be deleted"
+gone = "The item no longer exists"
+changed = "The item changed after the scan, so it was not moved. Scan again"
+denied = "No permission, or this volume has no Trash"
+
+[monitor.files.kind]
+files = "All files"
+folder = "Folders"
+app = "Apps"
+video = "Videos"
+image = "Images"
+audio = "Audio"
+document = "Documents"
+archive = "Archives"
+
+[monitor.files.age]
+any = "Any date"
+within-7 = "Last 7 days"
+within-30 = "Last 30 days"
+over-180 = "Over 6 months"
+over-365 = "Over 1 year"
+
+[monitor.files.sort]
+size = "Largest"
+smallest = "Smallest"
+newest = "Newest"
+oldest = "Oldest"
+name = "Name"
+
+[monitor.files.ago]
+today = "changed today"
+days = "changed {n} days ago"
+months = "changed {n} months ago"
+years = "changed {n} yr ago"
+
+[cmd."monitor.files.find"]
+title = "Find Files on a Volume"
+desc = "Find files by name and conditions, sort by size, and move selected ones to the Trash"
+
+[cmd."monitor.files.trash"]
+title = "Move Files to Trash"
+desc = "Moves the given paths to the Trash. Items the system needs are never moved"
+confirm = "Move these items to the Trash? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "Find Files Window Action"
+desc = "Handles actions from the Find Files window"

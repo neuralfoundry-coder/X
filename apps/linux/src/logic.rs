@@ -479,6 +479,8 @@ const ICONS: &[(&str, &[&str])] = &[
     ("icon.monitor.battery", &["battery-good-symbolic"]),
     ("icon.monitor.temperature", &["temperature-symbolic", "weather-severe-alert-symbolic"]),
     ("icon.monitor.process", &["view-list-symbolic"]),
+    ("icon.monitor.files", &["folder-saved-search-symbolic", "system-search-symbolic"]),
+    ("icon.folder", &["folder-symbolic"]),
     ("icon.monitor.alert", &["preferences-system-notifications-symbolic"]),
     ("icon.launcher", &["system-search-symbolic"]),
     ("icon.launcher.clipboard", &["edit-paste-symbolic"]),

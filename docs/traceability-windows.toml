@@ -1958,6 +1958,42 @@ device = false
 tests = ["fr_mon_090_receipt_lists_modules_and_processes"]
 note = "센서·프로세스 백엔드와 셸 화면이(가) 관여한다. Windows에서 실행하지 못했다"
 
+["FR-MON-100"]
+status = "implemented"
+device = false
+tests = ["fr_mon_100_finds_files_by_name_and_condition_sorted_by_size", "fr_mon_100_window_outlives_the_panel", "fr_mon_100_listing_ignores_links_and_measures_blocks"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
+["FR-MON-101"]
+status = "implemented"
+device = false
+tests = ["fr_mon_101_keywords_and_wildcards", "fr_mon_100_finds_files_by_name_and_condition_sorted_by_size"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
+["FR-MON-102"]
+status = "implemented"
+device = false
+tests = ["fr_mon_102_conditions_and_order", "fr_mon_102_hard_links_count_once", "fr_mon_100_finds_files_by_name_and_condition_sorted_by_size"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
+["FR-MON-103"]
+status = "implemented"
+device = false
+tests = ["fr_mon_103_moves_only_picked_items_after_confirmation", "fr_mon_103_removing_updates_folder_sizes_and_children"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
+["FR-MON-104"]
+status = "implemented"
+device = false
+tests = ["fr_mon_104_protected_and_changed_items_stay", "fr_mon_104_rules_protect_windows_paths", "fr_mon_104_system_and_home_folders_are_protected"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
+["FR-MON-105"]
+status = "implemented"
+device = false
+tests = ["fr_mon_105_commands_find_and_trash"]
+note = "휴지통과 셸 화면이 관여한다. Windows에서 실기로 확인하지 못했다"
+
 ["FR-PWR-001"]
 status = "implemented"
 device = false

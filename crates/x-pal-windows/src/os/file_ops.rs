@@ -18,6 +18,33 @@ const MAX_MARK: u64 = 64 << 10;
 
 pub struct WinFileOps;
 
+/// 지울 수 없는 것. 시스템 폴더 이름은 볼륨마다 같고 Windows 폴더의 자리는 환경이 알려 준다.
+fn rules(root: &str, env: impl Fn(&str) -> Option<String>) -> DiskRules {
+    let base = root.trim_end_matches(['\\', '/']);
+    let mut r = DiskRules {
+        skip: ["$Recycle.Bin", "System Volume Information", "Recovery", "$WinREAgent", "Config.Msi"]
+            .map(|n| format!("{base}\\{n}"))
+            .to_vec(),
+        locked: ["pagefile.sys", "hiberfil.sys", "swapfile.sys", "bootmgr", "Boot", "EFI"]
+            .map(|n| format!("{base}\\{n}"))
+            .to_vec(),
+        ..Default::default()
+    };
+    r.skip.extend(env("SystemRoot"));
+    // 앱은 제거 프로그램으로 지워야 한다.
+    r.locked.extend(["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "ProgramData"].iter().filter_map(|k| env(k)));
+    if let Some(h) = env("USERPROFILE") {
+        let at = |n: &str| format!("{h}\\{n}");
+        let kept = ["Desktop", "Documents", "Downloads", "Music", "Pictures", "Videos", "OneDrive", "Saved Games"];
+        r.kept.extend(kept.map(at));
+        r.kept.extend(["AppData\\Local\\Temp", "AppData\\LocalLow", "AppData\\Local\\Packages"].map(at));
+        r.locked.extend([".ssh", ".gnupg", "AppData\\Roaming\\Microsoft", "AppData\\Local\\Microsoft"].map(at));
+        r.locked.extend(["AppData\\Local\\X", "AppData\\Roaming\\X", "NTUSER.DAT"].map(at));
+        r.kept.push(h);
+    }
+    r
+}
+
 fn os(e: io::Error) -> PalError {
     match e.kind() {
         io::ErrorKind::NotFound => PalError::NotFound,
@@ -167,6 +194,18 @@ impl FileOps for WinFileOps {
             Err(e) if e.code() == E_ABORT => Err(PalError::unsupported("pal.win.no_recycle")),
             Err(e) => Err(os_err("IFileOperation")(e)),
         }
+    }
+
+    fn list_dir(&self, dir: &str) -> PalResult<Vec<DiskItem>> {
+        list_dir(&verbatim(dir))
+    }
+
+    fn disk_item(&self, path: &str) -> PalResult<DiskItem> {
+        disk_item(&verbatim(path))
+    }
+
+    fn disk_rules(&self, root: &str) -> PalResult<DiskRules> {
+        Ok(rules(root, |k| std::env::var(k).ok()))
     }
 
     fn volume(&self, dir: &str) -> PalResult<VolumeInfo> {

@@ -239,6 +239,9 @@ pub struct MemorySample {
 pub struct VolumeSample {
     pub id: String,
     pub name: String,
+    /// 마운트된 자리의 절대 경로.
+    #[serde(default)]
+    pub mount: String,
     pub total_bytes: u64,
     pub free_bytes: u64,
     pub removable: bool,

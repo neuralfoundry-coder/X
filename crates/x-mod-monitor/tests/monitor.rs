@@ -38,7 +38,7 @@ fn wakeups(h: &Harness) -> u64 {
 #[test]
 fn manifest_strings_and_load_policy() {
     let m = MonitorModule.manifest();
-    assert_eq!(m.commands.iter().filter(|c| !c.hidden).count(), 17);
+    assert_eq!(m.commands.iter().filter(|c| !c.hidden).count(), 19);
     assert!(m.commands.iter().all(|c| !c.planned));
     let c = Catalog::builtin();
     for lang in Lang::ALL {
@@ -341,6 +341,7 @@ async fn snapshot_one_shot() {
         w.volumes = vec![x_pal::VolumeSample {
             id: "root".into(),
             name: "Macintosh HD".into(),
+            mount: "/".into(),
             total_bytes: 100,
             free_bytes: 25,
             removable: false,

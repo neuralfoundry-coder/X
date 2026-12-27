@@ -594,6 +594,7 @@ public sealed record SheetVm
     public SheetSectionVm[] Sections { get; init; } = [];
     public SheetButtonVm[] Buttons { get; init; } = [];
     public string Note { get; init; } = "";
+    public bool Wide { get; init; }
 }
 
 public sealed record SheetTabVm
@@ -621,6 +622,7 @@ public sealed record SheetSectionVm
 public sealed record SheetRowVm
 {
     public string Id { get; init; } = "";
+    public bool? Check { get; init; }
     public string Title { get; init; } = "";
     public string Subtitle { get; init; } = "";
     public string Value { get; init; } = "";

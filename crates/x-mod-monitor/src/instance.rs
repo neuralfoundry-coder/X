@@ -119,6 +119,8 @@ pub(crate) struct State {
     /// 열려 있는 시트와 확인을 기다리는 일.
     pub open: Option<Open>,
     pub confirm: Option<Confirm>,
+    /// 열려 있는 파일 찾기 창. 닫으면 목록도 버린다.
+    pub files: Option<crate::browse::Browse>,
     chart: Option<(Instant, Metric, Range, Lines)>,
     last_menus: Vec<ActionsVm>,
     /// 시트를 그리는 순서. 늦게 끝난 옛 그림이 새 그림을 덮지 않게 한다.
@@ -315,6 +317,7 @@ impl MonitorInstance {
                 snapshots: Snapshots::default(),
                 open: None,
                 confirm: None,
+                files: None,
                 chart: None,
                 last_menus: Vec::new(),
                 drawn: 0,
@@ -881,7 +884,7 @@ impl Inner {
         self.reschedule().await;
     }
 
-    fn show(&self, vm: SheetVm) {
+    pub fn show(&self, vm: SheetVm) {
         self.ctx.env.shell.view(SHEET_KIND, serde_json::to_value(vm).unwrap_or(Value::Null));
     }
 
@@ -1047,6 +1050,7 @@ impl Inner {
         self.reschedule().await;
         self.update_runner(false);
         self.redraw();
+        self.redraw_files();
     }
 
     fn status_json(&self) -> Value {
@@ -1228,6 +1232,7 @@ impl ModuleInstance for MonitorInstance {
         }
         me.flush(true).await;
         me.close_sheet().await;
+        me.close_files();
         if me.s.lock().last_runner.as_ref().is_some_and(|r| r.active) {
             me.ctx.env.shell.view(RUNNER_KIND, serde_json::to_value(off()).unwrap_or(Value::Null));
         }

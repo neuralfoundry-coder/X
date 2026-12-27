@@ -177,6 +177,7 @@ fn volume(letter: u8) -> Option<VolumeSample> {
         let id = format!("{}:", letter as char);
         Some(VolumeSample {
             name: if label.is_empty() { id.clone() } else { label },
+            mount: format!("{id}\\"),
             id,
             total_bytes: total,
             free_bytes: free,

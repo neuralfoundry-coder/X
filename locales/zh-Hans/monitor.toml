@@ -15,6 +15,14 @@ process = "进程"
 range = "范围"
 format = "格式"
 path = "路径"
+volume = "卷"
+query = "名称"
+kind = "种类"
+min-size = "最小大小(MB)"
+age = "修改时间"
+hidden = "包含隐藏项目"
+limit = "最大数量"
+paths = "路径列表"
 
 [monitor.metric]
 cpu = "CPU"
@@ -361,3 +369,88 @@ desc = "显示 X 各模块的 CPU 时间、内存和唤醒次数"
 [cmd."monitor.view.intent"]
 title = "监视器视图操作"
 desc = "处理来自监视器视图的操作"
+
+[monitor.files]
+open = "查找文件"
+title = "查找文件 — {volume}"
+search = "按名称查找(例如:旅行 *.mp4 -草稿)"
+scanning = "正在扫描… 已检查 {n} 项"
+found = "{n} 项 · 共 {size}"
+found_folders = "{n} 个文件夹"
+first = "仅显示前 {n} 项"
+any_size = "任意大小"
+at_least = "≥ {size}"
+none = "没有符合条件的项目"
+hidden_left_out = "已排除 {n} 个隐藏项目"
+unread = "有 {n} 个文件夹无法读取"
+limited = "没有完全磁盘访问权限,已跳过 App 数据、邮件和信息文件夹"
+truncated = "项目过多,仅列出一部分"
+trash_note = "清空废纸篓后才会释放空间"
+protected = "受保护"
+select_all = "全选所显示项目"
+select_none = "取消选择"
+trash = "将 {n} 项移到废纸篓({size})…"
+move = "移到废纸篓"
+confirm = "要将 {n} 个项目({size})移到废纸篓吗?"
+confirm_folder = "文件夹会连同其中所有内容一起移动。可从废纸篓放回"
+confirm_note = "可从废纸篓放回"
+show_hidden = "显示隐藏项目"
+hide_hidden = "排除隐藏项目"
+rescan = "重新扫描"
+access = "允许完全磁盘访问…"
+empty_trash = "清空废纸篓…"
+reveal = "在文件夹中显示"
+moved = "已将 {n} 个项目({size})移到废纸篓"
+moved_plain = "已将 {n} 个项目移到废纸篓"
+moved_some = "已移动 {n} 项,{failed} 项无法移动。{reason}"
+frees = "删除可释放 {size}"
+
+[monitor.files.error]
+volume = "找不到该卷"
+protected = "此项目是系统或 App 所需,无法删除"
+gone = "该项目已不存在"
+changed = "该项目在扫描后已更改,因此未移动。请重新扫描"
+denied = "没有权限,或该卷没有废纸篓"
+
+[monitor.files.kind]
+files = "所有文件"
+folder = "文件夹"
+app = "App"
+video = "视频"
+image = "图片"
+audio = "音频"
+document = "文稿"
+archive = "归档"
+
+[monitor.files.age]
+any = "任意日期"
+within-7 = "7 天内"
+within-30 = "30 天内"
+over-180 = "超过 6 个月"
+over-365 = "超过 1 年"
+
+[monitor.files.sort]
+size = "最大"
+smallest = "最小"
+newest = "最新"
+oldest = "最早"
+name = "名称"
+
+[monitor.files.ago]
+today = "今天修改"
+days = "{n} 天前修改"
+months = "{n} 个月前修改"
+years = "{n} 年前修改"
+
+[cmd."monitor.files.find"]
+title = "在卷中查找文件"
+desc = "按名称和条件查找文件,按大小排序,并将所选项目移到废纸篓"
+
+[cmd."monitor.files.trash"]
+title = "将文件移到废纸篓"
+desc = "将给定路径的项目移到废纸篓。系统所需的项目不会移动"
+confirm = "要将这些项目移到废纸篓吗?{paths}"
+
+[cmd."monitor.files.intent"]
+title = "文件查找窗口操作"
+desc = "处理来自文件查找窗口的操作"

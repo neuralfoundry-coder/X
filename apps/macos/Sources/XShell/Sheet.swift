@@ -32,6 +32,7 @@ struct SheetButtonVm: Codable, Hashable, Identifiable { var id: String; var labe
 struct SheetRowVm: Codable, Hashable, Identifiable {
     var id: String
     var icon: String?
+    var check: Bool?
     var title: String
     var subtitle: String
     var value: String
@@ -59,6 +60,7 @@ struct SheetVm: Codable {
     var sections: [SheetSectionVm]
     var buttons: [SheetButtonVm]
     var note: String
+    var wide: Bool?
 }
 
 struct MenuItemVm: Codable, Hashable { var label: String; var command: String; var argsJson: String; var selected: Bool }
@@ -148,6 +150,10 @@ struct SheetRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline) {
+                if let on = row.check {
+                    Toggle("", isOn: Binding(get: { on }, set: { send(row.id, $0 ? "true" : "false") }))
+                        .toggleStyle(.checkbox).labelsHidden().accessibilityLabel(row.title)
+                }
                 if let i = row.icon, !i.isEmpty {
                     Image(nsImage: Icons.image(i, size: 18) ?? NSImage()).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 4 }
                 }
@@ -169,6 +175,8 @@ struct SheetRowView: View {
             }
         }
         .contentShape(Rectangle())
+        // 확인란이 있는 줄은 어디를 눌러도 고른다.
+        .modifier(PickOnTap(on: row.check) { send(row.id, $0 ? "true" : "false") })
         .contextMenu { actions }
     }
 
@@ -220,6 +228,14 @@ struct SheetRowView: View {
     }
 }
 
+private struct PickOnTap: ViewModifier {
+    let on: Bool?
+    let set: (Bool) -> Void
+    func body(content: Content) -> some View {
+        if let on { content.onTapGesture { set(!on) } } else { content }
+    }
+}
+
 /// 스크롤 영역의 위아래 끝을 흐린다.
 private struct EdgeFade: View {
     let height: CGFloat
@@ -239,6 +255,7 @@ struct SheetView: View {
     @StateObject private var search = TextDraft()
 
     private var vm: SheetVm { model.vm }
+    private var wide: Bool { vm.wide ?? false }
     private func act(_ id: String, _ value: String = "") { send(vm, id, value) }
 
     /// 묶음이 바뀔 때마다 줄을 바꾼다.
@@ -292,10 +309,11 @@ struct SheetView: View {
                     .onAppear { search.text = s.value }
                     .onChange(of: search.text) { _, v in act(s.id, v) }
             }
-            if vm.sections.reduce(0, { $0 + $1.rows.count }) > 9 {
+            if wide || vm.sections.reduce(0, { $0 + $1.rows.count }) > 9 {
                 // 넘치는 줄이 위아래의 카드와 단추에 닿기 전에 흐려져 사라진다. 스크롤 막대는 카드 밖에 둔다.
                 ScrollView { sections.padding(.vertical, Tokens.space3).padding(.horizontal, 2) }
-                    .frame(height: 380)
+                    // 넓은 화면은 결과 수가 바뀌어도 창 크기가 흔들리지 않는다.
+                    .frame(height: wide ? 400 : 380)
                     .mask(EdgeFade(height: Tokens.space3))
                     .padding(.vertical, -Tokens.space2).padding(.horizontal, -2)
             } else {
@@ -311,7 +329,7 @@ struct SheetView: View {
             if !vm.note.isEmpty { Text(vm.note).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
         }
         .padding(Tokens.space4)
-        .frame(width: Tokens.panelWidth)
+        .frame(width: wide ? Tokens.panelWidth * 1.8 : Tokens.panelWidth)
         .modifier(PanelSurface())
         // 따로 뜬 화면은 Esc로 닫는다. 패널 안에서는 뒤로 버튼이 받는다.
         .background { if !embedded { Button("") { act("close") }.keyboardShortcut(.cancelAction).opacity(0).accessibilityHidden(true) } }

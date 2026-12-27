@@ -64,6 +64,8 @@ enum Icons {
         "icon.monitor.fan": "fan",
         "icon.monitor.power": "bolt.circle",
         "icon.monitor.process": "list.bullet.rectangle",
+        "icon.monitor.files": "doc.text.magnifyingglass",
+        "icon.folder": "folder",
         "icon.monitor.history": "chart.xyaxis.line",
         "icon.monitor.alert": "bell",
         "icon.monitor.runner": "hare",

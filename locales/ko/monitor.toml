@@ -16,6 +16,14 @@ process = "프로세스"
 range = "범위"
 format = "형식"
 path = "경로"
+volume = "볼륨"
+query = "이름"
+kind = "종류"
+min-size = "최소 크기(MB)"
+age = "수정한 때"
+hidden = "숨김 항목 포함"
+limit = "최대 개수"
+paths = "경로 목록"
 
 [monitor.metric]
 cpu = "CPU"
@@ -362,3 +370,88 @@ settings = "위젯 설정…"
 style_text = "글자"
 style_bar = "막대"
 style_sparkline = "작은 그래프"
+
+[monitor.files]
+open = "파일 찾기"
+title = "파일 찾기 — {volume}"
+search = "이름으로 찾기 (예: 휴가 *.mp4 -초안)"
+scanning = "훑는 중… {n}개 확인"
+found = "{n}개 · 합계 {size}"
+found_folders = "폴더 {n}개"
+first = "앞의 {n}개만 표시"
+any_size = "모든 크기"
+at_least = "{size} 이상"
+none = "조건에 맞는 항목이 없습니다"
+hidden_left_out = "숨김 항목 {n}개는 뺐습니다"
+unread = "권한이 없어 읽지 못한 폴더가 {n}개 있습니다"
+limited = "전체 디스크 접근 권한이 없어 앱 데이터, 메일, 메시지 폴더는 건너뜁니다"
+truncated = "항목이 너무 많아 일부만 담았습니다"
+trash_note = "휴지통을 비워야 빈 공간이 늘어납니다"
+protected = "보호됨"
+select_all = "보이는 항목 모두 선택"
+select_none = "선택 해제"
+trash = "{n}개를 휴지통으로 ({size})…"
+move = "휴지통으로 이동"
+confirm = "{n}개({size})를 휴지통으로 옮길까요?"
+confirm_folder = "폴더는 안에 든 모든 것과 함께 옮깁니다. 휴지통에서 되돌릴 수 있습니다"
+confirm_note = "휴지통에서 되돌릴 수 있습니다"
+show_hidden = "숨김 항목 보기"
+hide_hidden = "숨김 항목 빼기"
+rescan = "다시 훑기"
+access = "전체 디스크 접근 허용…"
+empty_trash = "휴지통 비우기…"
+reveal = "있는 폴더 열기"
+moved = "{n}개({size})를 휴지통으로 옮겼습니다"
+moved_plain = "{n}개를 휴지통으로 옮겼습니다"
+moved_some = "{n}개를 옮겼고 {failed}개는 옮기지 못했습니다. {reason}"
+frees = "지우면 {size} 확보"
+
+[monitor.files.error]
+volume = "볼륨을 찾을 수 없습니다"
+protected = "시스템이나 앱에 필요한 항목이라 지울 수 없습니다"
+gone = "항목이 이미 없습니다"
+changed = "찾은 뒤에 내용이 바뀌어 옮기지 않았습니다. 다시 훑어 주세요"
+denied = "권한이 없거나 이 볼륨에 휴지통이 없습니다"
+
+[monitor.files.kind]
+files = "모든 파일"
+folder = "폴더"
+app = "앱"
+video = "동영상"
+image = "사진"
+audio = "음악"
+document = "문서"
+archive = "압축·이미지"
+
+[monitor.files.age]
+any = "모든 날짜"
+within-7 = "7일 이내"
+within-30 = "30일 이내"
+over-180 = "6개월 넘음"
+over-365 = "1년 넘음"
+
+[monitor.files.sort]
+size = "큰 순"
+smallest = "작은 순"
+newest = "최신순"
+oldest = "오래된 순"
+name = "이름순"
+
+[monitor.files.ago]
+today = "오늘 수정"
+days = "{n}일 전 수정"
+months = "{n}개월 전 수정"
+years = "{n}년 전 수정"
+
+[cmd."monitor.files.find"]
+title = "볼륨에서 파일 찾기"
+desc = "이름과 조건으로 파일을 찾아 크기순으로 보고, 골라서 휴지통으로 옮깁니다"
+
+[cmd."monitor.files.trash"]
+title = "파일을 휴지통으로 옮기기"
+desc = "경로로 받은 항목을 휴지통으로 옮깁니다. 시스템에 필요한 항목은 옮기지 않습니다"
+confirm = "고른 항목을 휴지통으로 옮길까요? {paths}"
+
+[cmd."monitor.files.intent"]
+title = "파일 찾기 화면 조작"
+desc = "파일 찾기 화면에서 보낸 조작을 처리합니다"

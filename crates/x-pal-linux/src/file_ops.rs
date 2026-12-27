@@ -18,6 +18,44 @@ pub struct LinuxFileOps {
     roots: Roots,
 }
 
+/// 홈에서 그 자신은 지울 수 없는 폴더와, 안까지 지킬 폴더.
+const HOME_KEPT: [&str; 11] = [
+    "Desktop",
+    "Documents",
+    "Downloads",
+    "Music",
+    "Pictures",
+    "Public",
+    "Templates",
+    "Videos",
+    ".cache",
+    ".config",
+    ".local/share",
+];
+const HOME_LOCKED: [&str; 5] = [".ssh", ".gnupg", ".local/share/keyrings", ".local/share/x", ".config/x"];
+
+fn rules(root: &str, home: Option<&Path>, data_home: &Path) -> DiskRules {
+    let base = root.trim_end_matches('/');
+    let text = |p: PathBuf| p.to_string_lossy().into_owned();
+    let mut r = DiskRules::default();
+    r.devices.extend(std::fs::metadata(root).map(|m| m.dev()));
+    r.skip = vec![format!("{base}/lost+found"), format!("{base}/.Trash"), format!("{base}/.Trash-{}", uid())];
+    r.skip.push(text(data_home.join("Trash")));
+    if root == "/" {
+        let own =
+            ["/bin", "/boot", "/dev", "/etc", "/lib", "/lib32", "/lib64", "/proc", "/run", "/sbin", "/snap", "/sys"];
+        r.skip.extend(own.iter().chain(&["/usr", "/var/lib"]).map(|s| s.to_string()));
+        r.locked.push("/var".into());
+        r.kept.extend(["/home", "/root", "/opt", "/srv", "/mnt", "/media", "/tmp"].map(String::from));
+    }
+    if let Some(h) = home {
+        r.kept.push(text(h.into()));
+        r.kept.extend(HOME_KEPT.iter().map(|n| text(h.join(n))));
+        r.locked.extend(HOME_LOCKED.iter().map(|n| text(h.join(n))));
+    }
+    r
+}
+
 fn cpath(p: &Path) -> PalResult<CString> {
     CString::new(p.as_os_str().as_bytes()).map_err(|_| PalError::NotFound)
 }
@@ -257,6 +295,11 @@ impl FileOps for LinuxFileOps {
         paths.iter().try_for_each(|p| trash_one(&home, Path::new(p)))
     }
 
+    fn disk_rules(&self, root: &str) -> PalResult<DiskRules> {
+        let home = std::env::var_os("HOME").map(PathBuf::from);
+        Ok(rules(root, home.as_deref(), &self.roots.data_home))
+    }
+
     fn volume(&self, dir: &str) -> PalResult<VolumeInfo> {
         volume(Path::new(dir))
     }
@@ -301,6 +344,18 @@ mod tests {
 
     fn text(p: PathBuf) -> String {
         std::fs::read_to_string(p).unwrap()
+    }
+
+    #[test]
+    fn fr_mon_104_system_and_home_folders_are_protected() {
+        let r = rules("/", Some(Path::new("/home/a")), Path::new("/home/a/.local/share"));
+        for p in
+            ["/etc/hosts", "/usr/bin/env", "/var/log/x", "/home", "/home/a", "/home/a/Documents", "/home/a/.ssh/id"]
+        {
+            assert!(!r.removable(p), "{p}");
+        }
+        assert!(!r.removable("/home/a/.local/share/Trash/files/x") && !r.removable("/home/a/.local/share/keyrings/k"));
+        assert!(r.removable("/home/a/Downloads/x") && r.removable("/home/a/.cache/x") && r.skips("/proc"));
     }
 
     #[test]

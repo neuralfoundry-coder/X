@@ -15,6 +15,8 @@ pub struct FakeFileOps {
     pub trashed: Vec<String>,
     pub marks: BTreeMap<PathBuf, OriginMark>,
     pub claimed: BTreeSet<String>,
+    /// 볼륨을 훑고 지울 때 지킬 것. 읽기는 시험이 만든 진짜 폴더에서 한다.
+    pub rules: DiskRules,
 }
 
 impl Default for FakeFileOps {
@@ -29,6 +31,7 @@ impl Default for FakeFileOps {
             trashed: Vec::new(),
             marks: BTreeMap::new(),
             claimed: BTreeSet::new(),
+            rules: DiskRules::default(),
         }
     }
 }
@@ -66,6 +69,11 @@ impl FileOps for Fake {
             self.with(|w| w.file_ops.trashed.push(p.clone()));
         }
         Ok(())
+    }
+
+    fn disk_rules(&self, _: &str) -> PalResult<DiskRules> {
+        self.check("file_ops")?;
+        Ok(self.with(|w| w.file_ops.rules.clone()))
     }
 
     fn volume(&self, dir: &str) -> PalResult<VolumeInfo> {

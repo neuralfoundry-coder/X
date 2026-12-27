@@ -18,6 +18,7 @@ tokio.workspace = true
 async-trait.workspace = true
 parking_lot.workspace = true
 tracing.workspace = true
+unicode-normalization.workspace = true
 
 [dev-dependencies]
 x-pal-fake.workspace = true

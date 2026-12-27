@@ -187,6 +187,7 @@ async fn fr_mon_004_009_memory_volumes_and_rates() {
         w.volumes = vec![x_pal::VolumeSample {
             id: "root".into(),
             name: "Disk".into(),
+            mount: "/".into(),
             total_bytes: 100,
             free_bytes: 25,
             removable: false,
